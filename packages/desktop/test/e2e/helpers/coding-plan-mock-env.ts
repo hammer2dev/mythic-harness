@@ -3,10 +3,6 @@ export const CODING_PLAN_UPGRADE_MOCK_BASE_URL_ENV = "ZCODE_CODING_PLAN_UPGRADE_
 
 type MutableEnvironment = Record<string, string | undefined>;
 
-export function isOffPeakTeamPlanSpec(specs: readonly string[]) {
-  return specs.some((spec) => spec.endsWith("conversation-session-off-peak-team-plan.test.ts"));
-}
-
 const CODING_PLAN_COMMON_ENV_KEYS = [
   "ZCODE_BASE_URL",
   "ZCODE_ENDPOINT_ORIGIN",
@@ -31,13 +27,7 @@ const CODING_PLAN_TEAM_SPEC_MARKERS = [
   "conversation-session-remote-composer-plan-switch-wait-provisioning.test.ts",
   // 模拟登录态访问线上账号接口会触发 401 弹窗，遮挡 Logo 的真实 hover 和截图。
   "settings-ui-polish.test.ts",
-  "settings-ui-polish-ssh.test.ts",
   "side-pane-tabs-responsive-interactions.test.ts",
-  "conversation-session-share-tool-presentation.test.ts",
-  // 发布入口要求登录；遗漏此用例会播种匿名账号，连分享按钮都无法展示。
-  "conversation-session-share-publish-import.test.ts",
-  // 分享浮窗仅测 Desktop 交互，账号与套餐旁路请求必须留在本地。
-  "conversation-session-share-popover.test.ts",
   "conversation-session-start-plan-independent.test.ts",
   // 创建埋点回归复用本地账号控制面，避免初始化/发送访问真实套餐与登录服务。
   "conversation-session-create-telemetry.test.ts",
@@ -46,24 +36,18 @@ const CODING_PLAN_TEAM_SPEC_MARKERS = [
   "coding-plan-entitlement-presentation.test.ts",
   "provider-family-responsive.test.ts",
   "provider-builtin-refresh-failure.test.ts",
-  // 国内新账号 Start 用例需要 Start balance 与 profile 都落在隔离账号控制面。
-  "start-plan-cn-unlinked-login.test.ts",
   // 商店登录区域用例依次播种 bigmodel / zai / zai_cn 合成登录；账号旁路请求必须留在本地，
   // 否则线上 401 会弹出登录过期对话框并遮挡商店。
   "plugin-store-login-region.test.ts",
   // Bugfix：登录后刷新子代理 catalog 的 case 与套餐用量 case 共用 team mock。
   // 抽取 spec 判定时必须保留该入口，否则单跑时 worker 会在业务断言前缺少 mock。
   "subagent-coding-plan-login-catalog-stale.test.ts",
-  "conversation-session-model-provider-restart-recovery.test.ts",
   "conversation-session-model-provider-settings-transition.test.ts",
   "conversation-session-model-provider-effective-selection.test.ts",
   // 草稿模型迁移的账号套餐分支需要已开通的个人/团队套餐与可注入的 client/configs。
   "conversation-session-draft-model-migration-account-plan.test.ts",
-  "conversation-session-worker-effective-selection.test.ts",
   "highspeed-owner-compat.test.ts",
   "highspeed-owner-ui-race.test.ts",
-  "conversation-session-model-provider-turbo-recovery.test.ts",
-  "conversation-session-model-provider-turbo-switch.test.ts",
   // Highspeed 抽卡 case 要按 Coding Plan 权益判定资格，缺 team mock 时抽卡入口不曝光。
   "conversation-session-highspeed-card.test.ts",
   "conversation-session-highspeed-card-draw-timeout.test.ts",
@@ -73,23 +57,11 @@ const CODING_PLAN_TEAM_SPEC_MARKERS = [
   "conversation-session-highspeed-card-fallback-unlocks-model.test.ts",
   "conversation-session-highspeed-card-admission-retains-draft.test.ts",
   "conversation-session-highspeed-queue-edit.test.ts",
-  "conversation-session-model-provider-plan-surface.test.ts",
   // Bug 原因：连续切模回放也播种了模拟登录态；未隔离控制面时，线上 401
   // 会触发登录过期弹窗，遮住第二轮的模型菜单，导致与切模无关的失败。
   "conversation-session-active-model-context.test.ts",
   // 项目 Token 断网恢复需要团队账号控制面的换证故障开关与默认套餐数据面回复。
   "conversation-session-project-token-network-retry.test.ts",
-  "conversation-session-off-peak-team-plan.test.ts",
-  // Bug 原因：只有取票网关 mock，没有账号控制面，当前 Registry 会正确判定无闲时
-  // 模型，导致 OffPeakCreate 不曝光。复用正常账号解析前置，不在产品里塞静态名单。
-  "conversation-session-offpeak-create.test.ts",
-  "conversation-session-offpeak-create-existing-session.test.ts",
-  "conversation-session-offpeak-subagent-model-inheritance.test.ts",
-  "conversation-session-off-peak-invalid-ticket.test.ts",
-  "off-peak-create-manage.test.ts",
-  // 主页布局和额度门禁同样依赖 Registry 的账号模型事实，取号网关不提供这些数据。
-  "off-peak-automations-home-layout.test.ts",
-  "off-peak-limit-pre-gate.test.ts",
 ] as const;
 
 export function shouldPrepareCodingPlanTeamMock(specs: readonly string[]) {

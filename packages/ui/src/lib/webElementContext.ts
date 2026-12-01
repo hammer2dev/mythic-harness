@@ -30,7 +30,6 @@ export interface WebElementScreenshot {
 export interface WebElementContextPayload extends PageElementSnapshot {
   id?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   screenshot?: WebElementScreenshot;
   /**
    * 设计模式点选的元素：在输入框正文里以元素 token 出现（可在前后穿插文字），不出单独的标签和缩略图。
@@ -74,7 +73,6 @@ type WebElementContextAddToChatEvent = CustomEvent<WebElementContextPayload>;
 type WebElementContextRemoveFromChatEvent = CustomEvent<{
   id: string;
   workspacePath: string;
-  workspaceIdentity?: string;
 }>;
 
 export function createWebElementContextId() {
@@ -87,9 +85,9 @@ export function createWebElementContextId() {
 
 export function getWebElementContextWorkspaceKey(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ) {
-  return workspaceIdentity?.trim() || workspacePath;
+  return workspacePath;
 }
 
 export function isWebElementContextAddToChatEvent(
@@ -121,8 +119,6 @@ export function isWebElementContextPayload(payload: unknown): payload is WebElem
     payload !== null &&
     typeof candidate.workspacePath === "string" &&
     candidate.workspacePath.length > 0 &&
-    (candidate.workspaceIdentity === undefined ||
-      typeof candidate.workspaceIdentity === "string") &&
     typeof candidate.pageUrl === "string" &&
     candidate.pageUrl.length > 0 &&
     typeof candidate.pageTitle === "string" &&
@@ -284,7 +280,7 @@ function parseElementItem(
   rawItem: string,
   index: number,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): WebElementContextComposerAttachment | null {
   const pageUrl = readField(rawItem, "URL");
   const pageTitle = readField(rawItem, "Title");
@@ -302,7 +298,6 @@ function parseElementItem(
     ...(referenceId ? { inline: true } : {}),
     ordinal,
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     pageUrl,
     pageTitle: pageTitle === "(untitled)" ? "" : pageTitle,
     tagName,
@@ -322,7 +317,6 @@ export function parsePromptWebElementContexts(
   content: string,
   options: {
     workspacePath: string;
-    workspaceIdentity?: string;
   },
 ): ParsedWebElementContextPrompt {
   const blockMatch = /(?:^|\n\n)# Web page elements:\s*\n\n([\s\S]*?)\s*$/.exec(content);
@@ -347,7 +341,7 @@ export function parsePromptWebElementContexts(
     .filter(Boolean);
   const webElementContexts = rawItems
     .map((item, index) =>
-      parseElementItem(item, index, options.workspacePath, options.workspaceIdentity),
+      parseElementItem(item, index, options.workspacePath, undefined),
     )
     .filter((item): item is WebElementContextComposerAttachment => item !== null);
 
@@ -385,7 +379,6 @@ export function dispatchWebElementContextAddToChat(
 export function dispatchWebElementContextRemoveFromChat(payload: {
   id: string;
   workspacePath: string;
-  workspaceIdentity?: string;
 }) {
   window.dispatchEvent(
     new CustomEvent(WEB_ELEMENT_CONTEXT_REMOVE_FROM_CHAT_EVENT, {
@@ -402,25 +395,21 @@ export function dispatchWebElementContextsRemoved(payload: {
   ids: string[];
   reason: "user" | "sent";
   workspacePath: string;
-  workspaceIdentity?: string;
 }) {
   if (payload.ids.length === 0) return;
   window.dispatchEvent(new CustomEvent(WEB_ELEMENT_CONTEXTS_REMOVED_EVENT, { detail: payload }));
 }
 
 export function subscribeWebElementContextsRemoved(
-  target: { workspacePath: string; workspaceIdentity?: string },
+  target: { workspacePath: string; },
   onRemoved: (ids: string[], reason: "user" | "sent") => void,
 ): () => void {
-  const key = getWebElementContextWorkspaceKey(target.workspacePath, target.workspaceIdentity);
+  const key = getWebElementContextWorkspaceKey(target.workspacePath);
   const handle = (event: Event) => {
     const detail = (event as CustomEvent<unknown>).detail as
-      | { ids?: unknown; reason?: unknown; workspacePath?: unknown; workspaceIdentity?: unknown }
+      | { ids?: unknown; reason?: unknown; workspacePath?: unknown; }
       | undefined;
-    if (!detail || !Array.isArray(detail.ids) || typeof detail.workspacePath !== "string") return;
-    const identity =
-      typeof detail.workspaceIdentity === "string" ? detail.workspaceIdentity : undefined;
-    if (getWebElementContextWorkspaceKey(detail.workspacePath, identity) !== key) return;
+    if (!detail || !Array.isArray(detail.ids) || typeof detail.workspacePath !== "string") return;    if (getWebElementContextWorkspaceKey(detail.workspacePath) !== key) return;
     onRemoved(
       detail.ids.filter((id): id is string => typeof id === "string"),
       detail.reason === "user" ? "user" : "sent",

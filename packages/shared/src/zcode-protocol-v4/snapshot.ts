@@ -524,14 +524,12 @@ export type RowsWindow = z.infer<typeof rowsWindowSchema>;
 export const workspaceHookAdmissionStateSchema = z.object({
   pendingCount: z.number().int().nonnegative(),
   bundleDigest: z.string(),
-  workspaceIdentity: z.string().optional(),
 });
 export type WorkspaceHookAdmissionSnapshotState = z.infer<typeof workspaceHookAdmissionStateSchema>;
 
 export const workspaceMcpAdmissionStateSchema = z.object({
   pendingCount: z.number().int().nonnegative(),
   bundleDigest: z.string().regex(/^[a-f0-9]{64}$/u),
-  workspaceIdentity: z.string().min(1).optional(),
 });
 export type WorkspaceMcpAdmissionSnapshotState = z.infer<typeof workspaceMcpAdmissionStateSchema>;
 

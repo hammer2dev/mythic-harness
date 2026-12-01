@@ -197,9 +197,8 @@ interface CreateZCodeTaskServiceAdapterOptions {
 interface TaskTarget {
   taskId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   cronAutomationId?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 interface TaskTargetWithMcpServers extends TaskTarget {
@@ -248,14 +247,23 @@ function resolveZCodeAgentCurrentLogFilePath(now = new Date()): string {
   return join(logDir, `zcode-${formatZCodeAgentLogDate(now)}.jsonl`);
 }
 
+function rejectRetiredOffPeakTask(params: object): void {
+  if (Object.hasOwn(params, "offPeakTaskId")) {
+    throw new Error("task.off-peak-unavailable");
+  }
+}
+
 export function createZCodeTaskServiceAdapter(
   options: CreateZCodeTaskServiceAdapterOptions,
 ): IZCodeTaskService {
   // Bot 原来绕过连接 facade，导致真实附件 admission 缺少可信身份；复用既有 scope，
-  // 同一 Bot 接入的附件、命令及对账共用连接，不改变桌面与手机各自的传输模式。
+  // 同一 Bot 接入的附件、命令及对账共用连接。
   const botConnectionScopes = new Map<string, ReturnType<typeof createZCodeAgentConnectionScope>>();
   function botAgent(workspace: ZCodeAgentWorkspaceTarget) {
-    const key = JSON.stringify([resolveWorkspaceKey(workspace), workspace.remoteSessionId ?? ""]);
+    const key = JSON.stringify([
+      resolveWorkspaceKey(workspace),
+      workspace.attachmentSessionId ?? "",
+    ]);
     let scope = botConnectionScopes.get(key);
     if (!scope) {
       scope = createZCodeAgentConnectionScope(options.zcodeAgentService, {
@@ -297,7 +305,6 @@ export function createZCodeTaskServiceAdapter(
   function notifySyncerSession(target: TaskTarget): void {
     taskIndexSyncer.ensureSessionSubscription({
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
       sessionId: target.taskId,
     });
   }
@@ -357,11 +364,11 @@ export function createZCodeTaskServiceAdapter(
     return options.cuaProductMcpServerResolver.resolveMcpServers(configuredServers);
   }
 
-  function workspaceKey(params: { workspacePath: string; workspaceIdentity?: string }): string {
+  function workspaceKey(params: { workspacePath: string }): string {
     return resolveWorkspaceKey(params);
   }
 
-  function taskKey(params: { workspacePath: string; workspaceIdentity?: string; taskId: string }) {
+  function taskKey(params: { workspacePath: string; taskId: string }) {
     return `${workspaceKey(params)}\u0000${params.taskId}`;
   }
 
@@ -379,12 +386,12 @@ export function createZCodeTaskServiceAdapter(
     const key = taskKey(params);
     const activeRunId = activePromptInputIds.get(key);
     if (!activeRunId) {
-      // 手机端 owner command 到达 host 时，task 可能已经终态收口。
+    // owner command 到达 Host 时，任务可能已经结束。
       // 没有 active run 时不能再把旧 command 写入 host 队列，否则会在桌面 shared host 上误发旧输入。
       throw createTaskOwnerCommandError("No active task owner.", "NO_ACTIVE_TASK_OWNER");
     }
     if (activeRunId !== ownerRunId) {
-      // ownerRunId 是远控请求的 stale 防护边界。
+    // ownerRunId 用于拒绝属于旧一轮运行的请求。
       // 旧 run 的 enqueue/promote 不能修改当前 task command queue。
       throw createTaskOwnerCommandError("Stale task owner command.", "STALE_TASK_OWNER_COMMAND");
     }
@@ -423,7 +430,6 @@ export function createZCodeTaskServiceAdapter(
       reason: params.logReason ?? "direct",
       taskId: target.taskId,
       textLength: params.content.length,
-      workspaceIdentity: target.workspaceIdentity ?? null,
       workspaceKey: resolveWorkspaceKey(target),
       workspacePath: target.workspacePath,
     });
@@ -434,12 +440,13 @@ export function createZCodeTaskServiceAdapter(
       if (params.attachments?.length) {
         // 遗留（附件命令面）：v4 sendText 的 attachments 是 attachmentRef 引用模型，
         // 上传/寄存命令面尚未建模（CLI 侧 fork-edit-retry.ts 同款裁决“附件命令面后续”）。
-        // 带附件输入保留旧 session/send，避免手机 replayable 图片/文件输入回归；
+        // 带附件的输入继续用 session/send，确保 replayable 提交的图片和文件能够发送；
         // 过渡归宿 = v4 附件命令面（届时由 v4 sendText 承接）。
         await options.zcodeAgentService.sendPrompt({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
-          ...(target.remoteSessionId ? { remoteSessionId: target.remoteSessionId } : {}),
+          ...(target.attachmentSessionId
+            ? { attachmentSessionId: target.attachmentSessionId }
+            : {}),
           sessionId: target.taskId,
           inputId: params.traceId,
           queryId: params.queryId,
@@ -465,8 +472,9 @@ export function createZCodeTaskServiceAdapter(
         // replayable 无人机交互路径按“立即发送、不动队列”等价老语义。
         const sendAck = await options.zcodeAgentService.sendConversationCommandV4({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
-          ...(target.remoteSessionId ? { remoteSessionId: target.remoteSessionId } : {}),
+          ...(target.attachmentSessionId
+            ? { attachmentSessionId: target.attachmentSessionId }
+            : {}),
           ...(params.clientMode ? { clientMode: params.clientMode } : {}),
           envelope: createHostCommandEnvelope({
             type: "sendText",
@@ -496,7 +504,6 @@ export function createZCodeTaskServiceAdapter(
         queryId: params.queryId ?? null,
         reason: params.logReason ?? "direct",
         taskId: target.taskId,
-        workspaceIdentity: target.workspaceIdentity ?? null,
         workspaceKey: resolveWorkspaceKey(target),
         workspacePath: target.workspacePath,
       });
@@ -509,7 +516,6 @@ export function createZCodeTaskServiceAdapter(
         queryId: params.queryId ?? null,
         reason: params.logReason ?? "direct",
         taskId: target.taskId,
-        workspaceIdentity: target.workspaceIdentity ?? null,
         workspaceKey: resolveWorkspaceKey(target),
         workspacePath: target.workspacePath,
       });
@@ -578,7 +584,6 @@ export function createZCodeTaskServiceAdapter(
     emitTaskEvent(params, {
       type: "task_snapshot_updated",
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       workspaceKey: workspaceKey(params),
       taskId: params.taskId,
       traceId: traceId ?? generateTraceId(params.taskId),
@@ -603,14 +608,13 @@ export function createZCodeTaskServiceAdapter(
     if (!command) {
       return;
     }
-    // 手机 host command 在 sendPrompt ACK 后仍要保持 running，
-    // 否则手机刷新拿不到“已开始发送”的 pendingCommands。只有真实终态到达后才能从 host 队列移除。
+      // Host command 在 sendPrompt ACK 后仍要保持 running，
+      // 这样刷新后仍能读到“已开始发送”的 pendingCommands。收到终态后再从 Host 队列移除。
     removeRuntimeCommand(params, command.commandId);
     logger.info(command.traceId, "ZCode task command 终态收口", {
       commandId: command.commandId,
       terminalType,
       taskId: params.taskId,
-      workspaceIdentity: params.workspaceIdentity ?? null,
       workspaceKey: resolveWorkspaceKey(params),
       workspacePath: params.workspacePath,
     });
@@ -646,7 +650,6 @@ export function createZCodeTaskServiceAdapter(
       queryId: runningCommand.queryId ?? null,
       reason,
       taskId: params.taskId,
-      workspaceIdentity: params.workspaceIdentity ?? null,
       workspaceKey: resolveWorkspaceKey(params),
       workspacePath: params.workspacePath,
     });
@@ -660,7 +663,7 @@ export function createZCodeTaskServiceAdapter(
         ...turnAttributionOf(
           runningCommand.automationId ? { automationId: runningCommand.automationId } : {},
         ),
-        // v4 sendText 信封保留手机提交端 clientId（pendingCommands 展示与幂等表按提交端区分）。
+        // v4 sendText 保留提交端 clientId，用于区分 pendingCommands 和幂等记录。
         clientId: runningCommand.clientId,
         logReason: "host-command-drain",
       });
@@ -671,7 +674,6 @@ export function createZCodeTaskServiceAdapter(
         error: error instanceof Error ? error.message : String(error),
         reason,
         taskId: params.taskId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspaceKey: resolveWorkspaceKey(params),
         workspacePath: params.workspacePath,
       });
@@ -686,7 +688,6 @@ export function createZCodeTaskServiceAdapter(
         error: error instanceof Error ? error.message : String(error),
         reason,
         taskId: params.taskId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspaceKey: resolveWorkspaceKey(params),
         workspacePath: params.workspacePath,
       });
@@ -747,11 +748,7 @@ export function createZCodeTaskServiceAdapter(
     }
   }
 
-  function clearLiveToolProjection(params: {
-    workspacePath: string;
-    workspaceIdentity?: string;
-    taskId: string;
-  }): void {
+  function clearLiveToolProjection(params: { workspacePath: string; taskId: string }): void {
     liveToolProjectionsByTaskKey.delete(taskKey(params));
   }
 
@@ -988,7 +985,6 @@ export function createZCodeTaskServiceAdapter(
         liveToolCount: liveTools.length,
         mergedToolCount,
         taskId: meta.taskId,
-        workspaceIdentity: meta.workspaceIdentity,
         workspacePath: meta.workspacePath,
       });
     }
@@ -1066,7 +1062,6 @@ export function createZCodeTaskServiceAdapter(
   function emitWorkspaceTaskListChanged(
     params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       taskId?: string;
     },
     taskMeta: ZCodeTaskMeta | undefined,
@@ -1082,7 +1077,6 @@ export function createZCodeTaskServiceAdapter(
     getWorkspaceEmitter(params).fire({
       type: "workspace_config_options_update",
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       configOptions: settingsToConfigOptions(settings),
     });
   }
@@ -1095,7 +1089,6 @@ export function createZCodeTaskServiceAdapter(
     const mcpServers = await resolveProductMcpServers(params.mcpServers);
     return options.zcodeAgentService.resumeSession({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       sessionId: params.taskId,
       ...(params.additionalDirectories !== undefined
         ? { additionalDirectories: params.additionalDirectories }
@@ -1125,7 +1118,6 @@ export function createZCodeTaskServiceAdapter(
       send: (envelope) =>
         options.zcodeAgentService.sendConversationCommandV4({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
           envelope,
         }),
       type,
@@ -1148,7 +1140,6 @@ export function createZCodeTaskServiceAdapter(
     if (mode === "auto") {
       await options.zcodeAgentService.setMode({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         sessionId: target.taskId,
         mode,
       });
@@ -1192,16 +1183,8 @@ export function createZCodeTaskServiceAdapter(
 
   async function readLegacyTaskSnapshot(params: TaskTarget): Promise<ZCodeTaskSnapshot | null> {
     const paths = [
-      getLegacyTaskSessionSnapshotPath(
-        params.workspacePath,
-        params.taskId,
-        params.workspaceIdentity,
-      ),
-      getLegacyDeletedTaskSessionSnapshotPath(
-        params.workspacePath,
-        params.taskId,
-        params.workspaceIdentity,
-      ),
+      getLegacyTaskSessionSnapshotPath(params.workspacePath, params.taskId),
+      getLegacyDeletedTaskSessionSnapshotPath(params.workspacePath, params.taskId),
     ];
     const snapshotPath = paths.find((path) => existsSync(path));
     if (!snapshotPath) {
@@ -1230,7 +1213,6 @@ export function createZCodeTaskServiceAdapter(
         // 补齐用户改名、归档状态和终态 status，避免把旧 task 误当成可订阅的新 session。
         taskId: params.taskId,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity ?? legacyFile.meta.workspaceIdentity,
         title: indexedMeta?.title ?? legacyFile.meta.title,
         updatedAt: indexedMeta?.updatedAt ?? legacyFile.meta.updatedAt,
         mode: legacyFile.meta.mode ?? indexedMeta?.mode ?? "default",
@@ -1283,7 +1265,6 @@ export function createZCodeTaskServiceAdapter(
           const mcpServers = await resolveProductMcpServers(params.mcpServers);
           const snapshot = await options.zcodeAgentService.createSession({
             workspacePath: params.workspacePath,
-            workspaceIdentity: params.workspaceIdentity,
             sessionId: params.taskId,
             sessionTraceId: legacySnapshot.meta.traceId ?? createSessionTraceId(),
             persistence: "immediate",
@@ -1327,18 +1308,20 @@ export function createZCodeTaskServiceAdapter(
   }
 
   function snapshotToMeta(snapshot: ZCodeSessionStateSnapshot): ZCodeTaskMeta {
+    // 受管 worktree 的 session.directory 是实际 cwd，任务归属仍是 workspaceKey（源项目）。
+    // tasks-index 与任务广播必须按项目键匹配，cwd 只保留在 worktree 列里。
+    const taskWorkspacePath =
+      snapshot.session.workspace.workspaceKey || snapshot.session.workspace.workspacePath;
     const target = {
       taskId: snapshot.session.sessionId,
-      workspacePath: snapshot.session.workspace.workspacePath,
-      workspaceIdentity: snapshot.session.workspace.workspaceIdentity,
+      workspacePath: taskWorkspacePath,
     };
     rememberTaskTarget(target);
     return {
       taskId: snapshot.session.sessionId,
       traceId: snapshot.session.traceId ?? generateTraceId(snapshot.session.sessionId),
       title: deriveTitleFromSnapshot(snapshot),
-      workspacePath: snapshot.session.workspace.workspacePath,
-      workspaceIdentity: snapshot.session.workspace.workspaceIdentity,
+      workspacePath: taskWorkspacePath,
       createdAt: snapshot.session.createdAt,
       updatedAt: snapshot.session.updatedAt,
       mode: fromZCodeMode(snapshot.session.mode),
@@ -1374,7 +1357,6 @@ export function createZCodeTaskServiceAdapter(
       ...existing,
       taskId: meta.taskId,
       workspacePath: meta.workspacePath,
-      workspaceIdentity: meta.workspaceIdentity,
       cronAutomationId: meta.cronAutomationId,
     });
     return meta;
@@ -1389,7 +1371,6 @@ export function createZCodeTaskServiceAdapter(
         error: error instanceof Error ? error.message : String(error),
         reason,
         taskId: params.taskId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
       return null;
@@ -1404,7 +1385,6 @@ export function createZCodeTaskServiceAdapter(
         thoughtLevel: thoughtLevel || null,
         reason,
         taskId: params.taskId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
     }
@@ -1459,7 +1439,6 @@ export function createZCodeTaskServiceAdapter(
   ): Promise<ZCodeTaskMeta> {
     return taskIndexRepo.updateTaskState({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       taskId: params.taskId,
       patch,
     });
@@ -1557,7 +1536,7 @@ export function createZCodeTaskServiceAdapter(
           undefined,
         pendingPermissions,
         backgroundBashJobs: backgroundTaskControls,
-        // 手机 replayable 快照需要用空数组表达“用户输入队列已清空”。
+    // replayable 快照用空数组表示用户输入队列已清空。
         // desktop-continuous 主链路仍保持原投影形态，避免把 replayable 的集合恢复语义扩散过去。
         ...(pendingElicitations.length > 0 || options?.includeEmptyPendingElicitations
           ? { pendingElicitations }
@@ -1582,7 +1561,6 @@ export function createZCodeTaskServiceAdapter(
       const snapshotEvent: ZCodeStreamEvent = {
         type: "task_snapshot_updated",
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         workspaceKey: workspaceKey(params),
         taskId: params.taskId,
         traceId: generateTraceId(params.taskId),
@@ -1663,7 +1641,6 @@ export function createZCodeTaskServiceAdapter(
     const params: TaskTarget = {
       taskId: event.target.sessionId,
       workspacePath: event.target.workspacePath,
-      workspaceIdentity: event.target.workspaceIdentity,
     };
     const key = taskKey(params);
     if (!activePromptInputIds.has(key) && !runtimeCommands.has(key)) {
@@ -1690,7 +1667,6 @@ export function createZCodeTaskServiceAdapter(
     const params: TaskTarget = {
       taskId: event.target.sessionId,
       workspacePath: event.target.workspacePath,
-      workspaceIdentity: event.target.workspaceIdentity,
     };
     const key = taskKey(params);
     if (!activePromptInputIds.has(key) && !runtimeCommands.has(key)) {
@@ -1763,6 +1739,7 @@ export function createZCodeTaskServiceAdapter(
     },
 
     async createTask(params): Promise<ZCodeTaskCreateResult> {
+      rejectRetiredOffPeakTask(params);
       const target = normalizeWorkspaceParams(params);
       const requestedSelection =
         params.modelSelection ??
@@ -1789,7 +1766,7 @@ export function createZCodeTaskServiceAdapter(
               type: "createSession",
               sessionId: null,
               payload: {
-                workspaceId: target.workspaceIdentity?.trim() || target.workspacePath,
+                workspaceId: target.workspacePath,
                 ...(params.additionalDirectories !== undefined
                   ? { additionalDirectories: params.additionalDirectories }
                   : {}),
@@ -1826,7 +1803,7 @@ export function createZCodeTaskServiceAdapter(
           thoughtLevel: requestedSelection?.options?.reasoningLevel,
           ...(params.automationId || params.deferPersistenceUntilFirstPrompt
             ? {
-                // 修复原因：automation / 闲时任务新建空 session 后会立即 sendText。session_input 有
+                // 修复原因：定时任务新建空 session 后会立即 sendText。session_input 有
                 // session 外键，必须让 V4 admission 在首发前统一持久化 session 主记录；
                 // 否则 create 返回成功后第一条 prompt 会稳定触发 FOREIGN KEY constraint failed。
                 persistence: "deferred" as const,
@@ -1846,14 +1823,11 @@ export function createZCodeTaskServiceAdapter(
       const meta = await updateIndexedPresentation({
         ...baseMeta,
         ...(params.automationId ? { cronAutomationId: params.automationId } : {}),
-        // 闲时派发在创建时即盖章持久归属；月亮图标与后续系统分组归属都只看该标记。
-        ...(params.offPeakTaskId ? { offPeakTaskId: params.offPeakTaskId } : {}),
       });
 
       notifySyncerSession({
         taskId: meta.taskId,
         workspacePath: meta.workspacePath,
-        workspaceIdentity: meta.workspaceIdentity,
       });
       emitWorkspaceConfig(target, snapshot.settings);
       // 手机端通过 shared-host 创建 task 时，桌面 renderer 没有本地乐观插入。
@@ -1872,8 +1846,7 @@ export function createZCodeTaskServiceAdapter(
         throw new Error("Topic task workspace mismatch");
       const messages = await options.zcodeAgentService.readSessionMessages({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
-        remoteSessionId: params.remoteSessionId ?? target?.remoteSessionId,
+        attachmentSessionId: params.attachmentSessionId ?? target?.attachmentSessionId,
         sessionId: params.taskId,
         limit: 200,
       });
@@ -1898,7 +1871,7 @@ export function createZCodeTaskServiceAdapter(
       if (taskKey(target) !== taskKey(params)) throw new Error("Group task workspace mismatch");
       const key = JSON.stringify([
         taskKey(params),
-        params.remoteSessionId ?? target.remoteSessionId ?? null,
+        params.attachmentSessionId ?? target.attachmentSessionId ?? null,
       ]);
       await topicAdmission.invalidate(key);
     },
@@ -1907,7 +1880,7 @@ export function createZCodeTaskServiceAdapter(
       if (taskKey(target) !== taskKey(params)) throw new Error("Group task workspace mismatch");
       const workspace = {
         ...params,
-        remoteSessionId: params.remoteSessionId ?? target.remoteSessionId,
+        attachmentSessionId: params.attachmentSessionId ?? target.attachmentSessionId,
       };
       const snapshot = await readBotGroupRuntimeSnapshot(botAgent(workspace), {
         ...workspace,
@@ -1927,8 +1900,7 @@ export function createZCodeTaskServiceAdapter(
       if (taskKey(target) !== taskKey(params)) throw new Error("Group task workspace mismatch");
       const workspace = {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
-        remoteSessionId: params.remoteSessionId ?? target.remoteSessionId,
+        attachmentSessionId: params.attachmentSessionId ?? target.attachmentSessionId,
       };
       const agent = botAgent(workspace);
       // 先注册终态监听再停止，避免快速结束发生在 ACK 与订阅之间。
@@ -1962,8 +1934,8 @@ export function createZCodeTaskServiceAdapter(
         throw new Error("Group task workspace mismatch");
       const snapshot = await readBotGroupRuntimeSnapshot(botAgent(params), {
         ...params,
-        ...((params.remoteSessionId ?? target?.remoteSessionId)
-          ? { remoteSessionId: params.remoteSessionId ?? target?.remoteSessionId }
+        ...((params.attachmentSessionId ?? target?.attachmentSessionId)
+          ? { attachmentSessionId: params.attachmentSessionId ?? target?.attachmentSessionId }
           : {}),
         sessionId: params.taskId,
       });
@@ -1982,9 +1954,8 @@ export function createZCodeTaskServiceAdapter(
         throw new Error("Group task workspace mismatch");
       const workspace = {
         workspacePath: params.workspacePath ?? target.workspacePath,
-        workspaceIdentity: params.workspaceIdentity ?? target.workspaceIdentity,
-        ...((params.remoteSessionId ?? target.remoteSessionId)
-          ? { remoteSessionId: params.remoteSessionId ?? target.remoteSessionId }
+        ...((params.attachmentSessionId ?? target.attachmentSessionId)
+          ? { attachmentSessionId: params.attachmentSessionId ?? target.attachmentSessionId }
           : {}),
       };
       const snapshot = await readBotGroupRuntimeSnapshot(botAgent(workspace), {
@@ -2024,14 +1995,13 @@ export function createZCodeTaskServiceAdapter(
         throw new Error("Group task workspace mismatch");
       const workspace = {
         workspacePath: params.workspacePath ?? target.workspacePath,
-        workspaceIdentity: params.workspaceIdentity ?? target.workspaceIdentity,
-        ...((params.remoteSessionId ?? target.remoteSessionId)
-          ? { remoteSessionId: params.remoteSessionId ?? target.remoteSessionId }
+        ...((params.attachmentSessionId ?? target.attachmentSessionId)
+          ? { attachmentSessionId: params.attachmentSessionId ?? target.attachmentSessionId }
           : {}),
       };
       const admissionKey = JSON.stringify([
         taskKey({ ...workspace, taskId: target.taskId }),
-        workspace.remoteSessionId ?? null,
+        workspace.attachmentSessionId ?? null,
       ]);
       const version = topicAdmission.capture(admissionKey);
       // Bug 原因：Host 重启后任务索引仍在，但 CLI 尚未加载原会话；直接 admission
@@ -2097,7 +2067,7 @@ export function createZCodeTaskServiceAdapter(
       const storedTarget = getTaskTarget(params.taskId);
       const target = {
         ...storedTarget,
-        ...(params.remoteSessionId ? { remoteSessionId: params.remoteSessionId } : {}),
+        ...(params.attachmentSessionId ? { attachmentSessionId: params.attachmentSessionId } : {}),
       };
       return sendPromptToAgent(target, {
         traceId: params.traceId,
@@ -2134,7 +2104,6 @@ export function createZCodeTaskServiceAdapter(
         traceId: params.traceId,
         queryId: params.queryId,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         workspaceKey: workspaceKeyValue,
         status: "accepted",
         createdAt: Date.now(),
@@ -2188,7 +2157,6 @@ export function createZCodeTaskServiceAdapter(
         logger.info(undefined, "ZCode task command 取消时已不存在", {
           commandId: params.commandId,
           taskId: params.taskId,
-          workspaceIdentity: params.workspaceIdentity ?? null,
           workspaceKey: resolveWorkspaceKey(params),
           workspacePath: params.workspacePath,
         });
@@ -2202,7 +2170,6 @@ export function createZCodeTaskServiceAdapter(
         logger.info(command.traceId, "ZCode task command 已开始运行，跳过取消", {
           commandId: command.commandId,
           taskId: params.taskId,
-          workspaceIdentity: params.workspaceIdentity ?? null,
           workspaceKey: resolveWorkspaceKey(params),
           workspacePath: params.workspacePath,
         });
@@ -2224,7 +2191,6 @@ export function createZCodeTaskServiceAdapter(
         commandId: command.commandId,
         status: command.status,
         taskId: params.taskId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspaceKey: resolveWorkspaceKey(params),
         workspacePath: params.workspacePath,
       });
@@ -2241,20 +2207,17 @@ export function createZCodeTaskServiceAdapter(
         ? {
             taskId: params.taskId,
             workspacePath: params.workspacePath,
-            workspaceIdentity: params.workspaceIdentity,
           }
         : getTaskTarget(params.taskId);
       logger.info(params.runId, "ZCode task facade stopGeneration 开始", {
         hasRunId: Boolean(params.runId),
         taskId: params.taskId,
-        workspaceIdentity: target.workspaceIdentity ?? null,
         workspaceKey: resolveWorkspaceKey(target),
         workspacePath: target.workspacePath,
       });
       // session/stop → v4 stop 命令（goal-pause barrier 语义由 CLI 原生 handler 承接）。
       const ack = await options.zcodeAgentService.sendConversationCommandV4({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         envelope: createHostCommandEnvelope({
           type: "stop",
           // 话题停止必须保留已观察到的执行身份；日志 traceId 不能替代 CLI 执行身份。
@@ -2268,7 +2231,6 @@ export function createZCodeTaskServiceAdapter(
       logger.info(params.runId, "ZCode task facade stopGeneration ACK", {
         durationMs: Date.now() - startedAt,
         taskId: params.taskId,
-        workspaceIdentity: target.workspaceIdentity ?? null,
         workspaceKey: resolveWorkspaceKey(target),
         workspacePath: target.workspacePath,
       });
@@ -2283,7 +2245,6 @@ export function createZCodeTaskServiceAdapter(
         ? {
             taskId: params.taskId,
             workspacePath: params.workspacePath,
-            workspaceIdentity: params.workspaceIdentity,
           }
         : getTaskTarget(params.taskId);
       notifySyncerSession(target);
@@ -2293,7 +2254,6 @@ export function createZCodeTaskServiceAdapter(
       try {
         const result = await options.zcodeAgentService.compactSession({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
           sessionId: params.taskId,
           inputId: params.inputId,
           instructions: params.instructions,
@@ -2323,7 +2283,6 @@ export function createZCodeTaskServiceAdapter(
         ? {
             taskId: params.taskId,
             workspacePath: params.workspacePath,
-            workspaceIdentity: params.workspaceIdentity,
           }
         : getTaskTarget(params.taskId);
       notifySyncerSession(target);
@@ -2342,12 +2301,10 @@ export function createZCodeTaskServiceAdapter(
         hasObjective: Boolean(params.objective?.trim()),
         mayStartContinuation,
         taskId: params.taskId,
-        workspaceIdentity: target.workspaceIdentity,
         workspacePath: target.workspacePath,
       });
       const result = await options.zcodeAgentService.goalSession({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         sessionId: params.taskId,
         inputId: params.inputId,
         action: params.action,
@@ -2361,7 +2318,6 @@ export function createZCodeTaskServiceAdapter(
         startedTurn: result.startedTurn,
         status: result.snapshot.session.status,
         taskId: params.taskId,
-        workspaceIdentity: target.workspaceIdentity,
         workspacePath: target.workspacePath,
       });
       const syncStartedAt = Date.now();
@@ -2375,7 +2331,6 @@ export function createZCodeTaskServiceAdapter(
         status: result.snapshot.session.status,
         syncDurationMs: Date.now() - syncStartedAt,
         taskId: params.taskId,
-        workspaceIdentity: target.workspaceIdentity,
         workspacePath: target.workspacePath,
       });
       if (!mayStartContinuation || result.snapshot.session.status !== "running") {
@@ -2389,7 +2344,6 @@ export function createZCodeTaskServiceAdapter(
         ? {
             taskId: params.taskId,
             workspacePath: params.workspacePath,
-            workspaceIdentity: params.workspaceIdentity,
           }
         : getTaskTarget(params.taskId);
       // permission 回执收敛 v4 resolveInteraction。
@@ -2398,7 +2352,6 @@ export function createZCodeTaskServiceAdapter(
       // permissionUpdates 持久化规则不丢，见 interaction-broker v4AnswerToPermissionResponse）。
       const ack = await options.zcodeAgentService.sendConversationCommandV4({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         envelope: createHostCommandEnvelope({
           type: "resolveInteraction",
           payload: {
@@ -2417,7 +2370,6 @@ export function createZCodeTaskServiceAdapter(
         ? {
             taskId: params.taskId,
             workspacePath: params.workspacePath,
-            workspaceIdentity: params.workspaceIdentity,
           }
         : getTaskTarget(params.taskId);
       // AskUserQuestion/plan-approval 回执收敛 v4 resolveInteraction。
@@ -2425,7 +2377,6 @@ export function createZCodeTaskServiceAdapter(
       // interaction-broker 优先按 action 精确映射，缺省回落 optionId/freeText 兼容路径）。
       const ack = await options.zcodeAgentService.sendConversationCommandV4({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         envelope: createHostCommandEnvelope({
           type: "resolveInteraction",
           payload: {
@@ -2455,6 +2406,7 @@ export function createZCodeTaskServiceAdapter(
     },
 
     async resumeTask(params): Promise<ZCodeTaskMeta> {
+      rejectRetiredOffPeakTask(params);
       // v4 侧 resume 已走 subscribe 冷恢复钩子
       // （CLI cold-resume），但 replayable resumeTask 还承担 model/thoughtLevel 回填与
       // snapshot→task index 正文索引回源，旧 resumeSession op 保留到 v4 生命周期收口。
@@ -2469,7 +2421,6 @@ export function createZCodeTaskServiceAdapter(
       const restored = await resumeSnapshotOrLegacy({
         taskId: params.taskId,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         model,
         thoughtLevel,
         mcpServers: params.mcpServers,
@@ -2479,8 +2430,6 @@ export function createZCodeTaskServiceAdapter(
         const meta = await updateIndexedPresentation({
           ...restored.snapshot.meta,
           ...(params.automationId ? { cronAutomationId: params.automationId } : {}),
-          // D48：pre-打点会话被闲时续跑恢复时补写归属；backfill 之外的双保险。
-          ...(params.offPeakTaskId ? { offPeakTaskId: params.offPeakTaskId } : {}),
         });
         // 打开/恢复任务是快照收敛，不涉及归属，与 resumeSession 广播同语义。
         emitWorkspaceTaskListChanged(params, meta, "task_status_changed");
@@ -2490,18 +2439,15 @@ export function createZCodeTaskServiceAdapter(
       emitWorkspaceConfig(params, snapshot.settings);
       const snapshotMeta = await syncTaskIndexSnapshot(snapshot);
       const meta =
-        params.automationId || params.offPeakTaskId
+        params.automationId
           ? await updateIndexedPresentation({
               ...snapshotMeta,
-              ...(params.automationId ? { cronAutomationId: params.automationId } : {}),
-              // 续跑时补写闲时归属标记。
-              ...(params.offPeakTaskId ? { offPeakTaskId: params.offPeakTaskId } : {}),
+              cronAutomationId: params.automationId,
             })
           : snapshotMeta;
       notifySyncerSession({
         taskId: meta.taskId,
         workspacePath: meta.workspacePath,
-        workspaceIdentity: meta.workspaceIdentity,
       });
       return meta;
     },
@@ -2509,7 +2455,6 @@ export function createZCodeTaskServiceAdapter(
     async listTasks(params): Promise<ZCodeTaskMeta[]> {
       const tasks = await taskIndexRepo.listTaskMetas({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         provider: GLM_PROVIDER,
         pinned: false,
         archived: false,
@@ -2529,7 +2474,6 @@ export function createZCodeTaskServiceAdapter(
     async listPinnedTasks(params): Promise<ZCodeTaskMeta[]> {
       const tasks = await taskIndexRepo.listTaskMetas({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         provider: GLM_PROVIDER,
         pinned: true,
         archived: false,
@@ -2540,7 +2484,6 @@ export function createZCodeTaskServiceAdapter(
     async listDeletedTaskIds(params): Promise<string[]> {
       return taskIndexRepo.listDeletedTaskIds({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         provider: GLM_PROVIDER,
       });
     },
@@ -2572,7 +2515,6 @@ export function createZCodeTaskServiceAdapter(
     async listArchivedTasks(params): Promise<ZCodeTaskMeta[]> {
       const tasks = await taskIndexRepo.listTaskMetas({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         provider: GLM_PROVIDER,
         archived: true,
       });
@@ -2596,7 +2538,6 @@ export function createZCodeTaskServiceAdapter(
       const restored = await resumeSnapshotOrLegacy({
         taskId: params.taskId,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         // 手机 replayable 首屏 snapshot 会先于后续 resumeTask 读取。
         // 这里必须把 task meta 解析出的历史模型和 thoughtLevel 传进 session/resume，
         // 避免冷恢复用 workspace/draft 默认配置污染 context window 与思考强度。
@@ -2621,7 +2562,6 @@ export function createZCodeTaskServiceAdapter(
           snapshotKind: "legacy",
           stats: getTaskSnapshotMessageDiagnostics(legacySnapshot),
           taskId: params.taskId,
-          workspaceIdentity: params.workspaceIdentity ?? null,
           workspacePath: params.workspacePath,
         });
         return { ...legacySnapshot, meta: indexedMeta };
@@ -2649,7 +2589,6 @@ export function createZCodeTaskServiceAdapter(
         snapshotKind: "session",
         stats: getTaskSnapshotMessageDiagnostics(zcodeSnapshot),
         taskId: params.taskId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
       return { ...zcodeSnapshot, meta: indexedMeta };
@@ -2664,7 +2603,6 @@ export function createZCodeTaskServiceAdapter(
           durationMs: Date.now() - startedAt,
           messageLimit: params.messageLimit ?? null,
           taskId: params.taskId,
-          workspaceIdentity: params.workspaceIdentity ?? null,
           workspacePath: params.workspacePath,
         });
         return { snapshot: null };
@@ -2680,7 +2618,6 @@ export function createZCodeTaskServiceAdapter(
           messageLimit: params.messageLimit ?? null,
           stats: getTaskSnapshotMessageDiagnostics(snapshot),
           taskId: params.taskId,
-          workspaceIdentity: params.workspaceIdentity ?? null,
           workspacePath: params.workspacePath,
         });
         return { snapshot: null, etag, notModified: true };
@@ -2692,7 +2629,6 @@ export function createZCodeTaskServiceAdapter(
         messageLimit: params.messageLimit ?? null,
         stats: getTaskSnapshotMessageDiagnostics(snapshot),
         taskId: params.taskId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
       return { snapshot, etag };
@@ -2724,7 +2660,6 @@ export function createZCodeTaskServiceAdapter(
       const target = getTaskTarget(params.taskId);
       const snapshot = await options.zcodeAgentService.readSession({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         sessionId: params.taskId,
       });
       return snapshot.settings.model.current ?? null;
@@ -2753,13 +2688,12 @@ export function createZCodeTaskServiceAdapter(
 
     async scanImportableClaudeSessions(params: {
       workspacePath?: string;
-      workspaceIdentity?: string;
       modifiedSince?: number;
       limit?: number;
     }): Promise<ZCodeImportableSessionCandidate[]> {
       // legacy ACP 下线后 scanImportableClaudeSessions 被留成空桩，迁移向导扫不到 ~/.claude/projects。
-      // workspaceIdentity 仅影响导入落盘目录，扫描仍按 jsonl 内 cwd 与可选 workspacePath 过滤。
-      void params.workspaceIdentity;
+      // workspacePath 仅影响导入落盘目录，扫描仍按 jsonl 内 cwd 与可选 workspacePath 过滤。
+      void undefined;
       return claudeNativeSessionImportRepo.scanImportableSessions({
         workspacePath: params.workspacePath,
         modifiedSince: params.modifiedSince,
@@ -2769,21 +2703,15 @@ export function createZCodeTaskServiceAdapter(
 
     async importClaudeSessions(params: {
       workspacePath?: string;
-      workspaceIdentity?: string;
       sessionIds: string[];
     }): Promise<ZCodeImportSessionsResult> {
       return importClaudeNativeSessions({
         taskIndexRepo,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         sessionIds: params.sessionIds,
         createImportedSession: async (source) => {
-          const targetWorkspaceIdentity = params.workspacePath
-            ? params.workspaceIdentity
-            : undefined;
           const snapshot = await options.zcodeAgentService.createSession({
             workspacePath: source.workspacePath,
-            workspaceIdentity: targetWorkspaceIdentity,
             // 显式重新导入产生新 CLI 会话，不能用来源 hash 覆盖已删除或已继续对话的记录。
             sessionTraceId: createSessionTraceId(),
             persistence: "immediate",
@@ -2809,7 +2737,6 @@ export function createZCodeTaskServiceAdapter(
           emitWorkspaceTaskListChanged(
             {
               workspacePath: meta.workspacePath,
-              workspaceIdentity: meta.workspaceIdentity,
               taskId: meta.taskId,
             },
             meta,
@@ -2846,7 +2773,6 @@ export function createZCodeTaskServiceAdapter(
         // setModel 尚不能迁移的原因（见下方 setModel 标注）。
         const current = await options.zcodeAgentService.readSession({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
           sessionId: params.taskId,
         });
         const model = current.settings.model.current;
@@ -2880,7 +2806,6 @@ export function createZCodeTaskServiceAdapter(
       const target = getTaskTarget(params.taskId);
       await options.zcodeAgentService.setModel({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         sessionId: params.taskId,
         // replayable/legacy facade 的 modelId 可能只是 UI 运行态模型名（如 gpt-5.5）。
         // 多个自定义 provider 同名时只能信任 UI 传入的结构化 ModelSelection。
@@ -2960,7 +2885,6 @@ export function createZCodeTaskServiceAdapter(
       // 这里通过 ZCode Protocol 读 agent SQLite 的 model_usage 聚合，保持桌面和远控同一事实源。
       return options.zcodeAgentService.getTaskTokenUsage({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         sessionId: params.taskId,
       });
     },
@@ -3068,7 +2992,6 @@ export function createZCodeTaskServiceAdapter(
       for (const taskId of taskIds) {
         const target = {
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
           taskId,
         };
         try {
@@ -3126,7 +3049,6 @@ export function createZCodeTaskServiceAdapter(
         const result = await taskIndexRepo.clearTaskUnreadIfMatches({
           taskId: params.taskId,
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
           expectedUnreadAt: params.expectedUnreadAt,
         });
         // Bug 原因：旧手机点击可能晚于新的终态未读到达。CAS 未命中时必须把当前 meta
@@ -3177,7 +3099,6 @@ export function createZCodeTaskServiceAdapter(
           const target = {
             taskId,
             workspacePath: terminal.target.workspacePath,
-            workspaceIdentity: terminal.target.workspaceIdentity,
           };
           const inputId = activePromptInputIds.get(taskKey(target));
           listener({
@@ -3202,7 +3123,6 @@ export function createZCodeTaskServiceAdapter(
       const target = {
         taskId: params.taskId,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       };
       rememberTaskTarget(target);
       return (listener) => {
@@ -3222,7 +3142,6 @@ export function createZCodeTaskServiceAdapter(
         // mapStateUpdated/mapServiceEvent、agentService.onDynamicSessionEvent 同批摘除。
         const upstreamDisposable = options.zcodeAgentService.onDynamicSessionEvent({
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
           sessionId: params.taskId,
           deliveryKind: toZCodeDeliveryKind(params.deliveryKind),
           includeSnapshot: params.deliveryKind === "replayable",
@@ -3276,13 +3195,9 @@ export function createZCodeTaskServiceAdapter(
   return service;
 }
 
-function normalizeWorkspaceParams(params: {
-  workspacePath: string;
-  workspaceIdentity?: string;
-}): ZCodeAgentWorkspaceTarget {
+function normalizeWorkspaceParams(params: { workspacePath: string }): ZCodeAgentWorkspaceTarget {
   return {
     workspacePath: params.workspacePath,
-    workspaceIdentity: params.workspaceIdentity,
   };
 }
 

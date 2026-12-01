@@ -275,7 +275,7 @@ describe("tool call retry after reconnect", () => {
     });
     cleanups.push(() => pool.close());
     const config = httpConfig(server, { isolation: "workspace" });
-    const scope = { workspaceIdentity: "shared" };
+    const scope = { workspaceAnchor: "shared" };
     const first = pool.acquireLease({ sessionId: "A" });
     const second = pool.acquireLease({ sessionId: "B" });
     await first.connectServer("remote", config, scope);
@@ -315,7 +315,7 @@ describe("configuration identity", () => {
       idleGraceMs: 0,
     });
     cleanups.push(() => pool.close());
-    const scope = { workspaceIdentity: "shared" };
+    const scope = { workspaceAnchor: "shared" };
     const first = pool.acquireLease({ sessionId: "A" });
     const second = pool.acquireLease({ sessionId: "B" });
     await first.connectServer("remote", httpConfig(server, { isolation: "workspace" }), scope);

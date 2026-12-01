@@ -1,4 +1,5 @@
 import { clearAppData } from "#e2e/helpers/desktop-app";
+import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import { waitForUpstreamNetworkCapture } from "#e2e/helpers/upstream-capture";
 import {
   E2E_REPLY_TOKEN,
@@ -7,6 +8,7 @@ import {
   clickV4QueueItemSendNow,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   setV4ComposerText,
   clickV4Send,
@@ -36,6 +38,7 @@ import { waitForCompactMarkerStatus } from "#e2e/helpers/conversation-session-co
 import { waitForToastContaining } from "#e2e/helpers/conversation-session-toast";
 
 const COMPACT_REQUEST_SENTINEL = "CRITICAL: Respond with TEXT ONLY";
+const HELD_COMPACT_FIXTURE = "upstream-conversation-edit-manual-compact-success";
 const COMPACT_DUPLICATE_BLOCKED_TOAST_TEXTS = [
   "A compaction is already running or queued.",
   "已有压缩任务正在运行或排队。",
@@ -88,9 +91,10 @@ describe("会话区 Edit User Query E2E", () => {
 
     await startNewV4Draft();
 
-    const slowPrompt = `E2E_SLOW_STREAM E2E_EDIT_HELD_RUNNING_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-    await sendV4Prompt(slowPrompt);
-    await waitForV4ComposerText("", "held queue 场景首轮发送后输入框没有清空");
+    const slowMarker = `E2E_EDIT_HELD_RUNNING_${runId}`;
+    const slowPrompt = `E2E_SLOW_STREAM ${slowMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
+    // 新草稿预热可能晚于输入框的短等待，等首轮消息被接纳后再验证 held queue。
+    await sendV4PromptAndWaitAccepted(slowPrompt, slowMarker, "held queue 场景首轮发送未被接纳");
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "held queue 场景首轮没有进入 streaming",
@@ -154,33 +158,36 @@ describe("会话区 Edit User Query E2E", () => {
     await clickV4QueueItemSendNow(compactQueue[3]!.id);
     const startedMarker = await waitForCompactMarkerStatus("started", "manual");
     expect(startedMarker.inputId).toBeTruthy();
-    await browser.waitUntil(
-      async () =>
-        (await countUpstreamRequestsContaining(COMPACT_REQUEST_SENTINEL)) ===
-        compactRequestsBefore + 1,
-      {
-        timeout: 10000,
-        timeoutMsg: "held queue 下没有捕获到手动 compact 请求",
-      },
-    );
-    queue = await waitForQueueCount(3);
-    expect(queue.map((item) => item.kind)).toEqual(["text", "text", "goal"]);
+    await waitForControlledReplay(HELD_COMPACT_FIXTURE);
+    try {
+      await browser.waitUntil(
+        async () =>
+          (await countUpstreamRequestsContaining(COMPACT_REQUEST_SENTINEL)) ===
+          compactRequestsBefore + 1,
+        {
+          timeout: 10000,
+          timeoutMsg: "held queue 下没有捕获到手动 compact 请求",
+        },
+      );
+      queue = await waitForQueueCount(3);
+      expect(queue.map((item) => item.kind)).toEqual(["text", "text", "goal"]);
 
-    const duplicateCompactRequestsBefore =
-      await countUpstreamRequestsContaining(COMPACT_REQUEST_SENTINEL);
-    await setV4ComposerText("/compact");
-    await clickV4Send();
-    await waitForToastContaining(
-      COMPACT_DUPLICATE_BLOCKED_TOAST_TEXTS,
-      "compacting 中重复 /compact 没有弹出 duplicate blocked toast",
-    );
-    await expectNoUpstreamRequestForTextWithin(COMPACT_REQUEST_SENTINEL, 800);
-    expect(await countUpstreamRequestsContaining(COMPACT_REQUEST_SENTINEL)).toBe(
-      duplicateCompactRequestsBefore,
-    );
-    queue = await waitForQueueCount(3);
-    expect(queue.map((item) => item.kind)).toEqual(["text", "text", "goal"]);
-    await assertVisibleV4UserMessagesNotContaining("/compact");
+      await setV4ComposerText("/compact");
+      await clickV4Send();
+      await waitForToastContaining(
+        COMPACT_DUPLICATE_BLOCKED_TOAST_TEXTS,
+        "compacting 中重复 /compact 没有弹出 duplicate blocked toast",
+      );
+      await expectNoUpstreamRequestForTextWithin(COMPACT_REQUEST_SENTINEL, 800);
+      expect(await countUpstreamRequestsContaining(COMPACT_REQUEST_SENTINEL)).toBe(
+        compactRequestsBefore + 1,
+      );
+      queue = await waitForQueueCount(3);
+      expect(queue.map((item) => item.kind)).toEqual(["text", "text", "goal"]);
+      await assertVisibleV4UserMessagesNotContaining("/compact");
+    } finally {
+      await releaseControlledReplay(HELD_COMPACT_FIXTURE);
+    }
 
     const completedMarker = await waitForCompactMarkerStatus(
       "completed",

@@ -2,8 +2,8 @@
 > `846b31c21b`，下文的“当前”均指 `baffd62dcf`。代码链接/行号也只对应该基线；
 > 查证旧文件请用 `git show baffd62dcf:<仓库相对路径>`，不能把当前分支的同名文件
 > 当成原证据。旧 model-provider / preset / family 路径已由当前 Account、Provider
-> Runtime 和 Model Selection 边界替代，不据本文恢复旧接口。G09 的 401 修复见
-> [当前契约](../oauth/jwt-401-auto-logout.md)，包括队列内凭据复核及 accountIdentity 清理。
+> Runtime 和 Model Selection 边界替代，不据本文恢复旧接口。Desktop 内置账号的登录、会话恢复和
+> 重新授权已退役。[G09 的 401 修复](../oauth/jwt-401-auto-logout.md)保留为历史记录。
 > 本文列举的 CLI、MCP、加密、跨进程事务等既有问题不因合并自动转成修复任务。
 > 单连接过渡态及 Todo101 延期裁决不变。以下原审计内容和验证记录原样保留，
 > 不计作 Todo103 当前代码验证通过。

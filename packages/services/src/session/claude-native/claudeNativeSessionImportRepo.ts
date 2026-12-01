@@ -264,7 +264,6 @@ export class ClaudeNativeSessionImportRepo {
 
   async copySessionFileToWorkspace(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     sourcePath: string;
   }): Promise<{ outputPath: string; createdOutputPaths: string[] }> {
     // 导入副本沿用历史目录布局 ~/.zcode/v2/agent-config/claude/{workspaceHash}/projects；
@@ -274,7 +273,7 @@ export class ClaudeNativeSessionImportRepo {
       getAppConfigDir(),
       "agent-config",
       "claude",
-      getWorkspaceHash(params.workspacePath, params.workspaceIdentity),
+      getWorkspaceHash(params.workspacePath),
       "projects",
       relativeProjectsPath,
     );

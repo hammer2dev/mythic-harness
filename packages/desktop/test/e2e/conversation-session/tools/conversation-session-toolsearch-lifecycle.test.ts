@@ -23,9 +23,10 @@ import {
   expectToolSearchDisabled,
   newToolSearchTask,
   setupToolSearchDesktop,
+  TOOLSEARCH_KEY_PROVIDER,
   TOOLSEARCH_MODEL,
   TOOLSEARCH_PLAIN_PROVIDER,
-  TOOLSEARCH_PLAN_PROVIDER,
+  TOOLSEARCH_PROVIDER_HEADER,
   toolSearchTurn,
 } from "#e2e/helpers/toolsearch-desktop";
 
@@ -41,15 +42,19 @@ describe("ToolSearch provider、续写和历史生命周期", () => {
   it("TS03: 同一 session 双向切 provider，默认持续关闭 ToolSearch", async function () {
     this.timeout(180_000);
     await newToolSearchTask();
-    await toolSearchTurn("E2E_TOOLSEARCH_INITIAL 搜索 TodoRead 并执行。");
+    const [initial] = await toolSearchTurn("E2E_TOOLSEARCH_INITIAL 搜索 TodoRead 并执行。");
+    expect(initial?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_KEY_PROVIDER);
+    expectToolSearchDisabled(initial!);
     const sessionId = (await getV4PaneSnapshot()).sessionId;
     await switchV4Model(TOOLSEARCH_PLAIN_PROVIDER, TOOLSEARCH_MODEL, "");
     const [off] = await toolSearchTurn("E2E_TOOLSEARCH_OFF 继续。");
+    expect(off?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_PLAIN_PROVIDER);
     expectToolSearchDisabled(off!);
     expectToolResultPair(off!, TOOLSEARCH_TODO_CALL_ID);
     expect(JSON.stringify(off!.requestJson.messages)).not.toContain("tool_reference");
-    await switchV4Model(TOOLSEARCH_PLAN_PROVIDER, TOOLSEARCH_MODEL, "");
+    await switchV4Model(TOOLSEARCH_KEY_PROVIDER, TOOLSEARCH_MODEL, "");
     const [on] = await toolSearchTurn("E2E_TOOLSEARCH_ON 继续。");
+    expect(on?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_KEY_PROVIDER);
     expectToolSearchDisabled(on!);
     expectToolResultPair(on!, TOOLSEARCH_TODO_CALL_ID);
     expect(JSON.stringify(on!.requestJson.messages)).not.toContain('"type":"tool_reference"');
@@ -80,27 +85,29 @@ describe("ToolSearch provider、续写和历史生命周期", () => {
     expect(countContinue(coldText)).toBe(3);
   });
 
-  for (const disabledDuringCompact of [false, true]) {
-    it(`TS04: ${disabledDuringCompact ? "普通 provider" : "Coding Plan"} 默认关闭期间 compact 后冷恢复`, async function () {
+  for (const [providerId, label] of [
+    [TOOLSEARCH_KEY_PROVIDER, "手输套餐 Key"],
+    [TOOLSEARCH_PLAIN_PROVIDER, "普通 API Key"],
+  ] as const) {
+    it(`TS04: ${label} 默认关闭期间 compact 后冷恢复`, async function () {
       this.timeout(240_000);
       await newToolSearchTask();
       await toolSearchTurn("E2E_TOOLSEARCH_INITIAL 搜索并执行后压缩。");
       const sessionId = (await getV4PaneSnapshot()).sessionId!;
-      if (disabledDuringCompact)
-        await switchV4Model(TOOLSEARCH_PLAIN_PROVIDER, TOOLSEARCH_MODEL, "");
+      if (providerId === TOOLSEARCH_PLAIN_PROVIDER)
+        await switchV4Model(providerId, TOOLSEARCH_MODEL, "");
       await compactToolSearchTask();
       const [after] = await toolSearchTurn("E2E_TOOLSEARCH_AFTER_COMPACT 核对压缩后的请求。");
-      if (disabledDuringCompact) expectToolSearchDisabled(after!);
-      else {
-        expectToolSearchDisabled(after!);
-      }
+      expect(after?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(providerId);
+      expectToolSearchDisabled(after!);
       // 摘要移走旧调用；默认关闭时仍按当前目录发送完整 schema。
       expect(JSON.stringify(after!.requestJson.messages)).not.toContain(TOOLSEARCH_TODO_CALL_ID);
       await restartIntoWorkspace();
       await selectV4TaskById(sessionId);
-      await switchV4Model(TOOLSEARCH_PLAN_PROVIDER, TOOLSEARCH_MODEL, "");
+      await switchV4Model(TOOLSEARCH_KEY_PROVIDER, TOOLSEARCH_MODEL, "");
       const cold = await toolSearchTurn("E2E_TOOLSEARCH_COLD_COMPACT 检查首请求。");
       expect(cold).toHaveLength(1);
+      expect(cold[0]?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_KEY_PROVIDER);
       expectToolSearchDisabled(cold[0]!);
       expect(JSON.stringify(cold[0]!.requestJson.messages)).not.toContain(TOOLSEARCH_TODO_CALL_ID);
     });

@@ -1,13 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
-import {
-  clearAppData,
-  clickTestIdByDom,
-  getE2EAppDataPaths,
-  waitForDefaultWorkspaceReady,
-} from "#e2e/helpers/desktop-app";
+import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
   addMarketplaceSourceThroughAgent,
   clickPluginControl,
@@ -15,7 +10,7 @@ import {
   getPluginList,
   hasPluginControl,
   installPluginThroughUi,
-  setPluginEnabledThroughUi,
+  leavePluginManagementSettings,
   openInstalledPluginSettingsDetail,
   openPluginCard,
   openPluginSettings,
@@ -30,6 +25,7 @@ import {
   waitUntilPluginOverview,
   selectPluginSettingsScope,
 } from "#e2e/helpers/plugin-management-lifecycle";
+import { openWorkspaceDraftFromSidebar } from "#e2e/helpers/workspace-agent-warmup";
 
 describe("WPL-015 Marketplace installed roundtrip E2E", () => {
   after(async () => {
@@ -45,7 +41,6 @@ describe("WPL-015 Marketplace installed roundtrip E2E", () => {
     const userConfigPath = join(storageRoot, "cli", "config.json");
     const workspaceConfigPath = join(workspace, ".zcode", "config.json");
 
-    await waitForDefaultWorkspaceReady();
     await addMarketplaceSourceThroughAgent(fixture.marketplaceRoot);
     await waitUntilPluginOverview(
       (overview) => overview.availablePlugins.some((plugin) => plugin.id === PLUGIN_LIFECYCLE_ID),
@@ -65,10 +60,16 @@ describe("WPL-015 Marketplace installed roundtrip E2E", () => {
     await openPluginCard(PLUGIN_LIFECYCLE_ID);
     await installPluginThroughUi(PLUGIN_LIFECYCLE_ID);
     await clickPluginControl("plugin-store-detail-back");
-    await waitForPluginControl("plugin-store-enabled-switch", { pluginId: PLUGIN_LIFECYCLE_ID });
-    await setPluginEnabledThroughUi(PLUGIN_LIFECYCLE_ID, false, "market");
-    await setPluginEnabledThroughUi(PLUGIN_LIFECYCLE_ID, true, "market");
+    await setMarketPluginEnabled(false, workspace, userConfigPath);
+    await setMarketPluginEnabled(true, workspace, userConfigPath);
     await clickTestIdByDom("desktop-top-nav-back");
+    await $('[data-testid="plugin-store-root"]').waitForDisplayed({
+      reverse: true,
+      timeout: 20000,
+    });
+    await $(`[data-testid="${TID_V4_COMPOSER_INPUT}"]`).waitForDisplayed({ timeout: 20000 });
+
+    await openWorkspaceDraftFromSidebar(workspace);
     await openPluginManagementSettings();
     await waitForPluginSettingsScope("user");
     await waitForPluginControl("plugin-settings-plugin-row", {
@@ -169,7 +170,7 @@ describe("WPL-015 Marketplace installed roundtrip E2E", () => {
     });
     await browser.waitUntil(
       async () => {
-        const plugin = (await getPluginList(workspace, undefined, "workspace")).plugins.find(
+        const plugin = (await getPluginList(workspace, "workspace")).plugins.find(
           (item) => item.id === PLUGIN_LIFECYCLE_ID,
         );
         return plugin?.enabled === false && plugin.enabledSource === "workspace";
@@ -187,7 +188,7 @@ describe("WPL-015 Marketplace installed roundtrip E2E", () => {
     await clickPluginControl("plugin-store-reset-config");
     await browser.waitUntil(
       async () => {
-        const plugin = (await getPluginList(workspace, undefined, "workspace")).plugins.find(
+        const plugin = (await getPluginList(workspace, "workspace")).plugins.find(
           (item) => item.id === PLUGIN_LIFECYCLE_ID,
         );
         return plugin?.enabled === true && plugin.enabledSource === "user";
@@ -201,7 +202,7 @@ describe("WPL-015 Marketplace installed roundtrip E2E", () => {
       readEnabledPlugins(await readJsonFile(workspaceConfigPath))[PLUGIN_LIFECYCLE_ID],
     ).toBeUndefined();
 
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
+    await leavePluginManagementSettings();
     await clickTestIdByDom("plugin-store-sidebar-open");
     await waitForPluginControl("plugin-store-root", {}, 30000);
     await clickTestIdByDom("desktop-top-nav-back");
@@ -210,9 +211,51 @@ describe("WPL-015 Marketplace installed roundtrip E2E", () => {
   });
 });
 
+async function setMarketPluginEnabled(
+  enabled: boolean,
+  workspace: string,
+  userConfigPath: string,
+): Promise<void> {
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        (pluginId, checked) => {
+          const switches = document.querySelectorAll<HTMLButtonElement>(
+            '[data-testid="plugin-store-enabled-switch"]',
+          );
+          return Array.from(switches).some(
+            (control) =>
+              control.dataset.pluginId === pluginId &&
+              control.checkVisibility() &&
+              !control.disabled &&
+              control.getAttribute("aria-checked") === String(checked),
+          );
+        },
+        PLUGIN_LIFECYCLE_ID,
+        !enabled,
+      ),
+    { timeout: 30000, timeoutMsg: `Marketplace switch did not reach ${!enabled} before toggling` },
+  );
+  await clickPluginControl("plugin-store-enabled-switch", { pluginId: PLUGIN_LIFECYCLE_ID });
+  await browser.waitUntil(
+    async () => {
+      const userConfig = await readJsonFile(userConfigPath);
+      if (readEnabledPlugins(userConfig)[PLUGIN_LIFECYCLE_ID] !== enabled) return false;
+      const { plugins } = await getPluginList(workspace, "user");
+      return plugins.some(
+        (plugin) =>
+          plugin.id === PLUGIN_LIFECYCLE_ID &&
+          plugin.enabled === enabled &&
+          plugin.enabledSource === "user",
+      );
+    },
+    { timeout: 30000, timeoutMsg: `Marketplace switch did not persist ${enabled} to User scope` },
+  );
+}
+
 async function readWorkspacePlugin() {
   const { workspace } = getE2EAppDataPaths();
-  return (await getPluginList(workspace, undefined, "workspace")).plugins.find(
+  return (await getPluginList(workspace, "workspace")).plugins.find(
     (item) => item.id === PLUGIN_LIFECYCLE_ID,
   );
 }

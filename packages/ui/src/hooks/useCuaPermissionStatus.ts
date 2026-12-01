@@ -22,7 +22,7 @@ import { useOptionalServices } from "./useServices.js";
 
 export function useCuaPermissionStatus(
   workspacePath: string | null,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): {
   status: CuaPermissionStatusResult | null;
   fresh: boolean;
@@ -36,7 +36,7 @@ export function useCuaPermissionStatus(
   const cuaPermissionService = services?.cuaPermissionService;
   const key =
     workspacePath && cuaPermissionService
-      ? cuaPermissionStatusKey(workspacePath, workspaceIdentity)
+      ? cuaPermissionStatusKey(workspacePath, undefined)
       : null;
 
   const snapshot = useSyncExternalStore(
@@ -51,11 +51,10 @@ export function useCuaPermissionStatus(
         service: cuaPermissionService,
         workspacePath,
         mode,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
         ...(options ? { options } : {}),
       });
     },
-    [cuaPermissionService, workspaceIdentity, workspacePath],
+    [cuaPermissionService, workspacePath],
   );
 
   const refresh = useCallback(

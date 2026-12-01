@@ -23,16 +23,14 @@ interface CodeCommentPreviewStoreState {
 
 interface CodeCommentPreviewBucketParams {
   workspacePath: string;
-  workspaceIdentity?: string;
   sourcePath: string;
 }
 
 export function buildCodeCommentPreviewBucketKey({
   workspacePath,
-  workspaceIdentity,
   sourcePath,
 }: CodeCommentPreviewBucketParams): CodeCommentPreviewBucketKey {
-  return `${getCodeCommentWorkspaceKey(workspacePath, workspaceIdentity)}\0${sourcePath}`;
+  return `${getCodeCommentWorkspaceKey(workspacePath, undefined)}\0${sourcePath}`;
 }
 
 export const useCodeCommentPreviewStore = create<CodeCommentPreviewStoreState>(
@@ -75,7 +73,7 @@ export const useCodeCommentPreviewStore = create<CodeCommentPreviewStoreState>(
     removeCommentBySource: (payload) => {
       const workspaceKey = getCodeCommentWorkspaceKey(
         payload.workspacePath,
-        payload.workspaceIdentity,
+        undefined,
       );
       set((state) => {
         let changed = false;
@@ -99,11 +97,9 @@ export const useCodeCommentPreviewStore = create<CodeCommentPreviewStoreState>(
       unmarkCodeCommentRemoved({
         id: attachment.id,
         workspacePath: attachment.workspacePath,
-        workspaceIdentity: attachment.workspaceIdentity,
       });
       get().addComment({
         workspacePath: attachment.workspacePath,
-        workspaceIdentity: attachment.workspaceIdentity,
         sourcePath: attachment.sourcePath,
         comment: {
           id: attachment.id,

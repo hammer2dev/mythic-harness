@@ -38,29 +38,6 @@ export {
   type AccountGroupInput,
 } from "./account-groups/contract.js";
 export {
-  ConversationShareServiceError,
-  createUnsupportedConversationShareService,
-  IConversationShareService,
-} from "./conversation-share/conversationShare.js";
-export type {
-  ConversationShareSelection,
-  ConversationSharePublishProgress,
-  ConversationShareImportProgress,
-  ImportConversationShareInput,
-  ImportConversationShareResult,
-  ImportedConversationShare,
-  ConversationShareServiceErrorKind,
-  ConversationShareFailureIssue,
-  ConversationShareFailureIssueCode,
-  ConversationSharePreflightInput,
-  ConversationSharePreflightResult,
-  ConversationShareAllowedArtifact,
-  ConversationShareTurnPreflightResult,
-  PublishTextConversationInput,
-} from "./conversation-share/conversationShare.js";
-// Conversation share 的具体实现依赖 Node 文件系统，只能从 @zcode/services/node 引入；
-// 根入口必须保持 browser-safe，避免 renderer 解析到 node:* 模块。
-export {
   createConversationTelemetryService,
   type ConversationTelemetryWorkspaceTarget,
   type IConversationTelemetryService,
@@ -69,8 +46,6 @@ export {
 // File service — IFileService is both a type (interface) and value (descriptor)
 export { IFileService } from "./file/file.js";
 export { IMediaPreviewService } from "./media-preview/mediaPreview.js";
-export { ICloudContentService } from "#src/cloud-content/cloudContent.js";
-export { IMarketingTouchService } from "#src/marketing-touch/marketingTouch.js";
 export type { MediaPreviewPreparation } from "./media-preview/mediaPreview.js";
 
 // Git service — IGitService is both a type (interface) and value (descriptor)
@@ -88,11 +63,6 @@ export { ISettingService } from "./setting/setting.js";
 
 // Credential service — ICredentialService is both a type (interface) and value (descriptor)
 export { ICredentialService } from "./credential/credential.js";
-export { ISourceServerWorkspaceService } from "./source-server-workspace/sourceServerWorkspace.js";
-export {
-  ISourceServerManagementService,
-  type UpdateConnectionProfileInput,
-} from "./source-server-management/sourceServerManagement.js";
 
 // Broadcast service — IBroadcastService is both a type (interface) and value (descriptor)
 export { IBroadcastService } from "./broadcast/broadcast.js";
@@ -139,17 +109,11 @@ export {
 } from "./window-controller/windowController.js";
 export {
   IWindowProjectService,
-  IWindowRemoteProjectService,
   IWindowProjectChangesService,
   type WindowProjectDirectoryServices,
 } from "#src/window-project-directory/contract.js";
-export {
-  createWebRemoteProjectTreeActivityBridge,
-  createWindowProjectChangesService,
-  type WebRemoteProjectTask,
-} from "#src/window-project-directory/index.js";
+export { createWindowProjectChangesService } from "#src/window-project-directory/index.js";
 export type {
-  ProjectDisplayOrderKey,
   WindowHostControllerFrame,
   WindowHostControllerMutation,
   WindowHostControllerTaskListItem,
@@ -229,8 +193,6 @@ export type {
 // Bots service — IBotsService is both a type (interface) and value (descriptor).
 export { IBotsService } from "./bots/bots.js";
 export type {
-  BotRemoteWorkspaceResolver,
-  BotRemoteWorkspaceResolution,
   BotBindCodeResult,
   BotCreateBindCodeParams,
   BotListWorkspaceRefsParams,
@@ -269,7 +231,6 @@ export type { IStorageService, StorageRootSpec } from "./storage/contract.js";
 // CodingPlanSubscription service — ICodingPlanSubscriptionService is both a type (interface) and value (descriptor)
 export {
   ICodingPlanSubscriptionService,
-  type OffPeakClientConfig,
 } from "./coding-plan-subscription/codingPlanSubscription.js";
 export {
   IClientScenesService,
@@ -281,25 +242,15 @@ export {
 } from "./client-scenes/clientScenes.js";
 export { isValidCronExpr } from "./session/automationCronValidation.js";
 // 闲时任务管理服务（与 automation 服务面独立）；接口/描述符 browser-safe。
-export { IOffPeakTaskService } from "./session/offPeakTask.js";
-export type { OffPeakUpdateTaskParams } from "./session/offPeakTask.js";
 
 // Skills service — ISkillsService is both a type (interface) and value (descriptor)
 export { ISkillsService } from "./skills/skills.js";
-export { ISkillSyncService } from "./skill-sync/skillSync.js";
-export { IDeviceSyncStateService, IUserConfigSyncService } from "./data-sync/index.js";
-export type { IDataSyncCategoryService } from "./data-sync/index.js";
-export { IProviderProvisioningStatusService } from "./provider-provisioning-status/index.js";
 export {
   IExtensionGrantsService,
   IExtensionsService,
   IExtensionViewsService,
   type ExtensionsContributionsMessage,
 } from "./extensions/index.js";
-export { IVoiceInputService } from "./voice-input/index.js";
-export type { VoiceInputErrorCode, VoiceInputEvent } from "./voice-input/index.js";
-export { IMcpSyncService } from "./mcp-sync/mcpSync.js";
-export { IPluginSyncService } from "./plugin-sync/pluginSync.js";
 export {
   ICuaPermissionService,
   type CuaPermissionState,
@@ -316,6 +267,7 @@ export {
 } from "./cua-permission-broker/cuaPipSession.js";
 
 // Plugins service — IPluginsService is both a type (interface) and value (descriptor)
+export { IMcpSyncService } from "./mcp-sync/mcpSync.js";
 export { IPluginsService } from "./plugins/plugins.js";
 // 设置页插件管理薄服务（UI 平台能力面不再直触 zcodeAgentService）
 export { IPluginManagementService, withPluginTelemetry } from "./plugins/pluginManagement.js";
@@ -326,17 +278,10 @@ export { ISubagentsService } from "./subagents/subagents.js";
 // Commands service — ICommandsService is both a type (interface) and value (descriptor)
 export { ICommandsService } from "./commands/commands.js";
 
-export { ISettingsSyncService } from "./settings-sync/settingsSync.js";
 
+export { ISettingsSyncService } from "./settings-sync/settingsSync.js";
 export { IFeedbackService } from "./feedback/feedback.js";
 export type { FeedbackUploadProgress } from "./feedback/feedback.js";
-export { IPromptAttachmentTransferService } from "./prompt-attachment-transfer/promptAttachmentTransfer.js";
-export type {
-  PromptAttachmentStageParams,
-  PromptAttachmentStageResult,
-  PromptAttachmentTransferPhase,
-  PromptAttachmentTransferProgress,
-} from "./prompt-attachment-transfer/promptAttachmentTransfer.js";
 export type {
   CreateFeedbackTicketInput,
   FeedbackAttachment,
@@ -372,13 +317,6 @@ export type {
   ProjectDirectories,
 } from "#src/project/contract.js";
 
-export { IRemoteProjectService } from "#src/remote-projects/contract.js";
-export type {
-  RemoteProjectHost,
-  RemoteProjectEntry,
-  RemoteProjectCache,
-  RemoteProjectDirectory,
-} from "#src/remote-projects/contract.js";
 
 export { readProjectCatalog, projectSelectionId } from "#src/project-catalog/index.js";
 export type { ProjectCatalogPort, ProjectCatalogSnapshot } from "#src/project-catalog/contract.js";

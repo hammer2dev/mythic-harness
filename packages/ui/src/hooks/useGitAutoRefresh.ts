@@ -21,26 +21,24 @@ interface GitWatcherRegistration {
 
 export function useGitAutoRefresh({
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
   gitSummary,
   gitSummaryWorkspaceKey,
   enabled,
   onRefreshGit,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   gitSummary: GitRepositorySummary;
   gitSummaryWorkspaceKey: string;
   enabled: boolean;
   onRefreshGit: () => void;
 }) {
-  const workspaceServices = useWorkspaceServices(workspacePath, remoteSessionId, workspaceIdentity);
+  const workspaceServices = useWorkspaceServices(workspacePath, attachmentSessionId, undefined);
   const { fileWatcherService, systemService } = workspaceServices;
   const refreshRef = useRef(onRefreshGit);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const currentWorkspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const currentWorkspaceKey = workspacePath;
   const canWatchCurrentWorkspace = shouldEnableGitAutoRefreshForWorkspace({
     enabled,
     currentWorkspaceKey,

@@ -9,7 +9,8 @@ import {
 
 // Host Mock 场景：miss（未抽中，next_draw_at = 2 分钟后），见 helpers/highspeed-mock-env.ts。
 // 与 HS-E2E-01 共用准备流程，后者是资格链路的正向对照，本 case 的否定断言不会因资格缺失空转通过。
-describe("Highspeed card draw miss E2E", () => {
+// 本套用例依赖已退役的第一方账号和 Coding Plan 凭据。
+describe.skip("Highspeed card draw miss E2E", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

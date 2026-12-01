@@ -295,7 +295,7 @@ describe("fork / 文件撤销的 session 锁走 availability", () => {
       sessionId: "session-1",
       taskId: "session-1",
       runId: "run-1",
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       workspaceLabel: "workspace",
       bundleDigest: "a".repeat(64),
       createdAt: BASE_TIMESTAMP_MS + 1_000,

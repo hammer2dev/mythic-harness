@@ -210,9 +210,9 @@
       "description": "Held queue 下手动 /compact 成功的 case-local 响应。",
       "metadata": {
         "kind": "main",
-        "timingPolicy": "fast-text",
+        "timingPolicy": "controlled-stream",
         "source": "synthetic",
-        "syntheticReason": "该响应只用于证明 compact marker 完成且 queue 保留，不依赖真实 summary 内容。"
+        "syntheticReason": "在断言重复 /compact 被拒绝前保持压缩运行，随后释放响应以验证完成标记和 held queue。"
       },
       "maxMatches": 1,
       "match": {
@@ -229,13 +229,16 @@
       "response": {
         "statusCode": 200,
         "statusMessage": "OK",
-        "delayMs": 650,
-        "text": {
-          "id": "upstream-e2e-edit-manual-compact-success",
-          "inputTokens": 256,
-          "outputTokens": 64,
-          "text": "<analysis>Edit held queue replay summarized the rerun turn without tools.</analysis>\n\n<summary>Conversation so far includes E2E_EDIT_HELD_RERUN and queued follow-up inputs; compact should complete while preserving held queue items.</summary>"
-        }
+        "headers": { "content-type": "text/event-stream; charset=utf-8" },
+        "chunks": [
+          {
+            "text": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"upstream-e2e-edit-manual-compact-success\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"deepseek-v4-flash\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":256,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n"
+          },
+          {
+            "text": "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"<analysis>Edit held queue replay summarized the rerun turn without tools.</analysis>\\n\\n<summary>Conversation so far includes E2E_EDIT_HELD_RERUN and queued follow-up inputs; compact should complete while preserving held queue items.</summary>\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"input_tokens\":256,\"output_tokens\":64}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+          }
+        ],
+        "releaseAfterChunks": 1
       }
     },
     {

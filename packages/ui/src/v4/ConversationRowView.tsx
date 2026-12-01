@@ -208,15 +208,13 @@ const SessionSourceHint = memo(function SessionSourceHint({ source }: { source: 
   const directory = useOptionalProjectDirectory();
   const task = directory ? findTaskById(directory.tree.tasks, source.sessionId) : undefined;
   const workspacePath = task?.workspacePath;
-  const workspaceIdentity = task?.workspaceIdentity;
   const handleOpen = useCallback(() => {
     if (!workspacePath) return;
     requestTaskNavigation({
       taskId: source.sessionId,
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
     });
-  }, [source.sessionId, workspaceIdentity, workspacePath]);
+  }, [source.sessionId, workspacePath]);
   const label = intl.formatMessage(
     { id: "conversation.fromSession" },
     { name: task?.title || source.title || source.sessionId },
@@ -1038,11 +1036,10 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
     () => ({
       ...parseComposerPromptContexts(bodyText, {
         workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
       }),
       ...(row.conversationQuotes ? { conversationSelections: row.conversationQuotes } : {}),
     }),
-    [context.workspaceIdentity, context.workspacePath, bodyText, row.conversationQuotes],
+    [context.workspacePath, bodyText, row.conversationQuotes],
   );
   // 只用于把历史消息里的 share URL 尾块从可见正文里剥掉。
   // 该块已不再产出（见 ConversationComposer 的 promptText 注释）；这里保留解析，是为了让
@@ -1053,7 +1050,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
   );
   const editSessionKey = context.sessionId
     ? composerEditSessionKey(
-        context.workspaceIdentity?.trim() || context.workspacePath,
+        context.workspacePath,
         context.sessionId,
       )
     : null;
@@ -1116,8 +1113,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
   const isScheduledAutomationPrompt = parseAutomationRunId(row.sourceCommandId ?? "") !== null;
   const openPptxElementReference = useOpenPptxElementReference({
     workspacePath: context.workspacePath,
-    workspaceIdentity: context.workspaceIdentity,
-    remoteSessionId: context.workspaceRemoteSessionId,
+    attachmentSessionId: context.workspaceAttachmentSessionId,
     onOpenCodeViewer: context.onOpenCodeViewer,
   });
 
@@ -1263,9 +1259,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
       <MessageActions
         className={cn(
           "mt-1",
-          context.compactForRemoteControl
-            ? "opacity-100"
-            : "opacity-0 transition-opacity group-hover/user-row:opacity-100 focus-within:opacity-100",
+          "opacity-0 transition-opacity group-hover/user-row:opacity-100 focus-within:opacity-100",
         )}
       >
         <CopyRowAction
@@ -1327,7 +1321,6 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
   entityId,
   text,
   createdAt,
-  compactForRemoteControl = false,
   feedback = null,
   hookInvocations,
   sessionId,
@@ -1342,7 +1335,6 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
   entityId?: string;
   text: string;
   createdAt: number;
-  compactForRemoteControl?: boolean;
   feedback?: AssistantMessageFeedback | null;
   hookInvocations?: readonly HookInvocationRow[];
   sessionId?: string | null;
@@ -1371,8 +1363,6 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
   });
   const forkLabel = intl.formatMessage({ id: "chat.message.fork" });
   const timeLabel = formatMessageTimeLabel(createdAt, locale, intl);
-  const resolveTooltip = (label: string): string | undefined =>
-    compactForRemoteControl ? undefined : label;
 
   useEffect(() => {
     setLocalFeedback(feedback);
@@ -1446,7 +1436,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
         text={text}
         rowId={rowId}
         label={copyLabel}
-        tooltip={resolveTooltip(copyLabel)}
+        tooltip={copyLabel}
       />
       {entityId && onFeedbackChange ? (
         <>
@@ -1454,7 +1444,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
             aria-label={likeLabel}
             aria-pressed={localFeedback === "like"}
             label={likeLabel}
-            tooltip={resolveTooltip(likeLabel)}
+            tooltip={likeLabel}
             data-testid={testId(TID_V4_FEEDBACK_LIKE, String(rowId))}
             className={localFeedback === "like" ? "!bg-success/10" : undefined}
             onClick={() => handleFeedback("like")}
@@ -1472,7 +1462,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
             aria-label={dislikeLabel}
             aria-pressed={localFeedback === "dislike"}
             label={dislikeLabel}
-            tooltip={resolveTooltip(dislikeLabel)}
+            tooltip={dislikeLabel}
             data-testid={testId(TID_V4_FEEDBACK_DISLIKE, String(rowId))}
             className={localFeedback === "dislike" ? "!bg-warning/10" : undefined}
             onClick={() => handleFeedback("dislike")}
@@ -1493,7 +1483,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
           <ForkDestinationMenu
             rowId={rowId}
             label={forkLabel}
-            tooltip={resolveTooltip(forkLabel)}
+            tooltip={forkLabel}
             worktreeAvailable={forkDestination.available}
             inWorktree={forkDestination.inWorktree}
             onForkHere={handleFork}
@@ -1503,7 +1493,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
           <MessageAction
             aria-label={forkLabel}
             label={forkLabel}
-            tooltip={resolveTooltip(forkLabel)}
+            tooltip={forkLabel}
             data-testid={testId(TID_V4_FORK, String(rowId))}
             onClick={handleFork}
           >
@@ -1574,7 +1564,7 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
     [],
   );
   useLayoutEffect(() => {
-    if (context.workspaceIdentity || !context.sessionId) return;
+    if (!context.sessionId) return;
     const observer = getLocalTtftObserver();
     const args = [context.workspacePath, context.sessionId, row.turnId, row.rowId] as const;
     if (!observer?.needsTextRender(...args)) return;
@@ -1608,7 +1598,6 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
       }),
     );
   }, [
-    context.workspaceIdentity,
     context.workspacePath,
     context.sessionId,
     row.turnId,
@@ -1629,8 +1618,7 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
           renderZCodeFileCitations
           streaming={streaming}
           workspacePath={context.workspacePath}
-          workspaceIdentity={context.workspaceIdentity}
-          workspaceRemoteSessionId={context.workspaceRemoteSessionId}
+          workspaceAttachmentSessionId={context.workspaceAttachmentSessionId}
           theme={context.theme}
           codePreviewSettings={context.codePreviewSettings}
           forceCodeWrap={isOfficeMode}
@@ -1648,8 +1636,7 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
           <AssistantCodeCommentCards
             cards={codeCommentCards}
             workspacePath={context.workspacePath}
-            workspaceIdentity={context.workspaceIdentity}
-            workspaceRemoteSessionId={context.workspaceRemoteSessionId}
+            workspaceAttachmentSessionId={context.workspaceAttachmentSessionId}
             onOpenCodeViewer={context.onOpenCodeViewer}
           />
         </div>
@@ -1659,14 +1646,12 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
           <AssistantPreviewCards
             cards={visiblePreviewCards}
             workspacePath={context.workspacePath}
-            workspaceIdentity={context.workspaceIdentity}
-            workspaceRemoteSessionId={context.workspaceRemoteSessionId}
+            workspaceAttachmentSessionId={context.workspaceAttachmentSessionId}
             onOpenBrowserUrl={context.onOpenBrowserUrl}
             onOpenCodeViewer={context.onOpenCodeViewer}
             onOpenFileLink={context.onOpenFileLink}
             autoOpenPptxKey={previewCardsAutoOpenKey}
             onAutoOpenPptx={context.onAutoOpenAssistantPptx}
-            compactForRemoteControl={context.compactForRemoteControl}
           />
         </div>
       ) : null}
@@ -1679,7 +1664,6 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
           entityId={row.entityId}
           text={copyText ?? row.text}
           createdAt={row.createdAt}
-          compactForRemoteControl={context.compactForRemoteControl}
           feedback={readAssistantFeedback(row)}
           sessionId={context.sessionId}
           onFork={onFork}
@@ -1687,9 +1671,7 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
           onFeedbackChange={onFeedbackChange}
           className={cn(
             "mt-1",
-            context.compactForRemoteControl
-              ? "opacity-100"
-              : "opacity-0 transition-opacity group-hover/assistant-row:opacity-100 focus-within:opacity-100",
+            "opacity-0 transition-opacity group-hover/assistant-row:opacity-100 focus-within:opacity-100",
           )}
         />
       ) : null}

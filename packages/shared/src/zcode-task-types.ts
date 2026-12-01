@@ -188,9 +188,8 @@ export interface ZCodeWorkspaceSlashCommandsUpdate {
   workspacePath: string;
   /**
    * 远程 workspace 的 / 命令属于身份隔离状态，不能只靠 workspacePath 分发。
-   * 同一路径可能来自不同 SSH/WSL/Docker session，带上 workspaceIdentity 后 service/UI 才能按 workspaceKey 收敛。
+   * 同一路径可能来自不同 SSH/WSL/Docker session，带上 workspacePath 后 service/UI 才能按 workspaceKey 收敛。
    */
-  workspaceIdentity?: string;
   commands: ZCodeSlashCommand[];
 }
 
@@ -198,16 +197,14 @@ export interface ZCodeWorkspaceConfigOptionsUpdate {
   type: "workspace_config_options_update";
   workspacePath: string;
   /**
-   * 预热配置同样是 workspace 级身份状态，远程场景必须随事件传递 workspaceIdentity。
+   * 预热配置同样是 workspace 级身份状态，远程场景必须随事件传递 workspacePath。
    */
-  workspaceIdentity?: string;
   configOptions: ZCodeConfigOption[];
 }
 
 export interface ZCodeWorkspaceTaskListChanged {
   type: "workspace_task_list_changed";
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId?: string;
   reason: TaskRealtimeReason;
   taskMeta?: ZCodeTaskMeta;
@@ -218,7 +215,6 @@ export interface ZCodeWorkspaceTaskListChanged {
 export interface ZCodeWorkspaceSessionMessageSendRequested {
   type: "workspace_session_message_send_requested";
   workspacePath: string;
-  workspaceIdentity?: string;
   request: {
     content: string;
     createdAt: string;

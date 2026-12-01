@@ -25,7 +25,7 @@ import { createOfficialCommandAuthHeadersPort } from "../../src/zcode-protocol/o
 
 const IDENTITY = { Authorization: "Bearer zcode-jwt", "X-Bigmodel-Authorization": "Bearer maas" };
 const WORKSPACE_A = { workspacePath: "/w/a" };
-const WORKSPACE_B = { workspacePath: "/w/b", workspaceIdentity: "remote:b" };
+const WORKSPACE_B = { workspacePath: "/w/b" };
 
 type Seen = { method: string; url: string; headers: IncomingHttpHeaders; body: Buffer };
 
@@ -481,7 +481,7 @@ describe("withOfficialCommandEnv", () => {
 });
 
 describe("createOfficialCommandAuthHeadersPort", () => {
-  const ask = (workspace: { workspacePath: string; workspaceIdentity?: string } = WORKSPACE_A) => ({
+  const ask = (workspace: { workspacePath: string } = WORKSPACE_A) => ({
     pluginId: "zcode-site",
     targetOrigin: "https://zcode.test",
     workspace,
@@ -506,7 +506,7 @@ describe("createOfficialCommandAuthHeadersPort", () => {
     });
     expect(params[0]).not.toHaveProperty("mcpKey");
     expect(params[1]).toMatchObject({
-      workspace: { workspaceIdentity: "remote:b", workspaceKey: "remote:b", workspacePath: "/w/b" },
+      workspace: { workspaceKey: "/w/b", workspacePath: "/w/b" },
     });
   });
 

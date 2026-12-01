@@ -293,9 +293,8 @@ export interface ZCodeTaskMeta {
    * 远程 workspace 的稳定身份（authority + canonicalPath）。
    *
    * 仅按 workspacePath 持久化时，“同路径不同远端主机”会写进同一目录，
-   * 导致任务列表、快照和日志互相串读。这里补充 workspaceIdentity 参与隔离。
+   * 导致任务列表、快照和日志互相串读。这里补充 workspacePath 参与隔离。
    */
-  workspaceIdentity?: string;
   /**
    * 任务运行所在的受管 worktree 根目录（tasks-index `worktree_root`，docs/git/worktree.md §6.6.1）。
    * 只在 worktree 任务上出现；此时 `cwd` 位于该 worktree 内，不是 workspacePath（§2.1）。
@@ -962,7 +961,6 @@ export interface ZCodeBackgroundTaskControlItemsUpdate {
 export interface ZCodeTaskSnapshotUpdated {
   type: "task_snapshot_updated";
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
   taskId: string;
   traceId: TraceId;
@@ -979,7 +977,6 @@ export interface ZCodeTaskRuntimeCommandBase {
   traceId: TraceId;
   queryId?: QueryId;
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
   status: ZCodeTaskRuntimeCommandStatus;
   createdAt: number;
@@ -999,7 +996,6 @@ export type ZCodeTaskRuntimeCommand = ZCodeTaskSendPromptCommand;
 export interface TaskStreamMirrorBatch {
   type: "task_stream_mirror_batch";
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
   taskId: string;
   traceId: TraceId;

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const directorySchema = z
-  .object({ workspacePath: z.string().min(1), workspaceIdentity: z.string().min(1).optional() })
+  .object({ workspacePath: z.string().min(1)})
   .strict();
 
 /** 归档永久删除：CLI 仅处理单个根及 owned tree，不接受目录级删除参数。 */

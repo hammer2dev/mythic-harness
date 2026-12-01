@@ -17,9 +17,9 @@ export interface BrowserSidePaneTab {
   type: "browser";
   /** 打开 tab 时冻结的对话归属；null 表示草稿态。 */
   ownerTaskId?: string | null;
-  /** 工作区隔离 key（workspaceIdentity || workspacePath）。 */
+  /** 工作区隔离 key（workspacePath）。 */
   workspaceKey?: string | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   faviconUrl?: string | null;
   initialUrl?: string | null;
   /** 由 Agent 控制的页面触发的 popup；不应套用人类浏览器的持久化显示偏好。 */
@@ -54,8 +54,7 @@ export interface GitSidePaneTab {
 export interface FileManagerTarget {
   workspacePath: string;
   workspaceName?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   revealPath?: string;
   temporaryExternalDirectory?: boolean;
 }
@@ -144,7 +143,7 @@ export interface TerminalSidePaneTab {
   openedAt?: number;
   title: string;
   cwd?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
 }
 
 /** browser-use 受控浏览器视图（renderer `<webview>` + main CDP）。 */
@@ -153,7 +152,7 @@ export interface BrowserUseSidePaneTab {
   type: "browser-use";
   ownerTaskId?: string | null;
   workspaceKey?: string | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   sessionId: string;
   /** main 分配的 opaque IAB tab identity，也是 webview attach key。 */
   tabId: string;
@@ -174,8 +173,7 @@ export interface BrowserUseSidePaneTab {
 
 export interface OpenBackgroundBashSideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   rootSessionId: string;
   sessionId: string;
   workId: string;
@@ -197,8 +195,7 @@ export interface SubagentSessionSidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   rootSessionId: string;
   parentSessionId: string;
   childSessionId: string;
@@ -213,8 +210,7 @@ export interface SubagentDirectorySidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   rootSessionId: string;
   parentSessionId: string;
 }
@@ -226,8 +222,7 @@ export interface SelectionSideChatPaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
   childSessionId: string;
   ordinal: number;
@@ -240,8 +235,7 @@ export interface PlanDetailSidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
   toolCallId: string;
   markdown: string;
@@ -285,8 +279,7 @@ export interface WorkflowRunSidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
   toolCallId: string;
   runId: string;
@@ -328,8 +321,7 @@ export interface WorkflowRunDirectorySidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
 }
 
@@ -368,8 +360,7 @@ export interface WorkflowActorSessionSidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
   runId: string;
   /**
@@ -397,8 +388,7 @@ export interface OpenWorkflowActorSessionSideTabRequest {
 
 export interface OpenScopedWorkflowActorSessionSideTabRequest extends OpenWorkflowActorSessionSideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 /**
@@ -420,8 +410,7 @@ export interface WorkflowWorkspaceSidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
   /** 发起该 run 的工具调用 id：静态图（阶段名、步标签）挂在那条行上，与 workflow-run tab 同一条路。 */
   toolCallId: string;
@@ -442,8 +431,7 @@ export interface OpenWorkflowWorkspaceSideTabRequest {
 
 export interface OpenScopedWorkflowWorkspaceSideTabRequest extends OpenWorkflowWorkspaceSideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 /**
@@ -471,8 +459,7 @@ export interface WorkflowArtifactSidePaneTab {
   openedAt?: number;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
   runId: string;
   /** 产物 id（脚本里的编译期字面量，`[A-Za-z0-9_.-]` ≤ 64）。 */
@@ -503,32 +490,27 @@ export interface OpenWorkflowArtifactSideTabRequest {
 
 export interface OpenScopedWorkflowArtifactSideTabRequest extends OpenWorkflowArtifactSideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface OpenScopedWorkflowRunSideTabRequest extends OpenWorkflowRunSideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface OpenScopedWorkflowRunDirectorySideTabRequest extends OpenWorkflowRunDirectorySideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface OpenScopedPlanDetailSideTabRequest extends OpenPlanDetailSideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface OpenSelectionSideChatRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   parentSessionId: string;
   childSessionId: string;
   /** active child 已确定不存在时，由宿主原子替换对应旧 tab。 */
@@ -550,8 +532,7 @@ export interface OpenSubagentDirectorySideTabRequest {
 
 export interface OpenScopedSubagentDirectorySideTabRequest extends OpenSubagentDirectorySideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface SyncSubagentSessionTabsRequest {
@@ -562,8 +543,7 @@ export interface SyncSubagentSessionTabsRequest {
 
 export interface OpenScopedSubagentSideTabRequest extends OpenSubagentSideTabRequest {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface NewTabSidePaneTab {
@@ -693,7 +673,7 @@ function createBrowserSidePaneTab(options?: {
   initialUrl?: string | null;
   ownerTaskId?: string | null;
   workspaceKey?: string | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   agentOpened?: boolean;
 }): BrowserSidePaneTab {
   return {
@@ -701,11 +681,11 @@ function createBrowserSidePaneTab(options?: {
     type: "browser",
     ...(options?.ownerTaskId !== undefined ? { ownerTaskId: options.ownerTaskId } : {}),
     ...(options?.workspaceKey !== undefined ? { workspaceKey: options.workspaceKey } : {}),
-    // human tab 过去从不写 remoteSessionId，而 stampSidePaneTabsOwnership 只补
+    // human tab 过去从不写 attachmentSessionId，而 stampSidePaneTabsOwnership 只补
     // ownerTaskId 未定义的 tab —— 凡是创建时就带 ownerTaskId 的（打开链接/终端 URL/popup/share）
-    // 远程下该字段永久缺失。attach 侧 renderer 会用 workspaceRemoteSessionId 兜底冻结 main 的
+    // 远程下该字段永久缺失。attach 侧 renderer 会用 workspaceAttachmentSessionId 兜底冻结 main 的
     // owner，close 侧却按 tab 上的空值比对，scope 判失配后 tab 就再也关不掉。创建即冻结。
-    ...(options?.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options?.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     faviconUrl: null,
     initialUrl: options?.initialUrl ?? null,
     ...(options?.agentOpened ? { agentOpened: true } : {}),
@@ -754,7 +734,7 @@ function createDeveloperToolsSidePaneTab(): DeveloperToolsSidePaneTab {
 function createTerminalSidePaneTab(options: {
   title: string;
   cwd?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
 }): TerminalSidePaneTab {
   return {
     id: `terminal:${createUuid()}`,
@@ -762,7 +742,7 @@ function createTerminalSidePaneTab(options: {
     openedAt: Date.now(),
     title: options.title,
     ...(options.cwd ? { cwd: options.cwd } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
   };
 }
 
@@ -773,8 +753,7 @@ export function encodeSidePaneTabIdPart(value: string): string {
 export function createSubagentSessionSidePaneTab(options: {
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   rootSessionId?: string;
   parentSessionId: string;
   childSessionId: string;
@@ -793,8 +772,7 @@ export function createSubagentSessionSidePaneTab(options: {
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     rootSessionId,
     parentSessionId: options.parentSessionId,
     childSessionId: options.childSessionId,
@@ -806,8 +784,7 @@ export function createSubagentSessionSidePaneTab(options: {
 export function createSubagentDirectorySidePaneTab(options: {
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   rootSessionId?: string;
   parentSessionId: string;
 }): SubagentDirectorySidePaneTab {
@@ -823,8 +800,7 @@ export function createSubagentDirectorySidePaneTab(options: {
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     rootSessionId,
     parentSessionId: options.parentSessionId,
   };
@@ -847,8 +823,7 @@ export function createSelectionSideChatPaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
     childSessionId: options.childSessionId,
     ordinal: options.ordinal,
@@ -869,8 +844,7 @@ export function createPlanDetailSidePaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
     toolCallId: options.toolCallId,
     markdown: options.markdown,
@@ -893,8 +867,7 @@ function createWorkflowRunSidePaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
     toolCallId: options.toolCallId,
     runId: options.runId,
@@ -917,8 +890,7 @@ function createWorkflowRunDirectorySidePaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
   };
 }
@@ -942,8 +914,7 @@ function createWorkflowActorSessionSidePaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
     runId: options.runId,
     ...(options.actorSessionId ? { actorSessionId: options.actorSessionId } : {}),
@@ -969,8 +940,7 @@ function createWorkflowWorkspaceSidePaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
     toolCallId: options.toolCallId,
     runId: options.runId,
@@ -996,8 +966,7 @@ function createWorkflowArtifactSidePaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
     runId: options.runId,
     artifactId: options.artifactId,
@@ -1020,9 +989,7 @@ function createWhiteboardSidePaneTab(options: {
 }
 
 function getCodeViewerTabSourceKey(source: CodeViewerSource): string | null {
-  const workspaceScope = source.workspaceIdentity?.trim()
-    ? source.workspaceIdentity.trim()
-    : (source.workspacePath ?? "");
+  const workspaceScope = (source.workspacePath ?? "");
   const scopedKeyPrefix = workspaceScope ? `${workspaceScope}:` : "";
   // 文件树把 PPTX 表示为通用 `file` source，引用反向打开则使用带导航意图的
   // `pptx` source。旧 key 直接包含 source.type，导致同一 workspace 路径被拆成两个 tab。
@@ -1153,7 +1120,7 @@ export function stampSidePaneTabsOwnership(
   ownership: {
     ownerTaskId: string | null;
     workspaceKey: string | null;
-    remoteSessionId?: string | null;
+    attachmentSessionId?: string | null;
   },
 ): WorkspaceSidePaneState | null {
   if (!state) return state;
@@ -1168,8 +1135,8 @@ export function stampSidePaneTabsOwnership(
       workspaceKey: tab.workspaceKey ?? ownership.workspaceKey,
       ...(tab.ownerTaskId === undefined &&
       (tab.type === "browser" || tab.type === "browser-use") &&
-      ownership.remoteSessionId
-        ? { remoteSessionId: ownership.remoteSessionId }
+      ownership.attachmentSessionId
+        ? { attachmentSessionId: ownership.attachmentSessionId }
         : {}),
     } as WorkspaceSidePaneTab;
   });
@@ -1344,7 +1311,7 @@ export function activateBrowserSidePane(
     forceNew?: boolean;
     ownerTaskId?: string | null;
     workspaceKey?: string | null;
-    remoteSessionId?: string | null;
+    attachmentSessionId?: string | null;
     agentOpened?: boolean;
   },
 ): WorkspaceSidePaneState {
@@ -1392,7 +1359,7 @@ export function openBrowserSidePane(
     initialUrl?: string | null;
     ownerTaskId?: string | null;
     workspaceKey?: string | null;
-    remoteSessionId?: string | null;
+    attachmentSessionId?: string | null;
     activate?: boolean;
     agentOpened?: boolean;
   },
@@ -1445,7 +1412,7 @@ export function openOrActivateBrowserSidePaneByUrl(
     tabId?: string;
     ownerTaskId?: string | null;
     workspaceKey?: string | null;
-    remoteSessionId?: string | null;
+    attachmentSessionId?: string | null;
   },
 ): WorkspaceSidePaneState {
   const existing = findBrowserSidePaneTabByUrl(current, options);
@@ -1455,7 +1422,7 @@ export function openOrActivateBrowserSidePaneByUrl(
     ...(options.tabId ? { tabId: options.tabId } : {}),
     ownerTaskId: options.ownerTaskId,
     workspaceKey: options.workspaceKey,
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
   });
 }
 
@@ -1468,7 +1435,7 @@ export function openBrowserUseSidePane(
     tabId: string;
     browserId?: string;
     browserGeneration?: number;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     title?: string;
     activate?: boolean;
   },
@@ -1477,13 +1444,13 @@ export function openBrowserUseSidePane(
   const existing = current?.tabs.find(
     (tab): tab is BrowserUseSidePaneTab => tab.type === "browser-use" && tab.id === id,
   );
-  const remoteSessionId = options.remoteSessionId ?? existing?.remoteSessionId;
+  const attachmentSessionId = options.attachmentSessionId ?? existing?.attachmentSessionId;
   const tab: BrowserUseSidePaneTab = {
     id,
     type: "browser-use",
     ownerTaskId: options.sessionId,
     workspaceKey: options.workspaceKey,
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
     sessionId: options.sessionId,
     tabId: options.tabId,
     ...(options.browserId ? { browserId: options.browserId } : {}),
@@ -1526,7 +1493,7 @@ export function openBrowserUseSidePane(
 
 export interface BrowserUseSidePaneScope {
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   ownerTaskId: string | null;
 }
 
@@ -1535,7 +1502,7 @@ export function applyBrowserUseSidePaneEvent(
   current: WorkspaceSidePaneState | null,
   options: {
     workspaceKey: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId: string;
     tabId: string;
     browserId?: string;
@@ -1545,7 +1512,7 @@ export function applyBrowserUseSidePaneEvent(
 ): { state: WorkspaceSidePaneState; shouldReveal: boolean } {
   const shouldReveal =
     options.workspaceKey === activeScope.workspaceKey &&
-    (options.remoteSessionId ?? "") === (activeScope.remoteSessionId ?? "") &&
+    (options.attachmentSessionId ?? "") === (activeScope.attachmentSessionId ?? "") &&
     options.sessionId === activeScope.ownerTaskId;
   return {
     state: openBrowserUseSidePane(current, {
@@ -1561,7 +1528,7 @@ export function applyBrowserUseSidePaneVisibilityEvent(
   current: WorkspaceSidePaneState | null,
   options: {
     workspaceKey: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId: string;
     tabId: string;
     browserId?: string;
@@ -1578,7 +1545,7 @@ export function applyBrowserUseSidePaneVisibilityEvent(
       tab.type === "browser-use" &&
       tab.tabId === options.tabId &&
       tab.workspaceKey === options.workspaceKey &&
-      (tab.remoteSessionId ?? "") === (options.remoteSessionId ?? "") &&
+      (tab.attachmentSessionId ?? "") === (options.attachmentSessionId ?? "") &&
       tab.sessionId === options.sessionId &&
       (options.browserId === undefined || tab.browserId === options.browserId) &&
       (options.browserGeneration === undefined ||
@@ -1593,7 +1560,7 @@ export function applyBrowserUseSidePaneVisibilityEvent(
 
   const shouldReveal =
     options.workspaceKey === activeScope.workspaceKey &&
-    (options.remoteSessionId ?? "") === (activeScope.remoteSessionId ?? "") &&
+    (options.attachmentSessionId ?? "") === (activeScope.attachmentSessionId ?? "") &&
     options.sessionId === activeScope.ownerTaskId;
   return {
     state: shouldReveal ? setActiveSidePaneTab(current, target.id) : current,
@@ -1607,7 +1574,7 @@ export function applyBrowserTabResidencyEvent(
   event: {
     tabId: string;
     workspaceKey?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId?: string;
     browserId?: string;
     browserGeneration?: number;
@@ -1629,8 +1596,8 @@ export function applyBrowserTabResidencyEvent(
   if (event.workspaceKey !== undefined && target.workspaceKey !== event.workspaceKey)
     return current;
   if (
-    Object.hasOwn(event, "remoteSessionId") &&
-    (target.remoteSessionId ?? "") !== (event.remoteSessionId ?? "")
+    Object.hasOwn(event, "attachmentSessionId") &&
+    (target.attachmentSessionId ?? "") !== (event.attachmentSessionId ?? "")
   ) {
     return current;
   }
@@ -1661,7 +1628,7 @@ export function restoreBrowserTabShells(
   shells: readonly BrowserViewRestoredTabShell[],
   scope?: {
     workspaceKey: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId: string;
   },
 ): WorkspaceSidePaneState {
@@ -1673,7 +1640,7 @@ export function restoreBrowserTabShells(
         tab.id === current.activeTabId &&
         (tab.type === "browser" || tab.type === "browser-use") &&
         tab.workspaceKey === scope.workspaceKey &&
-        (tab.remoteSessionId ?? "") === (scope.remoteSessionId ?? "") &&
+        (tab.attachmentSessionId ?? "") === (scope.attachmentSessionId ?? "") &&
         (tab.type === "browser-use"
           ? tab.sessionId === scope.sessionId
           : (tab.ownerTaskId ?? "unscoped") === scope.sessionId),
@@ -1693,7 +1660,7 @@ export function restoreBrowserTabShells(
             type: "browser-use",
             ownerTaskId: shell.sessionId,
             workspaceKey: shell.workspaceKey,
-            ...(shell.remoteSessionId ? { remoteSessionId: shell.remoteSessionId } : {}),
+            ...(shell.attachmentSessionId ? { attachmentSessionId: shell.attachmentSessionId } : {}),
             sessionId: shell.sessionId,
             tabId: shell.tabId,
             browserId: shell.browserId,
@@ -1712,7 +1679,7 @@ export function restoreBrowserTabShells(
             // 冷恢复必须对称解码，否则 tab 虽已恢复到状态中，却会被草稿 scope 永久隐藏。
             ownerTaskId: shell.sessionId === "unscoped" ? null : shell.sessionId,
             workspaceKey: shell.workspaceKey,
-            ...(shell.remoteSessionId ? { remoteSessionId: shell.remoteSessionId } : {}),
+            ...(shell.attachmentSessionId ? { attachmentSessionId: shell.attachmentSessionId } : {}),
             initialUrl: shell.restoreUrl,
             title: shell.title,
             faviconUrl: shell.faviconUrl,
@@ -1730,7 +1697,7 @@ export function restoreBrowserTabShells(
       .filter(
         (shell) =>
           shell.workspaceKey === scope.workspaceKey &&
-          (shell.remoteSessionId ?? "") === (scope.remoteSessionId ?? "") &&
+          (shell.attachmentSessionId ?? "") === (scope.attachmentSessionId ?? "") &&
           shell.sessionId === scope.sessionId,
       )
       .sort(
@@ -1992,7 +1959,7 @@ export function moveAppScopedExtensionViewTabs(
 
 export function openTerminalSidePane(
   current: WorkspaceSidePaneState | null,
-  options: { title: string; cwd?: string; remoteSessionId?: string | null },
+  options: { title: string; cwd?: string; attachmentSessionId?: string | null },
 ): WorkspaceSidePaneState {
   return activateSidePaneTab(current, createTerminalSidePaneTab(options));
 }
@@ -2002,8 +1969,7 @@ export function openSubagentSessionSidePane(
   options: {
     workspaceKey: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     rootSessionId?: string;
     parentSessionId: string;
     childSessionId: string;
@@ -2023,8 +1989,7 @@ export function openSubagentSessionSidePane(
       ? {
           ...existing,
           workspacePath: options.workspacePath,
-          ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-          ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+          ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
           rootSessionId: options.rootSessionId ?? options.parentSessionId,
           parentSessionId: options.parentSessionId,
           subagentType: options.subagentType,
@@ -2041,8 +2006,7 @@ export function openSubagentDirectorySidePane(
   options: {
     workspaceKey: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     rootSessionId?: string;
     parentSessionId: string;
   },
@@ -2527,7 +2491,7 @@ export function reorderSidePaneTab(
 export function toggleBrowserSidePane(
   current: WorkspaceSidePaneState | null,
   ownerTaskId?: string | null,
-  remoteSessionId?: string | null,
+  attachmentSessionId?: string | null,
 ): WorkspaceSidePaneState | null {
   const ownerKey = sidePaneOwnerKey(ownerTaskId);
   const activeTab = getActiveSidePaneTab(current);
@@ -2537,7 +2501,7 @@ export function toggleBrowserSidePane(
 
   return activateBrowserSidePane(current, {
     ownerTaskId,
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
   });
 }
 
@@ -2569,12 +2533,12 @@ export function openBackgroundBashSidePane(
   current: WorkspaceSidePaneState | null,
   target: OpenBackgroundBashSideTabRequest,
 ): WorkspaceSidePaneState {
-  const workspaceKey = target.workspaceIdentity?.trim() || target.workspacePath;
+  const workspaceKey = target.workspacePath;
   const id =
     "bash-output:" +
     [
       workspaceKey,
-      target.remoteSessionId ?? "",
+      target.attachmentSessionId ?? "",
       target.rootSessionId,
       target.sessionId,
       target.workId,

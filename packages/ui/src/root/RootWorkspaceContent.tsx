@@ -16,38 +16,18 @@ interface RootWorkspaceContentProps {
   workspaceScopedServices: IServiceAccessor;
   baseFeedbackService: IFeedbackService;
   workspaceShellPath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   activeWorkspacePath: string | null;
   isSettingsTabActive: boolean;
-  handleConnectRemote: AppProps["onConnectRemote"];
-  handleSelectRemoteProject: AppProps["onSelectRemoteProject"];
-  handleCancelRemoteProject: AppProps["onCancelRemoteProject"];
-  handleReconnectRemoteWorkspace: AppProps["onReconnectRemoteWorkspace"];
   handleCreateTask: AppProps["onCreateTask"];
   handleCreateConversationTask: NonNullable<AppProps["onCreateConversationTask"]>;
   handleResolveConversationWorkspace: NonNullable<AppProps["onResolveConversationWorkspace"]>;
   handleOpenWorkspace: AppProps["onOpenWorkspace"];
   handleOpenFolderFromWorkspaceMenu: AppProps["onOpenFolderFromWorkspaceMenu"];
-  handleOpenRemoteWorkspace?: AppProps["onOpenRemoteWorkspace"];
-  remoteConnectionInProgress?: AppProps["remoteConnectionInProgress"];
-  remoteWorkspaceSessions: NonNullable<AppProps["remoteWorkspaceSessions"]>;
-  allowRemoteWorkspace: NonNullable<RootProps["allowRemoteWorkspace"]>;
   handleBackFromSettings: () => void;
-  // Bugfix：工作区内的设置层显式转发 props，漏掉它会让分享管理解析到会话却不显示「跳转对话」。
-  handleLogout?: () => void;
-  onLogin?: () => void;
   user: AppProps["user"];
-  reconnectingRemoteWorkspaceKeys: AppProps["reconnectingRemoteWorkspaceKeys"];
-  remoteWorkspaceRecoveryByWorkspaceKey: AppProps["remoteWorkspaceRecoveryByWorkspaceKey"];
-  remoteWorkspaceErrorByWorkspaceKey: AppProps["remoteWorkspaceErrorByWorkspaceKey"];
 
-  remoteConnectionLogs?: AppProps["remoteConnectionLogs"];
   allowOpenWorkspace: NonNullable<RootProps["allowOpenWorkspace"]>;
-  webRemoteControlWorkspaceSwitcher?: RootProps["webRemoteControlWorkspaceSwitcher"];
-  initialSidebarFileTreeOpen?: boolean;
-  initialWebRemoteControlMobileNavigationIntent?: RootProps["initialWebRemoteControlMobileNavigationIntent"];
-  webRemoteControlTerminalTransportState?: RootProps["webRemoteControlTerminalTransportState"];
   isDesktop?: RootProps["isDesktop"];
   isMacDesktop?: RootProps["isMacDesktop"];
   isWindowsDesktop?: RootProps["isWindowsDesktop"];
@@ -59,44 +39,25 @@ export function RootWorkspaceContent({
   workspaceScopedServices,
   baseFeedbackService,
   workspaceShellPath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
   activeWorkspacePath,
   isSettingsTabActive,
-  handleConnectRemote,
-  handleSelectRemoteProject,
-  handleCancelRemoteProject,
-  handleReconnectRemoteWorkspace,
   handleCreateTask,
   handleCreateConversationTask,
   handleResolveConversationWorkspace,
   handleOpenWorkspace,
   handleOpenFolderFromWorkspaceMenu,
-  handleOpenRemoteWorkspace,
-  remoteConnectionInProgress,
-  remoteWorkspaceSessions,
-  allowRemoteWorkspace,
   handleBackFromSettings,
-  handleLogout,
-  onLogin,
   user,
-  reconnectingRemoteWorkspaceKeys,
-  remoteWorkspaceRecoveryByWorkspaceKey,
-  remoteWorkspaceErrorByWorkspaceKey,
 
-  remoteConnectionLogs,
   allowOpenWorkspace,
-  webRemoteControlWorkspaceSwitcher,
-  initialSidebarFileTreeOpen,
-  initialWebRemoteControlMobileNavigationIntent,
-  webRemoteControlTerminalTransportState,
   isDesktop,
   isMacDesktop,
   isWindowsDesktop,
   supportsEmbeddedBrowser,
   windowsWindowControlsRightPaddingPx,
 }: RootWorkspaceContentProps) {
-  const workspaceKey = workspaceIdentity?.trim() || workspaceShellPath;
+  const workspaceKey = workspaceShellPath;
 
   useEffect(() => {
     logger.info("[RootWorkspaceContent] settings layer visibility changed", {
@@ -107,7 +68,7 @@ export function RootWorkspaceContent({
   }, [isSettingsTabActive, workspaceShellPath]);
 
   return (
-    <ProjectDirectoryProvider isDesktop={isDesktop}>
+    <ProjectDirectoryProvider>
       <div
         className={isSettingsTabActive ? "h-full opacity-0 pointer-events-none" : "h-full"}
         aria-hidden={isSettingsTabActive}
@@ -136,8 +97,6 @@ export function RootWorkspaceContent({
           foregroundEnabled={!isSettingsTabActive}
           services={workspaceScopedServices}
           workspacePath={workspaceShellPath}
-          workspaceIdentity={workspaceIdentity}
-          remoteSessionId={workspaceRemoteSessionId}
         >
           <ServiceProvider services={workspaceScopedServices}>
             <ScopedErrorBoundary
@@ -149,37 +108,16 @@ export function RootWorkspaceContent({
               <StableWorkspaceApp
                 services={workspaceScopedServices}
                 baseFeedbackService={baseFeedbackService}
-                onConnectRemote={handleConnectRemote}
-                onSelectRemoteProject={handleSelectRemoteProject}
-                onCancelRemoteProject={handleCancelRemoteProject}
-                onReconnectRemoteWorkspace={handleReconnectRemoteWorkspace}
-                onLogout={handleLogout}
-                onLogin={onLogin}
                 user={user}
-                reconnectingRemoteWorkspaceKeys={reconnectingRemoteWorkspaceKeys}
-                remoteWorkspaceRecoveryByWorkspaceKey={remoteWorkspaceRecoveryByWorkspaceKey}
-                remoteWorkspaceErrorByWorkspaceKey={remoteWorkspaceErrorByWorkspaceKey}
-                remoteConnectionLogs={remoteConnectionLogs}
                 workspaceAbsPath={workspaceShellPath}
-                workspaceRemoteSessionId={workspaceRemoteSessionId}
-                workspaceIdentity={workspaceIdentity}
+                workspaceAttachmentSessionId={workspaceAttachmentSessionId}
                 onCreateTask={handleCreateTask}
                 onCreateConversationTask={handleCreateConversationTask}
                 onResolveConversationWorkspace={handleResolveConversationWorkspace}
                 onOpenWorkspace={handleOpenWorkspace}
                 onOpenFolderFromWorkspaceMenu={handleOpenFolderFromWorkspaceMenu}
-                onOpenRemoteWorkspace={handleOpenRemoteWorkspace}
-                remoteConnectionInProgress={remoteConnectionInProgress}
                 onReturnToWorkspace={handleBackFromSettings}
                 allowOpenWorkspace={allowOpenWorkspace}
-                webRemoteControlWorkspaceSwitcher={webRemoteControlWorkspaceSwitcher}
-                initialSidebarFileTreeOpen={initialSidebarFileTreeOpen}
-                initialWebRemoteControlMobileNavigationIntent={
-                  initialWebRemoteControlMobileNavigationIntent
-                }
-                webRemoteControlTerminalTransportState={webRemoteControlTerminalTransportState}
-                allowRemoteWorkspace={allowRemoteWorkspace}
-                remoteWorkspaceSessions={remoteWorkspaceSessions}
                 isWorkspaceVisible={!isSettingsTabActive}
                 isDesktop={isDesktop}
                 isMacDesktop={isMacDesktop}
@@ -208,7 +146,6 @@ export function RootWorkspaceContent({
             onBack={activeWorkspacePath ? handleBackFromSettings : undefined}
             onCreateTask={handleCreateTask}
             onOpenWorkspace={handleOpenWorkspace}
-            onOpenRemoteWorkspace={handleOpenRemoteWorkspace}
             allowOpenWorkspace={allowOpenWorkspace}
           />
         </ScopedErrorBoundary>

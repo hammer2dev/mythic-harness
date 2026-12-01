@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 
-export function useComposerTextInsertApplied(workspacePath: string, workspaceIdentity?: string) {
+export function useComposerTextInsertApplied(workspacePath: string, _unused?: string) {
   return useCallback(
     (requestId: number, signal: AbortSignal) =>
       new Promise<boolean>((resolve) => {
@@ -17,18 +17,18 @@ export function useComposerTextInsertApplied(workspacePath: string, workspaceIde
         const handleAbort = () => {
           const request = useZCodeSessionStore
             .getState()
-            .getWorkspaceState(workspacePath, workspaceIdentity).composerTextInsertRequest;
+            .getWorkspaceState(workspacePath, undefined).composerTextInsertRequest;
           finish(false);
           if (request?.requestId === requestId) {
             useZCodeSessionStore
               .getState()
-              .clearComposerTextInsertRequest(workspacePath, requestId, workspaceIdentity);
+              .clearComposerTextInsertRequest(workspacePath, requestId, undefined);
           }
         };
         const inspect = () => {
           const state = useZCodeSessionStore
             .getState()
-            .getWorkspaceState(workspacePath, workspaceIdentity);
+            .getWorkspaceState(workspacePath, undefined);
           if (state.composerTextInsertVersion > requestId) {
             finish(false);
           } else if (
@@ -46,6 +46,6 @@ export function useComposerTextInsertApplied(workspacePath: string, workspaceIde
         signal.addEventListener("abort", handleAbort, { once: true });
         inspect();
       }),
-    [workspaceIdentity, workspacePath],
+    [workspacePath],
   );
 }

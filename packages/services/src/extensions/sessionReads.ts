@@ -157,7 +157,7 @@ interface Connection {
 
 const jsonBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const workspaceKeyOf = (target: ZCodeAgentWorkspaceTarget) =>
-  target.workspaceIdentity?.trim() || target.workspacePath;
+  target.workspacePath;
 const describe = (error: unknown) =>
   isExtensionError(error)
     ? error.code
@@ -239,8 +239,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
     if (current.workspaces.has(key)) return;
     const workspace: ZCodeAgentWorkspaceTarget = {
       workspacePath: target.workspacePath,
-      ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-    };
+          };
     current.workspaces.set(key, [
       current.scope.service.onDynamicConversationFrame(workspace)((wire) => {
         for (const mirror of mirrors.values()) {
@@ -456,10 +455,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
       await current.ready;
       const result = await current.scope.service.subscribeConversationV4({
         workspacePath: mirror.target.workspacePath,
-        ...(mirror.target.workspaceIdentity
-          ? { workspaceIdentity: mirror.target.workspaceIdentity }
-          : {}),
-        sessionId: mirror.target.sessionId,
+                sessionId: mirror.target.sessionId,
         visibility: "background",
       });
       if (attempt !== mirror.attempt || mirror.phase === "closed" || connection !== current) {
@@ -489,10 +485,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
     void current.scope.service
       .resyncConversationV4({
         workspacePath: mirror.target.workspacePath,
-        ...(mirror.target.workspaceIdentity
-          ? { workspaceIdentity: mirror.target.workspaceIdentity }
-          : {}),
-        subscriptionId,
+                subscriptionId,
         base: null,
         forceSnapshot: true,
       })
@@ -510,8 +503,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
     try {
       await current.scope.service.unsubscribeConversationV4({
         workspacePath: target.workspacePath,
-        ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-        subscriptionId,
+                subscriptionId,
       });
     } catch (error) {
       logger.debug(undefined, `session mirror unsubscribe failed (${describe(error)})`);
@@ -558,8 +550,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
     }
     return {
       workspacePath: session.workspacePath,
-      ...(session.workspaceIdentity ? { workspaceIdentity: session.workspaceIdentity } : {}),
-      sessionId: session.sessionId,
+            sessionId: session.sessionId,
     };
   };
 
@@ -694,8 +685,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
         await current.ready;
         const result = await current.scope.service.conversationRowsRangeV4({
           workspacePath: target.workspacePath,
-          ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-          sessionId: target.sessionId,
+                    sessionId: target.sessionId,
           ...(input.beforeRowId !== undefined ? { beforeRowId: input.beforeRowId } : {}),
           limit: input.limit,
         });

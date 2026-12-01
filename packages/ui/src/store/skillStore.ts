@@ -13,9 +13,7 @@ import { getServiceAuthorityId } from "@/store/serviceAuthorityKey.js";
 
 interface SkillStoreState {
   workspacePath: string | null;
-  workspaceIdentity: string | null;
   loadedWorkspacePath: string | null;
-  loadedWorkspaceIdentity: string | null;
   provider: ZCodeProvider;
   loadedProvider: ZCodeProvider | null;
   skills: SkillSummary[];
@@ -26,16 +24,16 @@ interface SkillStoreState {
     workspacePath: string,
     providerOrSkillsService: ZCodeProvider | ISkillsService,
     maybeSkillsService?: ISkillsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<void>;
-  refresh: (skillsService: ISkillsService, workspaceIdentity?: string) => Promise<void>;
+  refresh: (skillsService: ISkillsService, _unused?: string) => Promise<void>;
   setEnabled: (
     skillId: string,
     providerOrEnabled: ZCodeProvider | boolean,
     scopeOrSkillsService: SkillSummary["scope"] | ISkillsService,
     enabledOrSkillsService?: boolean | ISkillsService,
     maybeSkillsService?: ISkillsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<void>;
 }
 
@@ -46,19 +44,19 @@ function getSkillLoadKey(
   workspacePath: string,
   provider: ZCodeProvider,
   skillsService: ISkillsService,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): string {
-  return `${getServiceAuthorityId(skillsService)}::${workspaceIdentity?.trim() || workspacePath}::${provider}`;
+  return `${getServiceAuthorityId(skillsService)}::${workspacePath}::${provider}`;
 }
 
 function loadSkillsOnce(
   workspacePath: string,
   provider: ZCodeProvider,
   skillsService: ISkillsService,
-  workspaceIdentity?: string,
+  _unused?: string,
   options: { bypassCache?: boolean } = {},
 ): ReturnType<ISkillsService["list"]> {
-  const key = getSkillLoadKey(workspacePath, provider, skillsService, workspaceIdentity);
+  const key = getSkillLoadKey(workspacePath, provider, skillsService, undefined);
   if (!options.bypassCache) {
     const current = inFlightSkillLoads.get(key);
     if (current) {
@@ -67,7 +65,7 @@ function loadSkillsOnce(
   }
   // 复制/移除技能到通用目录后 refresh 必须拿到最新结果。
   // 若复用 in-flight Promise 会返回旧扫描结果，导致 chat mention 看不到新加的技能。
-  const request = skillsService.list({ workspacePath, workspaceIdentity, provider }).finally(() => {
+  const request = skillsService.list({ workspacePath, provider }).finally(() => {
     // 仅在自己是当前活跃 in-flight 时清理，避免覆盖其他并发请求。
     if (inFlightSkillLoads.get(key) === request) {
       inFlightSkillLoads.delete(key);
@@ -79,9 +77,7 @@ function loadSkillsOnce(
 
 export const useSkillStore = create<SkillStoreState>((set, get) => ({
   workspacePath: null,
-  workspaceIdentity: null,
   loadedWorkspacePath: null,
-  loadedWorkspaceIdentity: null,
   provider: ZCODE_AGENT_PROVIDER,
   loadedProvider: null,
   skills: [],
@@ -92,7 +88,7 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
     workspacePath: string,
     providerOrSkillsService: ZCodeProvider | ISkillsService,
     maybeSkillsService?: ISkillsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const currentState = get();
     const hasProvider = typeof providerOrSkillsService === "string";
@@ -100,35 +96,30 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
       hasProvider ? providerOrSkillsService : ZCODE_AGENT_PROVIDER,
     );
     const skillsService = hasProvider ? maybeSkillsService : providerOrSkillsService;
-    const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || null;
     if (!skillsService) {
       set({
         workspacePath,
-        workspaceIdentity: normalizedWorkspaceIdentity,
         provider,
         loading: false,
         error: "skillsService is required",
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: normalizedWorkspaceIdentity,
         loadedProvider: provider,
       });
       return;
     }
     const serviceAuthorityId = getServiceAuthorityId(skillsService);
-    const projectionKey = `${serviceAuthorityId}::${normalizedWorkspaceIdentity || workspacePath}::${provider}`;
+    const projectionKey = `${serviceAuthorityId}::${workspacePath}::${provider}`;
     activeSkillProjectionKey = projectionKey;
     const hasCachedSkills =
       currentState.skills.length > 0 &&
       loadedSkillServiceAuthorityId === serviceAuthorityId &&
       currentState.loadedWorkspacePath === workspacePath &&
-      currentState.loadedWorkspaceIdentity === normalizedWorkspaceIdentity &&
       currentState.loadedProvider === provider;
     // 切换 agent 筛选时会触发 initialize。
     // 之前总是 loading=true，会先清空成“加载中”再渲染结果，导致列表闪烁。
     // 这里改成“只有同一 workspace+provider 的缓存才允许复用”，避免上一套技能误显示到当前会话里。
     set({
       workspacePath,
-      workspaceIdentity: normalizedWorkspaceIdentity,
       provider,
       skills: hasCachedSkills ? currentState.skills : [],
       capability: hasCachedSkills ? currentState.capability : null,
@@ -143,7 +134,6 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
         workspacePath,
         provider,
         skillsService,
-        normalizedWorkspaceIdentity ?? undefined,
       );
       if (activeSkillProjectionKey !== projectionKey) return;
       loadedSkillServiceAuthorityId = serviceAuthorityId;
@@ -152,7 +142,6 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
         capability: result.capability,
         loading: false,
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: normalizedWorkspaceIdentity,
         loadedProvider: provider,
       });
     } catch (error) {
@@ -166,21 +155,18 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
         loading: false,
         error: error instanceof Error ? error.message : String(error),
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: normalizedWorkspaceIdentity,
         loadedProvider: provider,
       });
     }
   },
-  async refresh(skillsService: ISkillsService, workspaceIdentity?: string) {
+  async refresh(skillsService: ISkillsService, _unused?: string) {
     const workspacePath = get().workspacePath;
     if (!workspacePath) {
       return;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     const provider = normalizeAgentProviderToZCodeAgent(get().provider);
     const serviceAuthorityId = getServiceAuthorityId(skillsService);
-    const projectionKey = `${serviceAuthorityId}::${workspaceIdentityFromState || workspacePath}::${provider}`;
+    const projectionKey = `${serviceAuthorityId}::${workspacePath || workspacePath}::${provider}`;
     activeSkillProjectionKey = projectionKey;
     const hasCachedSkills =
       get().skills.length > 0 && loadedSkillServiceAuthorityId === serviceAuthorityId;
@@ -198,14 +184,14 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
     // 导致复制 skill 到通用目录后 chat mention 仍看到旧列表。
     // 这里在 refresh 时显式跳过 in-flight 缓存，强制发起一次新请求。
     inFlightSkillLoads.delete(
-      getSkillLoadKey(workspacePath, provider, skillsService, workspaceIdentityFromState),
+      getSkillLoadKey(workspacePath, provider, skillsService),
     );
     try {
       const result = await loadSkillsOnce(
         workspacePath,
         provider,
         skillsService,
-        workspaceIdentityFromState,
+        workspacePath,
       );
       if (activeSkillProjectionKey !== projectionKey) return;
       loadedSkillServiceAuthorityId = serviceAuthorityId;
@@ -214,7 +200,6 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
         capability: result.capability,
         loading: false,
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: workspaceIdentityFromState ?? null,
         loadedProvider: provider,
       });
     } catch (error) {
@@ -228,7 +213,6 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
         loading: false,
         error: error instanceof Error ? error.message : String(error),
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: workspaceIdentityFromState ?? null,
         loadedProvider: provider,
       });
     }
@@ -239,14 +223,12 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
     scopeOrSkillsService: SkillSummary["scope"] | ISkillsService,
     enabledOrSkillsService?: boolean | ISkillsService,
     maybeSkillsService?: ISkillsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const workspacePath = get().workspacePath;
     if (!workspacePath) {
       return;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     const legacyCall = typeof providerOrEnabled === "boolean";
     const provider = normalizeAgentProviderToZCodeAgent(
       legacyCall ? get().provider : providerOrEnabled,
@@ -263,13 +245,12 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
     try {
       await skillsService.setEnabled({
         workspacePath,
-        workspaceIdentity: workspaceIdentityFromState,
         provider,
         ...(scope ? { scope } : {}),
         skillId,
         enabled,
       });
-      await get().refresh(skillsService, workspaceIdentityFromState);
+      await get().refresh(skillsService);
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : String(error),

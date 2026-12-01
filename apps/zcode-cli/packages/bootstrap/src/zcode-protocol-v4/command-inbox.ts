@@ -86,7 +86,6 @@ const HOST_DERIVED_CREATE_SESSION_FIELDS = new Set([
   "additionalDirectories",
   "dynamicWorkflowEnabled",
   "dynamicWorkflowMode",
-  "offPeakToolEnabled",
 ]);
 
 function requestIdentity(envelope: CommandEnvelope): string | undefined {

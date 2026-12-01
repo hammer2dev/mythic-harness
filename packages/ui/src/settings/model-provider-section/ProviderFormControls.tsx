@@ -42,7 +42,7 @@ export function ModelRowInput({
   ) => Promise<ModelConfigResolution>;
   settingsRevision?: number;
   onDelete?: () => void;
-  onEnabledChange?: (enabled: boolean) => void;
+  onEnabledChange?: (enabled: boolean) => Promise<number | undefined>;
   onTest?: (model: string) => Promise<ModelConnectivityResult>;
 }) {
   const { intl, locale } = useZCodeIntl();
@@ -53,6 +53,22 @@ export function ModelRowInput({
   const metadataSavingRef = useRef(false);
   const [commitErrorMessage, setCommitErrorMessage] = useState<string | null>(null);
   const [draftBasedOnRevision, setDraftBasedOnRevision] = useState(settingsRevision);
+  const [enabledUpdate, setEnabledUpdate] = useState<number | "saving">();
+  // 同一模型的启停返回后，等该 View 已渲染再读取编辑草稿的模型和 revision。
+  const enabledUpdatePending =
+    enabledUpdate === "saving" ||
+    (typeof enabledUpdate === "number" && settingsRevision < enabledUpdate);
+
+  const handleEnabledChange = async (enabled: boolean) => {
+    if (!onEnabledChange) return;
+    setEnabledUpdate("saving");
+    try {
+      setEnabledUpdate(await onEnabledChange(enabled));
+    } catch {
+      // 供应商卡片负责显示启停失败。
+      setEnabledUpdate(undefined);
+    }
+  };
   // 外部 View 每次投影会产生新对象；编辑事务固定打开时的模型与 revision，不能跟随对象刷新重置。
   const [editingModel, setEditingModel] = useState(model);
   const editor = useProviderModelDraft({
@@ -315,6 +331,7 @@ export function ModelRowInput({
             void editor.flush().catch(() => undefined);
           }}
           modelIdReadOnly={model.builtin}
+          editTriggerDisabled={enabledUpdatePending}
         />
         {onDelete ? (
           <Button
@@ -344,7 +361,8 @@ export function ModelRowInput({
                   ? "settings.modelProvider.enableAction"
                   : "settings.modelProvider.disableAction",
             })}
-            onCheckedChange={onEnabledChange}
+            disabled={enabledUpdatePending}
+            onCheckedChange={(enabled) => void handleEnabledChange(enabled)}
           />
         ) : null}
       </div>

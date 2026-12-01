@@ -2,7 +2,7 @@ export const SUBAGENT_LOGIN_CATALOG_PRE_LOGIN_CONFIG_VERSION =
   "e2e-subagent-login-catalog-pre-login-v1";
 export const SUBAGENT_LOGIN_CATALOG_POST_LOGIN_CONFIG_VERSION = "e2e-subagent-login-catalog-v1";
 
-export const MODEL_PROVIDER_CATALOG_PAYLOAD = {
+const MODEL_PROVIDER_CATALOG_PAYLOAD = {
   code: 0,
   data: {
     builtinModels: [

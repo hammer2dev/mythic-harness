@@ -149,7 +149,7 @@ export const workspaceHookEffectiveStateSchema = z
     trustState: workspaceHookTrustStateSchema,
     admissionClass: workspaceHookAdmissionClassSchema,
     effectiveRunnable: z.boolean(),
-    workspaceIdentity: nonEmptyStringSchema.optional(),
+    workspacePath: nonEmptyStringSchema,
     bundleDigest: sha256DigestSchema.optional(),
     hookDeclarationDigest: sha256DigestSchema.optional(),
     sourcePaths: z.array(nonEmptyStringSchema),
@@ -283,7 +283,7 @@ export type CanonicalWorkspaceHookEntry = z.infer<typeof canonicalWorkspaceHookE
 export const workspaceHookBundleSnapshotSchema = z
   .object({
     schemaVersion: z.literal(WORKSPACE_HOOK_DIGEST_SCHEMA_VERSION),
-    workspaceIdentity: nonEmptyStringSchema,
+    workspacePath: nonEmptyStringSchema,
     discoveredAt: z.string().datetime(),
     sourceFiles: z.array(
       z
@@ -323,7 +323,7 @@ export const workspaceHookReviewFlowStateSchema = z
     generation: positiveIntegerSchema,
     interactionId: nonEmptyStringSchema,
     sessionId: nonEmptyStringSchema,
-    workspaceIdentity: nonEmptyStringSchema,
+    workspacePath: nonEmptyStringSchema,
     bundleDigest: sha256DigestSchema,
     state: z.enum(["pending", "resolved", "superseded", "cancelled", "timed_out"]),
     supersededByInteractionId: nonEmptyStringSchema.optional(),

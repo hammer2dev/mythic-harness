@@ -1,1 +1,1 @@
-export * from "./remoteConversationTelemetry.js";
+export * from "./conversationTelemetry.js";

@@ -10,10 +10,6 @@ import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboa
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { chromium } from "playwright-core";
-import { MobileRpcFrameGate, mobileRpcFrameIdentity } from "#e2e/helpers/mobile-rpc-frame-gate";
-import { openMobilePairingPage, seedMobileFixtureLogin } from "#e2e/helpers/mobile-pairing";
-import { obtainUnreadPairingUrl, showMobileTaskHome } from "#e2e/helpers/web-remote-unread";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
@@ -35,7 +31,6 @@ import {
   TID_V4_COMPOSER_INPUT,
   TID_V4_MODEL_CONFIG,
   TID_SETTINGS_PAGE,
-  TID_SETTINGS_BACK_BUTTON,
 } from "@zcode/shared/test-ids";
 import {
   clickV4SlashOption,
@@ -984,7 +979,70 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
     for (const gap of badgeGaps) expect(gap).toBeLessThanOrEqual(9);
     await manage.click();
     await $(`[data-testid="${TID_SETTINGS_PAGE}"]`).waitForDisplayed();
-    await $(`[data-testid="${TID_SETTINGS_BACK_BUTTON}"]`).click();
+    // 模型供应商是工作区「环境」主视图，没有设置页返回按钮；点一级导航的项目入口回聊天。
+    // 设置页激活时下层工作区的导航仍在 DOM 中但被置为 inert，点击无效，必须排除。
+    const clickedChat = await browser.execute(() => {
+      const entries = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[data-testid="workspace-primary-chat"]'),
+      ).filter((entry) => entry.offsetParent !== null && !entry.closest("[inert]"));
+      const entry = entries[0];
+      entry?.click();
+      return Boolean(entry);
+    });
+    if (!clickedChat) throw new Error("设置页没有可交互的返回聊天入口");
+    // 设置页与聊天视图可能同时挂载，offsetParent 不能区分层级；以一级导航的
+    // chat 选中态 + Composer 中心点可命中断定已回到可交互的聊天视图。
+    try {
+      await browser.waitUntil(
+        () =>
+          browser.execute(() => {
+            const chatSelected = Array.from(
+              document.querySelectorAll<HTMLElement>('[data-testid="workspace-primary-chat"]'),
+            ).some(
+              (entry) =>
+                entry.offsetParent !== null &&
+                !entry.closest("[inert]") &&
+                entry.getAttribute("aria-pressed") === "true",
+            );
+            const input = document.querySelector<HTMLElement>('[data-testid="v4-composer-input"]');
+            if (!chatSelected || !input) return false;
+            const rect = input.getBoundingClientRect();
+            const hit = document.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2,
+            );
+            return Boolean(hit && (hit === input || input.contains(hit)));
+          }),
+        { timeout: 30000, timeoutMsg: "模型设置返回后没有回到聊天视图" },
+      );
+    } catch (error) {
+      const state = await browser.execute(() => {
+        const buttons = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-testid^="workspace-primary-"]'),
+        ).map((entry) => ({
+          id: entry.dataset.testid,
+          pressed: entry.getAttribute("aria-pressed"),
+          visible: entry.offsetParent !== null,
+          inert: Boolean(entry.closest("[inert]")),
+        }));
+        const settings = document.querySelector<HTMLElement>('[data-testid="settings-page"]');
+        const input = document.querySelector<HTMLElement>('[data-testid="v4-composer-input"]');
+        const rect = input?.getBoundingClientRect();
+        return {
+          buttons,
+          settingsDisplay: settings ? getComputedStyle(settings).display : null,
+          inputVisible: input?.offsetParent !== null,
+          inputRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+          hitTestId: rect
+            ? (document
+                .elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+                ?.closest("[data-testid]")
+                ?.getAttribute("data-testid") ?? null)
+            : null,
+        };
+      });
+      throw new Error(`${String(error)}; state=${JSON.stringify(state)}`);
+    }
     await waitForNoComposerPickerOpen("模型设置返回后菜单关闭");
   });
 
@@ -1115,13 +1173,52 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
           model: before.model,
           thought: levels[targetIndex],
         });
-        await browser.waitUntil(
-          async () => {
-            const value = await $('[data-testid="composer-thought-value"] [title]');
-            return (await value.getText()) === (await slider.getAttribute("aria-valuetext"));
-          },
-          { timeout: 5000, timeoutMsg: "rolling effort label did not settle on the current level" },
-        );
+        let latestEffort: unknown;
+        try {
+          await browser.waitUntil(
+            async () => {
+              const effort = await browser.execute(() => {
+                const panel = document.querySelector('[data-testid="composer-model-panel"]');
+                const input = panel?.querySelector('[data-testid="composer-thought-slider"]');
+                const label = panel?.querySelector(
+                  '[data-testid="composer-thought-value"] [title]',
+                );
+                // 动画期间旧帧仍留在容器内，容器的 getText() 可能合并新旧标签。
+                const frames = Array.from(label?.children ?? [], (frame) => {
+                  const style = getComputedStyle(frame);
+                  return {
+                    text: frame.textContent?.trim(),
+                    opacity: style.opacity,
+                    visible: style.visibility === "visible" && frame.getClientRects().length > 0,
+                  };
+                });
+                return {
+                  disabled: input?.getAttribute("aria-disabled"),
+                  ariaValue: input?.getAttribute("aria-valuetext"),
+                  currentLabel: label?.getAttribute("title"),
+                  frames,
+                };
+              });
+              latestEffort = effort;
+              const visibleFrames = effort.frames.filter(
+                (frame) => frame.visible && frame.opacity === "1",
+              );
+              return (
+                effort.disabled === "false" &&
+                Boolean(effort.ariaValue) &&
+                effort.currentLabel === effort.ariaValue &&
+                visibleFrames.length === 1 &&
+                visibleFrames[0]?.text === effort.ariaValue
+              );
+            },
+            { timeout: 5000 },
+          );
+        } catch (cause) {
+          throw new Error(
+            `${gesture} rolling effort label did not settle on the current level; latest=${JSON.stringify(latestEffort)}`,
+            { cause },
+          );
+        }
         await waitForOnlyComposerPickerOpen("model", "slider interaction");
         await browser.performActions([
           {
@@ -1183,6 +1280,7 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
     await browser.keys("Home");
     await browser.waitUntil(async () => (await getV4ModelConfig()).thought === levels[0]);
     let expectedConfig = await getV4ModelConfig();
+    let compactReopenWidth = 0;
     const resizeToolbar = async (width: string) =>
       browser.execute((value) => {
         const trigger = document.querySelector<HTMLElement>(
@@ -1196,7 +1294,7 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
     try {
       for (const width of ["240px", ""]) {
         await resizeToolbar(width);
-        await browser.waitUntil(
+        const fittedWidth = await browser.waitUntil(
           async () =>
             browser.execute((compact) => {
               const trigger = document.querySelector<HTMLElement>(
@@ -1213,7 +1311,7 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
                 .getBoundingClientRect();
               const label = trigger.querySelector<HTMLElement>("[data-composer-open-label]")!;
               const icon = trigger.querySelector<HTMLElement>("[data-composer-open-icon]")!;
-              return (
+              const fits =
                 trigger.getAttribute("aria-expanded") === "true" &&
                 leading.right <= trailing.left &&
                 (compact
@@ -1226,8 +1324,10 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
                     !trigger.querySelector("[data-composer-open-chevron]")
                   : trigger.getBoundingClientRect().width >= 128 &&
                     getComputedStyle(label).display !== "none" &&
-                    getComputedStyle(icon).display === "none")
-              );
+                    getComputedStyle(icon).display === "none");
+              if (!fits) return false;
+              const gap = Number.parseFloat(getComputedStyle(root).columnGap) || 12;
+              return Math.ceil(leading.width + trailing.width + gap);
             }, Boolean(width)),
           { timeout: 5000, timeoutMsg: `open picker failed to fit ${width || "restored width"}` },
         );
@@ -1242,6 +1342,7 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
         expect(await slider.isFocused()).toBe(true);
         expect(await getV4ModelConfig()).toEqual(expectedConfig);
         if (width) {
+          compactReopenWidth = fittedWidth;
           await browser.keys("End");
           await browser.waitUntil(
             async () =>
@@ -1255,14 +1356,64 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
           expect(await getV4ModelConfig()).toEqual(expectedConfig);
         }
       }
-      await resizeToolbar("240px");
       await closeComposerPicker();
+      const openFrameSelector = '[data-composer-trigger-frame="open"]';
+      await browser.waitUntil(async () => !(await trigger.$(openFrameSelector).isExisting()), {
+        timeout: 5000,
+        timeoutMsg: "old model picker trigger frame did not close",
+      });
+      // 按实际测得的紧凑宽度重开。重开会重新量取原按钮宽度，240px 未必仍需压缩。
+      await resizeToolbar(`${compactReopenWidth}px`);
       await openComposerPicker("model");
       await waitForOnlyComposerPickerOpen("model", "reopen at compact width");
+      let latestLayout: unknown;
+      await browser
+        .waitUntil(
+          async () => {
+            const layout = await browser.execute((frameSelector) => {
+              const trigger = document.querySelector<HTMLElement>(
+                '[data-testid="chat-model-select-trigger"]',
+              );
+              const toolbar = trigger?.closest("[data-composer-trailing-actions]")?.parentElement;
+              const frame = trigger?.querySelector(frameSelector);
+              const display = (selector: string) => {
+                const element = frame?.querySelector(selector);
+                return element ? getComputedStyle(element).display : null;
+              };
+              return {
+                viewportWidth: window.innerWidth,
+                toolbarWidth: toolbar?.getBoundingClientRect().width,
+                triggerWidth: trigger?.getBoundingClientRect().width ?? null,
+                modelIcon: toolbar?.dataset.composerModelIcon ?? null,
+                label: display("[data-composer-open-label]"),
+                icon: display("[data-composer-open-icon]"),
+                thought: display("[data-composer-open-thought]"),
+                chevron: Boolean(trigger?.querySelector("[data-composer-open-chevron]")),
+              };
+            }, openFrameSelector);
+            latestLayout = layout;
+            return (
+              layout.triggerWidth !== null &&
+              layout.triggerWidth < 128 &&
+              layout.modelIcon === "true" &&
+              layout.label === "none" &&
+              layout.icon !== null &&
+              layout.icon !== "none" &&
+              layout.thought !== null &&
+              layout.thought !== "none" &&
+              !layout.chevron
+            );
+          },
+          { timeout: 5000 },
+        )
+        .catch((cause: unknown) => {
+          throw new Error(
+            `compact picker trigger did not settle at ${compactReopenWidth}px; latest=${JSON.stringify(latestLayout)}`,
+            { cause },
+          );
+        });
       expect(await $("[data-composer-open-icon]").isDisplayed()).toBe(true);
       expect(await $('[data-testid="composer-thought-meter"]').isDisplayed()).toBe(true);
-      expect(await $("[data-composer-open-chevron]").isExisting()).toBe(false);
-      expect(await $("[data-composer-open-label]").isDisplayed()).toBe(false);
       expect((await trigger.getSize()).width).toBeLessThan(128);
       expect(await getV4ModelConfig()).toEqual(expectedConfig);
     } finally {
@@ -1421,306 +1572,17 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
       assertUpstreamRequestCapture(capture, { expectedText: marker, model: "GLM-5.3" });
       assertUpstreamThoughtLevelCapture(capture, "high");
       expect(displayed.thought).toBe("high");
+      // 本用例在网络请求发出后即返回；等真实回合结束，避免下一用例在运行中的
+      // 工作区上新建草稿时提交门禁未就绪。
+      await waitForV4Pane(
+        (pane) => pane.sessionId === taskA && !pane.canStop,
+        "CPG02 回合未结束",
+        60000,
+      );
     } finally {
       await browser.execute(() =>
         (window as Window & { __configAckProbe?: { restore(): void } }).__configAckProbe?.restore(),
       );
-    }
-  });
-  it("CPG01: 手机远控切同名 Provider，挂起期间不发送，完成后使用目标 Provider", async function () {
-    this.timeout(120000);
-    await ensureCompletedTask();
-    // A/B 使用同一 workspace；手机导航会重建 bridge，晚到回执必须从 Session 恢复。
-    await startDraftFromProject(DEFAULT_WORKSPACE);
-    await sendV4Prompt("E2E_V4_COMPOSER_TOOLBAR_SEED");
-    await waitForV4TimelineContaining("V4_COMPOSER_TOOLBAR_SEED_OK", 45000);
-    completedTaskId = (
-      await waitForV4Pane((p) => !p.canStop && Boolean(p.sessionId), "手机 A 未完成", 45000)
-    ).sessionId!;
-    await switchV4Model(UPSTREAM_PROVIDER_ID, UPSTREAM_ALTERNATE_MODEL, "high");
-    const endpoint = process.env.ZCODE_WEB_REMOTE_CONTROL_URL;
-    if (!endpoint) throw new Error("CPG01 缺少手机 fixture");
-    await $(
-      'button[aria-label="移动端远程控制"], button[aria-label="Mobile remote control"]',
-    ).waitForClickable({ timeout: 10000 });
-    const pairingUrl = await obtainUnreadPairingUrl(new URL(endpoint).origin);
-    const executablePath = process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE;
-    const chrome = await chromium.launch({
-      ...(executablePath ? { executablePath } : { channel: "chrome" }),
-      headless: true,
-    });
-    const gates = new Set<MobileRpcFrameGate>();
-    const outboundMessages = new Set<string>();
-    const heldCount = () => [...gates].reduce((count, gate) => count + gate.heldCount, 0);
-    const replayCount = () =>
-      [...gates].reduce((count, gate) => count + gate.replayedHeldFrames, 0);
-    let holding = false;
-    let holdConfig = false;
-    let holdConfigReply = false;
-    let replyBridge: string | null = null;
-    let configs = 0;
-    let sends = 0;
-    const release = () => {
-      holding = false;
-      holdConfig = false;
-      holdConfigReply = false;
-      replyBridge = null;
-      gates.forEach((gate) => gate.release());
-    };
-    try {
-      const context = await chrome.newContext({
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-      });
-      await seedMobileFixtureLogin(context);
-      const page = await context.newPage();
-      await page.routeWebSocket(/\/api\/v1\/remote\/ws2(?:\?|$)/u, (route) => {
-        const server = route.connectToServer();
-        const outbound = new MobileRpcFrameGate(
-          (message) => server.send(message),
-          outboundMessages,
-        );
-        const inbound = new MobileRpcFrameGate((message) => route.send(message));
-        gates.add(outbound);
-        gates.add(inbound);
-        // 连接关闭后旧扣帧不可再发送；重连重放沿用用例级命令去重记录。
-        const dispose = () => {
-          for (const gate of [outbound, inbound]) {
-            gate.dispose();
-            gates.delete(gate);
-          }
-        };
-        route.onClose((code, reason) => {
-          dispose();
-          return server.close({ code, reason });
-        });
-        server.onClose((code, reason) => {
-          dispose();
-          return route.close({ code, reason });
-        });
-        route.onMessage((message) =>
-          outbound.receive(message, (payload, wire) => {
-            const isSend =
-              wire.includes("sendConversationCommandV4") && wire.includes('"type":"sendText"');
-            const isConfig =
-              wire.includes("sendConversationCommandV4") &&
-              wire.includes('"type":"switchModelConfig"');
-            if ((isSend || isConfig) && outbound.firstMessage(payload)) {
-              if (isSend) sends++;
-              if (isConfig) configs++;
-            }
-            if (isConfig && holdConfigReply && wire.includes(completedTaskId!))
-              replyBridge = mobileRpcFrameIdentity(payload);
-            return (
-              (holdConfig && isConfig && wire.includes(completedTaskId!)) ||
-              (holding && wire.includes("model-selection") && wire.includes("getView"))
-            );
-          }),
-        );
-        server.onMessage((message) =>
-          inbound.receive(message, (payload) =>
-            Boolean(replyBridge && mobileRpcFrameIdentity(payload) === replyBridge),
-          ),
-        );
-      });
-      await openMobilePairingPage(page, pairingUrl, {
-        artifactDir: process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/provider-gate",
-        caseMarker: "CPG01",
-        phase: "pairing",
-        readySelector: '[data-testid="sidebar"], [data-mobile-page="chat"]',
-      });
-      await showMobileTaskHome(page);
-      const toggles = page.getByTestId("virtual-project-toggle");
-      for (let i = 0; i < (await toggles.count()); i++) {
-        const toggle = toggles.nth(i);
-        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-      }
-      await page.getByTestId(`task-item-${completedTaskId}`).first().click();
-      const input = page.getByTestId(TID_V4_COMPOSER_INPUT);
-      await input.waitFor();
-      await input.fill("E2E_PROVIDER_PENDING_SEND_MOBILE");
-      const readDraft = () =>
-        input.evaluate((element) =>
-          element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement
-            ? element.value
-            : (element.textContent ?? ""),
-        );
-      await browser.waitUntil(
-        async () =>
-          (await readDraft()).includes("E2E_PROVIDER_PENDING_SEND_MOBILE") &&
-          (await page.getByTestId("v4-composer-send").isEnabled()),
-        { timeout: 30000 },
-      );
-      holding = true;
-      await page.getByTestId(TID_CHAT_MODEL_SELECT_TRIGGER).click();
-      await page.getByTestId("composer-provider-trigger").click();
-      await page
-        .locator(`[data-model-provider-key="registry-provider:${UPSTREAM_ALTERNATE_PROVIDER_ID}"]`)
-        .click();
-      await browser.waitUntil(() => heldCount() > 0, { timeout: 10000 });
-      // focus 会读取项目目录；后继 RPC 必须随目标帧一起挂起，不能制造缺号。
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await browser.waitUntil(() => heldCount() > 1, { timeout: 10000 });
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("Escape");
-      const send = page.getByTestId("v4-composer-send");
-      expect(await send.isDisabled()).toBe(true);
-      await input.press("Enter");
-      expect(sends).toBe(0);
-      expect(await readDraft()).toContain("E2E_PROVIDER_PENDING_SEND_MOBILE");
-      release();
-      await browser.waitUntil(() => send.isEnabled(), { timeout: 30000 });
-      // 手机仅切档位也应在发送前提交 Session，而非只更新本端草稿。
-      await page.getByTestId(TID_CHAT_MODEL_SELECT_TRIGGER).click();
-      const thoughtSlider = page.getByTestId("composer-thought-slider");
-      const thoughtLevels = JSON.parse(
-        (await thoughtSlider.getAttribute("data-levels")) ?? "[]",
-      ) as string[];
-      await thoughtSlider.focus();
-      await thoughtSlider.press("Home");
-      await expectPersistedThought(completedTaskId!, thoughtLevels[0]!);
-      await page.keyboard.press("Escape");
-      // 手机配置 ACK 门禁：保留面板、禁用配置与快捷键，未确认前不发送。
-      const modelTrigger = page.getByTestId(TID_CHAT_MODEL_SELECT_TRIGGER);
-      await modelTrigger.click();
-      holdConfig = true;
-      const configsBefore = configs;
-      const replaysBefore = replayCount();
-      await thoughtSlider.focus();
-      await thoughtSlider.press("End");
-      await browser.waitUntil(() => heldCount() > 0, { timeout: 10000 });
-      await browser.waitUntil(() => modelTrigger.isDisabled(), { timeout: 5000 });
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await browser.waitUntil(() => heldCount() > 1 && replayCount() > replaysBefore, {
-        timeout: 15000,
-        timeoutMsg: "配置挂起期间未观察到后继 RPC 与原帧重放",
-      });
-      expect(await modelTrigger.getAttribute("aria-expanded")).toBe("true");
-      expect(await thoughtSlider.getAttribute("aria-disabled")).toBe("true");
-      await page.keyboard.press("Control+t");
-      await page.keyboard.press("Control+m");
-      expect(configs).toBe(configsBefore + 1);
-      expect(await send.isDisabled()).toBe(true);
-      release();
-      await expectPersistedThought(completedTaskId!, thoughtLevels.at(-1)!);
-      await browser.waitUntil(() => send.isEnabled(), { timeout: 30000 });
-      expect(await modelTrigger.getAttribute("aria-expanded")).toBe("true");
-      expect(await thoughtSlider.getAttribute("aria-disabled")).toBe("false");
-      await page.keyboard.press("Escape");
-      const repliesBefore = (await page.locator('[data-testid="v4-timeline"]').innerText()).split(
-        "PROVIDER_PENDING_SEND_OK",
-      ).length;
-      await send.click();
-      await browser.waitUntil(
-        async () =>
-          (await page.locator('[data-testid="v4-timeline"]').innerText()).split(
-            "PROVIDER_PENDING_SEND_OK",
-          ).length > repliesBefore,
-        { timeout: 45000 },
-      );
-      expect(sends).toBe(1);
-      await waitForV4Pane((pane) => !pane.canStop, "CPG01 手机请求未结束", 30000);
-      const db = new DatabaseSync(
-        join(getE2EAppDataPaths().storageRoot, "cli", "db", "db.sqlite"),
-        { readOnly: true },
-      );
-      try {
-        expect(
-          db
-            .prepare(
-              "select provider_id as provider, model_id as model from model_usage where session_id = ? and query_source = 'main_turn' order by started_at desc limit 1",
-            )
-            .get(completedTaskId!),
-        ).toMatchObject({
-          provider: UPSTREAM_ALTERNATE_PROVIDER_ID,
-          model: UPSTREAM_ALTERNATE_MODEL,
-        });
-      } finally {
-        db.close();
-      }
-      // 手机也保留未发送正文，离开后才放行原会话配置，再返回抓实际请求。
-      await seedAckProvider();
-      await startDraftFromProject(DEFAULT_WORKSPACE);
-      await sendV4Prompt("E2E_V4_COMPOSER_TOOLBAR_SEED");
-      await waitForV4TimelineContaining("V4_COMPOSER_TOOLBAR_SEED_OK", 45000);
-      const taskB = (
-        await waitForV4Pane((p) => !p.canStop && Boolean(p.sessionId), "手机验证 B 未完成", 45000)
-      ).sessionId!;
-      await modelTrigger.click();
-      await page.getByTestId("composer-provider-trigger").click();
-      await page.locator(`[data-model-provider-key="registry-provider:${ACK_PROVIDER}"]`).click();
-      await browser.waitUntil(
-        async () => (await thoughtSlider.getAttribute("aria-disabled")) === "false",
-        { timeout: 15000 },
-      );
-      await thoughtSlider.focus();
-      await thoughtSlider.press("End");
-      await expectPersistedThought(completedTaskId!, "max");
-      await page.keyboard.press("Escape");
-      const marker = "E2E_PROVIDER_PENDING_SEND_CROSS_SESSION_MOBILE";
-      await input.fill(marker);
-      await modelTrigger.click();
-      // 放行命令，仅延迟 A bridge 的下行配置回执与投影，避免向已销毁 bridge 重发命令。
-      holdConfigReply = true;
-      await thoughtSlider.focus();
-      await thoughtSlider.press("Home");
-      await expectPersistedThought(completedTaskId!, "high");
-      await browser.waitUntil(() => heldCount() > 0, { timeout: 10000 });
-      expect(await modelTrigger.getAttribute("aria-expanded")).toBe("true");
-      await page.keyboard.press("Escape");
-      const openTask = async (id: string) => {
-        await showMobileTaskHome(page);
-        const groups = page.getByTestId("virtual-project-toggle");
-        for (let i = 0; i < (await groups.count()); i++) {
-          if ((await groups.nth(i).getAttribute("aria-expanded")) !== "true")
-            await groups.nth(i).click();
-        }
-        await page.getByTestId(`task-item-${id}`).first().click();
-        try {
-          await input.waitFor({ timeout: 15000 });
-        } catch (error) {
-          const dir = process.env.ZCODE_E2E_ARTIFACT_DIR;
-          if (dir)
-            await writeFile(
-              join(dir, "cross-session-mobile-navigation.txt"),
-              `${id} held=${heldCount()}\n${await page.locator("body").innerText()}`,
-            );
-          throw error;
-        }
-      };
-      await openTask(taskB);
-      release();
-      await expectPersistedThought(completedTaskId!, "high");
-      await openTask(completedTaskId!);
-      await browser.waitUntil(async () => (await readDraft()).includes(marker), {
-        timeout: 10000,
-        timeoutMsg: "手机返回 A 后正文丢失",
-      });
-      await send.click();
-      const capture = await waitForUpstreamNetworkCapture(marker);
-      const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
-      if (artifactDir)
-        await writeFile(
-          join(artifactDir, "cross-session-ack-mobile-request.json"),
-          JSON.stringify(
-            {
-              sessionId: completedTaskId,
-              marker,
-              expectedThought: "high",
-              url: capture.url,
-              statusCode: capture.statusCode,
-              request: capture.requestJson,
-            },
-            null,
-            2,
-          ),
-        );
-      assertUpstreamRequestCapture(capture, { expectedText: marker, model: "GLM-5.3" });
-      assertUpstreamThoughtLevelCapture(capture, "high");
-    } finally {
-      release();
-      await chrome.close();
     }
   });
   for (const [width, changeScope] of [
@@ -1733,7 +1595,18 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
       await ensureCompletedTask();
       let nextTaskId: string | undefined;
       if (changeScope) {
-        await startNewV4Draft();
+        // 上一轮把窗口留在 430px；本变体验证 1280px，新任务与首发也在该宽度下进行。
+        await browser.electron.execute((electron) => {
+          electron.BrowserWindow.getAllWindows()
+            .find((window) => window.isVisible())
+            ?.setSize(1280, 900);
+        });
+        // 全局草稿可能没有项目（工具栏显示「选择项目」），提交门禁会一直禁用；B 会话
+        // 必须在默认项目下创建，才能验证跨会话 pending 而不是草稿未就绪。
+        await startDraftFromProject(DEFAULT_WORKSPACE);
+        // 上一变体把模型切到了替代 Provider，新草稿会继承该选择；先显式回到主上游
+        // 模型，保证 B 会话的首次发送不被模型校验门禁挡住。
+        await switchV4Model(UPSTREAM_PROVIDER_ID, UPSTREAM_MODEL, "high");
         await sendV4Prompt("E2E_V4_COMPOSER_TOOLBAR_SEED");
         await waitForV4TimelineContaining("V4_COMPOSER_TOOLBAR_SEED_OK", 45000);
         const next = await waitForV4Pane(

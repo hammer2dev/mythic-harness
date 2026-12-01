@@ -35,6 +35,7 @@ import {
   getPluginList,
   getPluginOverview,
   installPluginThroughUi,
+  leavePluginManagementSettings,
   openManageView,
   openPluginSettings,
   requirePluginManualReview,
@@ -121,6 +122,7 @@ describe("PLM-UI-001 UI 插件市场与项目配置", () => {
       }
       await installPluginThroughUi(PLUGIN_LIFECYCLE_ID);
       await step("05-installed-ui-card");
+      await leavePluginManagementSettings();
       await startDraftFromProject(getE2EAppDataPaths().workspace);
       await prepareV4ConversationE2E();
       await startDraftFromProject(getE2EAppDataPaths().workspace);
@@ -552,7 +554,7 @@ describe("PLM-UI-001 UI 插件市场与项目配置", () => {
       const other = join(homeDir, "fixtures", "other-project");
       await mkdir(other, { recursive: true });
       expect(
-        (await getPluginList(workspace, undefined, "user")).plugins.find(
+        (await getPluginList(workspace, "user")).plugins.find(
           (plugin) => plugin.id === PLUGIN_LIFECYCLE_ID,
         )?.enabled,
       ).toBe(true);
@@ -574,9 +576,8 @@ describe("PLM-UI-001 UI 插件市场与项目配置", () => {
       await openSidePaneMarket();
       await step("14-side-pane-project-disabled-open-button");
       await clickPluginControl("plugin-store-open-ui", { pluginId: PLUGIN_LIFECYCLE_ID });
-      const manageAction = browser.$(
-        '//*[@id="zcode-toast-host"]//button[normalize-space(.)="插件管理" or normalize-space(.)="Manage plugins"]',
-      );
+      const manageActionSelector = '//*[@id="zcode-toast-host"]//button[normalize-space(.)="插件管理" or normalize-space(.)="Manage plugins"]';
+      const manageAction = browser.$(manageActionSelector);
       await manageAction.waitForDisplayed({ timeout: 15000 });
       expect(await browser.$("#zcode-toast-host").getText()).toMatch(
         /当前项目已禁用|disabled in this project/,
@@ -586,7 +587,7 @@ describe("PLM-UI-001 UI 插件市场与项目配置", () => {
           ?.enabled,
       ).toBe(false);
       expect(
-        (await getPluginList(workspace, undefined, "user")).plugins.find(
+        (await getPluginList(workspace, "user")).plugins.find(
           (plugin) => plugin.id === PLUGIN_LIFECYCLE_ID,
         )?.enabled,
       ).toBe(true);
@@ -611,8 +612,7 @@ describe("PLM-UI-001 UI 插件市场与项目配置", () => {
         await clickPluginControl("plugin-store-segment-personal");
         await clickPluginControl("plugin-store-enabled-switch", { pluginId: PLUGIN_LIFECYCLE_ID });
         await browser.waitUntil(
-          async () =>
-            findLifecycle(await getPluginList(workspace, undefined, "user"))?.enabled === enabled,
+          async () => findLifecycle(await getPluginList(workspace, "user"))?.enabled === enabled,
           { timeout: 30000, timeoutMsg: `市场开关没有把 User 写成 ${enabled}` },
         );
       };
@@ -630,27 +630,45 @@ describe("PLM-UI-001 UI 插件市场与项目配置", () => {
       await setUserEnabledThroughSidePaneMarket(false);
       expect(await visibleOpenUiLabel()).toMatch(/启用|Enable/);
       await clickPluginControl("plugin-store-open-ui", { pluginId: PLUGIN_LIFECYCLE_ID });
-      await manageAction.waitForDisplayed({ timeout: 15000 });
-      expect(findLifecycle(await getPluginList(workspace, undefined, "user"))?.enabled).toBe(true);
+      let openUiTabs: number | null = null;
+      await browser.waitUntil(
+        async () => {
+          openUiTabs = await browser.execute((selector) => {
+            const action = document.evaluate(
+              selector,
+              document,
+              null,
+              XPathResult.FIRST_ORDERED_NODE_TYPE,
+              null,
+            ).singleNodeValue;
+            if (!(action instanceof HTMLButtonElement) || !action.checkVisibility()) return null;
+            const tabs = document.querySelectorAll('[data-side-pane-tab-id^="plugin-ui:"]').length;
+            action.click();
+            return tabs;
+          }, manageActionSelector);
+          return openUiTabs !== null;
+        },
+        { timeout: 15000, timeoutMsg: "插件管理提示未显示可点击的操作" },
+      );
+      expect(findLifecycle(await getPluginList(workspace, "user"))?.enabled).toBe(true);
       expect(findLifecycle(await getPluginList())).toMatchObject({
         enabled: false,
         enabledSource: "workspace",
       });
-      expect(await browser.$$('[data-side-pane-tab-id^="plugin-ui:"]')).toHaveLength(0);
+      expect(openUiTabs).toBe(0);
+      await waitForPluginControl("plugin-settings-plugin-row", { pluginId: PLUGIN_LIFECYCLE_ID });
       await step("15c-enable-writes-user-then-guides");
 
       // 回归：按钮按 User 显示「启用」，曾用生效状态决定是否写 User，项目覆盖为启用时跳过写入。
       // User 关 × 项目开：点击必须写 User，项目覆盖保持启用，并打开面板。
       // 不等沙箱握手：step 10 的页面留在后台，step 12 禁用时被撤销并停在 error 态，重开同一面板不会自动重建。
       // 这是已有问题，另见 docs/issues/plugin-ui-page-lifecycle/01-disabled-page-stays-error-after-reenable.md。
-      await manageAction.click();
-      await waitForPluginControl("plugin-settings-plugin-row", { pluginId: PLUGIN_LIFECYCLE_ID });
       await setPluginEnabledThroughUi(PLUGIN_LIFECYCLE_ID, true, "manage");
       await setUserEnabledThroughSidePaneMarket(false);
       expect(await visibleOpenUiLabel()).toMatch(/启用|Enable/);
       await clickPluginControl("plugin-store-open-ui", { pluginId: PLUGIN_LIFECYCLE_ID });
       await browser.$('[data-side-pane-tab-id^="plugin-ui:"]').waitForDisplayed({ timeout: 30000 });
-      expect(findLifecycle(await getPluginList(workspace, undefined, "user"))?.enabled).toBe(true);
+      expect(findLifecycle(await getPluginList(workspace, "user"))?.enabled).toBe(true);
       expect(findLifecycle(await getPluginList())).toMatchObject({
         enabled: true,
         enabledSource: "workspace",

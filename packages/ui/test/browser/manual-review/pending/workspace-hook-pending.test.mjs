@@ -10,7 +10,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { chromium } from "playwright-core";
 
 const root = fileURLToPath(new URL("../../../../../../", import.meta.url));
-const entry = join(root, "hook-reminder-fixture.tsx");
+// Vite normalizes resolved ids to forward slashes before loading the virtual fixture.
+const entry = join(root, "hook-reminder-fixture.tsx").replaceAll("\\", "/");
 const artifacts = join(root, "packages/desktop/.e2e-artifacts/workspace-hook-pending-browser");
 const fixture = `
 import { useState } from "react";
@@ -94,7 +95,7 @@ before(async () => {
         "zustand",
       ],
     },
-    server: { host: "127.0.0.1", port: 0, hmr: false },
+    server: { host: "127.0.0.1", port: 0, watch: null, hmr: false },
   });
   await server.listen();
   origin = server.resolvedUrls.local[0];

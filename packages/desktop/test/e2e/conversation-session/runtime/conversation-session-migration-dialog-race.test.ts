@@ -2,8 +2,12 @@ import { join } from "node:path";
 import type { IServiceAccessor, ISettingsSyncService } from "@zcode/services";
 import { TID_TASK_SETTINGS_BUTTON, TID_SETTINGS_SECTION_NAV, testId } from "@zcode/shared/test-ids";
 import { clickTestIdByDom, waitForTestIdByDom } from "#e2e/helpers/desktop-app";
+import {
+  isElectronRecordingEncoderAvailable,
+  startElectronWindowRecording,
+} from "#e2e/helpers/electron-window-recorder";
+import { dismissOccupationOnboarding } from "#e2e/helpers/occupation-onboarding";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
-import { startElectronWindowRecording } from "#e2e/helpers/electron-window-recorder";
 
 type GateMethod = "getFirstRunPromptState" | "detect";
 type TrackedMethod = GateMethod | "markFirstRunPromptHandled";
@@ -28,6 +32,7 @@ declare global {
 }
 
 const dialogSelector = '[data-testid="onboarding-migration-dialog"]';
+const onboardingSelector = '[data-testid="onboarding-page"]';
 
 async function openEntryWithGate(method: GateMethod, reject: boolean, handled = true) {
   await prepareV4ConversationE2E({ skipProvider: true });
@@ -37,9 +42,6 @@ async function openEntryWithGate(method: GateMethod, reject: boolean, handled = 
     '//button[normalize-space(.)="打开引导" or normalize-space(.)="Open onboarding"]',
   ).click();
   await waitForTestIdByDom("onboarding-page");
-  for (let step = 0; step < 2; step += 1) {
-    await $('//button[normalize-space(.)="下一步" or normalize-space(.)="Next"]').click();
-  }
   await browser.execute(
     async (gateMethod, fail, promptHandled) => {
       const element = document.querySelector("button");
@@ -154,42 +156,57 @@ async function releaseGate() {
   }, callsBeforeRelease);
 }
 
+async function captureMigrationFrame(): Promise<Buffer> {
+  // 录制当前 WebDriver 页面，避免采到后台窗口。
+  const url = await browser.getUrl();
+  const png = await browser.electron.execute(async (electron, targetUrl) => {
+    const target = electron.BrowserWindow.getAllWindows().find(
+      (window) => !window.isDestroyed() && window.webContents.getURL() === targetUrl,
+    );
+    if (!target) throw new Error("Migration recording window missing");
+    return (await target.webContents.capturePage()).toPNG().toString("base64");
+  }, url);
+  return Buffer.from(png, "base64");
+}
+
 describe("E2E_DSYNC_16_MIGRATION_RACE", () => {
   afterEach(async () => {
-    await browser.execute(() => {
-      const gate = window.__migrationRaceGate;
-      if (!gate) return;
-      gate.services.settingsSyncService = gate.original;
-      for (const release of gate.releases.splice(0)) release();
-      delete window.__migrationRaceGate;
-    });
-    if (await $(dialogSelector).isExisting()) {
-      await browser.keys("Escape");
-      await $(dialogSelector).waitForExist({ reverse: true });
+    try {
+      if (await $(onboardingSelector).isExisting()) {
+        await dismissOccupationOnboarding();
+        await $(onboardingSelector).waitForExist({ reverse: true });
+      }
+      if (await $(dialogSelector).isExisting()) {
+        await browser.keys("Escape");
+        await $(dialogSelector).waitForExist({ reverse: true });
+      }
+    } finally {
+      await browser.execute(() => {
+        const gate = window.__migrationRaceGate;
+        if (!gate) return;
+        gate.services.settingsSyncService = gate.original;
+        for (const release of gate.releases.splice(0)) release();
+        delete window.__migrationRaceGate;
+      });
     }
   });
 
   for (const handled of [true, false]) {
     it(`DSYNC-16-03 手动打开后迟到的首启回包不能关闭向导（handled=${handled}）`, async function () {
       this.timeout(180_000);
-      const recording = await startElectronWindowRecording({
-        captureFrame: async () => {
-          // 职业引导会保留独立窗口；录制当前 WebDriver 页面，避免采到旧引导窗口。
-          const url = await browser.getUrl();
-          const png = await browser.electron.execute(async (electron, targetUrl) => {
-            const target = electron.BrowserWindow.getAllWindows().find(
-              (window) => !window.isDestroyed() && window.webContents.getURL() === targetUrl,
-            );
-            if (!target) throw new Error("Migration recording window missing");
-            return (await target.webContents.capturePage()).toPNG().toString("base64");
-          }, url);
-          return Buffer.from(png, "base64");
-        },
-        outputPath: join(
-          process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts",
-          `migration-race-${handled}.webm`,
-        ),
-      });
+      const artifactBase = join(
+        process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts",
+        `migration-race-${handled}`,
+      );
+      const recording = (await isElectronRecordingEncoderAvailable())
+        ? await startElectronWindowRecording({
+            captureFrame: captureMigrationFrame,
+            outputPath: `${artifactBase}.webm`,
+          }).catch((error: unknown) => {
+            console.warn("DSYNC-16 migration recording could not start", error);
+            return null;
+          })
+        : null;
       try {
         await openEntryWithGate("getFirstRunPromptState", false, handled);
         const calls = await releaseGate();
@@ -202,8 +219,17 @@ describe("E2E_DSYNC_16_MIGRATION_RACE", () => {
           { timeout: 15_000 },
         );
       } finally {
-        // 尾录仅用于保留最后一步的画面，断言不依赖这段等待。
-        await recording.stop({ tailDurationMs: 1_000 });
+        // 录制失败只影响证据，保留向导断言的原始结果。
+        if (recording) {
+          await recording.stop({ tailDurationMs: 1_000 }).catch(async (error: unknown) => {
+            console.warn("DSYNC-16 migration recording could not finish", error);
+            await recording.discard().catch(() => undefined);
+          });
+        } else {
+          await browser.saveScreenshot(`${artifactBase}.png`).catch((error: unknown) => {
+            console.warn("DSYNC-16 migration screenshot failed", error);
+          });
+        }
       }
     });
   }

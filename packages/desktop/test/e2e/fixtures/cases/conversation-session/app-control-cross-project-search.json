@@ -44,20 +44,6 @@
       "syntheticReason": "固定模型工具选择，真实执行同 Host 跨项目搜索、正文读取及桌面导航；完整 ref 只取真实工具结果，权限与双端查看事实不注入。"
     },
     {
-      "id": "sct07-mobile-read",
-      "kind": "main",
-      "timingPolicy": "fast-text",
-      "source": "synthetic",
-      "syntheticReason": "固定模型工具选择，真实执行无项目 caller 的 App 工具与 Host 查询；完整 session/project ref 只取真实工具结果，UI 和未读事实不注入。"
-    },
-    {
-      "id": "sct07-mobile-ready",
-      "kind": "main",
-      "timingPolicy": "fast-text",
-      "source": "synthetic",
-      "syntheticReason": "固定模型工具选择，真实执行无项目 caller 的 App 工具与 Host 查询；完整 session/project ref 只取真实工具结果，UI 和未读事实不注入。"
-    },
-    {
       "id": "sct07-caller-read",
       "kind": "main",
       "timingPolicy": "fast-text",

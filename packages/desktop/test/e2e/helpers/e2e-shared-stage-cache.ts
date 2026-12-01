@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { constants, existsSync, readdirSync, statSync } from "node:fs";
-import { copyFile, mkdir, readdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import { stageE2EAppOutput } from "./e2e-app-output-stage.js";
@@ -8,11 +8,8 @@ import { stageE2EAppOutput } from "./e2e-app-output-stage.js";
 /*
  * 复用构建时的共享只读快照（docs/testing/conversation-session-automatic-e2e-ci.md「复用构建时的共享快照」）。
  *
- * 修复原因：每个 WDIO 进程按 runId 复制一份桌面产物、重新 seed 一份官方插件缓存模板。
- * macOS 的写时复制几乎不花时间，Windows 没有写时复制：复制 out（约 6700 个文件、157MB，
- * 其中 renderer 占 6650 个）要 11s，seed 插件缓存要 8–16s，测试池和 CI 子 shard 的每一批
- * 都要再付一遍。复用构建（ZCODE_E2E_SKIP_BUILD=1）时产物和 CLI 在整轮里不变，按内容签名
- * 只做一次，之后的批次直接用。快照建好后只读；签名一变就另建，隔离效果与按 runId 复制相同。
+ * renderer 和官方插件模板按构建签名准备并复用。renderer 从共享快照复制到运行目录，
+ * 官方插件模板用于各运行 HOME 的缓存准备。
  */
 
 const COMPLETE_MARKER = ".zcode-e2e-snapshot-complete";
@@ -102,15 +99,13 @@ async function pruneSnapshots(cacheRoot: string, current: string, keep: number) 
 }
 
 /**
- * 按 runId 准备应用目录，renderer 用共享快照：其余小目录照常复制（用例会往 main 里写启动文件），
- * renderer 目录放一个指向共享快照的链接（Windows 用 junction，不需要管理员权限）。
- * 递归删除运行目录只删链接本身，不会删到共享快照。
+ * 按 runId 准备应用目录，调用方的构建锁保护共享 renderer 快照的创建和复制。
+ * 每个运行拿到自己的 renderer 文件，之后共享快照被回收也可继续启动和加载资源。
  */
 export async function stageE2EAppOutputWithSharedRenderer(input: {
   sourceDir: string;
   destinationDir: string;
   cacheRoot: string;
-  linkType?: "junction" | "dir";
 }): Promise<{ renderer: string; reused: boolean }> {
   await mkdir(input.destinationDir, { recursive: true });
   const entries = await readdir(input.sourceDir, { withFileTypes: true });
@@ -134,11 +129,9 @@ export async function stageE2EAppOutputWithSharedRenderer(input: {
     key,
     build: (dir) => stageE2EAppOutput(rendererSource, dir),
   });
-  await rm(join(input.destinationDir, "renderer"), { force: true, recursive: true });
-  await symlink(
-    renderer,
-    join(input.destinationDir, "renderer"),
-    input.linkType ?? (process.platform === "win32" ? "junction" : "dir"),
-  );
+  const rendererDestination = join(input.destinationDir, "renderer");
+  await rm(rendererDestination, { force: true, recursive: true });
+  // 运行中会反复启动 Electron。共享快照被较新的构建回收后，副本仍需完整可读。
+  await stageE2EAppOutput(renderer, rendererDestination);
   return { renderer, reused: existed };
 }

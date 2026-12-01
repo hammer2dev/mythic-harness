@@ -37,18 +37,16 @@ function pruneChatSessionScrollMemory(): void {
 
 export function buildChatSessionScrollMemoryKey({
   workspacePath,
-  workspaceIdentity,
   paneId,
   sessionId,
   taskId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
   paneId?: string;
   sessionId?: string | null;
   taskId?: string | null;
 }): string | null {
-  const workspaceKey = normalizeKeyPart(workspaceIdentity) ?? normalizeKeyPart(workspacePath);
+  const workspaceKey = normalizeKeyPart(undefined) ?? normalizeKeyPart(workspacePath);
   const paneScope = normalizeKeyPart(paneId);
   const sessionScope = normalizeKeyPart(sessionId);
   const taskScope = normalizeKeyPart(taskId);
@@ -67,27 +65,23 @@ export function buildChatSessionScrollMemoryKey({
 
 export function migrateTaskScrollMemoryToSession({
   workspacePath,
-  workspaceIdentity,
   paneId,
   sessionId,
   taskId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
   paneId?: string;
   sessionId?: string | null;
   taskId?: string | null;
 }): string | null {
   const sessionKey = buildChatSessionScrollMemoryKey({
     workspacePath,
-    workspaceIdentity,
     paneId,
     sessionId,
     taskId: null,
   });
   const fallbackTaskKey = buildChatSessionScrollMemoryKey({
     workspacePath,
-    workspaceIdentity,
     paneId,
     sessionId: null,
     taskId,

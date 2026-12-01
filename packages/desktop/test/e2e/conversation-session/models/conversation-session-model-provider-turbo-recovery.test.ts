@@ -1,8 +1,12 @@
 import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboarding";
-import { ModelConfig, ProviderConfig } from "@zcode/provider";
+import { ModelConfig } from "@zcode/provider";
 import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
 import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
-import { refreshSeededOpenAIProvidersThroughSettings } from "#e2e/helpers/custom-openai-provider";
+import {
+  assertUpstreamRequestCapture,
+  assertUpstreamThoughtLevelCapture,
+  waitForUpstreamNetworkCapture,
+} from "#e2e/helpers/upstream-capture";
 import {
   UPSTREAM_MODEL,
   UPSTREAM_SECONDARY_MODEL,
@@ -11,26 +15,27 @@ import {
   selectUpstreamThoughtLevelValue,
 } from "#e2e/helpers/upstream-provider";
 import {
-  E2E_BIGMODEL_PLAN_PROVIDER_ID,
-  E2E_PLAN_TURBO_MODEL,
   restartIntoWorkspace,
   restartIntoWorkspacePreservingProfile,
-  seedTurboAgentStartupModel,
-  seedBigModelOAuthCredential,
-  seedBigModelConnectionSelection,
   seedGlobalAgentReasoningLevel,
   seedPersistedModelSelection,
+  seedReplayProvider,
   waitForDraftThoughtLevelState,
-  waitForLastSelectedAgentConfig,
-  waitForPlanModelIoRequest,
   waitForSelectedModel,
 } from "#e2e/helpers/model-provider-restart";
 import {
   E2E_REPLY_TOKEN,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  setV4ComposerText,
+  waitForV4ComposerText,
   waitForV4TimelineContaining,
 } from "#e2e/helpers/v4-conversation";
+
+const TURBO_PROVIDER_ID = "e2e-turbo-api-key";
+const TURBO_PROVIDER_NAME = "Turbo API Key E2E";
+const TURBO_MODEL = "GLM-5-Turbo";
+const TURBO_DRAFT_TEXT = "E2E_TURBO_RESTART_DRAFT";
 
 describe("模型 Provider Turbo 重启恢复 E2E", () => {
   after(async () => {
@@ -116,7 +121,8 @@ describe("模型 Provider Turbo 重启恢复 E2E", () => {
     await restartWithTurboProviderFixture();
     await selectTurboBeforeRestart("disabled");
     await restartIntoWorkspacePreservingProfile();
-    await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
+    await waitForV4ComposerText(TURBO_DRAFT_TEXT, "重启后未恢复 Turbo 草稿");
+    await waitForSelectedModel(TURBO_PROVIDER_ID, TURBO_MODEL);
     await waitForDraftThoughtLevelState({ current: "disabled", values: ["disabled", "enabled"] });
   });
 
@@ -125,15 +131,16 @@ describe("模型 Provider Turbo 重启恢复 E2E", () => {
     await restartWithTurboProviderFixture();
     await selectTurboBeforeRestart("enabled");
     await restartIntoWorkspacePreservingProfile();
-    await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
+    await waitForV4ComposerText(TURBO_DRAFT_TEXT, "重启后未恢复 Turbo 草稿");
+    await waitForSelectedModel(TURBO_PROVIDER_ID, TURBO_MODEL);
     await waitForDraftThoughtLevelState({ current: "enabled", values: ["disabled", "enabled"] });
     const marker = "E2E_MODEL_PROVIDER_RESTART_T02";
     const prompt = `${marker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
     await sendV4Prompt(prompt);
     await waitForV4TimelineContaining(E2E_REPLY_TOKEN);
-    const request = await waitForPlanModelIoRequest(marker);
-    expect(request?.model).toBe(E2E_PLAN_TURBO_MODEL);
-    expect(request?.thinking?.type).toBe("enabled");
+    const capture = await waitForUpstreamNetworkCapture(marker);
+    assertUpstreamRequestCapture(capture, { expectedText: prompt, model: TURBO_MODEL });
+    assertUpstreamThoughtLevelCapture(capture, "enabled");
   });
 
   it("I37/MP-T03: Turbo 二态连续切换时模型保持稳定", async function () {
@@ -152,7 +159,7 @@ describe("模型 Provider Turbo 重启恢复 E2E", () => {
         async () => (await slider.getValue()) === (thoughtLevel === "enabled" ? "1" : "0"),
       );
       expect(await trigger.getAttribute("aria-expanded")).toBe("true");
-      await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
+      await waitForSelectedModel(TURBO_PROVIDER_ID, TURBO_MODEL);
       await waitForDraftThoughtLevelState({
         current: thoughtLevel,
         values: ["disabled", "enabled"],
@@ -179,100 +186,36 @@ describe("模型 Provider Turbo 重启恢复 E2E", () => {
 
 async function prepareTurboDraft(thoughtLevel: "disabled" | "enabled") {
   await restartWithTurboProviderFixture();
-  // I37 只验证当前 deferred draft 的连续二态切换；冷启动恢复由 I35/I36 覆盖。
-  // 旧准备流程额外重启 App，把 DOMStorage/SQLite 冷启动竞态错误叉乘进本 case。
   await selectTurboDraft(thoughtLevel);
 }
 
 async function restartWithTurboProviderFixture() {
-  // Bug 根因：运行中的 Host/Agent 会在退出阶段把已加载的旧 provider 快照写回磁盘；
-  // direct seed 若发生在进程存活期，Turbo 会在下一次冷启动前被旧快照覆盖。
-  // 统一在 Electron 进程树退出屏障内写入，让新进程成为唯一 reader/writer。
   await restartIntoWorkspace({
-    afterElectronProcessExit: async () => {
-      await seedBigModelConnectionSelection({
-        kind: "team-coding-plan",
-        productId: "product-team-a",
-        organizationId: "org-team-a",
-        projectId: "proj-team-a",
-      });
-      await seedBigModelOAuthCredential();
-      // Turbo 已不在当前账号默认模型目录；显式加入隔离配置并启用，不依赖线上默认目录。
-      const repository = new NodePersonalProviderConfigRepository({
-        filePath: getE2EAppDataPaths().configFile,
-        pollingIntervalMs: false,
-      });
-      try {
-        await repository.update((current) => ({
-          ...current,
-          providers: current.providers.setRule({
-            providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-            config: (
-              current.providers.get(E2E_BIGMODEL_PLAN_PROVIDER_ID) ?? new ProviderConfig()
-            ).overlay(new ProviderConfig({ personalModelIds: [E2E_PLAN_TURBO_MODEL] })),
-          }),
-          models: current.models.setExact(
-            E2E_BIGMODEL_PLAN_PROVIDER_ID,
-            E2E_PLAN_TURBO_MODEL,
-            (
-              current.models.getExact(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL) ??
-              new ModelConfig()
-            ).overlay(new ModelConfig({ enabled: true })),
-          ),
-        }));
-      } finally {
-        repository.dispose();
-      }
-    },
+    afterElectronProcessExit: () =>
+      seedReplayProvider({
+        apiFormat: "anthropic-messages",
+        id: TURBO_PROVIDER_ID,
+        models: [{ id: TURBO_MODEL, reasoningLevel: { values: ["disabled", "enabled"] } }],
+        name: TURBO_PROVIDER_NAME,
+      }),
   });
 }
 
 async function selectTurboBeforeRestart(thoughtLevel: "disabled" | "enabled") {
+  // 通过实际输入和选模保存草稿，重启前不写入预测的模型偏好。
+  await setV4ComposerText(TURBO_DRAFT_TEXT);
   await selectTurboDraft(thoughtLevel);
-  // Replay 动态 provider 没有正式内建 Coding Plan 的完整关系数据，Agent 日志会记录
-  // session.model_selection.persist_failed(FK)，因此不能把该 fixture 缺失的落盘副作用
-  // 当成恢复 case 的前置条件。真实 UI/Agent 状态确认后补齐 renderer 原子偏好元组，
-  // 让本 case 专注验证下一次启动是否正确消费该持久态。
-  await seedPersistedModelSelection({
-    modelId: E2E_PLAN_TURBO_MODEL,
-    providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-    reasoningLevel: thoughtLevel,
-  });
-  await waitForLastSelectedAgentConfig({
-    model: E2E_PLAN_TURBO_MODEL,
-    thoughtLevel,
-  });
-  // 用户真实切换会同步写 Agent 的全局 reasoningLevel；E2E 的动态 provider
-  // session store 不保证跨 Agent 进程保留这条副作用，因此在 schema ready 后补齐状态。
-  await seedGlobalAgentReasoningLevel(thoughtLevel);
-  await seedTurboAgentStartupModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
 }
 
 async function selectTurboDraft(thoughtLevel: "disabled" | "enabled") {
-  // 修复原因：直接写 localStorage 只伪造了 renderer 偏好，没有触发真实选择动作对
-  // deferred session / Agent 状态的同步；重启后旧 workspace model 会反向覆盖该偏好。
-  // 这里走真实工具栏交互，使前置状态与用户手动选择 Turbo + 思考档位完全一致。
-  // 内建 Coding Plan 在设置页显示产品固定名称，不能用 fixture name 判断刷新完成；
-  // 打开 provider 分区本身已经触发 getAll()，返回工作区后再等工具栏 catalog 收敛。
-  await refreshSeededOpenAIProvidersThroughSettings([]);
-  await selectUpstreamProviderModelById(E2E_PLAN_TURBO_MODEL, {
-    providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-    providerName: "BigModel Coding Plan E2E",
-    providerGroupKey: JSON.stringify([
-      "bigmodel",
-      "team-coding-plan",
-      "product-team-a",
-      "org-team-a",
-      "proj-team-a",
-    ]),
+  await selectUpstreamProviderModelById(TURBO_MODEL, {
+    providerId: TURBO_PROVIDER_ID,
+    providerName: TURBO_PROVIDER_NAME,
     includePlainModelFallback: false,
   });
-  // Turbo 切换后 UI 会先投影默认档位；若目标恰好等于投影值，通用 helper 会因
-  // “已经选中”直接返回，实际不会发出 reasoning_effort 更新。先切到相反档位再
-  // 切回目标，确保 disabled/enabled 两条 case 都建立真实用户交互产生的持久状态。
   await selectUpstreamThoughtLevelValue(thoughtLevel === "enabled" ? "disabled" : "enabled");
   await selectUpstreamThoughtLevelValue(thoughtLevel);
-  await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
+  await waitForSelectedModel(TURBO_PROVIDER_ID, TURBO_MODEL);
   await waitForDraftThoughtLevelState({
     current: thoughtLevel,
     values: ["disabled", "enabled"],

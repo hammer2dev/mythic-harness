@@ -1,7 +1,9 @@
+import { resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { zcodeProtocolMethods, type ZCodeProtocolMessage } from "@zcode/shared";
 import { ZCodeProtocolNdjsonConnection } from "../src/zcode-protocol/transport.js";
+import { buildWorkspaceRef } from "../src/zcode-protocol/workspace.js";
 
 describe("ZCodeProtocolNdjsonConnection", () => {
   it("stdout 背压时丢弃观测批次，业务响应仍可写入", () => {
@@ -829,9 +831,8 @@ describe("workspace presentation admission", () => {
       const entered: string[] = [];
       const replies: Array<{ id: string; result: { revision: number } }> = [];
       const workspace = {
-        workspacePath: "/workspace/project",
-        workspaceIdentity: "fixture-workspace",
-        remoteSessionId: "fixture-attachment",
+        ...buildWorkspaceRef({ workspacePath: resolve(import.meta.dirname, "..") }),
+        attachmentSessionId: "fixture-attachment",
       };
       let policyApplied = false;
       let revision = 0;

@@ -1,21 +1,14 @@
 import { stageV4ComposerDraftAttachments } from "@/v4/composer/composerDraftWorkspaceTransfer.js";
 import { readProjectSidebarView } from "@/project-sidebar/index.js";
 /* eslint-disable max-lines -- Root workspace action hook 集中编排项目、远程和 conversation 入口；合并期保持动作边界完整，后续按领域拆分。 */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  remoteHostIdFromWorkspaceIdentity,
-  type IPlatformService,
-  type ZCodeTaskClientMode,
-} from "@zcode/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { IPlatformService } from "@zcode/shared";
 import type { IServiceAccessor } from "@zcode/services";
 import type {
   CreateTaskOptions,
   CreateTaskRequest,
-  RemoteConnectionOpenPreference,
 } from "@/app-shell/types.js";
-import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { isRendererReloadNavigation } from "@/lib/rendererNavigation.js";
-import { parseWslUncWorkspacePath } from "@/lib/wslUncWorkspace.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 import { useComposerClientNamespace } from "@/hooks/useServices.js";
@@ -34,7 +27,6 @@ import { type TabStore, type TabStoreState } from "@/store/tabStore.js";
 import type { RootProps } from "@/root/types.js";
 import {
   hadPersistedPaneLayoutAtModuleLoad,
-  INITIAL_PANE_LAYOUT,
   usePaneLayoutStore,
 } from "@/v4/paneLayoutStore.js";
 import { resolveWorkbenchNewTaskTarget } from "@/conversation-workspace-target/workbenchTarget.js";
@@ -49,7 +41,6 @@ import {
 /** 新任务落点：identity 缺省一律归一化为 null，供只读校验、focus/addTab 统一消费。 */
 export interface NewTaskTargetResolution {
   workspacePath: string;
-  workspaceIdentity: string | null;
 }
 
 /**
@@ -65,7 +56,6 @@ export function resolveNewTaskTargetFromRequest(
   if (targetWorkspace) {
     return {
       workspacePath: targetWorkspace.workspacePath,
-      workspaceIdentity: targetWorkspace.workspaceIdentity ?? null,
     };
   }
   const fallback = resolveFallback();
@@ -74,7 +64,6 @@ export function resolveNewTaskTargetFromRequest(
   }
   return {
     workspacePath: fallback.workspacePath,
-    workspaceIdentity: fallback.workspaceIdentity ?? null,
   };
 }
 
@@ -85,16 +74,12 @@ export function useRootWorkspaceActions({
   tabStoreApi,
   addTab,
   activeWorkspacePath,
-  activeWorkspaceIdentity,
+  activeWorkspaceKey,
   supportsSettings,
   isDesktop = false,
   allowOpenWorkspace,
   preferDirectoryBrowser,
   openDirectoryBrowser,
-  onOpenRemoteConnection,
-  openRemoteProjectWorkspace,
-  openMobileProjectDraft,
-  workbenchGroupClientMode = "desktop-continuous",
 }: {
   intl: ReturnType<typeof import("@/i18n/IntlProvider.js").useZCodeIntl>["intl"];
   platform: IPlatformService;
@@ -102,37 +87,18 @@ export function useRootWorkspaceActions({
   tabStoreApi: TabStore;
   addTab: TabStoreState["addTab"];
   activeWorkspacePath: string | null;
-  activeWorkspaceIdentity: string | null;
+  activeWorkspaceKey: string | null;
   supportsSettings: boolean;
   isDesktop?: boolean;
   allowOpenWorkspace: NonNullable<RootProps["allowOpenWorkspace"]>;
   preferDirectoryBrowser: boolean;
   openDirectoryBrowser?: () => void;
-  onOpenRemoteConnection?: (preference?: RemoteConnectionOpenPreference) => void;
-  openRemoteProjectWorkspace?: (target: {
-    hostId: string;
-    workspacePath: string;
-    workspaceIdentity?: string;
-    expectedMembershipId?: string;
-    projectId: string | null;
-    isCurrent?: () => boolean;
-  }) => Promise<void>;
-  openMobileProjectDraft?: (request: CreateTaskOptions) => Promise<void>;
-  workbenchGroupClientMode?: ZCodeTaskClientMode;
 }) {
   const navigationSequence = useRef(0);
   const [workspaceActionError, setWorkspaceActionError] = useState<string | null>(null);
-  const requestConfirmation = useConfirmDialog();
-  // Root 的远端装配依赖本 hook 返回的动作，函数引用每轮都会变化；它只用于点击执行，
-  // 不应使整个新建入口失稳。与任务导航一致，读取最近已提交实现，并冻结本次操作的实现。
-  const remoteProjectOpener = useRef(openRemoteProjectWorkspace);
-  useLayoutEffect(() => {
-    remoteProjectOpener.current = openRemoteProjectWorkspace;
-  });
-
   useEffect(() => {
-    useWorkbenchGroupStore.getState().configureClientMode(workbenchGroupClientMode);
-    if (workbenchGroupClientMode === "desktop-continuous" && !isRendererReloadNavigation()) {
+    useWorkbenchGroupStore.getState().configureClientMode("desktop-continuous");
+    if (!isRendererReloadNavigation()) {
       // group/pane 是 renderer-local 持久化 UI 状态。app 冷启动如果直接
       // 激活它们，即使 activeTaskId=null 也会把历史 session 显示出来，违背启动草稿语义。
       // renderer reload 则保留恢复资格，用于输出中刷新续流。
@@ -153,20 +119,20 @@ export function useRootWorkspaceActions({
         usePaneLayoutStore.getState().resetToPrimaryPane();
       }
     }
-  }, [workbenchGroupClientMode]);
+  }, []);
 
   const composerClientNamespace = useComposerClientNamespace();
   const startDraftInWorkspace = useCallback(
-    (workspacePath: string, workspaceIdentity?: string, options?: CreateTaskOptions) => {
+    (workspacePath: string, _unused?: string, options?: CreateTaskOptions) => {
       const projectId =
         options?.projectId !== undefined
           ? options.projectId
-          : (readComposerWorkspaceScope(workspacePath, workspaceIdentity, composerClientNamespace)
+          : (readComposerWorkspaceScope(workspacePath, undefined, composerClientNamespace)
               ?.projectId ?? null);
-      const scope = resolveComposerScope(projectId, workspaceIdentity, composerClientNamespace);
+      const scope = resolveComposerScope(projectId, undefined, composerClientNamespace);
       const savedDraft = readV4ComposerDraft(
         workspacePath,
-        workspaceIdentity,
+        undefined,
         V4_DRAFT_SCOPE_ROOT,
         scope,
       );
@@ -174,11 +140,11 @@ export function useRootWorkspaceActions({
         options?.taskGroupId !== undefined
           ? options.taskGroupId
           : (savedDraft?.taskGroupId ?? null);
-      rememberComposerWorkspaceScope(workspacePath, workspaceIdentity, scope);
+      rememberComposerWorkspaceScope(workspacePath, undefined, scope);
       if (options?.draftId) bindPendingTaskDraft(scope, options.draftId, workspacePath);
       persistV4ComposerDraft(
         workspacePath,
-        workspaceIdentity,
+        undefined,
         V4_DRAFT_SCOPE_ROOT,
         {
           text: "",
@@ -188,21 +154,19 @@ export function useRootWorkspaceActions({
         },
         scope,
       );
-      if (workbenchGroupClientMode === "desktop-continuous") {
-        useWorkbenchGroupStore.getState().deactivateActiveGroup();
-        usePaneLayoutStore.getState().resetToPrimaryPane();
-      }
+      useWorkbenchGroupStore.getState().deactivateActiveGroup();
+      usePaneLayoutStore.getState().resetToPrimaryPane();
       useZCodeSessionStore
         .getState()
-        .startDraft(workspacePath, options?.provider, workspaceIdentity, {
+        .startDraft(workspacePath, options?.provider, undefined, {
           projectId,
           taskGroupId,
         });
       if (options?.initialComposerDraft) {
         stageV4ComposerDraftAttachments(
           workspacePath,
-          workspaceIdentity,
-          useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+          undefined,
+          useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
             .draftFocusVersion,
           options.initialComposerDraft,
         );
@@ -213,7 +177,7 @@ export function useRootWorkspaceActions({
         const mention = options?.initialPromptMention;
         persistV4ComposerDraft(
           workspacePath,
-          workspaceIdentity,
+          undefined,
           V4_DRAFT_SCOPE_ROOT,
           {
             text: initialPrompt,
@@ -225,21 +189,20 @@ export function useRootWorkspaceActions({
         );
         useZCodeSessionStore
           .getState()
-          .requestComposerTextInsert(workspacePath, initialPrompt, workspaceIdentity, mention);
+          .requestComposerTextInsert(workspacePath, initialPrompt, undefined, mention);
       }
     },
-    [workbenchGroupClientMode, composerClientNamespace],
+    [composerClientNamespace],
   );
 
   const startNewTaskFromActiveWorkspace = useCallback(
     async (source: string, request?: CreateTaskRequest) => {
-      const openRemoteProjectWorkspace = remoteProjectOpener.current;
       const sequence = ++navigationSequence.current;
       const originTab = tabStoreApi.getState().activeTabId;
       const originWorkspace = activeWorkspacePath
         ? useZCodeSessionStore
             .getState()
-            .getWorkspaceState(activeWorkspacePath, activeWorkspaceIdentity ?? undefined)
+            .getWorkspaceState(activeWorkspacePath, activeWorkspaceKey ?? undefined)
         : null;
       const isCurrent = () =>
         (typeof request !== "object" || request.isCurrent?.() !== false) &&
@@ -249,7 +212,7 @@ export function useRootWorkspaceActions({
           (() => {
             const state = useZCodeSessionStore
               .getState()
-              .getWorkspaceState(activeWorkspacePath, activeWorkspaceIdentity ?? undefined);
+              .getWorkspaceState(activeWorkspacePath, activeWorkspaceKey ?? undefined);
             return (
               state.activeTaskId === originWorkspace?.activeTaskId &&
               state.draftFocusVersion === originWorkspace?.draftFocusVersion
@@ -272,7 +235,7 @@ export function useRootWorkspaceActions({
             ? (structure?.members.find(
                 (member) =>
                   member.taskId === taskId &&
-                  member.workspaceKey === (activeWorkspaceIdentity?.trim() || activeWorkspacePath),
+                  member.workspaceKey === (activeWorkspaceKey?.trim() || activeWorkspacePath),
               )?.groupId ?? null)
             : (draftGroupId ?? null);
         }
@@ -292,7 +255,7 @@ export function useRootWorkspaceActions({
         const newTaskTarget = resolveNewTaskTargetFromRequest(request, () =>
           resolveWorkbenchNewTaskTarget({
             activeWorkspacePath,
-            activeWorkspaceIdentity,
+            activeWorkspaceKey,
             activeGroup: useWorkbenchGroupStore.getState().activeGroupId
               ? (useWorkbenchGroupStore.getState().groups[
                   useWorkbenchGroupStore.getState().activeGroupId!
@@ -302,17 +265,11 @@ export function useRootWorkspaceActions({
           }),
         );
         if (!hasExplicitProject && newTaskTarget) {
-          // 原因：仅远程继承项目会让本地快捷键落入未归类。按任务完整身份读取归属，不能由 cwd 猜项目。
-          if (newTaskTarget.workspaceIdentity) {
-            hostId =
-              remoteHostIdFromWorkspaceIdentity(newTaskTarget.workspaceIdentity) ?? undefined;
-            if (!hostId) throw new Error("project.host-identity-required");
-          }
           const workspace = useZCodeSessionStore
             .getState()
             .getWorkspaceState(
               newTaskTarget.workspacePath,
-              newTaskTarget.workspaceIdentity ?? undefined,
+              undefined,
             );
           const tree = workspace.activeTaskId
             ? await services.projectService?.readTree(hostId ? { hostId } : undefined)
@@ -322,8 +279,8 @@ export function useRootWorkspaceActions({
             ? (tree?.tasks.find(
                 (task) =>
                   task.taskId === workspace.activeTaskId &&
-                  (task.workspaceIdentity?.trim() || task.workspacePath) ===
-                    (newTaskTarget.workspaceIdentity?.trim() || newTaskTarget.workspacePath),
+                  (task.workspacePath) ===
+                    (newTaskTarget.workspacePath),
               )?.projectId ?? undefined)
             : (workspace.draftProjectId ?? undefined);
           if (projectId && (!hostId || hostId === "local")) {
@@ -345,16 +302,6 @@ export function useRootWorkspaceActions({
             throw new Error("project.remote-project-required");
         }
         if (!isCurrent()) return;
-        if (workbenchGroupClientMode === "web-remote-replayable") {
-          if (!openMobileProjectDraft) throw new Error("project.remote-navigation-unavailable");
-          // 归属先在共享入口解析，目录仍只由 bridge owner 准备；旧 Root 不写交接后的草稿。
-          await openMobileProjectDraft({
-            ...requestOptions,
-            ...(projectId ? { projectId } : {}),
-            ...(hostId ? { hostId } : {}),
-          });
-          return;
-        }
         if (!services.projectService) throw new Error("project.service-unavailable");
         const pendingDraft =
           !projectId && (!hostId || hostId === "local")
@@ -373,25 +320,12 @@ export function useRootWorkspaceActions({
             : {}),
         });
         if (!isCurrent()) return;
-        if (hostId && hostId !== "local") {
-          if (!target.workspaceIdentity || !openRemoteProjectWorkspace)
-            throw new Error("project.remote-navigation-unavailable");
-          await openRemoteProjectWorkspace({
-            ...target,
-            hostId,
-            isCurrent,
-            ...(typeof request === "object" && request.remoteProjectMembershipId
-              ? { expectedMembershipId: request.remoteProjectMembershipId }
-              : {}),
-          });
-        }
         // 目录准备成功才提交导航；失败保留当前会话和分屏。
         if (!hostId || hostId === "local")
           addTab(target.workspacePath, {
             workspacePurpose: target.projectId ? "project" : "conversation",
-            ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
           });
-        startDraftInWorkspace(target.workspacePath, target.workspaceIdentity, {
+        startDraftInWorkspace(target.workspacePath, undefined, {
           ...(typeof request === "string" ? { provider: request } : request),
           ...(pendingDraft ? { draftId: pendingDraft.draftId } : {}),
           projectId: target.projectId,
@@ -430,11 +364,9 @@ export function useRootWorkspaceActions({
       intl,
       composerClientNamespace,
       activeWorkspacePath,
-      activeWorkspaceIdentity,
+      activeWorkspaceKey,
       tabStoreApi,
       addTab,
-      openMobileProjectDraft,
-      workbenchGroupClientMode,
       startDraftInWorkspace,
     ],
   );
@@ -462,7 +394,7 @@ export function useRootWorkspaceActions({
               .getState()
               .getWorkspaceState(
                 origin.activeWorkspacePath,
-                origin.activeWorkspaceIdentity ?? undefined,
+                origin.activeWorkspaceKey ?? undefined,
               )
           : undefined;
       const originDraft = readOriginDraft();
@@ -476,31 +408,7 @@ export function useRootWorkspaceActions({
         );
       };
       try {
-        const wslUncWorkspace = parseWslUncWorkspacePath(path);
-        if (wslUncWorkspace && onOpenRemoteConnection) {
-          const shouldOpenWslConnection = await requestConfirmation({
-            title: intl.formatMessage({ id: "workspace.wslUncPrompt.title" }),
-            description: intl.formatMessage(
-              { id: "workspace.wslUncPrompt.description" },
-              {
-                path,
-              },
-            ),
-            confirmLabel: intl.formatMessage({ id: "workspace.wslUncPrompt.openWsl" }),
-            cancelLabel: intl.formatMessage({ id: "workspace.wslUncPrompt.continuePath" }),
-          });
-          if (shouldOpenWslConnection) {
-            logger.info("[Root] 用户选择通过 WSL 远程连接打开 UNC 工作区", {
-              distro: wslUncWorkspace.distro,
-              path,
-            });
-            onOpenRemoteConnection({
-              preferredKind: "wsl",
-              preferredWslDistro: wslUncWorkspace.distro,
-            });
-            return;
-          }
-        }
+
 
         if (!isCurrent()) return;
         // 项目模型迁移后，单独 addTab 不再赋予项目归属。桌面目录入口必须先由
@@ -539,9 +447,7 @@ export function useRootWorkspaceActions({
     [
       addTab,
       intl,
-      onOpenRemoteConnection,
       platform,
-      requestConfirmation,
       services.projectService,
       isDesktop,
       startDraftInWorkspace,
@@ -654,24 +560,23 @@ export function useRootWorkspaceActions({
     }
 
     // 设置页返回最近 workspace 时不能只按 path 激活。
-    // 同一路径可能存在不同远端身份，丢掉 activeWorkspaceIdentity 会把远程工作区切到 path-only 桶。
+    // 同一路径可能存在不同远端身份，丢掉 activeWorkspaceKey 会把远程工作区切到 path-only 桶。
     const activated = tabStoreApi
       .getState()
       .activateTabByPath(
         activeWorkspacePath,
-        activeWorkspaceIdentity ? { workspaceIdentity: activeWorkspaceIdentity } : undefined,
+        activeWorkspaceKey ? { } : undefined,
       );
     const taskId = useZCodeSessionStore
       .getState()
-      .getWorkspaceState(activeWorkspacePath, activeWorkspaceIdentity ?? undefined).activeTaskId;
+      .getWorkspaceState(activeWorkspacePath, activeWorkspaceKey ?? undefined).activeTaskId;
     if (activated && taskId) {
       notifyTaskNavigationCommitted({
         workspacePath: activeWorkspacePath,
-        workspaceIdentity: activeWorkspaceIdentity ?? undefined,
         taskId,
       });
     }
-  }, [activeWorkspaceIdentity, activeWorkspacePath, tabStoreApi]);
+  }, [activeWorkspaceKey, activeWorkspacePath, tabStoreApi]);
 
   return {
     workspaceActionError,

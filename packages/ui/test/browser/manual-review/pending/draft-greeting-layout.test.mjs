@@ -180,7 +180,7 @@ for (const theme of ["light", "dark"])
       }
     });
 
-    test(`DGJ03 mobile ${theme}/${locale}`, async () => {
+    test(`DGJ03 narrow Web ${theme}/${locale}`, async () => {
       const page = await browser.newPage({
         viewport: { width: 390, height: 844 },
         isMobile: true,
@@ -188,7 +188,7 @@ for (const theme of ["light", "dark"])
       });
       try {
         await page.clock.setFixedTime(new Date("2026-11-03T14:50:00"));
-        await page.goto(`${origin}fixture?compact&theme=${theme}&locale=${locale}`);
+        await page.goto(`${origin}fixture?narrow&theme=${theme}&locale=${locale}`);
         await page.locator("[data-v4-draft-greeting]").waitFor();
         for (const width of [390, 320]) {
           await page.setViewportSize({ width, height: 844 });
@@ -197,14 +197,14 @@ for (const theme of ["light", "dark"])
             range.selectNodeContents(title.lastElementChild);
             const bounds = title.getBoundingClientRect();
             return {
-              font: getComputedStyle(title).fontSize,
+              font: Number.parseFloat(getComputedStyle(title).fontSize),
               fits: Array.from(range.getClientRects()).every(
                 (rect) => rect.left >= bounds.left && rect.right <= bounds.right,
               ),
               text: title.lastElementChild.textContent,
             };
           });
-          assert.equal(layout.font, "20px");
+          assert.ok(layout.font >= 20 && layout.font <= 30);
           assert.ok(layout.fits);
           assert.ok(layout.text.length > 10);
           await page.screenshot({

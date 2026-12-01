@@ -11,13 +11,11 @@ import {
 
 export function useWorkspaceShellLifecycle({
   workspaceAbsPath,
-  workspaceIdentity,
   services,
   setBrowserNavigationRequest,
   setTestMessages,
 }: {
   workspaceAbsPath: string;
-  workspaceIdentity?: string;
   services: IServiceAccessor;
   setBrowserNavigationRequest: Dispatch<SetStateAction<BrowserNavigationRequest | null>>;
   setTestMessages: Dispatch<SetStateAction<TestChatMessage[] | null>>;
@@ -35,7 +33,7 @@ export function useWorkspaceShellLifecycle({
     // 这样虽然顺手清空了局部状态，但也会把侧边栏 / TaskList 一起卸载，导致切任务时出现整列闪烁。
     // 现在改成保留同一个 App 实例后，只显式清理真正和旧 workspace 强绑定的状态，
     // 避免把上一项目的代码预览或测试覆盖消息串到新项目里。
-    // side pane 现在按 workspaceIdentity/workspacePath 做内存恢复。
+    // side pane 现在按 workspacePath/workspacePath 做内存恢复。
     // 这里不能再按 workspacePath 变化清掉 Git/source 或 tabs，否则跨 workspace 切回时会覆盖缓存。
     setBrowserNavigationRequest(null);
     setTestMessages(null);
@@ -71,15 +69,14 @@ export function useWorkspaceShellLifecycle({
       );
       useZCodeSessionStore
         .getState()
-        .setWorkspaceInitAttempts(workspaceAbsPath, 0, workspaceIdentity);
+        .setWorkspaceInitAttempts(workspaceAbsPath, 0, undefined);
       useZCodeSessionStore
         .getState()
-        .setWorkspaceInitState(workspaceAbsPath, "idle", null, workspaceIdentity);
+        .setWorkspaceInitState(workspaceAbsPath, "idle", null, undefined);
 
       void services.zcodeTaskService
         .releaseWorkspacePreparation({
           workspacePath: workspaceAbsPath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
           provider,
         })
         .catch((error: unknown) => {
@@ -89,5 +86,5 @@ export function useWorkspaceShellLifecycle({
           );
         });
     };
-  }, [services.zcodeTaskService, workspaceIdentity, workspaceAbsPath]);
+  }, [services.zcodeTaskService, workspaceAbsPath]);
 }

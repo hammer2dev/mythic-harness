@@ -16,8 +16,8 @@ export function useGenUi(
   const state = services?.genUiService;
   const resolution = useWorkspaceServicesResolution(
     target.workspacePath,
-    target.remoteSessionId,
-    target.workspaceIdentity,
+    target.attachmentSessionId,
+    undefined,
   );
   const files = resolution.services.genUiService;
   const [result, setResult] = useState<{
@@ -44,7 +44,6 @@ export function useGenUi(
       watchTaskRemoved(run) {
         const subscription = services?.zcodeTaskService?.onDynamicWorkspaceEvent({
           workspacePath: currentTarget.workspacePath,
-          workspaceIdentity: currentTarget.workspaceIdentity,
         })((event) => {
           if (
             event.type === "workspace_task_list_changed" &&

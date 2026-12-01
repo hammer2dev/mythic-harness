@@ -5,12 +5,8 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
 } from "react";
-import type {
-  ProviderSettingsFormProvider,
-  ProviderSettingsFormModel,
-} from "@/lib/providerSettingsFormTypes.js";
+import type { ProviderSettingsFormModel } from "@/lib/providerSettingsFormTypes.js";
 import type { ModelConnectivityResult } from "@zcode/shared";
 import type { ModelConfigResolution, ProviderApiType } from "@zcode/provider";
 import {
@@ -25,10 +21,8 @@ import {
 import {
   ArrowLeft,
   InfoIcon,
-  LockKeyholeIcon,
   Plus,
   Pencil,
-  Trash2,
   MoreHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
@@ -38,7 +32,6 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useServices } from "@/hooks/useServices.js";
@@ -46,11 +39,7 @@ import { TECHNICAL_INPUT_ATTRIBUTES } from "@/lib/technicalInputAttributes.js";
 import { ApiKeyInput } from "./ApiKeyInput.js";
 import { ModelRowInput } from "./ProviderFormControls.js";
 import { PresetProviderApiKeyBanner } from "./PresetProviderApiKeyBanner.js";
-import {
-  PROVIDER_CONNECTION_API_FORMATS,
-  ProviderApiFormatSelect,
-  resolveProviderConnectionApiFormatDisplayLabel,
-} from "@/settings/model-provider-section/ProviderApiFormatSelect.js";
+import { ProviderApiFormatSelect } from "@/settings/model-provider-section/ProviderApiFormatSelect.js";
 import { Checkbox } from "@/components/ui/checkbox.js";
 import {
   Dialog,
@@ -63,58 +52,31 @@ import { SortableProviderModelList } from "@/settings/model-provider-section/Sor
 import { ProviderLogo } from "@/settings/model-provider-section/ProviderLogo.js";
 import type { ProviderConfigObject } from "@zcode/provider";
 
-export {
-  resolveProviderConnectionApiFormatDisplayLabel,
-  resolveProviderConnectionApiFormatOptions,
-} from "@/settings/model-provider-section/ProviderApiFormatSelect.js";
-export { formatModelContextWindowLabel } from "@/lib/tokenNumberFormat.js";
-
-export function resolveProviderApiFormatOptions(
-  _provider: Pick<ProviderSettingsFormProvider, "config" | "models">,
-): ProviderApiType[] {
-  return [...PROVIDER_CONNECTION_API_FORMATS];
-}
-
-export function shouldShowProviderApiFormat(
-  _provider: Pick<ProviderSettingsFormProvider, "providerId">,
-): boolean {
-  return true;
-}
-
 export function ProviderCardHeader({
   providerName,
   logo,
   editingName,
   nameValue,
-  nameEditable = true,
   onNameChange,
   onNameBlur,
   onNameKeyDown,
   onNameCompositionEnd,
   onNameCompositionStart,
   onStartEditName,
-  onDelete,
-  actionsVisible = true,
-  providerToggle,
 }: {
   providerName: string;
   logo?: ProviderConfigObject["logo"];
   editingName: boolean;
   nameValue: string;
-  nameEditable?: boolean;
   onNameChange: (value: string) => void;
   onNameBlur: () => void;
   onNameKeyDown: (event: ReactKeyboardEvent) => void;
   onNameCompositionEnd?: () => void;
   onNameCompositionStart?: () => void;
   onStartEditName: () => void;
-  onDelete?: () => void;
-  actionsVisible?: boolean;
-  providerToggle?: ReactNode;
 }) {
   const { intl } = useZCodeIntl();
   const renameRequestedRef = useRef(false);
-  const secondaryActionsVisible = actionsVisible && (nameEditable || Boolean(onDelete));
 
   return (
     <header className="flex items-center justify-between gap-3" data-testid="model-provider-header">
@@ -143,61 +105,44 @@ export function ProviderCardHeader({
           </h3>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {providerToggle}
-        {secondaryActionsVisible ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                data-testid="model-provider-actions-button"
-                aria-label={intl.formatMessage({ id: "common.more" })}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              onCloseAutoFocus={(event) => {
-                // 退场动画中的菜单仍会因鼠标移动抢焦点，必须关闭后再挂载并聚焦输入框。
-                if (renameRequestedRef.current) {
-                  event.preventDefault();
-                  renameRequestedRef.current = false;
-                  onStartEditName();
-                }
-              }}
-            >
-              {nameEditable ? (
-                <DropdownMenuItem
-                  data-testid={TID_MODEL_PROVIDER_NAME_EDIT_BUTTON}
-                  onSelect={() => {
-                    renameRequestedRef.current = true;
-                  }}
-                >
-                  <Pencil className="size-3.5" />
-                  {intl.formatMessage({ id: "settings.modelProvider.renameProvider" })}
-                </DropdownMenuItem>
-              ) : null}
-              {nameEditable && onDelete ? <DropdownMenuSeparator /> : null}
-              {onDelete ? (
-                <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                  <Trash2 className="size-3.5" />
-                  {intl.formatMessage({ id: "common.delete" })}
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            data-testid="model-provider-actions-button"
+            aria-label={intl.formatMessage({ id: "common.more" })}
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            if (renameRequestedRef.current) {
+              event.preventDefault();
+              renameRequestedRef.current = false;
+              onStartEditName();
+            }
+          }}
+        >
+          <DropdownMenuItem
+            data-testid={TID_MODEL_PROVIDER_NAME_EDIT_BUTTON}
+            onSelect={() => {
+              renameRequestedRef.current = true;
+            }}
+          >
+            <Pencil className="size-3.5" />
+            {intl.formatMessage({ id: "settings.modelProvider.renameProvider" })}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </header>
   );
 }
 
 export function ProviderConnectionSection({
-  provider,
-  readOnly,
   apiFormat,
   baseUrlValue,
   onApiFormatChange,
@@ -207,8 +152,6 @@ export function ProviderConnectionSection({
   onBaseUrlCompositionStart,
   onBaseUrlCompositionEnd,
 }: {
-  provider: ProviderSettingsFormProvider;
-  readOnly?: boolean;
   apiFormat: ProviderApiType;
   baseUrlValue: string;
   onApiFormatChange: (value: ProviderApiType) => void;
@@ -221,46 +164,6 @@ export function ProviderConnectionSection({
   const { intl } = useZCodeIntl();
   const baseUrlId = useId();
   const apiFormatId = useId();
-  const showApiFormat = shouldShowProviderApiFormat(provider);
-  const readOnlyBaseUrl = provider.config.api?.baseUrl ?? "";
-  const resolvedApiFormat = provider.config.api?.type ?? "anthropic-messages";
-
-  const renderReadOnlyField = (label: string, value: string) => (
-    <div>
-      <label className="mb-1 block text-ui-base text-foreground-subtle">{label}</label>
-      <div className="flex min-h-8 items-center gap-2 rounded-lg border border-input-border bg-input px-3 py-1.5 text-ui-base text-foreground">
-        <span className="min-w-0 flex-1 break-all">{value || "-"}</span>
-        <span
-          role="img"
-          aria-label={intl.formatMessage(
-            { id: "settings.modelProvider.readOnlyField" },
-            { field: label },
-          )}
-          className="shrink-0 text-foreground-subtle"
-        >
-          <LockKeyholeIcon className="size-3.5" aria-hidden="true" />
-        </span>
-      </div>
-    </div>
-  );
-
-  if (readOnly) {
-    return (
-      <>
-        {renderReadOnlyField(
-          intl.formatMessage({ id: "settings.modelProvider.baseUrl" }),
-          readOnlyBaseUrl,
-        )}
-        {showApiFormat
-          ? renderReadOnlyField(
-              intl.formatMessage({ id: "settings.modelProvider.apiFormat" }),
-              resolveProviderConnectionApiFormatDisplayLabel(intl, resolvedApiFormat),
-            )
-          : null}
-      </>
-    );
-  }
-
   return (
     <>
       <div>
@@ -284,18 +187,16 @@ export function ProviderConnectionSection({
           onCompositionEnd={onBaseUrlCompositionEnd}
         />
       </div>
-      {showApiFormat ? (
-        <div>
-          <label htmlFor={apiFormatId} className="mb-1.5 block text-ui-base text-foreground-subtle">
-            {intl.formatMessage({ id: "settings.modelProvider.apiFormat" })}
-          </label>
-          <ProviderApiFormatSelect
-            value={apiFormat}
-            onChange={onApiFormatChange}
-            triggerId={apiFormatId}
-          />
-        </div>
-      ) : null}
+      <div>
+        <label htmlFor={apiFormatId} className="mb-1.5 block text-ui-base text-foreground-subtle">
+          {intl.formatMessage({ id: "settings.modelProvider.apiFormat" })}
+        </label>
+        <ProviderApiFormatSelect
+          value={apiFormat}
+          onChange={onApiFormatChange}
+          triggerId={apiFormatId}
+        />
+      </div>
     </>
   );
 }
@@ -303,8 +204,6 @@ export function ProviderConnectionSection({
 export function ProviderApiKeySection({
   apiKeyValue,
   apiKeyVisible,
-  readOnly,
-  presetApiKeyUrl,
   onOpenPresetApiKey,
   onApiKeyChange,
   onApiKeyBlur,
@@ -315,8 +214,6 @@ export function ProviderApiKeySection({
 }: {
   apiKeyValue: string;
   apiKeyVisible: boolean;
-  readOnly?: boolean;
-  presetApiKeyUrl?: string;
   onOpenPresetApiKey?: () => void;
   onApiKeyChange: (value: string) => void;
   onApiKeyBlur: () => void;
@@ -334,7 +231,7 @@ export function ProviderApiKeySection({
         <label htmlFor={apiKeyId} className="block text-ui-base text-foreground-subtle">
           {intl.formatMessage({ id: "settings.modelProvider.apiKey" })}
         </label>
-        {presetApiKeyUrl && onOpenPresetApiKey ? (
+        {onOpenPresetApiKey ? (
           <PresetProviderApiKeyBanner onOpenApiKey={onOpenPresetApiKey} />
         ) : null}
       </div>
@@ -342,7 +239,6 @@ export function ProviderApiKeySection({
         id={apiKeyId}
         value={apiKeyValue}
         visible={apiKeyVisible}
-        readOnly={readOnly}
         onChange={onApiKeyChange}
         onBlur={onApiKeyBlur}
         onKeyDown={onApiKeyKeyDown}
@@ -400,7 +296,7 @@ export function ProviderModelsSection({
     basedOnRevision: number,
   ) => void | Promise<void>;
   onDeleteModel: (modelId: string) => void;
-  onModelEnabledChange?: (modelId: string, enabled: boolean) => void | Promise<void>;
+  onModelEnabledChange?: (modelId: string, enabled: boolean) => Promise<number | undefined>;
   onAddModel: (model: ProviderSettingsFormModel) => void | Promise<void>;
   prepareCatalogConnection?: () => Promise<void>;
   onListDraftModels?: () => Promise<string[]>;
@@ -572,11 +468,11 @@ export function ProviderModelsSection({
                     }}
                     settingsRevision={settingsRevision}
                     onDelete={!model.builtin ? () => onDeleteModel(model.modelId) : undefined}
-                    onEnabledChange={(enabled) => {
-                      void Promise.resolve(onModelEnabledChange?.(model.modelId, enabled)).catch(
-                        () => undefined,
-                      );
-                    }}
+                    onEnabledChange={
+                      onModelEnabledChange
+                        ? (enabled) => onModelEnabledChange(model.modelId, enabled)
+                        : undefined
+                    }
                     onTest={onTestModel}
                   />
                   {!completeProperties && (

@@ -1,8 +1,3 @@
-import { chromium, type Browser, type Page } from "playwright-core";
-import { TID_TASK_ITEM, testId } from "@zcode/shared/test-ids";
-import { obtainUnreadPairingUrl, showMobileTaskHome } from "#e2e/helpers/web-remote-unread";
-import { openMobilePairingPage } from "#e2e/helpers/mobile-pairing";
-import { WEB_REMOTE_CONTROL_FIXTURE_CREDENTIALS } from "#e2e/helpers/web-remote-control-session-events-fixture";
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { clearAppData } from "#e2e/helpers/desktop-app";
@@ -22,7 +17,6 @@ import {
   waitForUpstreamNetworkRequestStarted,
 } from "#e2e/helpers/upstream-capture";
 import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
-import { reloadElectronSessionSafely } from "#e2e/helpers/e2e-electron-reload";
 import {
   prepareV4ConversationE2E,
   sendV4Prompt,
@@ -35,8 +29,6 @@ import {
 const NAME = "conversation-session-gen-ui-context";
 const PAGE = join(resolveE2EStorageRoot(), "v2", "visualizations", "gen-ui-context.html");
 let server: UpstreamReplayServer;
-let mobileBrowser: Browser | undefined;
-let mobile: Page;
 
 describe("GUC Gen UI input context", () => {
   before(async () => {
@@ -56,7 +48,6 @@ describe("GUC Gen UI input context", () => {
   });
 
   after(async () => {
-    await mobileBrowser?.close();
     await clearAppData();
     await server?.stop();
     await rm(PAGE, { force: true });
@@ -84,31 +75,6 @@ describe("GUC Gen UI input context", () => {
       timeout: 30_000,
       timeoutMsg: "真实 Gen UI sandbox 未就绪",
     });
-    const session = await waitForV4Pane((s) => Boolean(s.sessionId), "task identity unavailable");
-    const pairingUrl = await obtainUnreadPairingUrl();
-    mobileBrowser = await chromium.launch({ channel: "chrome", headless: true });
-    const mobileContext = await mobileBrowser.newContext({
-      viewport: { width: 390, height: 844 },
-      isMobile: true,
-      hasTouch: true,
-      locale: "zh-CN",
-    });
-    await mobileContext.addInitScript((credentials) => {
-      for (const [key, value] of Object.entries(credentials)) localStorage.setItem(key, value);
-    }, WEB_REMOTE_CONTROL_FIXTURE_CREDENTIALS);
-    mobile = await mobileContext.newPage();
-    await openMobilePairingPage(mobile, pairingUrl, {
-      artifactDir: process.env.ZCODE_E2E_ARTIFACT_DIR!,
-      caseMarker: NAME,
-      phase: "queue",
-      readySelector: '[data-testid="sidebar"], [data-mobile-page="chat"]',
-    });
-    await showMobileTaskHome(mobile);
-    for (const toggle of await mobile.getByTestId("virtual-project-toggle").all()) {
-      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-    }
-    await mobile.getByTestId(testId(TID_TASK_ITEM, session.sessionId!)).first().click();
-    await mobile.locator(`[data-session-id="${session.sessionId}"]`).waitFor();
     await clickPageState("entry", "GEN_UI_ENTRY");
     await sendV4Prompt("E2E_GEN_UI_HOLD");
     await waitForUpstreamNetworkRequestStarted("E2E_GEN_UI_HOLD");
@@ -129,20 +95,6 @@ describe("GUC Gen UI input context", () => {
     await browser.saveScreenshot(
       join(process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts", "gen-ui-queue.png"),
     );
-    await mobile
-      .locator("li[data-queue-item-id]")
-      .filter({ hasText: "E2E_GEN_UI_QUEUE" })
-      .waitFor();
-    await assertMobileClean();
-    await mobile.reload({ waitUntil: "domcontentloaded" });
-    await mobile
-      .locator("li[data-queue-item-id]")
-      .filter({ hasText: "E2E_GEN_UI_QUEUE" })
-      .waitFor();
-    await assertMobileClean();
-    await mobile.screenshot({
-      path: join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "gen-ui-mobile-queue.png"),
-    });
     await clickPageState("later", "GEN_UI_LATER");
     await releaseControlledReplay("gen-ui-hold");
     await waitForV4TimelineContaining("GEN_UI_QUEUE_OK");
@@ -154,9 +106,7 @@ describe("GUC Gen UI input context", () => {
     expect(JSON.stringify(queued).split("GEN_UI_QUEUED")).toHaveLength(2);
     expect(JSON.stringify(queued)).not.toContain("GEN_UI_LATER");
 
-    await mobile.getByText("GEN_UI_QUEUE_OK", { exact: false }).first().waitFor();
-    await assertMobileClean();
-    await reloadElectronSessionSafely(browser);
+    await restartIntoWorkspacePreservingProfile();
     await selectV4TaskById(pane.sessionId!);
     await waitForV4TimelineContaining("E2E_GEN_UI_QUEUE");
     await sendV4Prompt("E2E_GEN_UI_COLD");
@@ -203,10 +153,4 @@ function assertRequest(request: unknown, prompt: string) {
   );
   expect(blocks).toContainEqual(expect.objectContaining({ type: "text", text: prompt }));
   expect(JSON.stringify(request)).not.toContain("GEN_UI_PRIVATE_ONLY");
-}
-
-async function assertMobileClean() {
-  const markup = await mobile.locator("body").innerHTML();
-  expect(markup).not.toContain("untrusted_gen_ui_state");
-  expect(markup).not.toContain("GEN_UI_QUEUED");
 }

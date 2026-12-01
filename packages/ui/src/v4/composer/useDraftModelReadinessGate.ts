@@ -41,13 +41,12 @@ export function resolveModelSelectionReadinessStatus(
  */
 export function useDraftModelReadinessGate(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   provider?: ZCodeProvider;
   sessionId: string | null;
   modelSelectionService: Pick<IModelSelectionService, "getView" | "onDidChange">;
 }): DraftModelReadinessGate {
-  const { workspacePath, workspaceIdentity, provider, sessionId, modelSelectionService } = params;
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const { workspacePath, provider, sessionId, modelSelectionService } = params;
+  const workspaceKey = workspacePath;
   const displayProvider = provider ?? ZCODE_AGENT_PROVIDER;
   const enabled = sessionId === null && isZCodeAgentProvider(displayProvider);
   const gateKey = `${workspaceKey}\u0000${displayProvider}`;

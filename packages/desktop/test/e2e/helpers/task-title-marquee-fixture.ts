@@ -31,11 +31,11 @@ export async function seedTaskTitleMarqueeFixture(
   const database = new DatabaseSync(resolveTaskTitleMarqueeDatabasePath(options.e2eHomeDir));
   const insertTask = database.prepare(`
     INSERT OR REPLACE INTO tasks (
-      workspace_key, workspace_path, workspace_identity, task_id, title, task_status,
+      workspace_key, workspace_path, task_id, title, task_status,
       provider, mode, model, migration_source, forked_from_task_id, cron_automation_id,
       created_at, updated_at, unread_at, pinned, archived, deleted, title_overridden,
       searchable_text, meta_json
-    ) VALUES (?, ?, null, ?, ?, 'completed', 'glm', 'build', 'missing-model', null, null,
+    ) VALUES (?, ?, ?, ?, 'completed', 'glm', 'build', 'missing-model', null, null,
       null, ?, ?, null, ?, 0, 0, 1, ?, ?)
   `);
   const now = Date.now();

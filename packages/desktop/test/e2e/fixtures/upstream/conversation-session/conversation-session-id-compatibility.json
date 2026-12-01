@@ -173,44 +173,6 @@
       }
     },
     {
-      "id": "sid-mobile-0",
-      "metadata": {
-        "kind": "main",
-        "source": "synthetic",
-        "timingPolicy": "fast-text",
-        "syntheticReason": "验证原会话 ID 的持久化、完整重启与引用读取，模型只产生固定响应和精确工具调用。"
-      },
-      "match": {
-        "method": "POST",
-        "pathIncludes": "/messages",
-        "lastUserMessageIncludes": ["E2E_SID_MOBILE_0"],
-        "bodyExcludes": ["Generate a concise title"]
-      },
-      "response": {
-        "statusCode": 200,
-        "text": "E2E_SID_MOBILE_OK_0"
-      }
-    },
-    {
-      "id": "sid-mobile-1",
-      "metadata": {
-        "kind": "main",
-        "source": "synthetic",
-        "timingPolicy": "fast-text",
-        "syntheticReason": "验证原会话 ID 的持久化、完整重启与引用读取，模型只产生固定响应和精确工具调用。"
-      },
-      "match": {
-        "method": "POST",
-        "pathIncludes": "/messages",
-        "lastUserMessageIncludes": ["E2E_SID_MOBILE_1"],
-        "bodyExcludes": ["Generate a concise title"]
-      },
-      "response": {
-        "statusCode": 200,
-        "text": "E2E_SID_MOBILE_OK_1"
-      }
-    },
-    {
       "id": "sid-retry",
       "metadata": {
         "kind": "main",

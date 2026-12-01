@@ -82,10 +82,7 @@ export function createContextPump(deps: {
       if (!session || !deps.agent.getContextComposition) return null;
       const composition = await deps.agent.getContextComposition({
         workspacePath: session.workspace.workspacePath,
-        ...(session.workspace.workspaceIdentity
-          ? { workspaceIdentity: session.workspace.workspaceIdentity }
-          : {}),
-        sessionId,
+                sessionId,
         // 正式会话不带模型：CLI 用会话自己的模型（§9）。
         ...(session.isDraft && session.draftModel ? { modelSelection: session.draftModel } : {}),
       });

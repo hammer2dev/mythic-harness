@@ -422,7 +422,6 @@ export class AgentRuntime {
           oauthAuthorizationTimeoutMs: MCP_SESSION_OAUTH_WAIT_MS,
           trace: this.rootTraceContext,
           workingDirectory: this.workingDirectory,
-          workspaceIdentity: config.workspaceIdentity?.toString(),
           ...(config.workspaceKey ? { workspaceKey: config.workspaceKey } : {}),
         },
         logger: this.logger,
@@ -832,7 +831,7 @@ export interface AgentRuntime {
    */
   createChildClientPorts(context: ChildClientPortsContext): ClientFacingPorts;
   getContextBuilder(): ContextBuilder;
-  /** Composer 使用的 Session Skill 快照；同一 runtime 冻结，runtime 重建后重新发现。 */
+  /** Composer 使用的当前 Session Skill 目录。 */
   getSkillCatalog(traceContext: TraceContext): Promise<SkillLoadOutcome>;
   resumeFromStore(options?: ResumeSessionOptions): Promise<ResumeSessionResult>;
   recordTargetChanged(input: TargetChangedPayload & { traceContext: TraceContext }): Promise<void>;

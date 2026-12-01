@@ -143,7 +143,7 @@ describe("CLI owner boundary", () => {
     expect(ports.calls.at(-1)?.ctx).toBe(traced);
     await expect(
       control.readSession(ctx, {
-        session: { ...cliTarget, workspaceIdentity: "other-identity" },
+        session: { ...cliTarget },
         view: "summary",
       }),
     ).rejects.toMatchObject({ code: "forbidden" });
@@ -336,7 +336,7 @@ describe("App side effect boundaries", () => {
     };
     for (const session of [
       { ...appTarget, project: ctx.rootSession.project },
-      { ...appTarget, workspaceIdentity: "other-workspace" },
+      { ...appTarget },
       { ...appTarget, sourceServerId: "source-b" },
     ]) {
       ports.app.sessions.listSessions = async () => ({

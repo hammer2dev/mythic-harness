@@ -28,7 +28,7 @@ function Fixture() {
       <div className="h-5/6 min-w-0">
         <DeveloperToolsPane
           workspacePath="/debug"
-          workspaceIdentity="ssh:debug"
+          workspacePath="ssh:debug"
           taskId={taskId}
           enabled={enabled}
         />

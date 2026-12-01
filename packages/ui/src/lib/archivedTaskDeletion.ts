@@ -4,13 +4,11 @@ import { logger } from "@/logger.js";
 
 export interface ArchivedTaskDeletionTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
 }
 
 export interface ArchivedTaskDeletionWorkspace {
   workspacePath: string;
-  workspaceIdentity?: string;
   label: string;
   service?: Pick<IZCodeTaskService, "listArchivedTasks" | "deleteArchivedTasks">;
 }
@@ -18,7 +16,7 @@ export interface ArchivedTaskDeletionWorkspace {
 export async function collectArchivedTaskDeletion(workspaces: ArchivedTaskDeletionWorkspace[]) {
   const unique = new Map(
     workspaces.map((workspace) => [
-      buildTaskWorkspaceKey(workspace.workspacePath, workspace.workspaceIdentity),
+      buildTaskWorkspaceKey(workspace.workspacePath, undefined),
       workspace,
     ]),
   );
@@ -29,17 +27,15 @@ export async function collectArchivedTaskDeletion(workspaces: ArchivedTaskDeleti
         // 直接读取完整归档集合，不能使用 UI 已折叠或过滤的 items。
         const tasks = await workspace.service.listArchivedTasks({
           workspacePath: workspace.workspacePath,
-          workspaceIdentity: workspace.workspaceIdentity,
         });
         const targets = [...new Set(tasks.map((task) => task.taskId))].map((taskId) => ({
           taskId,
           workspacePath: workspace.workspacePath,
-          workspaceIdentity: workspace.workspaceIdentity,
         }));
         return { workspace, targets };
       } catch (error) {
         logger.warn("[ArchivedTaskDeletion] 读取归档项目失败", {
-          workspaceKey: buildTaskWorkspaceKey(workspace.workspacePath, workspace.workspaceIdentity),
+          workspaceKey: buildTaskWorkspaceKey(workspace.workspacePath, undefined),
           error,
         });
         return { workspace, targets: null };
@@ -70,14 +66,12 @@ export async function deleteArchivedTaskSelection(
       try {
         result = await workspace.service!.deleteArchivedTasks({
           workspacePath: workspace.workspacePath,
-          workspaceIdentity: workspace.workspaceIdentity,
           taskIds: targets.map((target) => target.taskId),
         });
       } catch (error) {
         failed += targets.length;
         logger.warn("[ArchivedTaskDeletion] 工作区批次删除失败", {
           workspacePath: workspace.workspacePath,
-          workspaceIdentity: workspace.workspaceIdentity,
           error,
         });
         return;

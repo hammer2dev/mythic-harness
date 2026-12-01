@@ -6,15 +6,14 @@ import { logger } from "@/logger.js";
 
 export interface BackgroundBashOutputTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
   workId: string;
 }
 
 export function useBackgroundBashOutput(target: BackgroundBashOutputTarget, visible: boolean) {
-  const { workspacePath, workspaceIdentity, remoteSessionId, sessionId, workId } = target;
-  const service = useZCodeAgentService(workspacePath, remoteSessionId, workspaceIdentity);
+  const { workspacePath, attachmentSessionId, sessionId, workId } = target;
+  const service = useZCodeAgentService(workspacePath, attachmentSessionId, undefined);
   const [latest, setLatest] = useState<BackgroundBashOutput | null>(null);
   const [frozen, setFrozen] = useState<BackgroundBashOutput | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +25,7 @@ export function useBackgroundBashOutput(target: BackgroundBashOutputTarget, visi
     setLatest(null);
     setFrozen(null);
     setError(null);
-  }, [workspacePath, workspaceIdentity, remoteSessionId, sessionId, workId]);
+  }, [workspacePath, attachmentSessionId, sessionId, workId]);
 
   useEffect(() => {
     if (!visible) return;
@@ -40,8 +39,7 @@ export function useBackgroundBashOutput(target: BackgroundBashOutputTarget, visi
         await ensureAgentV4ConnectionHandshake(service);
         return service.backgroundBashOutputV4({
           workspacePath,
-          workspaceIdentity,
-          remoteSessionId,
+          attachmentSessionId,
           sessionId,
           workId,
         });
@@ -74,8 +72,7 @@ export function useBackgroundBashOutput(target: BackgroundBashOutputTarget, visi
   }, [
     service,
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId,
     sessionId,
     workId,
     visible,

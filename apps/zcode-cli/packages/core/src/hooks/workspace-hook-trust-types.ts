@@ -13,7 +13,7 @@ export interface WorkspaceHookTrustStoreState {
 }
 
 export interface WorkspaceHookSnapshotEvaluation {
-  workspaceIdentity: string;
+  workspacePath: string;
   bundleDigest: string;
   policy: WorkspaceHookPolicy;
   securityRevision: WorkspaceHookSecurityRevision;

@@ -7,4 +7,3 @@
  * 修复：显式登记这两个目录。web-share 自身源码在 Vite root 下，由 Tailwind 自动扫描。
  */
 @source "../../web/src/share/**/*.{ts,tsx}";
-@source "../../web/src/share-manage/**/*.{ts,tsx}";

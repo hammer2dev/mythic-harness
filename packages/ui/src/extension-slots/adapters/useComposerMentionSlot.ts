@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { isRemoteWorkspaceIdentity } from "@zcode/shared";
 import {
   MENTION_ITEMS_ERROR_CODES,
   slotScopeKey,
@@ -36,7 +35,6 @@ interface IssuedQuery {
  */
 export function useComposerMentionSlot({
   workspacePath,
-  workspaceIdentity,
   sessionId,
   query,
   enabled,
@@ -47,17 +45,14 @@ export function useComposerMentionSlot({
     snapshot: state.snapshot,
     status: state.status,
   }));
-  const workspace = useMemo(
-    () => ({ workspacePath, ...(workspaceIdentity ? { workspaceIdentity } : {}) }),
-    [workspacePath, workspaceIdentity],
-  );
+  const workspace = useMemo(() => ({ workspacePath }), [workspacePath]);
   const entries = useMemo(
     () => selectComposerMentionEntries({ table, snapshot, status }, { workspace, sessionId }),
     [table, snapshot, status, workspace, sessionId],
   );
   // tool 条目在会话的 MCP 连接上调用：要有会话（草稿为预热会话），且只在本机工作区
   // （扩展门面在本机 Host，远程工作区的会话不在本机 CLI 里）。
-  const toolAvailable = Boolean(sessionId) && !isRemoteWorkspaceIdentity(workspaceIdentity ?? "");
+  const toolAvailable = Boolean(sessionId);
   const scope = useMemo(() => composerCommandScope(workspace, sessionId), [workspace, sessionId]);
   // entries 随每次快照（动态值增量）换新数组；查询只看稳定的条目 id 列表，避免流式期间反复重查。
   const queryableIds = entries

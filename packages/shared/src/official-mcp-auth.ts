@@ -7,6 +7,15 @@
 /** `.mcp.json` 中 `auth.type` 的唯一合法值；区分大小写，不接受别名。 */
 export const ZCODE_OFFICIAL_MCP_AUTH_TYPE = "zcode_official" as const;
 
+/** Desktop Host 标记其内嵌 Agent 不提供第一方账号 MCP。 */
+export const ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV = "ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED";
+
+/** 这两个官方插件的桌面功能均依赖第一方账号。 */
+export const DESKTOP_RETIRED_ACCOUNT_PLUGIN_IDS: ReadonlySet<string> = new Set([
+  "image-search@zcode-plugins-official",
+  "zcode-site@zcode-plugins-official",
+]);
+
 /** 第一阶段唯一合法的 provider。后续新增短期 Token 应新增 provider 值，不改变本值语义。 */
 export const ZCODE_OFFICIAL_MCP_AUTH_PROVIDER_JWT_TOKEN = "jwt_token" as const;
 
@@ -146,7 +155,7 @@ function normalizeLoopbackOrigin(candidate: string): string | undefined {
 export const OFFICIAL_MCP_DEV_TRUSTED_ORIGINS_ENV = "ZCODE_OFFICIAL_MCP_DEV_TRUSTED_ORIGINS";
 
 /** Host 在 spawn 时注入的真实 workspace identity；只用于隔离/审计，不用于文件执行。 */
-export const ZCODE_WORKSPACE_IDENTITY_ENV = "ZCODE_WORKSPACE_IDENTITY";
+export const ZCODE_WORKSPACE_ANCHOR_ENV = "ZCODE_WORKSPACE_ANCHOR";
 
 /** 身份头的安全日志摘要：只含 header 名、Team 成对性与 TargetType，不含任何值。 */
 export function summarizeOfficialMcpIdentityHeaders(

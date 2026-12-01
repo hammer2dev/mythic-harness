@@ -2,11 +2,9 @@ import { expandAssistantHistoriesWithContent } from "#e2e/helpers/conversation-s
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import { waitForUpstreamRequest } from "#e2e/helpers/conversation-session-network";
 import { waitForFoldedToolCallBlockByToolCallId } from "#e2e/helpers/conversation-session-tool";
@@ -46,9 +44,7 @@ describe("会话区 toolcall 错误展示 E2E", () => {
       `After both tool results return, reply with exactly ${PARENT_DONE}.`,
     ].join(" ");
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "tool error surface 首发后输入框没有清空");
-    await waitForV4UserMessageContaining(marker);
+    await sendV4PromptAndWaitAccepted(prompt, marker, "tool error surface 首发没有进入会话");
 
     // 最终回复会收起工具历史；先确认回合完成，再由公共 helper 展开历史检查两张卡。
     await waitForV4AssistantMessageContaining(PARENT_DONE);

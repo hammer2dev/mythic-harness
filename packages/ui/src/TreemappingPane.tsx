@@ -300,12 +300,10 @@ function getEventActionLabel(
 export function TreemappingPane({
   activeTaskId,
   workspacePath,
-  workspaceIdentity,
   source,
 }: {
   activeTaskId: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
   source: TreemappingSidePaneSource;
 }) {
   const { intl } = useZCodeIntl();
@@ -316,7 +314,6 @@ export function TreemappingPane({
   const message: TaskChatMessage | null = useTreemappingConversationMessage({
     sessionId: activeTaskId,
     workspacePath,
-    workspaceIdentity,
   });
   const model = useMemo(
     () => buildTreemappingActivityModel(message, workspacePath),

@@ -22,7 +22,6 @@ import {
   setTaskQueryCacheUnreadOverlay,
   useTaskQueryCacheStore,
 } from "@/store/taskQueryCacheStore.js";
-import { getRemoteWorkspaceSession } from "@/store/remoteWorkspaceSessionStore.js";
 import { useTabStoreApi } from "@/store/TabStoreProvider.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 import { bumpTaskListMembershipVersion } from "@/v4/taskListMembershipVersion.js";
@@ -35,7 +34,6 @@ import { selectWorkbenchSession } from "@/v4/workbenchSessionPlacement.js";
 
 export interface AutomationsNavigationTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   automationId?: string;
   automationTab?: AutomationsNavigationTab;
 }
@@ -43,8 +41,6 @@ export interface AutomationsNavigationTarget {
 export function useWorkspaceTaskNavigation({
   intl,
   workspaceAbsPath,
-  workspaceIdentity,
-  isWebRemoteControl = false,
   activateTabByPath,
   onNavigateToTask,
   onNavigateToAutomations,
@@ -52,9 +48,7 @@ export function useWorkspaceTaskNavigation({
 }: {
   intl: { formatMessage: (descriptor: { id: string }) => string };
   workspaceAbsPath: string;
-  workspaceIdentity?: string;
-  isWebRemoteControl?: boolean;
-  activateTabByPath: (workspacePath: string, options?: { workspaceIdentity?: string }) => boolean;
+  activateTabByPath: (workspacePath: string, options?: { }) => boolean;
   onNavigateToTask?: () => void;
   onNavigateToAutomations?: (target: AutomationsNavigationTarget) => void;
   onNavigateToPluginStore?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
@@ -83,12 +77,12 @@ export function useWorkspaceTaskNavigation({
     (
       targetWorkspacePath: string,
       taskId: string,
-      targetWorkspaceIdentityHint?: string,
+      targetWorkspaceKeyHint?: string,
       selectedRowUnreadAt?: number,
     ) => {
       const targetWorkspaceState = useZCodeSessionStore
         .getState()
-        .getWorkspaceState(targetWorkspacePath, targetWorkspaceIdentityHint);
+        .getWorkspaceState(targetWorkspacePath, targetWorkspaceKeyHint);
       if (
         shouldBlockTaskSelectionDuringModelRestart(
           targetWorkspaceState.modelSwitchPending,
@@ -105,48 +99,29 @@ export function useWorkspaceTaskNavigation({
         return;
       }
 
-      // 远程 workspace 的未读清理不能再只靠 workspacePath 反查 session。
-      // 当同一窗口里存在相同路径的多个 remote tab 时，路径映射会命中旧 session，
-      // 导致“点开这个任务”却把已读状态写到另一条远端连接上。
-      // 这里先激活目标 tab，再从当前激活 tab 上读取更精确的 remoteSessionId。
-      // 全局搜索可返回尚未打开的目录；仅 activate 会失败并把用户留在原任务。
-      const workspaceResult = ensureTaskNavigationWorkspace({
+      ensureTaskNavigationWorkspace({
         workspacePath: targetWorkspacePath,
-        workspaceIdentity: targetWorkspaceIdentityHint,
         activateTabByPath,
         addLocalWorkspaceTab: (path) => {
           tabStoreApi.getState().addTab(path);
         },
       });
-      if (!workspaceResult.accepted) {
-        toast(intl.formatMessage({ id: "automations.runs.openSessionFailed" }));
-        return;
-      }
       const activeTab = tabStoreApi
         .getState()
         .tabs.find((tab) => tab.id === tabStoreApi.getState().activeTabId);
       const targetWorkspaceKey = buildTaskWorkspaceKey(
         targetWorkspacePath,
-        targetWorkspaceIdentityHint,
+        targetWorkspaceKeyHint,
       );
       const activeWorkspaceTabMatchesTarget = Boolean(
         activeTab &&
         isWorkspaceTab(activeTab) &&
-        buildTaskWorkspaceKey(activeTab.workspacePath, activeTab.workspaceIdentity) ===
+        buildTaskWorkspaceKey(activeTab.workspacePath, undefined) ===
           targetWorkspaceKey,
       );
-      const resolvedRemoteSessionId =
-        activeTab && isWorkspaceTab(activeTab) && activeWorkspaceTabMatchesTarget
-          ? activeTab.remoteSessionId
-          : undefined;
-      const targetWorkspaceIdentity =
-        activeTab && isWorkspaceTab(activeTab) && activeWorkspaceTabMatchesTarget
-          ? (activeTab.workspaceIdentity ?? targetWorkspaceIdentityHint)
-          : targetWorkspaceIdentityHint;
       const targetTask = {
         taskId,
         workspacePath: targetWorkspacePath,
-        ...(targetWorkspaceIdentity ? { workspaceIdentity: targetWorkspaceIdentity } : {}),
       };
       const taskEntityKey = buildTaskEntityKey(targetTask);
       const cachedTaskMeta = useTaskQueryCacheStore.getState().taskMetaByEntityKey[taskEntityKey];
@@ -158,13 +133,6 @@ export function useWorkspaceTaskNavigation({
       const expectedUnreadAt =
         typeof selectedRowUnreadAt === "number" ? selectedRowUnreadAt : previousUnreadAt;
       const shouldClearUnread = typeof expectedUnreadAt === "number";
-      const isRemoteWorkspace = Boolean(
-        targetWorkspaceIdentity ||
-        (activeTab &&
-          isWorkspaceTab(activeTab) &&
-          activeWorkspaceTabMatchesTarget &&
-          (activeTab.remoteSessionId || activeTab.remoteTarget)),
-      );
 
       if (shouldClearUnread) {
         // unread 之前只在 useTaskRestore 的 resumeTask 后持久化清除。
@@ -175,46 +143,33 @@ export function useWorkspaceTaskNavigation({
         // 不会让蓝点重渲染。先对精确 entity key 加字段级 overlay，服务端回包
         // 后再 reconcile；期间的旧 membership 刷新也不能把蓝点写回来。
         setTaskQueryCacheUnreadOverlay(targetTask, undefined);
-        const targetServices = resolvedRemoteSessionId
-          ? (getRemoteWorkspaceSession(resolvedRemoteSessionId)?.services ?? null)
-          : isRemoteWorkspace
-            ? null
-            : baseServices;
-        if (!targetServices) {
-          // 远程 workspace 断开时不能按相同 workspacePath 回退到
-          // 其他 remote session 或本地 base services，否则会把另一个工作区的未读状态清掉。
-          rollbackTaskQueryCacheUnread(targetTask, previousUnreadAt);
-          logger.warn(
-            `[App] 选择 task 时跳过未读持久化，远程 workspace 未连接 workspace=${targetWorkspacePath} taskId=${taskId}`,
-          );
-        } else {
-          void targetServices.zcodeTaskService
-            .setTaskUnread({
-              ...targetTask,
-              unread: false,
-              expectedUnreadAt,
-            })
-            .then((meta) => {
-              reconcileTaskQueryCacheUnread(targetTask, meta.unreadAt);
-              bumpTaskListMembershipVersion();
-            })
-            .catch((error: unknown) => {
-              rollbackTaskQueryCacheUnread(targetTask, previousUnreadAt);
-              markTaskQueryCacheScopesStale([targetTask]);
-              bumpTaskListMembershipVersion();
-              logger.warn(
-                `[App] 选择 task 时清除未读状态失败 workspace=${targetWorkspacePath} taskId=${taskId}:`,
-                error instanceof Error ? error.message : String(error),
-              );
-            });
-        }
+        const targetServices = baseServices;
+        void targetServices.zcodeTaskService
+          .setTaskUnread({
+            ...targetTask,
+            unread: false,
+            expectedUnreadAt,
+          })
+          .then((meta) => {
+            reconcileTaskQueryCacheUnread(targetTask, meta.unreadAt);
+            bumpTaskListMembershipVersion();
+          })
+          .catch((error: unknown) => {
+            rollbackTaskQueryCacheUnread(targetTask, previousUnreadAt);
+            markTaskQueryCacheScopesStale([targetTask]);
+            bumpTaskListMembershipVersion();
+            logger.warn(
+              `[App] 选择 task 时清除未读状态失败 workspace=${targetWorkspacePath} taskId=${taskId}:`,
+              error instanceof Error ? error.message : String(error),
+            );
+          });
       }
 
       // slashCommands 是 workspace identity 级目录，不是 task projection。
       // 选择已有 task 时先清空的话，随后却只有 conversation projection 恢复，
       // composer 读取的 workspace 目录永远得不到回填。这里保留同一 identity 桶；
       // 冷恢复确实为空时由 workspace catalog 水合独立补齐。
-      setActiveTaskId(targetWorkspacePath, taskId, targetWorkspaceIdentity);
+      setActiveTaskId(targetWorkspacePath, taskId, targetWorkspaceKey);
       onNavigateToTask?.();
     },
     [activateTabByPath, intl, onNavigateToTask, baseServices, tabStoreApi, setActiveTaskId],
@@ -228,29 +183,28 @@ export function useWorkspaceTaskNavigation({
       // workspace 身份隔离的正式导航目标入栈；历史回放只消费条目，不会再次入栈。
       taskNavPushAutomations(
         workspaceAbsPath,
-        workspaceIdentity,
+        undefined,
         normalizedAutomationId,
         automationTab,
       );
       onNavigateToAutomations?.({
         workspacePath: workspaceAbsPath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
         ...(normalizedAutomationId ? { automationId: normalizedAutomationId } : {}),
         ...(automationTab ? { automationTab } : {}),
       });
     },
-    [onNavigateToAutomations, taskNavPushAutomations, workspaceAbsPath, workspaceIdentity],
+    [onNavigateToAutomations, taskNavPushAutomations, workspaceAbsPath],
   );
 
   const handleOpenPluginStore = useCallback(() => {
-    taskNavPushPluginStore(workspaceAbsPath, workspaceIdentity);
-    onNavigateToPluginStore?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
-  }, [onNavigateToPluginStore, taskNavPushPluginStore, workspaceAbsPath, workspaceIdentity]);
+    taskNavPushPluginStore(workspaceAbsPath, undefined);
+    onNavigateToPluginStore?.({ workspacePath: workspaceAbsPath});
+  }, [onNavigateToPluginStore, taskNavPushPluginStore, workspaceAbsPath]);
 
   const navigateHistory = useCallback(
     async (direction: "back" | "forward") => {
       const sessionStore = useZCodeSessionStore.getState();
-      const origin = sessionStore.getWorkspaceState(workspaceAbsPath, workspaceIdentity);
+      const origin = sessionStore.getWorkspaceState(workspaceAbsPath, undefined);
       if (
         shouldBlockTaskSelectionDuringModelRestart(
           origin.modelSwitchPending,
@@ -265,7 +219,7 @@ export function useWorkspaceTaskNavigation({
       const originalTabId = tabStoreApi.getState().activeTabId;
       const isCurrent = () => {
         const state = useZCodeSessionStore.getState();
-        const current = state.getWorkspaceState(workspaceAbsPath, workspaceIdentity);
+        const current = state.getWorkspaceState(workspaceAbsPath, undefined);
         return (
           request === navigationVersion.current &&
           state.taskNavHistory === originalHistory &&
@@ -282,7 +236,7 @@ export function useWorkspaceTaskNavigation({
           if (isAutomationsNavEntry(entry) || isPluginStoreNavEntry(entry)) {
             if (!isCurrent()) return;
             useZCodeSessionStore.setState({ taskNavHistory: next.history });
-            activateTabByPath(entry.workspacePath, { workspaceIdentity: entry.workspaceIdentity });
+            activateTabByPath(entry.workspacePath, { });
             if (isAutomationsNavEntry(entry)) onNavigateToAutomations?.(entry);
             else onNavigateToPluginStore?.(entry);
             return;
@@ -292,33 +246,17 @@ export function useWorkspaceTaskNavigation({
             .tabs.find(
               (tab) =>
                 isWorkspaceTab(tab) &&
-                buildTaskWorkspaceKey(tab.workspacePath, tab.workspaceIdentity) ===
-                  buildTaskWorkspaceKey(entry.workspacePath, entry.workspaceIdentity),
+                buildTaskWorkspaceKey(tab.workspacePath, undefined) ===
+                  buildTaskWorkspaceKey(entry.workspacePath, undefined),
             );
-          const remoteSessionId =
-            targetTab && isWorkspaceTab(targetTab) ? targetTab.remoteSessionId : undefined;
-          const remote = Boolean(
-            entry.workspaceIdentity ||
-            (targetTab && isWorkspaceTab(targetTab) && targetTab.remoteTarget),
-          );
-          const services = remoteSessionId
-            ? getRemoteWorkspaceSession(remoteSessionId)?.services
-            : remote
-              ? undefined
-              : baseServices;
-          if (!services) throw new Error("Navigation target is disconnected");
+          const services = baseServices;
           // 侧栏已迁到项目树，旧缓存未命中不代表删除；只信 Host 索引的明确空结果。
           // 查询期间不移动真实游标，新选择、草稿或连接换代会使迟到结果失效。
           const meta = await services.zcodeTaskService.getTaskMeta({
             workspacePath: entry.workspacePath,
-            workspaceIdentity: entry.workspaceIdentity,
             taskId: entry.taskId,
           });
-          if (
-            !isCurrent() ||
-            (remoteSessionId && getRemoteWorkspaceSession(remoteSessionId)?.services !== services)
-          )
-            return;
+          if (!isCurrent()) return;
           if (!meta) {
             // 只删除本次查询的精确条目，保持当前位置；批量删除重复 task 会跳过相邻目标。
             history = {
@@ -329,7 +267,7 @@ export function useWorkspaceTaskNavigation({
           }
           const targetState = useZCodeSessionStore
             .getState()
-            .getWorkspaceState(entry.workspacePath, entry.workspaceIdentity);
+            .getWorkspaceState(entry.workspacePath, undefined);
           if (
             shouldBlockTaskSelectionDuringModelRestart(
               targetState.modelSwitchPending,
@@ -339,36 +277,32 @@ export function useWorkspaceTaskNavigation({
             toast(intl.formatMessage({ id: "taskList.switchBlockedByModelRestart" }));
             return;
           }
-          const workspace = ensureTaskNavigationWorkspace({
+          ensureTaskNavigationWorkspace({
             workspacePath: entry.workspacePath,
-            workspaceIdentity: entry.workspaceIdentity,
             activateTabByPath,
             addLocalWorkspaceTab: (path) => {
               tabStoreApi.getState().addTab(path);
             },
           });
-          if (!workspace.accepted) throw new Error("Navigation target is disconnected");
           // 与侧栏选择共用工作台 owner，避免只改 shell activeTaskId 而分屏仍显示原会话。
-          if (!isWebRemoteControl)
-            selectWorkbenchSession(
-              origin.activeTaskId
-                ? {
-                    sessionId: origin.activeTaskId,
-                    workspaceScope: { workspacePath: workspaceAbsPath, workspaceIdentity },
-                  }
-                : null,
-              {
-                workspacePath: entry.workspacePath,
-                workspaceIdentity: entry.workspaceIdentity,
-                remoteSessionId,
-                sessionId: entry.taskId,
-              },
-            );
+          selectWorkbenchSession(
+            origin.activeTaskId
+              ? {
+                  sessionId: origin.activeTaskId,
+                  workspaceScope: { workspacePath: workspaceAbsPath},
+                }
+              : null,
+            {
+              workspacePath: entry.workspacePath,
+              attachmentSessionId: undefined,
+              sessionId: entry.taskId,
+            },
+          );
           useZCodeSessionStore.setState({ taskNavHistory: next.history });
           handleSelectTask(
             entry.workspacePath,
             entry.taskId,
-            entry.workspaceIdentity,
+            undefined,
             meta.unreadAt,
           );
           return;
@@ -395,12 +329,10 @@ export function useWorkspaceTaskNavigation({
       baseServices,
       handleSelectTask,
       intl,
-      isWebRemoteControl,
       onNavigateToAutomations,
       onNavigateToPluginStore,
       tabStoreApi,
       workspaceAbsPath,
-      workspaceIdentity,
     ],
   );
   const handleTaskNavBack = useCallback(() => {
@@ -420,7 +352,7 @@ export function useWorkspaceTaskNavigation({
   });
   useEffect(() => {
     const subscription = onTaskNavigationRequested((request) => {
-      selectTaskRef.current(request.workspacePath, request.taskId, request.workspaceIdentity);
+      selectTaskRef.current(request.workspacePath, request.taskId, undefined);
     });
     return () => subscription.dispose();
   }, []);

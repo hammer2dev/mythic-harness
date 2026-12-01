@@ -6,6 +6,11 @@ import {
 } from "#e2e/helpers/coding-plan-upgrade-webview";
 
 describe("BigModel Coding Plan 升级页个人套餐系统繁忙 E2E", () => {
+  // 桌面账号头像与登录后的购买入口已随第一方账号退役。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
+
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

@@ -28,7 +28,8 @@ const OAUTH_CREDENTIAL_KEYS = [
   "zcodejwttoken",
 ] as const;
 
-describe("OAuth 凭据损坏恢复", () => {
+// 第一方账号功能已下线，本套用例保留历史场景。
+describe.skip("OAuth 凭据损坏恢复", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

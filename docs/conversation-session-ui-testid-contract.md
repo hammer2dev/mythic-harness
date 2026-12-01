@@ -209,7 +209,6 @@ helper 见 `packages/desktop/test/e2e/helpers/project-sidebar.ts`。
 | `TID_VIRTUAL_PROJECT_CREATE_TASK`                          | `virtual-project-create-task`                           | 项目行新建任务（cwd = 主要目录）                                                                                  |
 | `virtualProjectActionTestId(id, context)`                  | `virtual-project-<id>` / `virtual-project-context-<id>` | 更多菜单 / 右键动作项：`edit`、`pin`、`delete`、`remove-entry`、`device-settings`、`create-task`、`files-<index>` |
 | `TID_PROJECT_PINNED_TASKS`                                 | `project-pinned-tasks`                                  | 全局置顶任务区                                                                                                    |
-| `TID_REMOTE_PROJECT_HOST`                                  | `remote-project-host`                                   | 远端 host 分组，`data-host-id` 为 host id；连接按钮图标 `lucide-plug`                                             |
 
 注意：`packages/ui/src/project-sidebar/*` 目前仍硬编码这些字符串，常量与实现同值；组件改用常量属于 src 侧收尾项。
 

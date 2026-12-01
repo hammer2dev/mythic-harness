@@ -76,10 +76,9 @@ export interface ZCodeAutomation {
   modelSelection?: ModelSelection;
   /** 权限模式；派发时透传给 createTask，缺省走 workspace 默认。 */
   mode?: ZCodeTaskMode;
-  /** workspaceIdentity?.trim() || workspacePath */
+  /** workspacePath */
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 会话内创建的 cron 绑定到当前 task；后续触发都投递回该 task，不再新建 session。 */
   targetTaskId?: string;
   locationKind: ZCodeAutomationLocationKind;
@@ -163,7 +162,6 @@ export interface ZCodeAutomationCreateParams {
   modelSelection?: ModelSelection;
   mode?: ZCodeTaskMode;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 当前会话内创建时由 runtime 注入，模型不可控。 */
   targetTaskId?: string;
   /** Bot 会话创建时由 Host 注入；仅供 scheduler 终态回推，不进入 UI 展示模型。 */
@@ -214,6 +212,5 @@ export interface ProjectExecutionSnapshot {
   projectId: string | null;
   hostId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   additionalDirectories: string[];
 }

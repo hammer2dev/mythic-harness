@@ -113,8 +113,6 @@ function readSnapshot(filePath) {
       acpSessionId,
       restoredTaskId,
       workspacePath,
-      workspaceIdentity:
-        typeof meta.workspaceIdentity === "string" ? meta.workspaceIdentity : undefined,
       provider,
       model: typeof meta.model === "string" ? meta.model : undefined,
       title,

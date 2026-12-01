@@ -16,8 +16,7 @@ import type {
 type PluginFacade = Pick<ZCodeApp, "listPlugins" | "setPluginEnabled" | "uninstallPlugin">;
 
 interface CreatePluginFacadeOptions {
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   pluginPreparation?: ZCodeAppOptions["pluginPreparation"];
   pluginDiscovery?: ZCodeAppOptions["pluginDiscovery"];
   configResult: ConfigResult;
@@ -39,8 +38,7 @@ function createPluginFacade(options: CreatePluginFacadeOptions): PluginFacade {
     pluginStorageRoot: options.pluginStorageRoot,
     pluginPreparation: options.pluginPreparation,
     pluginDiscovery: options.pluginDiscovery,
-    workspaceIdentity: options.workspaceIdentity,
-    remoteSessionId: options.remoteSessionId,
+    attachmentSessionId: options.attachmentSessionId,
     workingDirectory: options.workingDirectory,
   });
 
@@ -93,8 +91,7 @@ export function createPluginFacadeForApp(input: {
     pluginStorageRoot: input.options.pluginStorageRoot,
     pluginPreparation: input.options.pluginPreparation,
     pluginDiscovery: input.options.pluginDiscovery,
-    workspaceIdentity: input.options.runtimeConfig?.memory?.workspaceIdentity,
-    remoteSessionId: input.options.runtimeConfig?.remoteSessionId,
+    attachmentSessionId: input.options.runtimeConfig?.attachmentSessionId,
     workingDirectory: input.workingDirectory,
   });
 }

@@ -88,10 +88,8 @@ const requestContextSchema = z
     span_id: z.string().optional(),
     trace_id: z.string().optional(),
     turn_id: z.string().optional(),
-    workspace_identity: z.string().optional(),
     workspace_key: z.string().optional(),
     workspace_path: z.string().optional(),
-    remote_session_id: z.string().optional(),
     client_mode: z.string().optional(),
     delivery_kind: z.string().optional(),
   })

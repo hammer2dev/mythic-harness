@@ -46,8 +46,8 @@ export interface CanonicalWorkspaceHookEntryData {
 }
 
 export interface WorkspaceHookBundleSnapshotData {
+  workspacePath: string;
   schemaVersion: typeof WORKSPACE_HOOK_DIGEST_SCHEMA_VERSION;
-  workspaceIdentity: string;
   discoveredAt: string;
   sourceFiles: Array<{
     canonicalPath: string;
@@ -161,14 +161,17 @@ export function resolveWorkspaceHookEntries(input: {
 }
 
 export function buildWorkspaceHookBundleSnapshot(input: {
-  workspaceIdentity: string;
+  /** Trust identity / record key. */
   workspacePath: string;
+  /** 配置发现与相对路径基准；受管 worktree 下不同于 Trust identity，缺省等于 workspacePath。 */
+  sourceRootPath?: string;
   sources: readonly WorkspaceHookSourceInput[];
   runtimeRoot: WorkspaceHookRuntimeRoot;
   scriptStates?: ReadonlyMap<string, WorkspaceHookScriptState>;
   discoveredAt?: string;
 }): WorkspaceHookBundleSnapshotData | undefined {
-  const hooks = resolveWorkspaceHookEntries(input);
+  const sourceRootPath = input.sourceRootPath ?? input.workspacePath;
+  const hooks = resolveWorkspaceHookEntries({ ...input, workspacePath: sourceRootPath });
   if (hooks.length === 0) return undefined;
 
   const sourceFiles = input.sources.map((source) => ({
@@ -190,7 +193,7 @@ export function buildWorkspaceHookBundleSnapshot(input: {
     "workspace-hook-bundle",
     WORKSPACE_HOOK_DIGEST_SCHEMA_VERSION,
     input.sources.map((source) => [
-      normalizeRelativeSourcePath(input.workspacePath, source.canonicalPath),
+      normalizeRelativeSourcePath(sourceRootPath, source.canonicalPath),
       source.discoveryOrder,
       source.configFileKind,
       source.explicitProjectConfig,
@@ -209,7 +212,7 @@ export function buildWorkspaceHookBundleSnapshot(input: {
 
   return deepFreeze({
     schemaVersion: WORKSPACE_HOOK_DIGEST_SCHEMA_VERSION,
-    workspaceIdentity: input.workspaceIdentity,
+    workspacePath: input.workspacePath,
     discoveredAt: input.discoveredAt ?? new Date().toISOString(),
     sourceFiles,
     hooks,

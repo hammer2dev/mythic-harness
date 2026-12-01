@@ -338,7 +338,6 @@ function Fixture() {
           rows={displayed.window}
           totalCount={displayed.totalCount}
           sessionKey={snapshot.sessionId}
-          compactForRemoteControl={mobile}
           rowContext={{
             codePreviewSettings: DEFAULT_CODE_PREVIEW_SETTINGS,
             sessionId: snapshot.sessionId,

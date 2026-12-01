@@ -1,5 +1,3 @@
-import { getRemoteConnectionFailureCode } from "@/lib/remoteWorkspaceServiceError.js";
-import { formatRemoteConnectionError } from "@/lib/remoteConnectionPresentation.js";
 import { isRemoteConversationWorkspace } from "@/conversation-workspace-target/purpose.js";
 /* eslint-disable max-lines -- 聚合命令、任务、文件三类搜索结果，后续可按 result section 拆分。 */
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -203,7 +201,7 @@ function buildTaskResultRows(params: {
   const taskByKey = new Map<string, TaskSearchResultItem>();
 
   for (const task of params.tasks) {
-    const taskKey = `${task.workspaceIdentity?.trim() || task.workspacePath}:${task.taskId}`;
+    const taskKey = `${task.workspacePath}:${task.taskId}`;
     const existingTask = taskByKey.get(taskKey);
     if (!existingTask) {
       taskByKey.set(taskKey, task);
@@ -220,7 +218,7 @@ function buildTaskResultRows(params: {
   }
 
   for (const task of taskByKey.values()) {
-    const taskKey = `${task.workspaceIdentity?.trim() || task.workspacePath}:${task.taskId}`;
+    const taskKey = `${task.workspacePath}:${task.taskId}`;
     const snippets = params.query ? getUniqueTaskSearchSnippets(task) : [];
     if (snippets.length === 0) {
       rows.push({ key: taskKey, task });
@@ -403,7 +401,6 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
   open,
   commands,
   workspaceAbsPath,
-  workspaceIdentity,
   activeTaskId,
   activeTaskChangeSummary,
   workspaceTabs,
@@ -415,7 +412,6 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
   open: boolean;
   commands: QuickPickCommand[];
   workspaceAbsPath: string;
-  workspaceIdentity?: string;
   activeTaskId?: string | null;
   activeTaskChangeSummary?: ZCodeTaskChangeSummary | null;
   workspaceTabs: WorkspaceTabState[];
@@ -423,7 +419,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
   onSelectTask: (
     targetWorkspacePath: string,
     taskId: string,
-    targetWorkspaceIdentity?: string,
+    targetWorkspaceKey?: string,
   ) => void;
   onSearchResultHighlightRequest?: (
     request: Omit<ChatSearchResultHighlightRequest, "requestId">,
@@ -432,7 +428,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
 }) {
   const { fileService } = useServices();
   const { intl } = useZCodeIntl();
-  const workspaceKey = workspaceIdentity?.trim() || workspaceAbsPath;
+  const workspaceKey = workspaceAbsPath;
   const [rawQuery, setRawQuery] = useState("");
   const [manualScope, setManualScope] = useState<CommandCenterSearchScope>("all");
   const [expandedSections, setExpandedSections] = useState<Set<CommandCenterSectionId>>(
@@ -465,7 +461,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
   const currentWorkspaceTabs = useMemo(
     () =>
       effectiveWorkspaceTabs.filter(
-        (tab) => (tab.workspaceIdentity?.trim() || tab.workspacePath) === workspaceKey,
+        (tab) => (tab.workspacePath) === workspaceKey,
       ),
     [effectiveWorkspaceTabs, workspaceKey],
   );
@@ -498,7 +494,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
     () =>
       new Map(
         effectiveWorkspaceTabs.map((tab) => [
-          tab.workspaceIdentity?.trim() || tab.workspacePath,
+          tab.workspacePath,
           tab.label,
         ]),
       ),
@@ -590,16 +586,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
       })
       .catch((error) => {
         if (!cancelled) {
-          const remoteCode = getRemoteConnectionFailureCode(error);
-          setWorkspaceFilesError(
-            remoteCode
-              ? formatRemoteConnectionError({
-                  fallback: String(error),
-                  reasonCode: remoteCode,
-                  formatMessage: intl.formatMessage,
-                })
-              : String(error),
-          );
+          setWorkspaceFilesError(String(error));
         }
       })
       .finally(() => {
@@ -662,12 +649,11 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
       onSearchResultHighlightRequest?.({
         taskId: row.task.taskId,
         workspacePath: row.task.workspacePath,
-        workspaceIdentity: row.task.workspaceIdentity,
         query: searchQuery,
         snippet: row.searchSnippet?.trim() || row.task.searchSnippet?.trim() || undefined,
         snippetIndex: row.snippetIndex,
       });
-      onSelectTask(row.task.workspacePath, row.task.taskId, row.task.workspaceIdentity);
+      onSelectTask(row.task.workspacePath, row.task.taskId, undefined);
       closeDialog();
     },
     [closeDialog, onSearchResultHighlightRequest, onSelectTask, rememberSearch, searchQuery],
@@ -701,7 +687,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
 
   const selectRecentTask = useCallback(
     (task: ZCodeTaskMeta) => {
-      onSelectTask(task.workspacePath, task.taskId, task.workspaceIdentity);
+      onSelectTask(task.workspacePath, task.taskId, undefined);
       closeDialog();
     },
     [closeDialog, onSelectTask],
@@ -803,8 +789,8 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
           // Bugfix：cmdk 按 value 判断选中；标题可重复，必须用工作区身份和任务 ID 隔离重名行。
           return (
             <CommandItem
-              key={`${task.workspaceIdentity?.trim() || task.workspacePath}:${task.taskId}`}
-              value={`recent-task:${task.workspaceIdentity?.trim() || task.workspacePath}:${task.taskId}`}
+              key={`${task.workspacePath}:${task.taskId}`}
+              value={`recent-task:${task.workspacePath}:${task.taskId}`}
               className={quickPickItemClassName}
               onSelect={() => selectRecentTask(task)}
             >
@@ -882,7 +868,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
           const task = row.task;
           const title = getTaskTitle(task, intl.formatMessage({ id: "taskList.untitled" }));
           const workspaceLabel =
-            workspaceLabelByKey.get(task.workspaceIdentity?.trim() || task.workspacePath) ??
+            workspaceLabelByKey.get(task.workspacePath) ??
             task.workspacePath;
           const searchSnippet = row.searchSnippet?.trim();
           return (

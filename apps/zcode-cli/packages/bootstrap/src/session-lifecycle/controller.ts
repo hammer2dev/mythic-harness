@@ -247,8 +247,7 @@ export class SessionLifecycleController implements SessionLifecycle {
           active &&
           (workspace.workspaceKey !== active.workspaceKey ||
             workspace.workspacePath !== active.workspacePath ||
-            workspace.workspaceIdentity !== active.workspaceIdentity ||
-            workspace.remoteSessionId !== active.remoteSessionId),
+            workspace.attachmentSessionId !== active.attachmentSessionId),
       )
     )
       return new SessionLifecycleError(

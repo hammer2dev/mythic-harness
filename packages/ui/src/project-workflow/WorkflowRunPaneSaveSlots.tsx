@@ -72,8 +72,7 @@ function useWorkflowRunPaneSaveHost(params: WorkflowRunPaneSaveParams): Workflow
   return {
     sessionId: tab.parentSessionId,
     workspacePath: tab.workspacePath,
-    ...(tab.workspaceIdentity === undefined ? {} : { workspaceIdentity: tab.workspaceIdentity }),
-    ...(tab.remoteSessionId === undefined ? {} : { remoteSessionId: tab.remoteSessionId }),
+    ...(tab.attachmentSessionId === undefined ? {} : { attachmentSessionId: tab.attachmentSessionId }),
     runId: tab.runId,
     // 名字取 tab 上冻结的那个展示名：投影缺席（run 被淘汰 / 冷启动）时它是仅存来源。
     ...(tab.workflowName?.trim() ? { runName: tab.workflowName.trim() } : {}),

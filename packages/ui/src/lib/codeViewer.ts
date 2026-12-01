@@ -480,9 +480,8 @@ export function createDiffSourceFilePreviewSource(
     title: getPathLeaf(path),
     path,
     ...(workspacePath ? { workspacePath } : {}),
-    ...(source.workspaceIdentity ? { workspaceIdentity: source.workspaceIdentity } : {}),
-    ...(source.workspaceRemoteSessionId
-      ? { workspaceRemoteSessionId: source.workspaceRemoteSessionId }
+    ...(source.workspaceAttachmentSessionId
+      ? { workspaceAttachmentSessionId: source.workspaceAttachmentSessionId }
       : {}),
   };
 }

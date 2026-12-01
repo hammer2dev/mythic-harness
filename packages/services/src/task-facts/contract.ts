@@ -3,7 +3,6 @@ import type { SessionSummary, SessionsIndexReconcileResult } from "@zcode/shared
 
 export interface TaskWorkspace {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 export interface TaskFactTarget extends TaskWorkspace {
   taskId: string;

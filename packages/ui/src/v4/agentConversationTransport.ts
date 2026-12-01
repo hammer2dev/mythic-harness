@@ -47,7 +47,6 @@ import {
 
 export interface AgentConversationTransportTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** Desktop 本地媒体协议 URL；Web/remote 不注入，因此保持分片读取。 */
   createLocalMediaPreviewUrl?: (path: string) => string;
 }
@@ -96,13 +95,11 @@ export function createAgentConversationTransport(
 ): ConversationTransport {
   const workspace = {
     workspacePath: target.workspacePath,
-    ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
   };
   let calibrationFlight: Promise<void> | undefined;
   const calibrate = () => {
     const observer = getLocalTtftObserver();
     if (
-      target.workspaceIdentity?.trim() ||
       !observer?.needsCalibration(target.workspacePath) ||
       calibrationFlight
     )
@@ -147,7 +144,7 @@ export function createAgentConversationTransport(
     new TopicWireFrameAssembler(conversationTopicFrameSchema),
     (frame: ConversationTopicFrame, deliveryKind) => {
       try {
-        if (!target.workspaceIdentity?.trim()) {
+        {
           getLocalTtftObserver()?.receive(target.workspacePath, frame, deliveryKind);
           // Bug 原因：校准只在 ensureHandshake 顺带刷新，排队/慢发送等待期间没有传输调用，
           // 首输出时校准已超过 60 秒有效期，跨进程阶段被整体丢弃。内容帧到达即刷新过期校准。
@@ -174,11 +171,10 @@ export function createAgentConversationTransport(
   const sessionGenerations = new Map<string, number>();
   const sessionLifecycleListeners = new Set<(snapshot: SessionLifecycleSnapshot) => void>();
   let sessionLifecycleUpstream: { dispose(): void } | null = null;
-  const targetWorkspaceKey = target.workspaceIdentity?.trim() || target.workspacePath;
+  const targetWorkspaceKey = target.workspacePath;
   const lifecycleContext = {
     workspaceKey: targetWorkspaceKey,
     workspacePath: target.workspacePath,
-    ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
   };
 
   // Bug 原因：上游回调若创建在 onX(listener) 内，会与退订闭包共享作用域，
@@ -200,8 +196,7 @@ export function createAgentConversationTransport(
   };
   const attachFrameUpstream = () => {
     if (!upstream) {
-      if (!target.workspaceIdentity?.trim())
-        ttftUpstream = agentService.onDynamicLocalTtftFacts?.(workspace)((facts) => {
+      ttftUpstream = agentService.onDynamicLocalTtftFacts?.(workspace)((facts) => {
           try {
             getLocalTtftObserver()?.checkpoint(target.workspacePath, facts);
             // CLI 在 admitted/execution/各准备阶段都会发检查点：排队输入开始执行时
@@ -227,8 +222,7 @@ export function createAgentConversationTransport(
   const attachRuntimeRestartUpstream = () => {
     runtimeRestartUpstream ??= agentService.onAgentRuntimeRestarted((event) => {
       if (event.workspaceKey !== targetWorkspaceKey) return;
-      if (!target.workspaceIdentity?.trim())
-        getLocalTtftObserver()?.interrupt(target.workspacePath);
+      getLocalTtftObserver()?.interrupt(target.workspacePath);
       runtimeGeneration += 1;
       // runtime generation 可复用 subId/ordinal；ownership 与 assembler 必须原子失效。
       barrier.clear();
@@ -241,7 +235,7 @@ export function createAgentConversationTransport(
     runtimeLifecycleUpstream ??=
       agentService.onAgentRuntimeLifecycle?.((event) => {
         if (event.workspaceKey !== targetWorkspaceKey) return;
-        if (event.state === "unavailable" && !target.workspaceIdentity?.trim())
+        if (event.state === "unavailable")
           getLocalTtftObserver()?.interrupt(target.workspacePath);
         // 只转发、不动 runtimeGeneration/barrier/decoder/topicBySubscriptionId：那是
         // onRuntimeRestart 的语义（新 runtime 已存在、可安全重订阅）。unavailable 时

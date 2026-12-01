@@ -55,12 +55,7 @@ export async function resolveAppCreationDirectories(
       "unavailable",
       "Remote creation identity resolver is unavailable",
     );
-  const workspaceIdentity = await resolveIdentity(directories.workspacePath);
-  if (!workspaceIdentity.trim())
-    throw new SessionControlError("unavailable", "Remote creation identity is unavailable");
-  if (directories.workspaceIdentity && directories.workspaceIdentity !== workspaceIdentity)
-    throw new SessionControlError("conflict", "Remote creation identity changed");
-  return { ...directories, workspaceIdentity };
+  return { ...directories };
 }
 
 export async function resolveAppForkBoundary(
@@ -102,7 +97,6 @@ export async function resolveAppForkBoundary(
     if (!more) throw new SessionControlError("unavailable", "Stable fork message was not found");
     const page = await agent.conversationRowsRangeV4({
       workspacePath: session.workspacePath,
-      workspaceIdentity: session.workspaceIdentity,
       sessionId: session.sessionId,
       beforeRowId: before,
       limit: 200,
@@ -168,7 +162,7 @@ export function createAppExecutionPorts(
 ): AppSessionExecutionPort {
   async function command(
     context: AppTrustedContext,
-    target: { workspacePath: string; workspaceIdentity?: string },
+    target: { workspacePath: string; },
     envelope: CommandEnvelope,
     projectId?: string | null,
   ) {
@@ -228,7 +222,7 @@ export function createAppExecutionPorts(
    */
   async function clientInputSource(
     context: AppTrustedContext,
-    target: { workspacePath: string; workspaceIdentity?: string },
+    target: { workspacePath: string; },
   ) {
     const binding = getAppControlBinding(context);
     const source = "inputSource" in binding ? binding.inputSource : undefined;
@@ -236,8 +230,7 @@ export function createAppExecutionPorts(
     if (source.kind === "extension") {
       const supported = await deps.agent.supportsExtensionInputSource?.({
         workspacePath: target.workspacePath,
-        ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-      });
+              });
       if (!supported)
         throw new SessionControlError(
           "unavailable",
@@ -282,17 +275,11 @@ export function createAppExecutionPorts(
         (await resolveAppCreationDirectories(
           deps.sourceServerId,
           await deps.prepareCreation({ projectId: input.project.projectId }),
-          deps.resolveWorkspaceIdentity,
         ));
       if (directories.projectId !== input.project.projectId)
         throw new SessionControlError(
           "conflict",
           "Creation request now belongs to a different project",
-        );
-      if (deps.sourceServerId !== "local" && !directories.workspaceIdentity)
-        throw new SessionControlError(
-          "unavailable",
-          "Remote creation requires a trusted workspace identity",
         );
       // 新根会话使用普通 build 权限，不从 actor 的 yolo/bypass 复制。完整 Submission 在首发前固定。
       // 客户端类（扩展）可以指定新会话的权限模式（docs/plugins/extension-host.md §17.12）：完全访问的授权由网关在
@@ -308,7 +295,7 @@ export function createAppExecutionPorts(
       const source =
         context.caller === "client" ? await clientInputSource(context, directories) : undefined;
       const request = envelope(context, input.requestId, null, "createSession", {
-        workspaceId: directories.workspaceIdentity?.trim() || directories.workspacePath,
+        workspaceId: directories.workspacePath,
         config: submission,
         firstInput: { text: input.prompt, ...submission, ...(source ? { source } : {}) },
       } satisfies CommandPayloadMap["createSession"]);
@@ -316,10 +303,7 @@ export function createAppExecutionPorts(
         kind: "app",
         sourceServerId: deps.sourceServerId,
         workspacePath: directories.workspacePath,
-        ...(directories.workspaceIdentity
-          ? { workspaceIdentity: directories.workspaceIdentity }
-          : {}),
-        sessionId,
+                sessionId,
         project: input.project,
       });
       // 合并 staging 后会话 ID 改由 Host 预留按 (workspace, clientId, commandId) 分配并持久回执；
@@ -449,7 +433,6 @@ export function createAppExecutionPorts(
           address: {
             sourceServerId: deps.sourceServerId,
             workspacePath: task.workspacePath,
-            workspaceIdentity: task.workspaceIdentity,
             taskId: task.taskId,
           },
           mutation: { kind: "rename", title: input.title },
@@ -457,7 +440,6 @@ export function createAppExecutionPorts(
       else
         await deps.tasks.renameTask({
           workspacePath: task.workspacePath,
-          workspaceIdentity: task.workspaceIdentity,
           taskId: task.taskId,
           title: input.title,
         });
@@ -499,7 +481,6 @@ export function createAppExecutionPorts(
           throw new SessionControlError("unavailable", "Fork product ownership is unavailable");
         await deps.reserveFork({
           workspacePath: task.workspacePath,
-          workspaceIdentity: task.workspaceIdentity,
           taskId: session.sessionId,
           projectId: task.projectId,
           forkedFromTaskId: task.taskId,

@@ -2,7 +2,6 @@ import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
 import { getE2EAppDataPaths, waitForWorkspaceApp } from "./desktop-app.js";
 import { reloadElectronSessionSafely } from "./e2e-electron-reload.js";
 import { flushElectronStorageData } from "./e2e-electron-storage.js";
-import { skipOccupationOnboardingIfPresent } from "./occupation-onboarding.js";
 
 const paths = getE2EAppDataPaths();
 const MODEL_SELECTION_RECENT_KEY_PREFIX = "zcode-composer-recent:v2:";
@@ -58,12 +57,7 @@ export async function restartIntoWorkspacePreservingProfile(
   await reloadElectronSessionSafely(browser, {
     afterElectronProcessExit: options.afterElectronProcessExit,
   });
-  // 隔离账号首次登录会出现职业引导，须通过真实 UI 完成后才能等待工作区就绪。
-  await skipOccupationOnboardingIfPresent();
-  // Bug 根因：Puppeteer targetId 不保证同时是 ChromeDriver window handle，
-  // 长批次直接 switchToWindow(targetId) 会破坏 CDP bridge。复用共享 helper 的
-  // BrowserWindow URL + handle/target 交集切换，和 WDIO preflight 保持同一合同。
-  // 虚拟项目启动只恢复活动目录，不能先等待无关的默认 workspace。
+  // 重启时 Host 可能还在初始化。共享等待会关闭职业引导，并确认目标工作区已就绪。
   await waitForWorkspaceApp(workspacePath, 60000);
 }
 

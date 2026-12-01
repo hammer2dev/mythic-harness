@@ -1,6 +1,6 @@
 import { documentViewerInstance, type DraftPluginUiOpenRequest } from "@/plugin-ui/contract.js";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isRemoteWorkspaceIdentity, type ZCodePluginUiSurface } from "@zcode/shared";
+import { type ZCodePluginUiSurface } from "@zcode/shared";
 import { useOptionalServices } from "@/hooks/useServices.js";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
@@ -11,8 +11,7 @@ import { logger } from "@/logger.js";
 
 export interface MarketPluginUiTarget {
   workspacePath?: string | null;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   sessionId?: string | null;
   paneId?: string;
   onOpenDraftUi?: (request: DraftPluginUiOpenRequest) => void;
@@ -27,7 +26,7 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
   const bridge = services?.pluginUiBridgeService;
   const openSidePane = useOpenPluginUi();
   const { intl, locale } = useZCodeIntl();
-  const key = `${target.workspaceIdentity?.trim() || target.workspacePath}\0${target.remoteSessionId ?? ""}\0${target.sessionId ?? ""}\0${target.paneId ?? ""}`;
+  const key = `${target.workspacePath}\0${target.attachmentSessionId ?? ""}\0${target.sessionId ?? ""}\0${target.paneId ?? ""}`;
   const currentKey = useRef<string | null>(key);
   currentKey.current = key;
   // 页面退出后迟到的启用或目录响应不能打开另一会话的面板。
@@ -48,8 +47,7 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
       if (currentKey.current !== key || !target.workspacePath) return;
       const request: DraftPluginUiOpenRequest = {
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
-        remoteSessionId: target.remoteSessionId ?? null,
+        attachmentSessionId: target.attachmentSessionId ?? null,
         pluginId: surface.pluginId,
         surfaceId: surface.id,
         serverName: surface.server,
@@ -67,12 +65,7 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
 
   const open = useCallback(
     async (pluginId: string, enable?: () => Promise<boolean>) => {
-      if (
-        !platform?.pluginSandbox ||
-        !bridge ||
-        target.remoteSessionId ||
-        isRemoteWorkspaceIdentity(target.workspaceIdentity ?? "")
-      ) {
+      if (!platform?.pluginSandbox || !bridge || target.attachmentSessionId) {
         toast(intl.formatMessage({ id: "settings.plugins.store.ui.unsupported" }));
         return;
       }
@@ -89,7 +82,6 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
         const available = (
           await bridge.listSurfaces({
             workspacePath: target.workspacePath,
-            workspaceIdentity: target.workspaceIdentity,
           })
         ).filter((surface) => surface.pluginId === pluginId);
         if (currentKey.current !== key) return;
@@ -102,9 +94,6 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
             ? await services?.pluginManagementService
                 .listPlugins({
                   workspacePath: target.workspacePath,
-                  ...(target.workspaceIdentity
-                    ? { workspaceIdentity: target.workspaceIdentity }
-                    : {}),
                 })
                 .then((result) => result.plugins.find((plugin) => plugin.id === pluginId))
                 .catch((error: unknown) => {

@@ -130,7 +130,7 @@ function Anchor({
 }) {
   const input: UsePluginUiHostInput = {
     ...config,
-    scope: { ...config.scope, ...(remote ? { remoteSessionId: "fixture-remote" } : {}) },
+    scope: { ...config.scope, ...(remote ? { attachmentSessionId: "fixture-remote" } : {}) },
     theme: config.theme ?? "light",
     locale: config.locale ?? "en",
     displayMode: side ? "fullscreen" : "inline",
@@ -352,7 +352,7 @@ const layout = () =>
 };
 (window as any).runtimeUnavailable = () =>
   emit("lifecycle", {
-    workspaceKey: config.scope.workspaceIdentity ?? config.scope.workspacePath,
+    workspaceKey: config.scope.workspacePath ?? config.scope.workspacePath,
     state: "unavailable",
   });
 (window as any).retryManaged = () => current.reload();

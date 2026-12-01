@@ -251,7 +251,7 @@ const DISCOVERY_ACTION = {
 /** Agent 推荐链路的 CLI 事实 → 插件业务埋点；Host 单点调用，见 docs/monitoring/plugin-lifecycle-telemetry.md。 */
 export function toAgentPluginDiscoveryTelemetry(
   fact: PluginDiscoveryFact,
-  workspace: { workspaceIdentity?: string | null; remoteSessionId?: string | null },
+  workspace: { attachmentSessionId?: string | null },
 ): RendererTelemetryEventPayload {
   const detail: Record<string, string> = {
     schema_version: "1",

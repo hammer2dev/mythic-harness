@@ -5,8 +5,7 @@ import { isAbsoluteFilePath } from "@/lib/path.js";
 
 interface WorkspaceHomePathParams {
   workspacePath: string;
-  workspaceIdentity?: string | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
 }
 
 interface WorkspaceHomeCacheEntry {
@@ -18,8 +17,8 @@ interface WorkspaceHomeCacheEntry {
 const workspaceHomePathCache = new Map<string, WorkspaceHomeCacheEntry>();
 
 export function buildWorkspaceHomeCacheKey(params: WorkspaceHomePathParams): string {
-  const workspaceKey = params.workspaceIdentity?.trim() || params.workspacePath;
-  return `${workspaceKey}::${params.remoteSessionId?.trim() || "local"}`;
+  const workspaceKey = params.workspacePath;
+  return `${workspaceKey}::${params.attachmentSessionId?.trim() || "local"}`;
 }
 
 function normalizeHostHomePath(homePath: string): string | null {

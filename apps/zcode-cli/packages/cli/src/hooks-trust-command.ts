@@ -134,35 +134,24 @@ function resolveTarget(
   userConfigPath: string | undefined,
 ): WorkspaceHookTrustCliTarget {
   const selected = value?.trim();
-  const identity = selected && looksLikeWorkspaceIdentity(selected) ? selected : undefined;
+  const local = selected?.startsWith("local:") ? selected.slice("local:".length) : selected;
   return {
-    workspacePath: identity ? resolve(cwd) : selected ? resolve(cwd, selected) : resolve(cwd),
-    ...(identity ? { workspaceIdentity: identity } : {}),
+    workspacePath: local ? resolve(cwd, local) : resolve(cwd),
     ...(userConfigPath ? { userConfigPath } : {}),
   };
 }
 
-function looksLikeWorkspaceIdentity(value: string): boolean {
-  return /^(?:local|remote|ssh|container|wsl):/u.test(value);
-}
-
 /**
- * 提示命令里的 `--workspace` 参数。受管 worktree 的 workspaceIdentity 是 Trust identity（源仓库路径，D23），
- * 直接回填会让后续 grant 去审核源仓库的 bundle；本地路径一律回填当前 workspacePath，远程 identity 原样。
+ * 提示命令里的 `--workspace` 参数。远程 identity 已下线，统一回填本地 workspacePath。
  */
-export function workspaceTrustCommandArgument(status: {
-  workspaceIdentity: string;
-  workspacePath: string;
-}): string {
-  return looksLikeWorkspaceIdentity(status.workspaceIdentity)
-    ? status.workspaceIdentity
-    : status.workspacePath;
+export function workspaceTrustCommandArgument(status: { workspacePath: string }): string {
+  return status.workspacePath;
 }
 
 function formatHuman(status: WorkspaceHookTrustCliStatus, action: string): string {
   const lines = [
     `Workspace Hook Trust (${action})`,
-    `workspace: ${status.workspaceIdentity}`,
+    `workspace: ${status.workspacePath}`,
     `path: ${status.workspacePath}`,
     `bundle: ${status.bundleDigest ?? "none"}`,
     `state: ${status.reasonCode}`,

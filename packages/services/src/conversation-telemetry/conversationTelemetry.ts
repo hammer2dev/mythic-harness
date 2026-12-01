@@ -4,7 +4,6 @@ import type { IZCodeAgentService } from "#src/zcode-agent/zcodeAgent.js";
 
 export interface ConversationTelemetryWorkspaceTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 /**

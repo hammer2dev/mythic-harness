@@ -105,7 +105,6 @@ function Fixture() {
             sessionPhase="running"
             sessionKey="perf-session"
             scrollMemoryKey="perf-session"
-            compactForRemoteControl={mobile}
             rowContext={context}
           />
         </div>

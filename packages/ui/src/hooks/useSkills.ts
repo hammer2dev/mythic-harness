@@ -29,10 +29,9 @@ const EMPTY_SCOPED_STATE: ScopedConversationSkillCatalogState = {
 
 export interface UseSkillsOptions {
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string | null;
   enabled: boolean;
-  preferredRemoteSessionId?: string;
+  preferredAttachmentSessionId?: string;
 }
 
 /**
@@ -44,19 +43,19 @@ export interface UseSkillsOptions {
 export function useSkills(options: UseSkillsOptions): ConversationSkillCatalogState {
   const resolution = useWorkspaceServicesResolution(
     options.workspacePath,
-    options.preferredRemoteSessionId,
-    options.workspaceIdentity,
+    options.preferredAttachmentSessionId,
+    undefined,
   );
   const [scopedState, setScopedState] =
     useState<ScopedConversationSkillCatalogState>(EMPTY_SCOPED_STATE);
   const [runtimeRevision, setRuntimeRevision] = useState(0);
   const requestSeqRef = useRef(0);
-  const workspaceKey = options.workspaceIdentity?.trim() || options.workspacePath;
-  const remoteSessionId =
-    resolution.remoteSessionId ?? options.preferredRemoteSessionId ?? undefined;
+  const workspaceKey = options.workspacePath;
+  const attachmentSessionId =
+    resolution.attachmentSessionId ?? options.preferredAttachmentSessionId ?? undefined;
   const services = resolution.services;
   const rpcReady = resolution.rpcReady;
-  const requestKey = `${workspaceKey}|${remoteSessionId ?? "local"}|${options.sessionId ?? "draft"}|runtime:${runtimeRevision}`;
+  const requestKey = `${workspaceKey}|${attachmentSessionId ?? "local"}|${options.sessionId ?? "draft"}|runtime:${runtimeRevision}`;
 
   useEffect(() => {
     if (!options.enabled || !options.sessionId || !rpcReady) return;
@@ -73,7 +72,7 @@ export function useSkills(options: UseSkillsOptions): ConversationSkillCatalogSt
   // 或旧 remote attachment 的 Skill 在一帧内泄漏到新 Composer。
   const requestScope = useMemo(
     () => ({}),
-    [options.enabled, remoteSessionId, requestKey, rpcReady, services],
+    [options.enabled, attachmentSessionId, requestKey, rpcReady, services],
   );
 
   useEffect(() => {
@@ -86,8 +85,7 @@ export function useSkills(options: UseSkillsOptions): ConversationSkillCatalogSt
     });
     const params = {
       workspacePath: options.workspacePath,
-      ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-      ...(remoteSessionId ? { remoteSessionId } : {}),
+      ...(attachmentSessionId ? { attachmentSessionId } : {}),
       ...(options.sessionId ? { sessionId: options.sessionId } : {}),
     };
     services.zcodeAgentService
@@ -122,9 +120,8 @@ export function useSkills(options: UseSkillsOptions): ConversationSkillCatalogSt
   }, [
     options.enabled,
     options.sessionId,
-    options.workspaceIdentity,
     options.workspacePath,
-    remoteSessionId,
+    attachmentSessionId,
     requestKey,
     requestScope,
     rpcReady,

@@ -201,7 +201,7 @@
           "name": "CreateWorkflow",
           "input": {
             "name": "E2E 中断工作流",
-            "script": "phase(\"长等待\");\nawait world.run(\"sleep\", [\"600\"], { timeoutMs: 900000 });\nreturn \"unreachable\";"
+            "script": "phase(\"长等待\");\nawait world.run(\"node\", [\"-e\", \"setTimeout(() => {}, 600000)\"], { timeoutMs: 900000 });\nreturn \"unreachable\";"
           }
         }
       }

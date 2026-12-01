@@ -389,7 +389,6 @@ function resolveContextCodingPlanUsageSource(params: {
 
 export interface V4ComposerToolbarProps {
   workspacePath: string;
-  workspaceIdentity?: string;
   modelSelectionView?: ModelSelectionView | null;
   modelSelectionState?: ModelSelectionState;
   modelSelectionReload?: () => void;
@@ -397,10 +396,6 @@ export interface V4ComposerToolbarProps {
   sessionId: string | null;
   phase: SessionPhase | null;
   provider?: ZCodeProvider;
-  /** 当前工具条是否运行在 Web 远控壳中。 */
-  isWebRemoteControl?: boolean;
-  /** 当前视口是否为手机输入布局。 */
-  isMobileViewport?: boolean;
   /** 草稿态（sessionId=null），仅区分新任务呈现，不改变选择来源。 */
   draftMode?: boolean;
   /** 当前 scope 的 Composer 选择；新任务与已有会话都只显示这份状态。 */
@@ -450,15 +445,12 @@ export interface V4ComposerToolbarProps {
 /** 模型 / 思考深度 / context usage 簇（渲染在发送键左侧，与旧 UI 同位）。 */
 function V4ComposerModelControlsImpl({
   workspacePath,
-  workspaceIdentity,
   modelSelectionView = null,
   modelSelectionState = MODEL_SELECTION_LOADING_STATE,
   modelSelectionReload,
   modelSelectionRefresh,
   sessionId,
   provider,
-  isWebRemoteControl = false,
-  isMobileViewport = false,
   draftMode = false,
   draftConfig,
   usage,
@@ -486,7 +478,7 @@ function V4ComposerModelControlsImpl({
   const { error: configOptionsError } = useToolbarConfigOptions(
     workspacePath,
     null,
-    workspaceIdentity,
+    undefined,
   );
   const providerSettingsRead = useProviderSettingsView();
   const providerSettingsView =
@@ -1035,7 +1027,6 @@ function V4ComposerModelControlsImpl({
       onSelectModel,
       modelLocked,
       modelSelectionView,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -1063,7 +1054,6 @@ function V4ComposerModelControlsImpl({
     scopeId: sessionId ?? undefined,
     onPendingChange: onConnectionPendingChange,
     workspacePath,
-    workspaceIdentity,
     agentProvider: displayProvider,
     normalizedValue: normalizedModelValue,
     currentReasoningLevel: effectiveConfig?.thought,
@@ -1246,12 +1236,6 @@ function V4ComposerModelControlsImpl({
   const modelMenuVisible = modelSelectGroups.length > 0 || showManageModelsAction;
   // 配置恢复不是用户改选：未知时不显示“选择模型”，首次恢复不播放新旧标签滚动。
   const sessionConfigPending = sessionId !== null && draftConfig?.mode === undefined;
-  // Bug 根因：手机端固定宽度的二级菜单没有消费 Radix 测得的当前方向可用宽度，
-  // 共享 min-w-32 还会阻止极窄空间继续收缩。保持二级交互，同时把窗口边缘作为硬上限。
-  const providerSubmenuClassName =
-    isWebRemoteControl && isMobileViewport
-      ? "w-40 min-w-0 max-w-(--radix-dropdown-menu-content-available-width)"
-      : undefined;
   useToolbarShortcutBindings({
     hasAnyOption: Boolean(modelOption) || Boolean(thoughtOption),
     toolbarDisabled:
@@ -1357,7 +1341,7 @@ function V4ComposerModelControlsImpl({
       ) : modelMenuVisible ? (
         <ModelConfigSelect
           key={JSON.stringify([
-            workspaceIdentity?.trim() || workspacePath,
+            workspacePath,
             sessionId,
             sessionConfigPending,
           ])}
@@ -1400,7 +1384,6 @@ function V4ComposerModelControlsImpl({
           triggerClassName="composer-model-trigger group-data-[composer-model-icon=true]/toolbar:px-1.5 group-data-[composer-model-icon=true]/toolbar:justify-center"
           triggerIconClassName="hidden group-data-[composer-model-icon=true]/toolbar:inline-flex"
           focusSelectorOnClose={V4_COMPOSER_INPUT_SELECTOR}
-          providerSubmenuClassName={providerSubmenuClassName}
         />
       ) : null}
       {highspeedPresented && highspeedExpiresAt !== undefined ? (

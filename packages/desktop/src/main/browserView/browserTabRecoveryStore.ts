@@ -15,7 +15,7 @@ export interface BrowserTabShellRecord {
    */
   windowBindingId: null;
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
   browserId?: string;
   browserGeneration?: number;
@@ -100,7 +100,7 @@ export class BrowserTabRecoveryStore {
 
   async listShells(scope: {
     workspaceKey: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId?: string;
   }): Promise<BrowserTabShellRecord[]> {
     const snapshot = await this.readSnapshot();
@@ -108,7 +108,7 @@ export class BrowserTabRecoveryStore {
       .filter(
         (record) =>
           record.workspaceKey === scope.workspaceKey &&
-          (record.remoteSessionId ?? "") === (scope.remoteSessionId ?? "") &&
+          (record.attachmentSessionId ?? "") === (scope.attachmentSessionId ?? "") &&
           (scope.sessionId === undefined || record.sessionId === scope.sessionId),
       )
       .sort(

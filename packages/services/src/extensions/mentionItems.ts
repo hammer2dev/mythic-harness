@@ -111,10 +111,7 @@ export function createMentionItemsRouter(
     try {
       const result = await query({
         workspacePath: input.scope.workspace.workspacePath,
-        ...(input.scope.workspace.workspaceIdentity
-          ? { workspaceIdentity: input.scope.workspace.workspaceIdentity }
-          : {}),
-        sessionId: input.scope.sessionId,
+                sessionId: input.scope.sessionId,
         pluginId: item.pluginId,
         tool: item.target.id,
         query: input.query,

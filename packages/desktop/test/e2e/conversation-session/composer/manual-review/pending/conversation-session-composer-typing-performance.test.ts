@@ -110,29 +110,45 @@ async function installDraftStorageStress() {
   originalDraftStorage = await browser.execute(
     (prefix, scopeCount, scopeText) => {
       type WorkspaceState = { draftProjectId?: string | null };
+      type ComposerScopeIntent = {
+        clientNamespace?: string;
+        hostId?: string;
+        projectId?: string | null;
+      };
       const e2eWindow = window as Window & {
         __zcodeTabStoreE2E?: {
           getState(): {
-            activeWorkspaceIdentity?: string | null;
             activeWorkspacePath?: string | null;
           };
         };
         __zcodeSessionStoreE2E?: {
           getState(): {
-            getWorkspaceState(path: string, identity?: string): WorkspaceState;
+            getWorkspaceState(path: string): WorkspaceState;
           };
         };
       };
       const tabState = e2eWindow.__zcodeTabStoreE2E?.getState();
       const workspacePath = tabState?.activeWorkspacePath ?? "";
-      const workspaceIdentity = tabState?.activeWorkspaceIdentity?.trim() || undefined;
+      // 产品草稿 key 的 hostId 固定是 "local"（resolveComposerScope），由 workspace
+      // scope intent 记录；不能把绝对路径塞进 hostId，否则写入的 key 永远不被读取。
+      const intentKey = `zcode-composer-workspace-scope:v1:${JSON.stringify([
+        "desktop",
+        workspacePath,
+      ])}`;
+      let intent: ComposerScopeIntent | null = null;
+      try {
+        const raw = localStorage.getItem(intentKey);
+        intent = raw ? (JSON.parse(raw) as ComposerScopeIntent) : null;
+      } catch {
+        intent = null;
+      }
       const workspace = e2eWindow.__zcodeSessionStoreE2E
         ?.getState()
-        .getWorkspaceState(workspacePath, workspaceIdentity);
+        .getWorkspaceState(workspacePath);
       const scopeKey = JSON.stringify([
-        "desktop",
-        workspaceIdentity ?? "local",
-        workspace?.draftProjectId ?? null,
+        intent?.clientNamespace ?? "desktop",
+        intent?.hostId ?? "local",
+        intent ? (intent.projectId ?? null) : (workspace?.draftProjectId ?? null),
       ]);
       const targetKey = `${prefix}${scopeKey}`;
       const original = { key: targetKey, value: localStorage.getItem(targetKey) };
@@ -162,6 +178,16 @@ async function installDraftStorageStress() {
     STRESS_SCOPE_COUNT,
     STRESS_SCOPE_TEXT,
   );
+  // 防止 scope key 与产品再次漂移导致压力根本没注入：目标 key 必须真实存在且有内容。
+  const injectedLength = await browser.execute(
+    (key) => (localStorage.getItem(key) ?? "").length,
+    originalDraftStorage.key,
+  );
+  if (injectedLength < 1024) {
+    throw new Error(
+      `草稿压力没有写入产品读取的 key: ${originalDraftStorage.key} (length=${injectedLength})`,
+    );
+  }
 }
 
 async function restoreDraftStorage() {

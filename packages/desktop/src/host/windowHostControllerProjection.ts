@@ -20,15 +20,13 @@ export type WindowHostControllerSourceScope =
   | {
       kind: "local";
       workspacePath: string;
-      workspaceIdentity?: string;
     }
   | {
       kind: "remote";
       sourceServerId?: string;
       serverDisplayName?: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       workspacePath: string;
-      workspaceIdentity: string;
     };
 
 export interface WindowHostControllerTaskMembership {
@@ -94,10 +92,9 @@ interface TopicState {
 }
 
 function sourceKey(scope: WindowHostControllerSourceScope): string {
-  const workspaceKey = scope.workspaceIdentity?.trim() || scope.workspacePath;
   return scope.kind === "remote"
-    ? `remote\0${scope.sourceServerId ?? scope.remoteSessionId}\0${workspaceKey}`
-    : `local\0${workspaceKey}`;
+    ? `remote\u0000${scope.sourceServerId ?? scope.attachmentSessionId}\u0000${scope.workspacePath}`
+    : `local\u0000${scope.workspacePath}`;
 }
 
 function addressFor(scope: WindowHostControllerSourceScope, taskId: string): WindowHostTaskAddress {
@@ -105,17 +102,18 @@ function addressFor(scope: WindowHostControllerSourceScope, taskId: string): Win
     ...(scope.kind === "remote"
       ? {
           ...(scope.sourceServerId ? { sourceServerId: scope.sourceServerId } : {}),
-          remoteSessionId: scope.remoteSessionId,
+          ...(scope.attachmentSessionId
+            ? { attachmentSessionId: scope.attachmentSessionId }
+            : {}),
         }
       : {}),
     workspacePath: scope.workspacePath,
-    ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
     taskId,
   };
 }
 
 function taskKey(address: WindowHostTaskAddress): string {
-  return `${address.sourceServerId ?? address.remoteSessionId ?? "local"}\0${address.workspaceIdentity?.trim() || address.workspacePath}\0${address.taskId}`;
+  return `${address.workspacePath}\u0000${address.taskId}`;
 }
 
 function defaultLiveStatus(meta: ZCodeTaskMeta): WindowHostControllerTaskRow["liveStatus"] {
@@ -184,8 +182,7 @@ function validateMembershipScope(
   membership: WindowHostControllerTaskMembership,
 ): void {
   if (
-    membership.meta.workspacePath !== scope.workspacePath ||
-    membership.meta.workspaceIdentity !== scope.workspaceIdentity
+    membership.meta.workspacePath !== scope.workspacePath
   ) {
     throw new Error(
       `task-index membership 与 source scope 不匹配，taskId=${membership.meta.taskId}`,
@@ -201,13 +198,10 @@ function workspaceFact(source: ControllerSource): WindowHostControllerWorkspaceF
           ...(source.scope.serverDisplayName
             ? { serverDisplayName: source.scope.serverDisplayName }
             : {}),
-          remoteSessionId: source.scope.remoteSessionId,
+          attachmentSessionId: source.scope.attachmentSessionId,
         }
       : {}),
     workspacePath: source.scope.workspacePath,
-    ...(source.scope.workspaceIdentity
-      ? { workspaceIdentity: source.scope.workspaceIdentity }
-      : {}),
     sourceAvailability: source.sourceAvailability,
     connectionState: source.connectionState,
   };
@@ -233,8 +227,8 @@ export function createWindowHostControllerProjection(options: { createId: () => 
 
   function allWorkspaceFacts(): WindowHostControllerWorkspaceFact[] {
     return Array.from(sources.values(), workspaceFact).sort((left, right) => {
-      const leftKey = `${left.sourceServerId ?? left.remoteSessionId ?? "local"}\0${left.workspaceIdentity ?? left.workspacePath}`;
-      const rightKey = `${right.sourceServerId ?? right.remoteSessionId ?? "local"}\0${right.workspaceIdentity ?? right.workspacePath}`;
+      const leftKey = left.workspacePath;
+      const rightKey = right.workspacePath;
       return leftKey.localeCompare(rightKey);
     });
   }
@@ -339,13 +333,10 @@ export function createWindowHostControllerProjection(options: { createId: () => 
       scope: WindowHostControllerSourceScope;
       mutate: ControllerSource["mutate"];
     }): void {
-      if (params.scope.kind === "remote" && !params.scope.workspaceIdentity.trim()) {
-        throw new Error("远程 Controller source 必须携带 workspaceIdentity");
-      }
       if (
         params.scope.kind === "remote" &&
         !params.scope.sourceServerId &&
-        !params.scope.remoteSessionId
+        !params.scope.attachmentSessionId
       )
         throw new Error("远程 Controller source 必须携带 Source 身份或 attachment");
       const key = sourceKey(params.scope);
@@ -382,7 +373,7 @@ export function createWindowHostControllerProjection(options: { createId: () => 
           ? replacementCandidate
           : undefined;
       if (replacedSource) {
-        // 重连的 remoteSessionId 会变化；先在内存里摘掉旧 source，再用一个 task delta frame
+        // 重连的 attachmentSessionId 会变化；先在内存里摘掉旧 source，再用一个 task delta frame
         // 同时发布 old removals + new upserts，消费者不会看到中间空投影。
         sources.delete(sourceKey(replacedSource.scope));
       }
@@ -427,13 +418,10 @@ export function createWindowHostControllerProjection(options: { createId: () => 
                       ...(replacedSource.scope.sourceServerId
                         ? { sourceServerId: replacedSource.scope.sourceServerId }
                         : {}),
-                      remoteSessionId: replacedSource.scope.remoteSessionId,
+                      attachmentSessionId: replacedSource.scope.attachmentSessionId,
                     }
                   : {}),
                 workspacePath: replacedSource.scope.workspacePath,
-                ...(replacedSource.scope.workspaceIdentity
-                  ? { workspaceIdentity: replacedSource.scope.workspaceIdentity }
-                  : {}),
               },
             ]
           : []),
@@ -495,11 +483,10 @@ export function createWindowHostControllerProjection(options: { createId: () => 
           ...(scope.kind === "remote"
             ? {
                 ...(scope.sourceServerId ? { sourceServerId: scope.sourceServerId } : {}),
-                remoteSessionId: scope.remoteSessionId,
+                attachmentSessionId: scope.attachmentSessionId,
               }
             : {}),
           workspacePath: scope.workspacePath,
-          ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
         },
       ]);
     },
@@ -519,15 +506,12 @@ export function createWindowHostControllerProjection(options: { createId: () => 
         if (candidate.scope.workspacePath !== address.workspacePath) {
           return false;
         }
-        if (candidate.scope.workspaceIdentity !== address.workspaceIdentity) {
-          return false;
-        }
         if (candidate.scope.kind === "remote") {
           return address.sourceServerId
             ? candidate.scope.sourceServerId === address.sourceServerId
-            : candidate.scope.remoteSessionId === address.remoteSessionId;
+            : candidate.scope.attachmentSessionId === address.attachmentSessionId;
         }
-        return address.remoteSessionId == null;
+        return address.attachmentSessionId == null;
       });
       if (
         !source ||

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
-import { createOfficialMcpTrustedOriginRegistry } from "@zcode/shared";
+import {
+  createOfficialMcpTrustedOriginRegistry,
+  DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS,
+} from "@zcode/shared";
 import { createZCodeAgentService, getDataBaseDir, setDataBaseDir } from "@zcode/services/node";
 import {
   getTasksIndexDatabasePath,
@@ -10,39 +13,43 @@ import {
 } from "@zcode/services/storage-startup";
 import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
-  OFFICIAL_AUTH_ROUTING_PLUGIN,
   OFFICIAL_AUTH_ROUTING_SERVER,
+  startOfficialMcpAuthRoutingFixture,
 } from "#e2e/helpers/mcp-official-auth-routing-fixture";
+import { installOfficialPluginCacheTemplate } from "#e2e/helpers/official-plugin-cache-prewarm";
 
 /** 可重复运行时场景：真实 service + CLI + MCP；只替代凭证端口并注入恶意反向协议帧。 */
 export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise<void> {
   const paths = getE2EAppDataPaths();
   const home = await mkdtemp(join(paths.homeDir, "mcp-auth-runtime-"));
   const previous = getDataBaseDir();
-  const origin = process.env.ZCODE_E2E_OFFICIAL_AUTH_ROUTING_URL;
-  assert(origin, "Missing controlled MCP origin");
-  const evidenceFile = join(home, "rejected-requests.ndjson");
+  const evidenceFile = join(home, "auth-probe-responses.ndjson");
   const cliRoot = join(home, ".zcode", "cli");
   const workspaceA = join(home, "project-a");
   const workspaceB = join(home, "project-b");
-  await Promise.all(
-    [cliRoot, workspaceA, workspaceB].map((path) => mkdir(path, { recursive: true })),
-  );
-  await writeFile(evidenceFile, "");
-  await writeFile(
-    join(cliRoot, "config.json"),
-    JSON.stringify({
-      plugins: {
-        enabled: true,
-        dirs: [join(paths.storageRoot, "cli", "e2e-fixtures", OFFICIAL_AUTH_ROUTING_PLUGIN)],
-      },
-    }),
-  );
-  setDataBaseDir(home);
-  let loggedIn = true;
-  const issued: Array<{ key: string; workspace: string }> = [];
+  // 只复用 worker 已预热的官方插件缓存，CLI 会按当前 HOME 重写运行时 manifest。
+  await installOfficialPluginCacheTemplate({ homeDir: home, templateHome: paths.homeDir });
+  const { origin, pluginRoot, close } = await startOfficialMcpAuthRoutingFixture(cliRoot);
+  let credentialAvailable = true;
+  const issued: Array<{ key: string; workspacePath: string; workspaceKey: string }> = [];
   const exited: number[] = [];
   try {
+    await Promise.all(
+      [workspaceA, workspaceB, artifactDir].map((path) => mkdir(path, { recursive: true })),
+    );
+    await writeFile(evidenceFile, "");
+    await writeFile(
+      join(cliRoot, "config.json"),
+      JSON.stringify({
+        plugins: {
+          enabled: true,
+          dirs: [pluginRoot],
+          // 探测等待由本用例的环回服务决定，避免每轮在 Windows 上启动无关内置 MCP。
+          suppressedBuiltins: [...DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS],
+        },
+      }),
+    );
+    setDataBaseDir(home);
     await prepareTasksIndexStorage(getTasksIndexDatabasePath(), () => {});
     const service = createZCodeAgentService({
       mcpStatusIdleTimeoutMs: 1_000,
@@ -53,6 +60,8 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
           resolve("../../apps/zcode-cli/packages/cli/dist/zcode.cjs"),
           evidenceFile,
           workspacePath.endsWith("plugin-workspace") ? "probe" : "passthrough",
+          workspaceA,
+          workspaceB,
         ],
         env: {
           HOME: home,
@@ -67,8 +76,12 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
       }),
       officialMcpAuthHeadersResolver: {
         async resolveHeaders(request) {
-          issued.push({ key: request.mcpKey, workspace: request.workspace.workspaceKey });
-          return loggedIn
+          issued.push({
+            key: request.mcpKey,
+            workspacePath: request.workspace.workspacePath,
+            workspaceKey: request.workspace.workspaceKey,
+          });
+          return credentialAvailable
             ? { ok: true, headers: { Authorization: "Bearer mock-token" } }
             : { ok: false, reason: "official_auth_unavailable" };
         },
@@ -91,13 +104,13 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
       // 同一项目已有真实聊天 CLI 后，控制面仍独立工作。
       await service.listSessions({ workspacePath: workspaceA });
       const chatBefore = await service.getWorkspaceRuntimeIdentity({ workspacePath: workspaceA });
-      await Promise.all([connected(workspaceB), connected(workspaceA)]);
+      await Promise.all([connected(workspaceA), connected(workspaceB)]);
       assert.deepEqual(
         await service.getWorkspaceRuntimeIdentity({ workspacePath: workspaceA }),
         chatBefore,
       );
-      assert(issued.some((entry) => entry.workspace === workspaceA));
-      assert(issued.some((entry) => entry.workspace === workspaceB));
+      assert(issued.some((entry) => entry.key === "identity" && entry.workspacePath === workspaceA));
+      assert(issued.some((entry) => entry.key === "identity" && entry.workspacePath === workspaceB));
       const waitForIdleExit = async () => {
         const previousExits = exited.length;
         const deadline = Date.now() + 10_000;
@@ -110,7 +123,7 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
         await service.getWorkspaceRuntimeIdentity({ workspacePath: workspaceA }),
         chatBefore,
       );
-      loggedIn = false;
+      credentialAvailable = false;
       // 等待当前控制面按既有 idle 策略退出，下一次刷新必须在新进程中重新取身份。
       await waitForIdleExit();
       const signedOut = await service.listMcpServerStatuses({ workspacePath: workspaceA });
@@ -126,7 +139,7 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
-      for (const kind of ["unregistered", "identity", "consumer", "malformed"]) {
+      for (const kind of ["unregistered", "consumer", "malformed"]) {
         assert(
           probes.some((probe) => probe.kind === kind && probe.code === -32602),
           kind,
@@ -141,6 +154,16 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
         !issued.some((entry) => entry.key.startsWith("probe-")),
         "Rejected request read credentials",
       );
+      for (const [kind, workspacePath] of [
+        ["canonical-workspace-a", workspaceA],
+        ["canonical-workspace-b", workspaceB],
+      ] as const) {
+        assert(probes.some((probe) => probe.kind === kind && probe.ok === true), kind);
+        assert.deepEqual(
+          issued.filter((entry) => entry.key === kind),
+          [{ key: kind, workspacePath, workspaceKey: workspacePath }],
+        );
+      }
       await writeFile(
         join(artifactDir, "OMCP-SETTINGS-02-03-runtime.json"),
         JSON.stringify({ issued, probes, exited }, null, 2),
@@ -150,5 +173,6 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
     }
   } finally {
     setDataBaseDir(previous);
+    await close();
   }
 }

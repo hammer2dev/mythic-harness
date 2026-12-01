@@ -90,7 +90,12 @@ async function readArchiveTooltip(taskId: string): Promise<string> {
   await trigger.moveTo();
   const tooltip = $('[data-slot="tooltip-content"]');
   await tooltip.waitForDisplayed({ timeout: 10_000, timeoutMsg: "归档按钮没有显示提示" });
-  return (await tooltip.getText()).trim();
+  return browser.execute(
+    () =>
+      document
+        .querySelector('[data-slot="tooltip-content"] [role="tooltip"]')
+        ?.textContent?.trim() ?? "",
+  );
 }
 
 async function readMenuItemLabels(): Promise<string[]> {

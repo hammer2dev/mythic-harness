@@ -31,9 +31,9 @@ export function resolveChatViewActiveTaskProvider(
 export function useChatViewActiveTaskProvider(
   taskId: string | null,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ) {
-  const activeTabWorkspaceIdentity = useTabStore((state) => {
+  const activeTabWorkspaceKey = useTabStore((state) => {
     if (!state.activeTabId) {
       return undefined;
     }
@@ -43,15 +43,14 @@ export function useChatViewActiveTaskProvider(
       return undefined;
     }
 
-    return activeTab.workspaceIdentity;
+    return undefined;
   });
-  const resolvedWorkspaceIdentity = workspaceIdentity ?? activeTabWorkspaceIdentity;
 
   return useZCodeSessionStore((state) => {
     const workspaceState = selectWorkspaceZCodeState(
       state,
       workspacePath,
-      resolvedWorkspaceIdentity,
+      undefined,
     );
 
     return resolveChatViewActiveTaskProvider(taskId, workspaceState);

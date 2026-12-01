@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Desktop renderer bridge 聚合平台、远端 attachment 与启动编排契约。 */
+/* eslint-disable max-lines -- Desktop renderer bridge 聚合平台、本地 Host attachment 与启动编排契约。 */
 import { DatabaseStartupAdmission } from "./databaseStartupAdmission.js";
 import { initializeDesktopLocalTtft } from "./local-ttft/contract.js";
 import { createRoot } from "react-dom/client";
@@ -9,17 +9,11 @@ import {
   GlobalDatabaseStartupLoading,
   UpdateStatusWindowRoot,
   ZCodeIntlProvider,
-  getRemoteWorkspaceSession,
-  registerBaseWorkspaceServices,
-  registerRemoteWorkspaceSession,
-  unregisterRemoteWorkspaceSession,
-  createRemoteWorkspaceDisconnectedError,
   playTaskNotificationSound,
   setStreamClientId,
   setReactErrorArmsReporter,
 } from "@zcode/ui";
 import "@zcode/ui/styles.css";
-import { connectViaMessagePort, createMessagePortServiceConnection } from "@zcode/client";
 import {
   InternalChannels,
   DesktopCommandIds,
@@ -32,18 +26,10 @@ import {
   isLocale,
 } from "@zcode/shared";
 import type { Locale } from "@zcode/shared";
-import type { IServiceAccessor } from "@zcode/services";
 import { createDesktopPlatform } from "./desktopPlatform.js";
 import { startPerformanceTimelineCleanup } from "./performanceTimelineCleanup.js";
 import { initializeDesktopUserActionTrace } from "./userActionTraceBootstrap.js";
-import { buildRemoteWorkspaceSessionServicesForRegistration } from "./remoteWorkspaceSessionServices.js";
-import { handleSourceSettingsServicePortMessage } from "./sourceSettingsServicePortBridge.js";
-import {
-  notifyRemoteWorkspaceServicePortReady,
-  parseRemoteWorkspaceServicePortMessage,
-  parseRemoteWorkspaceServicePortReleasedMessage,
-  type RemoteWorkspaceServicePortRegistration,
-} from "./remoteWorkspaceServicePortBridge.js";
+import { connectViaMessagePort } from "@zcode/client";
 
 type DesktopRendererImportMetaEnv = {
   VITE_ZCODE_E2E_STORE_BRIDGE?: string;
@@ -142,10 +128,7 @@ const unavailableWorkspacePath = readStringFlag("unavailableWorkspacePath");
 const windowKind = readStringFlag("windowKind");
 const initialLocaleFlag = readStringFlag("locale");
 const initialLocale: Locale = isLocale(initialLocaleFlag) ? initialLocaleFlag : DEFAULT_LOCALE;
-let baseServicesForRemoteSessions: IServiceAccessor | null = null;
-const pendingRemoteWorkspaceServicePorts: RemoteWorkspaceServicePortRegistration[] = [];
 // 登记对象 → attachment：释放通知只作用于当时那次登记；用 WeakMap 随 session 注销自动回收。
-const remoteSessionAttachmentIds = new WeakMap<object, string>();
 
 const desktopPlatform = createDesktopPlatform({ isLocalDevelopmentRuntime });
 const restartAfterCrash = () =>
@@ -226,56 +209,6 @@ const firstStartupStateTimer =
         renderDatabaseStartup();
       }, 30_000);
 
-function registerRemoteWorkspaceServicePort(params: RemoteWorkspaceServicePortRegistration) {
-  if (!baseServicesForRemoteSessions) {
-    return;
-  }
-
-  const remoteConnection = createMessagePortServiceConnection(params.port);
-  const remoteServices = remoteConnection.services;
-  const services = buildRemoteWorkspaceSessionServicesForRegistration({
-    baseServices: baseServicesForRemoteSessions,
-    remoteServices,
-    targetKind: params.target.kind,
-    sourceServerId: params.sourceServerId,
-  });
-  const session = {
-    sessionId: params.sessionId,
-    ...(params.sourceServerId ? { sourceServerId: params.sourceServerId } : {}),
-    ...(params.workspacePath ? { workspacePath: params.workspacePath } : {}),
-    ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-    ...(params.workspacePurpose ? { workspacePurpose: params.workspacePurpose } : {}),
-    target: params.target,
-    services,
-    dispose: (reason?: Error) =>
-      remoteConnection.dispose(reason ?? createRemoteWorkspaceDisconnectedError()),
-  };
-  remoteSessionAttachmentIds.set(session, params.attachmentId);
-  registerRemoteWorkspaceSession(session);
-  // canonical workspace bind 会换代 remote-scoped port。
-  // 只有 store 已注册新 services 后才能确认 ready，bind IPC 返回后的调用方才可重新读取并使用新代 services。
-  notifyRemoteWorkspaceServicePortReady(params);
-}
-
-function releaseRemoteWorkspaceServicePort(params: { attachmentId: string; sessionId: string }) {
-  const session = getRemoteWorkspaceSession(params.sessionId);
-  // 只释放通知所指的那次登记；同一 session 已被后续 attachment 覆盖时不受影响。
-  if (session && remoteSessionAttachmentIds.get(session) === params.attachmentId) {
-    unregisterRemoteWorkspaceSession(params.sessionId);
-  }
-}
-
-function flushPendingRemoteWorkspaceServicePorts(): void {
-  if (!baseServicesForRemoteSessions || pendingRemoteWorkspaceServicePorts.length === 0) {
-    return;
-  }
-
-  const pending = pendingRemoteWorkspaceServicePorts.splice(0);
-  for (const entry of pending) {
-    registerRemoteWorkspaceServicePort(entry);
-  }
-}
-
 function StartupReadyNotifier() {
   useEffect(() => {
     // T5:React 首次 commit。供启动分阶段耗时计算 react_commit 段。
@@ -306,26 +239,6 @@ function handleServicePortMessage(event: MessageEvent): void {
     return;
   }
 
-  if (handleSourceSettingsServicePortMessage(event)) return;
-
-  const remoteWorkspacePort = parseRemoteWorkspaceServicePortMessage(event);
-  if (remoteWorkspacePort) {
-    if (!baseServicesForRemoteSessions) {
-      // renderer reload 时 main 可能先补投 remote port，再投本地 ServicePort。
-      // 早到的 remote port 不能直接丢弃，否则 SSH host 仍存活但 UI 会进入断连代理。
-      pendingRemoteWorkspaceServicePorts.push(remoteWorkspacePort);
-      return;
-    }
-
-    registerRemoteWorkspaceServicePort(remoteWorkspacePort);
-    return;
-  }
-
-  const releasedRemoteWorkspacePort = parseRemoteWorkspaceServicePortReleasedMessage(event);
-  if (releasedRemoteWorkspacePort) {
-    releaseRemoteWorkspaceServicePort(releasedRemoteWorkspacePort);
-    return;
-  }
 
   if (
     event.source !== window ||
@@ -342,17 +255,12 @@ function handleServicePortMessage(event: MessageEvent): void {
 function initializeBusinessRoot(port: MessagePort): void {
   appInitialized = true;
   const services = connectViaMessagePort(port, {
-    sourceServerManagementService: true,
-    deviceSyncStateService: true,
     managedWorktreeService: true,
     accountGroupsService: true,
     agentApplicationsService: true,
     // 扩展门面只在桌面本机 Host 注册（docs/plugins/extension-host.md）。
     extensionsService: true,
   });
-  baseServicesForRemoteSessions = services;
-  registerBaseWorkspaceServices(services);
-  flushPendingRemoteWorkspaceServicePorts();
   const settingService = supportsSettings ? services.settingService : undefined;
 
   // 初始化稳定的设备 ID，确保所有 hook 在首次渲染前就使用正确的值

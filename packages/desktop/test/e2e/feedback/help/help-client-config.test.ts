@@ -216,7 +216,7 @@ describe("帮助配置 client/configs", () => {
               helpFixture: {
                 resolveWebCommunityUrl(
                   locale: string,
-                  options: { endpointOrigin: string; resolveZcodeJwtToken: () => string | null },
+                  options: { endpointOrigin: string; resolveZcodeJwtToken?: () => string },
                 ): Promise<string>;
               };
             }
@@ -225,7 +225,7 @@ describe("帮助配置 client/configs", () => {
             ["zh-CN", "en-US"].map((locale) =>
               help.resolveWebCommunityUrl(locale, {
                 endpointOrigin: location.origin,
-                resolveZcodeJwtToken: () => currentToken,
+                ...(currentToken !== null ? { resolveZcodeJwtToken: () => currentToken } : {}),
               }),
             ),
           );

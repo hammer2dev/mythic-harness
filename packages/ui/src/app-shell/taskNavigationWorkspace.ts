@@ -1,31 +1,12 @@
-export type TaskNavigationWorkspaceResult =
-  | { accepted: true; openedLocalTab: boolean }
-  | { accepted: false; reason: "remote_attachment_missing" };
-
+/** 激活目标工作区，返回是否需要补开本地标签。 */
 export function ensureTaskNavigationWorkspace(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  activateTabByPath: (workspacePath: string, options?: { workspaceIdentity?: string }) => boolean;
+  activateTabByPath: (workspacePath: string) => boolean;
   addLocalWorkspaceTab: (workspacePath: string) => void;
-}): TaskNavigationWorkspaceResult {
-  const workspaceIdentity = params.workspaceIdentity?.trim();
-  if (
-    params.activateTabByPath(
-      params.workspacePath,
-      workspaceIdentity ? { workspaceIdentity } : undefined,
-    )
-  ) {
-    return { accepted: true, openedLocalTab: false };
-  }
+}): boolean {
+  if (params.activateTabByPath(params.workspacePath)) return false;
 
-  if (workspaceIdentity) {
-    // 远程 workspace 的 identity 只表达隔离身份，不能据此重建 SSH/WSL/Docker
-    // attachment。当前窗口没有匹配 tab 时必须 fail-closed，避免创建无法连接的伪远程 tab。
-    return { accepted: false, reason: "remote_attachment_missing" };
-  }
-
-  // Automations 是跨项目列表，运行历史所属的本地 workspace 可能已经关闭。
-  // 只尝试 activate 的话，失败后仍关闭 Automations，最终留在当前项目的旧会话。
+  // 自动化历史和全局搜索可以指向尚未打开的本地工作区。
   params.addLocalWorkspaceTab(params.workspacePath);
-  return { accepted: true, openedLocalTab: true };
+  return true;
 }

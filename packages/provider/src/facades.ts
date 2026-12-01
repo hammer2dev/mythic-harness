@@ -105,7 +105,15 @@ export interface ProviderSettingsMutationTarget {
   ): Promise<unknown>;
   refresh(reason: string): Promise<ProviderRegistryServiceSnapshot>;
   /** 主动重读上游事实后再刷新 Registry。 */
-  refreshSources?(reason: string): Promise<ProviderRegistryServiceSnapshot>;
+  refreshSources?(
+    reason: string,
+    options?: ProviderSettingsRefreshOptions,
+  ): Promise<ProviderRegistryServiceSnapshot>;
+}
+
+export interface ProviderSettingsRefreshOptions {
+  /** Surface Built-in download errors to a manual refresh caller after keeping the cached registry. */
+  readonly requireBuiltinRefresh?: boolean;
 }
 
 export interface ProviderSettingsModelCandidateView {
@@ -262,9 +270,12 @@ export class ProviderSettingsFacade {
     });
   }
 
-  async refresh(reason: string): Promise<ProviderSettingsView> {
+  async refresh(
+    reason: string,
+    options?: ProviderSettingsRefreshOptions,
+  ): Promise<ProviderSettingsView> {
     if (this.#mutations?.refreshSources) {
-      await this.#mutations.refreshSources(`settings:${reason}`);
+      await this.#mutations.refreshSources(`settings:${reason}`, options);
     } else {
       await this.#source.refresh(reason);
     }

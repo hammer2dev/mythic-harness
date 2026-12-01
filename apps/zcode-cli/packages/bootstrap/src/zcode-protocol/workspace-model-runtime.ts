@@ -36,8 +36,7 @@ export async function readWorkspacePresentation(
       logger: context.logger,
       pluginPreparation: context.deps?.pluginPreparation,
       pluginDiscovery: context.deps?.pluginDiscovery,
-      workspaceIdentity: params.workspace.workspaceIdentity,
-      remoteSessionId: params.workspace.remoteSessionId,
+      attachmentSessionId: params.workspace.attachmentSessionId,
       workingDirectory: params.workspace.workspacePath,
     }),
   };
@@ -104,15 +103,7 @@ export async function createWorkspaceZCodeApp(
       // 远端 session 是 shared-host CUA 的第二层隔离边界：不能只传 workspacePath/identity，
       // 否则同一远端 workspace 的不同 attachment 会复用 Accessibility frame/action 状态。
       // 放在这个 helper 里而不是各调用点，是为了两条 session 创建路径都拿到同一份隔离键。
-      ...(workspace.remoteSessionId ? { remoteSessionId: workspace.remoteSessionId } : {}),
-      ...(workspace.workspaceIdentity
-        ? {
-            memory: {
-              ...options.runtimeConfig?.memory,
-              workspaceIdentity: workspace.workspaceIdentity,
-            },
-          }
-        : {}),
+      ...(workspace.attachmentSessionId ? { attachmentSessionId: workspace.attachmentSessionId } : {}),
       // Electron/Protocol 主会话之前没有像 CLI/TUI 那样显式开启模型流式，
       // 导致主 turn 退回 generateText 非流式请求，遇到返回 SSE 的兼容端点会按 JSON 解析失败。
       modelStreaming: options.runtimeConfig?.modelStreaming ?? "on",

@@ -33,7 +33,6 @@ export async function readAppLiveSummary(
 > {
   const target = {
     workspacePath: session.workspacePath,
-    workspaceIdentity: session.workspaceIdentity,
     sessionId: session.sessionId,
     runtimePolicy: "existing-only" as const,
   };
@@ -173,7 +172,6 @@ export async function observeAppConversation(
 ): Promise<AppConversationObservation> {
   const target = {
     workspacePath: operation.session.workspacePath,
-    workspaceIdentity: operation.session.workspaceIdentity,
     sessionId: operation.session.sessionId,
   };
   const connection = {
@@ -278,12 +276,12 @@ export async function observeAppConversation(
   };
   const frames = agent.onDynamicConversationFrame(target)(accept);
   const restarted = agent.onAgentRuntimeRestarted((event) => {
-    if (event.workspaceKey === (target.workspaceIdentity?.trim() || target.workspacePath))
+    if (event.workspaceKey === (target.workspacePath))
       invalidate("Owner restarted");
   });
   const lifecycle = agent.onAgentRuntimeLifecycle?.((event) => {
     if (
-      event.workspaceKey === (target.workspaceIdentity?.trim() || target.workspacePath) &&
+      event.workspaceKey === (target.workspacePath) &&
       event.state === "unavailable"
     )
       invalidate("Owner disconnected");
@@ -403,7 +401,6 @@ export async function observeAppOperation(
       withTrustedZCodeAgentV4Connection(
         {
           workspacePath: operation.session.workspacePath,
-          workspaceIdentity: operation.session.workspaceIdentity,
           commands: [
             { sessionId: operation.session.sessionId, commandId: operation.commandId },
             { sessionId: null, commandId: operation.commandId },

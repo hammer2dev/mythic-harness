@@ -8,7 +8,7 @@
 //   本地 __base__ 用新 service 重建条目。
 import type { IZCodeAgentService } from "@zcode/services";
 import { createAgentConversationTransport } from "@/v4/agentConversationTransport.js";
-import { remoteAgentServiceGeneration } from "@/lib/remoteAgentServiceGeneration.js";
+import { agentServiceGeneration } from "@/v4/agentServiceGeneration.js";
 import { ReplaceableConversationTransport } from "@/v4/replaceableConversationTransport.js";
 import { SessionDataLayer } from "@/v4/sessionDataLayer.js";
 import type { ConversationTransport } from "@/v4/transport.js";
@@ -51,9 +51,8 @@ export type WorkspaceConnectionAgentService = Pick<
 export interface WorkspaceConnectionScope {
   /** = pane 绑定的 primary workspace（连接路由键）。 */
   workspacePath: string;
-  workspaceIdentity?: string;
-  /** endpoint 维度：remote shard 的 remoteSessionId；缺省 = 本机 __base__。 */
-  remoteSessionId?: string;
+  /** endpoint 维度：remote shard 的 attachmentSessionId；缺省 = 本机 __base__。 */
+  attachmentSessionId?: string;
 }
 
 /** pane 持有的连接租约；release 幂等。 */
@@ -92,8 +91,8 @@ export const WORKSPACE_CONNECTION_KEEP_WARM_MS = 30_000;
 
 /** 注册表条目键 = endpoint + workspaceKey（同 workspaceKey 不同 endpoint 不共用）。 */
 export function buildWorkspaceConnectionKey(scope: WorkspaceConnectionScope): string {
-  const workspaceKey = scope.workspaceIdentity?.trim() || scope.workspacePath;
-  return `${scope.remoteSessionId ?? LOCAL_WORKSPACE_CONNECTION_ENDPOINT} ${workspaceKey}`;
+  const workspaceKey = scope.workspacePath;
+  return `${scope.attachmentSessionId ?? LOCAL_WORKSPACE_CONNECTION_ENDPOINT} ${workspaceKey}`;
 }
 
 function disposeEntry(entry: RegistryEntry): void {
@@ -165,9 +164,9 @@ export function acquireWorkspaceConnection(
 ): WorkspaceConnectionLease {
   const key = buildWorkspaceConnectionKey(scope);
   const existing = registry.get(key);
-  const incomingServiceGeneration = remoteAgentServiceGeneration(agentService);
+  const incomingServiceGeneration = agentServiceGeneration(agentService);
   const isRemote =
-    (scope.remoteSessionId ?? LOCAL_WORKSPACE_CONNECTION_ENDPOINT) !==
+    (scope.attachmentSessionId ?? LOCAL_WORKSPACE_CONNECTION_ENDPOINT) !==
     LOCAL_WORKSPACE_CONNECTION_ENDPOINT;
   let entry: RegistryEntry;
   if (existing && (existing.agentService === agentService || isRemote)) {
@@ -198,7 +197,6 @@ export function acquireWorkspaceConnection(
     }
     const initialTransport = createAgentConversationTransport(agentService, {
       workspacePath: scope.workspacePath,
-      ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
       ...(createLocalMediaPreviewUrl ? { createLocalMediaPreviewUrl } : {}),
     });
     const replaceableTransport = isRemote
@@ -253,7 +251,6 @@ export function acquireWorkspaceConnection(
       entry.replaceableTransport.replace(
         createAgentConversationTransport(agentService, {
           workspacePath: scope.workspacePath,
-          ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
         }),
       );
     },

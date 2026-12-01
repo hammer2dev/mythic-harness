@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import type { CommandEnvelope } from "@zcode/shared/zcode-protocol-v4";
 import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
@@ -45,14 +46,30 @@ DatabaseSync.prototype.prepare = function(sql) {
   });
   const host = await createWorkerSelectionIntegration("", {
     workspacePath,
-    cliNodeArgs: ["--import", preloadPath],
+    // Node 的 --import 在 Windows 上只接受 file: URL；裸绝对路径会被当成协议 "f:" 并拒绝加载。
+    cliNodeArgs: ["--import", pathToFileURL(preloadPath).href],
   });
   try {
+    let sendError: unknown = null;
     await host.agent.sendConversationCommandV4({ workspacePath, projectId: null, envelope }).then(
       () => assert.fail("CLI should exit before createSession ACK"),
-      () => {},
+      (error) => {
+        sendError = error;
+      },
     );
-    const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
+    let receipt: { inputId: string; sessionId: string };
+    try {
+      receipt = JSON.parse(await readFile(receiptPath, "utf8")) as {
+        inputId: string;
+        sessionId: string;
+      };
+    } catch (error) {
+      throw new Error(
+        `sid admission receipt missing: ${String(error)}; sendError=${
+          sendError instanceof Error ? sendError.message : String(sendError)
+        }`,
+      );
+    }
     const database = new DatabaseSync(join(homeDir, ".zcode/cli/db/db.sqlite"), { readOnly: true });
     try {
       const input = database.prepare("SELECT * FROM session_input WHERE id=?").get(receipt.inputId);

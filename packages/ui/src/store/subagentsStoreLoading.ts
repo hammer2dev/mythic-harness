@@ -9,10 +9,9 @@ function getAgentLoadKey(
   workspacePath: string,
   provider: ZCodeProvider,
   subagentsService: ISubagentsService,
-  workspaceIdentity?: string,
 ): string {
   return `${getServiceAuthorityId(subagentsService)}::${
-    workspaceIdentity?.trim() || workspacePath
+    workspacePath
   }::${provider}`;
 }
 
@@ -20,16 +19,15 @@ export function loadAgentsOnce(
   workspacePath: string,
   provider: ZCodeProvider,
   subagentsService: ISubagentsService,
-  workspaceIdentity?: string,
   options: { bypassCache?: boolean } = {},
 ): ReturnType<ISubagentsService["list"]> {
-  const key = getAgentLoadKey(workspacePath, provider, subagentsService, workspaceIdentity);
+  const key = getAgentLoadKey(workspacePath, provider, subagentsService);
   if (!options.bypassCache) {
     const current = inFlightAgentLoads.get(key);
     if (current) return current;
   }
   const request = subagentsService
-    .list({ workspacePath, workspaceIdentity, provider })
+    .list({ workspacePath, provider })
     .finally(() => {
       if (inFlightAgentLoads.get(key) === request) inFlightAgentLoads.delete(key);
     });

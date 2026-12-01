@@ -10,7 +10,7 @@ import type {
   FileTextSlice,
   WorkspaceFileEntry,
 } from "@zcode/shared";
-import { getMediaPreviewFormat, REMOTE_WORKSPACE_PREPARATION_TIMEOUT_MS } from "@zcode/shared";
+import { getMediaPreviewFormat } from "@zcode/shared";
 import { packWorkspaceFileEntries } from "@zcode/shared/workspaceFileEntriesCodec";
 import type { IFileService, WorkspaceFileSearchParams } from "./file.js";
 import { WORKSPACE_FILE_SEARCH_DISPLAY_CAP } from "@zcode/shared/workspaceFileSearch";
@@ -202,7 +202,7 @@ export interface CreateFileServiceOptions {
  * listWorkspaceFiles 的 Host 侧短 TTL 缓存：
  * 37 万文件 workspace 的全仓扫描即使并发化也要数秒，同一 workspace 的
  * 反复打开（@ 面板关闭即清理的 renderer 语义、Command Center、文件树）
- * 不应每次都重扫。服务内按 workspaceIdentity（缺省为 rootPath）隔离，
+ * 不应每次都重扫。服务内按 workspacePath（缺省为 rootPath）隔离，
  * 校验 rootPath + .zcodeignore 的 mtime/size 指纹；规则编辑后缓存失效，
  * 保持"编辑规则后下次使用生效"的契约。
  */
@@ -230,11 +230,12 @@ async function statWorkspaceFileSearchIgnoreFingerprint(rootPath: string): Promi
 // 会再读一次，线程池（默认 4 个）占满后，本进程所有文件操作都不再返回。
 // 修复：同一路径已有读取超过无响应阈值仍未返回时，复用它，不再占新线程；返回后立即删除，不缓存结果。
 // 阈值沿用 R8 的目录无响应判定；健康目录的读取到不了阈值，行为与过去相同。
+const IN_FLIGHT_DIRECTORY_READ_STALE_MS = 15_000;
 const inFlightDirectoryReads = new Map<string, { startedAt: number; entries: Promise<Dirent[]> }>();
 
 function readDirectoryEntries(path: string): Promise<Dirent[]> {
   const pending = inFlightDirectoryReads.get(path);
-  if (pending && Date.now() - pending.startedAt >= REMOTE_WORKSPACE_PREPARATION_TIMEOUT_MS)
+  if (pending && Date.now() - pending.startedAt >= IN_FLIGHT_DIRECTORY_READ_STALE_MS)
     return pending.entries;
   const read = { startedAt: Date.now(), entries: readdir(path, { withFileTypes: true }) };
   if (!pending) {
@@ -341,10 +342,9 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
   >();
   const ensureWorkspaceFileIndex = async (
     rootPath: string,
-    workspaceIdentity?: string,
     refresh = false,
   ): Promise<WorkspaceFileIndex> => {
-    const workspaceKey = workspaceIdentity?.trim() || rootPath;
+    const workspaceKey = rootPath;
     const ignoreRules = await loadWorkspaceFileSearchIgnoreRules(rootPath, workspaceIgnoreLogger);
     const cacheSignature = `${rootPath}\n${await statWorkspaceFileSearchIgnoreFingerprint(rootPath)}`;
     for (const [key, value] of workspaceFileListCache) {
@@ -671,7 +671,6 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       if (limit === 0) return [];
       const index = await ensureWorkspaceFileIndex(
         params.rootPath,
-        params.workspaceIdentity,
         params.refresh,
       );
       index.candidates ??= buildHostFileSearchCandidates(index.packed, params.rootPath);

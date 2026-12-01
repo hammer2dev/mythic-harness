@@ -7,7 +7,7 @@ import "@/styles.css";
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") ?? "light";
 document.documentElement.className = `${theme} theme-zai-${theme}`;
-const compact = params.has("compact");
+const narrow = params.has("narrow");
 
 function Fixture() {
   const { locale, setLocale } = useZCodeIntl();
@@ -21,9 +21,9 @@ function Fixture() {
       <section
         data-testid="greeting-column"
         className="mt-24"
-        style={{ width: compact ? "100%" : 672 }}
+        style={{ width: narrow ? "100%" : 672 }}
       >
-        <ConversationDraftEmptyState compactForRemoteControl={compact} />
+        <ConversationDraftEmptyState />
         {/* 只测量标题对下一兄弟节点的位置影响；真实 composer 由桌面 E2E 覆盖。 */}
         <input
           data-testid="following-input"

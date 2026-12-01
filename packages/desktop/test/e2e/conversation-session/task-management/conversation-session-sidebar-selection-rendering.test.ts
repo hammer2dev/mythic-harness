@@ -35,7 +35,7 @@ const probe = `(() => {
      const previous = seen.get(f) || seen.get(f.alternate);
      if (f.flags & 1 && previous !== f) {
       const p = f.memoizedProps;
-      const key = group === 'projects' ? p.project.id : (p.task.workspaceIdentity || p.task.workspacePath) + ':' + p.task.taskId;
+      const key = group === 'projects' ? p.project.id : (p.task.workspacePath || p.task.workspacePath) + ':' + p.task.taskId;
       sample[group][key] = (sample[group][key] || 0) + 1;
       if (group === 'projects') {
        const old = f.alternate?.memoizedProps || {};

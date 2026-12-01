@@ -5,7 +5,6 @@ export type ZCodeTaskListSortBy = "created" | "updated";
 
 export interface ZCodeTaskListWorkspaceScope {
   workspacePath: string;
-  workspaceIdentity?: string;
   workspacePurpose?: WorkspacePurpose;
 }
 
@@ -33,5 +32,4 @@ export interface ZCodeTaskListResult {
 
 export interface ZCodeWorkspaceEventSubscriptionParams {
   workspacePath: string;
-  workspaceIdentity?: string;
 }

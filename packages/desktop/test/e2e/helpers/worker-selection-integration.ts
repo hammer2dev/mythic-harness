@@ -1,5 +1,5 @@
 import type { ProjectRepositoryContract } from "../../../../services/src/project-storage/contract.js";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   MutableAccountProviderConfigSource,
@@ -21,14 +21,27 @@ import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
 import { TaskIndexRepo } from "../../../../services/src/session/taskIndexRepo.js";
 import { createZCodeTaskIndexSyncer } from "../../../../services/src/zcode-agent/zcodeTaskIndexSyncer.js";
 import { getE2EAppDataPaths } from "./desktop-app.js";
+import {
+  seedPersonalDefaultModelSelection,
+  seedPersonalProviderConfig,
+  type PersonalProviderConfigSeed,
+} from "./model-provider-restart-config.js";
 
 /** 独立测试 Host + 真实 stdio Worker；仅账号上游和模型 HTTP 使用隔离 fixture。 */
 export async function createWorkerSelectionIntegration(
   directory = "worker-selection-host",
-  options: { workspacePath?: string; cliNodeArgs?: string[] } = {},
+  options: {
+    workspacePath?: string;
+    cliNodeArgs?: string[];
+    personal?: {
+      providers: readonly PersonalProviderConfigSeed[];
+      defaultModelSelection: { providerId: string; modelId: string };
+    };
+  } = {},
 ) {
   const paths = getE2EAppDataPaths();
-  const home = join(paths.homeDir, directory);
+  // Windows 的 Personal Config 监视器需使用实际路径，避免短 TEMP 路径触发 libuv 断言。
+  const home = join(options.personal ? await realpath(paths.homeDir) : paths.homeDir, directory);
   const workspacePath = options.workspacePath ?? join(home, "workspace");
   await mkdir(workspacePath, { recursive: true });
   const previousDataDir = getDataBaseDir();
@@ -40,21 +53,35 @@ export async function createWorkerSelectionIntegration(
     zcodeBuiltinFilePath: resolve("../../config/provider/zcode-builtin.json"),
     personalFilePath: join(home, ".zcode/v2/provider_config.json"),
   };
+  // Host 和 Worker 共用起始模型；测试可只向一侧发布新模型。
+  const hostPersonalFilePath = options.personal
+    ? join(home, ".zcode/v2/host_provider_config.json")
+    : runtimePaths.personalFilePath;
   // 独立 Host 不继承 Electron 设置。保持内建 HTTPS endpoint，
   // 将显式网络出口接到本轮数据面代理，避免假凭据直连或 HTTP 被官方请求安全校验拒绝。
   const httpProxy = process.env.ZCODE_HTTP_PROXY?.trim();
   const caCertFile = process.env.ZCODE_AGENT_CA_CERT?.trim();
-  if (!httpProxy || !caCertFile) throw new Error("Worker 选择回归缺少隔离 HTTPS 数据面代理");
-  await mkdir(join(home, ".zcode/cli"), { recursive: true });
-  await writeFile(
-    join(home, ".zcode/cli/config.json"),
-    JSON.stringify({
-      network: { httpProxy, caCertFile, noProxy: process.env.ZCODE_NO_PROXY },
-    }),
-  );
+  if (options.personal) {
+    for (const path of [hostPersonalFilePath, runtimePaths.personalFilePath]) {
+      for (const provider of options.personal.providers) {
+        await seedPersonalProviderConfig(path, provider);
+      }
+      await seedPersonalDefaultModelSelection(path, options.personal.defaultModelSelection);
+    }
+  } else {
+    if (!httpProxy || !caCertFile) throw new Error("Worker 选择回归缺少隔离 HTTPS 数据面代理");
+    await mkdir(join(home, ".zcode/cli"), { recursive: true });
+    await writeFile(
+      join(home, ".zcode/cli/config.json"),
+      JSON.stringify({
+        network: { httpProxy, caCertFile, noProxy: process.env.ZCODE_NO_PROXY },
+      }),
+    );
+  }
   const runtime = new NodeProviderRegistryRuntime({
     ...runtimePaths,
-    accountSource: source,
+    personalFilePath: hostPersonalFilePath,
+    ...(options.personal ? {} : { accountSource: source }),
     watch: false,
     personalPollingIntervalMs: false,
   });
@@ -94,10 +121,11 @@ export async function createWorkerSelectionIntegration(
     await runtime.registryService.refresh("test-account-change");
     if (!deliveryPaused) deliverySource.replace(await source.read());
   }
-  await selectAccount(individual);
+  if (!options.personal) await selectAccount(individual);
   const facade = createNodeModelSelectionFacade(runtime.registryService);
   const modelSelectionService = {
-    getView: async (input?: ModelSelectionViewInput) => facade.getView(undefined, undefined, input),
+    getView: async (input?: ModelSelectionViewInput) =>
+      facade.getView(options.personal?.defaultModelSelection, undefined, input),
     onDidChange: (listener: Parameters<typeof facade.onDidChange>[0]) => ({
       dispose: facade.onDidChange(listener),
     }),
@@ -133,23 +161,27 @@ export async function createWorkerSelectionIntegration(
       },
     }),
     modelSelectionReadinessSource: modelSelectionService,
-    accountProviderConfigSource: deliverySource,
-    // 测试只核对选择合同；不使用真实账号、真实 secret 或外部 IM 网络。
-    accountRequestAuthService: {
-      resolveAccessCurrent: async () => ({
-        type: "zhipu-account",
-        family: "bigmodel",
-        planKind: "team-coding-plan",
-        productId: "product-team-a",
-        organizationId: "org-team-a",
-        projectId: "proj-team-a",
-      }),
-      // 合成凭据仍须符合账号接口的 key.secret 形状；裸标签会在本地校验阶段被拒绝。
-      resolveCurrent: async () => ({ apiKey: "e2e-fixture-key.synthetic-secret" }),
-      assertCurrent: async () => {},
-    },
-    // 夹具只用 Team Plan，不会读取验证配置；返回 null 保持 Start Plan 失败关闭的正式语义。
-    readRequestVerificationConfig: async () => null,
+    ...(options.personal
+      ? { accountRequestAuthService: undefined, readRequestVerificationConfig: undefined }
+      : {
+          accountProviderConfigSource: deliverySource,
+          // 测试只核对选择合同；不使用真实账号、真实 secret 或外部 IM 网络。
+          accountRequestAuthService: {
+            resolveAccessCurrent: async () => ({
+              type: "zhipu-account",
+              family: "bigmodel",
+              planKind: "team-coding-plan",
+              productId: "product-team-a",
+              organizationId: "org-team-a",
+              projectId: "proj-team-a",
+            }),
+            // 合成凭据仍须符合账号接口的 key.secret 形状；裸标签会在本地校验阶段被拒绝。
+            resolveCurrent: async () => ({ apiKey: "e2e-fixture-key.synthetic-secret" }),
+            assertCurrent: async () => {},
+          },
+          // 夹具只用 Team Plan，不会读取验证配置；返回 null 保持 Start Plan 失败关闭的正式语义。
+          readRequestVerificationConfig: async () => null,
+        }),
   });
   const syncer = createZCodeTaskIndexSyncer({ agentService: agent, taskIndexRepo: repo });
   const task = createZCodeTaskServiceAdapter({
@@ -165,6 +197,13 @@ export async function createWorkerSelectionIntegration(
     agent,
     task,
     modelSelectionService,
+    async stagePersonalProvider(provider: PersonalProviderConfigSeed) {
+      await seedPersonalProviderConfig(hostPersonalFilePath, provider);
+      await runtime.registryService.refresh("test-personal-provider-change");
+    },
+    async publishPersonalProvider(provider: PersonalProviderConfigSeed) {
+      await seedPersonalProviderConfig(runtimePaths.personalFilePath, provider);
+    },
     selectAccount,
     async setDeliveryPaused(paused: boolean) {
       deliveryPaused = paused;

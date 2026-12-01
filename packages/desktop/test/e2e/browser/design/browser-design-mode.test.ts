@@ -1,9 +1,10 @@
-import { chmod, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Key } from "webdriverio";
+import { browserPreviewSourceUrl } from "@zcode/shared";
 import {
   TID_BROWSER_DESIGN_INSPECTOR,
   TID_BROWSER_DESIGN_PANEL_BUTTON,
@@ -125,7 +126,7 @@ describe("BU-E2E-021：内置浏览器设计工具", () => {
       },
     ));
     fixtureUrl = `${fixtureOrigin}/design`;
-    localDir = await mkdtemp(join(tmpdir(), "zcode-e2e-design-"));
+    localDir = await realpath(await mkdtemp(join(tmpdir(), "zcode-e2e-design-")));
     localFile = join(localDir, "design.html");
   });
 
@@ -278,7 +279,9 @@ describe("BU-E2E-021：内置浏览器设计工具", () => {
     await enableDesignPlugin();
     await openFreshBrowserTab();
     await navigateBrowser(pathToFileURL(localFile).href, "E2E design mode", LOCAL_GUEST_PREFIX);
-    await guestEval(LOCAL_GUEST_PREFIX, "window.__e2eMark = 1");
+    const localSourceUrl = pathToFileURL(await realpath(localFile)).href;
+    const localGuestId = await waitForLocalDesignGuest(localSourceUrl);
+    const initialDocument = await markLocalDesignDocument(localGuestId, localSourceUrl, 1);
 
     await selectGuestElement(LOCAL_GUEST_PREFIX, "#title");
     await waitForWritable("true", "本机 HTML 里的标题应能写回");
@@ -617,15 +620,17 @@ describe("BU-E2E-021：内置浏览器设计工具", () => {
 
     // 自己写的改动不触发自动刷新
     await browser.pause(1_500);
-    if ((await guestEval(LOCAL_GUEST_PREFIX, "window.__e2eMark")) !== 1) {
-      throw new Error("写回源文件后页面不应自动刷新");
+    const afterWrite = await readLocalDesignDocument(localGuestId);
+    if (
+      !isLocalDesignDocument(afterWrite, localSourceUrl) ||
+      afterWrite.page.marker !== 1 ||
+      afterWrite.page.timeOrigin !== initialDocument.page.timeOrigin
+    ) {
+      throw new Error("写回源文件后页面不应自动刷新: " + JSON.stringify({ initialDocument, afterWrite }));
     }
     // 外部把文件改回更早的一次自写版本：已不是本 tab 待确认的写入，照常刷新，页面跟源码走（!3450 CR-01）
     await writeFile(localFile, beforeTodo, "utf-8");
-    await browser.waitUntil(
-      async () => (await guestEval(LOCAL_GUEST_PREFIX, "window.__e2eMark")) !== 1,
-      { timeout: 15_000, timeoutMsg: "外部改回更早的自写版本后页面应自动刷新" },
-    );
+    await waitForLocalDesignReload(initialDocument, localSourceUrl, "外部改回更早的自写版本后页面应自动刷新");
     await waitForGuest("getComputedStyle(document.getElementById('todo')).fontSize", "16px");
 
     // 外部写入同尺寸的内容、mtime 又被改回原值：只看 mtime + size 会当成没变；主 HTML 带内容哈希，照常刷新（!3450 CR-02）
@@ -634,17 +639,14 @@ describe("BU-E2E-021：内置浏览器设计工具", () => {
     await utimes(localFile, fixedSeconds, fixedSeconds);
     await browser.pause(2_000);
     await waitForGuest("document.getElementById('todo').textContent", "E2E_TODO");
-    await guestEval(LOCAL_GUEST_PREFIX, "window.__e2eMark = 2");
+    const beforeSameSizeDocument = await markLocalDesignDocument(localGuestId, localSourceUrl, 2);
     const beforeSameSize = await readFile(localFile, "utf-8");
     await writeFile(localFile, beforeSameSize.replace("E2E_TODO", "E2E_TODX"), "utf-8");
     await utimes(localFile, fixedSeconds, fixedSeconds);
     if ((await stat(localFile)).mtimeMs !== fixedSeconds * 1000) {
       throw new Error("没能把 mtime 改回原值，这一步验不了同尺寸改动");
     }
-    await browser.waitUntil(
-      async () => (await guestEval(LOCAL_GUEST_PREFIX, "window.__e2eMark")) !== 2,
-      { timeout: 15_000, timeoutMsg: "同尺寸、mtime 不变的外部改动后页面应自动刷新" },
-    );
+    await waitForLocalDesignReload(beforeSameSizeDocument, localSourceUrl, "同尺寸、mtime 不变的外部改动后页面应自动刷新");
     await waitForGuest("document.getElementById('todo').textContent", "E2E_TODX");
 
     // 脚本插入的元素：源码里对不上，面板只读；插入后它后面的兄弟也对不上（不能按序号写到别的元素上）
@@ -1079,6 +1081,99 @@ async function waitForSource(
     );
   } catch {
     throw new Error(`${timeoutMsg}；当前源文件：\n${last}`);
+  }
+}
+
+interface LocalDesignGuest {
+  id: number;
+  url: string;
+  loading: boolean;
+}
+
+interface LocalDesignDocument extends LocalDesignGuest {
+  page: { url: string; timeOrigin: number; marker: number | null } | null;
+  error?: string;
+}
+
+async function waitForLocalDesignGuest(sourceUrl: string): Promise<number> {
+  let guests: LocalDesignGuest[] = [];
+  let match: LocalDesignGuest | undefined;
+  try {
+    await browser.waitUntil(async () => {
+      guests = (await browser.electron.execute((electron) =>
+        electron.webContents.getAllWebContents()
+          .filter((guest) => !guest.isDestroyed() && guest.getType() === "webview")
+          .map((guest) => ({
+            id: guest.id,
+            url: guest.getURL(),
+            loading: guest.isLoadingMainFrame(),
+          })),
+      )) as LocalDesignGuest[];
+      const candidates = guests.filter((guest) => browserPreviewSourceUrl(guest.url) === sourceUrl);
+      match = candidates.length === 1 ? candidates[0] : undefined;
+      return match !== undefined && !match.loading;
+    }, { timeout: 15_000 });
+  } catch (error) {
+    throw new Error("Local design guest not ready: " + JSON.stringify({ sourceUrl, guests }), { cause: error });
+  }
+  return match!.id;
+}
+
+async function readLocalDesignDocument(id: number, marker?: number): Promise<LocalDesignDocument> {
+  return (await browser.electron.execute(async (electron, guestId, markerToSet) => {
+    const guest = electron.webContents.fromId(guestId);
+    if (!guest || guest.isDestroyed()) return { id: guestId, url: "", loading: false, page: null, error: "guest missing" };
+    const url = guest.getURL();
+    const loading = guest.isLoadingMainFrame();
+    const markerWrite = typeof markerToSet === "number" ? "window.__e2eMark = " + markerToSet + ";" : "";
+    try {
+      const page = await guest.executeJavaScript(
+        "(() => {" + markerWrite + "return {url: location.href, timeOrigin: performance.timeOrigin, marker: window.__e2eMark ?? null};})()",
+      );
+      return { id: guestId, url, loading, page };
+    } catch (error) {
+      return { id: guestId, url, loading, page: null, error: String(error) };
+    }
+  }, id, marker ?? null)) as LocalDesignDocument;
+}
+
+function isLocalDesignDocument(
+  observed: LocalDesignDocument,
+  sourceUrl: string,
+): observed is LocalDesignDocument & { page: NonNullable<LocalDesignDocument["page"]> } {
+  return (
+    !observed.loading &&
+    observed.page !== null &&
+    browserPreviewSourceUrl(observed.url) === sourceUrl &&
+    browserPreviewSourceUrl(observed.page.url) === sourceUrl
+  );
+}
+
+async function markLocalDesignDocument(guestId: number, sourceUrl: string, marker: number) {
+  const observed = await readLocalDesignDocument(guestId, marker);
+  if (!isLocalDesignDocument(observed, sourceUrl) || observed.page.marker !== marker) {
+    throw new Error("Local design marker write failed: " + JSON.stringify({ sourceUrl, observed }));
+  }
+  return observed;
+}
+
+async function waitForLocalDesignReload(
+  previous: Awaited<ReturnType<typeof markLocalDesignDocument>>,
+  sourceUrl: string,
+  message: string,
+): Promise<void> {
+  let latest: LocalDesignDocument | undefined;
+  try {
+    await browser.waitUntil(async () => {
+      latest = await readLocalDesignDocument(previous.id);
+      return (
+        isLocalDesignDocument(latest, sourceUrl) &&
+        latest.page.marker === null &&
+        latest.page.timeOrigin !== previous.page.timeOrigin
+      );
+    }, { timeout: 15_000 });
+  } catch (error) {
+    throw new Error(message + ": " + JSON.stringify({ previous, latest }), { cause: error });
   }
 }
 

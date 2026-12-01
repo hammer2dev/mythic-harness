@@ -12,13 +12,9 @@ import { toast } from "@/components/ui/toast.js";
 import { matchesPrimaryShortcut } from "@/lib/keyboardShortcuts.js";
 import { isShortcutRecordingActive } from "@/shortcuts/bindings.js";
 import { isRendererReloadNavigation } from "@/lib/rendererNavigation.js";
-import {
-  useWebRemoteControlWorkspaceSync,
-  shouldPublishCompleteWorkspaceSnapshot,
-} from "@/root/rootPlatformWorkspaceSync.js";
 export function useRootPlatformEffects({
   initialWorkspaceAbsPath,
-  initialWorkspaceIdentity,
+  initialWorkspaceKey,
   initialWorkspacePurpose,
   initialTaskId,
   initialTaskDraft,
@@ -40,12 +36,11 @@ export function useRootPlatformEffects({
   tabs,
   reconnectingRemoteWorkspaceKeys = [],
   remoteWorkspaceErrorByWorkspaceKey = {},
-  webRemoteControlFeatureEnabled = false,
   hasCompletedFullTabRestore = true,
   intl,
 }: {
   initialWorkspaceAbsPath?: string;
-  initialWorkspaceIdentity?: string;
+  initialWorkspaceKey?: string;
   initialWorkspacePurpose?: import("@zcode/shared").WorkspacePurpose;
   initialTaskId?: string;
   initialTaskDraft?: CreateTaskOptions;
@@ -54,16 +49,15 @@ export function useRootPlatformEffects({
   addTab: (
     workspacePath: string,
     options?: {
-      workspaceIdentity?: string;
       workspacePurpose?: import("@zcode/shared").WorkspacePurpose;
     },
   ) => void;
   setIsBootstrappingInitialWorkspace: (value: boolean) => void;
   platform: IPlatformService;
-  activateTabByPath: (workspacePath: string, options?: { workspaceIdentity?: string }) => boolean;
+  activateTabByPath: (workspacePath: string, options?: { }) => boolean;
   startDraftInWorkspace: (
     workspacePath: string,
-    workspaceIdentity?: string,
+    _unused?: string,
     options?: CreateTaskOptions,
   ) => void;
   startNewTaskFromActiveWorkspace: (source: string) => void;
@@ -78,7 +72,6 @@ export function useRootPlatformEffects({
   tabs: WindowTabState[];
   reconnectingRemoteWorkspaceKeys?: string[];
   remoteWorkspaceErrorByWorkspaceKey?: Record<string, string>;
-  webRemoteControlFeatureEnabled?: boolean;
   hasCompletedFullTabRestore?: boolean;
   intl: ReturnType<typeof import("@/i18n/IntlProvider.js").useZCodeIntl>["intl"];
 }) {
@@ -97,7 +90,7 @@ export function useRootPlatformEffects({
       initialWorkspaceAbsPath &&
       initialWorkspacePurpose === "project" &&
       clientMode === "desktop-continuous" &&
-      !initialWorkspaceIdentity &&
+      !initialWorkspaceKey &&
       !initialTaskId &&
       !initialTaskDraft &&
       !isRendererReloadNavigation()
@@ -112,7 +105,7 @@ export function useRootPlatformEffects({
     if (initialWorkspaceAbsPath) {
       const savedScope = readComposerWorkspaceScope(
         initialWorkspaceAbsPath,
-        initialWorkspaceIdentity,
+        initialWorkspaceKey,
         composerClientNamespace,
       );
       // 手机重建 Root 时 bridge 只有地址；项目意图随已有浏览器草稿恢复，先于 prewarm。
@@ -120,7 +113,7 @@ export function useRootPlatformEffects({
         clientMode === "web-remote-replayable" && !initialTaskId && !initialTaskDraft
           ? readV4ComposerDraft(
               initialWorkspaceAbsPath,
-              initialWorkspaceIdentity,
+              initialWorkspaceKey,
               V4_DRAFT_SCOPE_ROOT,
               savedScope,
             )
@@ -135,9 +128,8 @@ export function useRootPlatformEffects({
           : undefined);
       addTab(
         initialWorkspaceAbsPath,
-        initialWorkspaceIdentity || initialWorkspacePurpose
+        initialWorkspaceKey || initialWorkspacePurpose
           ? {
-              ...(initialWorkspaceIdentity ? { workspaceIdentity: initialWorkspaceIdentity } : {}),
               ...(initialWorkspacePurpose ? { workspacePurpose: initialWorkspacePurpose } : {}),
             }
           : undefined,
@@ -145,12 +137,12 @@ export function useRootPlatformEffects({
       if (initialTaskId) {
         useZCodeSessionStore
           .getState()
-          .setActiveTaskId(initialWorkspaceAbsPath, initialTaskId, initialWorkspaceIdentity);
+          .setActiveTaskId(initialWorkspaceAbsPath, initialTaskId, initialWorkspaceKey);
       } else if (draftIntent || !isRendererReloadNavigation()) {
         // 修复原因：main 注入 initial workspace 只表达工作区入口；没有显式 taskId
         // 的 app 冷启动必须进入草稿，不能让 renderer-local last-session/group/pane
         // 抢回历史会话；同一 renderer reload 则保留当前 session 续流资格。
-        startDraftInWorkspace(initialWorkspaceAbsPath, initialWorkspaceIdentity, draftIntent);
+        startDraftInWorkspace(initialWorkspaceAbsPath, initialWorkspaceKey, draftIntent);
       }
     }
     // Dock 最近项目会通过 initialWorkspaceAbsPath 直达工作区。
@@ -168,7 +160,7 @@ export function useRootPlatformEffects({
     composerClientNamespace,
     clientMode,
     initialWorkspaceAbsPath,
-    initialWorkspaceIdentity,
+    initialWorkspaceKey,
     initialWorkspacePurpose,
     setIsBootstrappingInitialWorkspace,
     startDraftInWorkspace,
@@ -218,16 +210,16 @@ export function useRootPlatformEffects({
         const hasTask = workspaceState.activeTaskId === taskId || Boolean(taskMeta);
         if (hasTask) {
           const targetWorkspacePath = taskMeta?.workspacePath ?? workspacePath;
-          const targetWorkspaceIdentity = taskMeta?.workspaceIdentity;
+          const targetWorkspaceKey = undefined;
           // 通知点击会从全局 workspace store 反查 task。
-          // 远端任务必须用 task meta 自带的 workspaceIdentity 激活和选中，否则会落到 path-only 桶。
+          // 远端任务必须用 task meta 自带的 workspacePath 激活和选中，否则会落到 path-only 桶。
           activateTabByPath(
             targetWorkspacePath,
-            targetWorkspaceIdentity ? { workspaceIdentity: targetWorkspaceIdentity } : undefined,
+            targetWorkspaceKey ? { } : undefined,
           );
           useZCodeSessionStore
             .getState()
-            .setActiveTaskId(targetWorkspacePath, taskId, targetWorkspaceIdentity);
+            .setActiveTaskId(targetWorkspacePath, taskId, targetWorkspaceKey);
           return;
         }
       }
@@ -290,29 +282,25 @@ export function useRootPlatformEffects({
   }, [platform, startNewTaskFromActiveWorkspace, tabs]);
 
   useEffect(() => {
-    if (!isDesktop || !shouldPublishCompleteWorkspaceSnapshot(hasCompletedFullTabRestore)) {
+    // Main 收到就绪信号后会立即投递暂存的本机目录请求，先注册上面的监听。
+    platform.notifyRendererReady();
+  }, [platform]);
+
+  useEffect(() => {
+    if (!isDesktop || !hasCompletedFullTabRestore) {
       return;
     }
 
     const paths = tabs
       .filter(isWorkspaceTab)
       // 启动期远程 workspace 现在会先以“断开占位 tab”恢复，
-      // 这些 tab 没有 remoteSessionId，但本质仍是远程会话，不能当成本地路径同步给主进程窗口列表。
+      // 这些 tab 没有 attachmentSessionId，但本质仍是远程会话，不能当成本地路径同步给主进程窗口列表。
       // 这里改成按完整远程身份字段过滤，避免把远程路径误同步到本地窗口标签。
-      .filter((tab) => !tab.remoteSessionId && !tab.workspaceIdentity && !tab.remoteTarget)
+      .filter((tab) => !tab.attachmentSessionId)
       .map((tab) => tab.workspacePath);
     platform.syncWindowTabs(paths);
   }, [hasCompletedFullTabRestore, isDesktop, platform, tabs]);
 
-  useWebRemoteControlWorkspaceSync({
-    platform,
-    tabs,
-    isDesktop: Boolean(isDesktop),
-    featureEnabled: webRemoteControlFeatureEnabled,
-    hasCompletedFullTabRestore,
-    reconnectingRemoteWorkspaceKeys,
-    remoteWorkspaceErrorByWorkspaceKey,
-  });
 
   useEffect(() => {
     if (isDesktop) {
@@ -391,10 +379,9 @@ export function useRootPlatformEffects({
   useEffect(() => {
     if (!isDesktop) return;
     const workspacePath = activeTab?.workspacePath;
-    const workspaceIdentity = activeTab?.workspaceIdentity;
     const syncActiveSession = (): void => {
       const nextSessionId = workspacePath
-        ? (useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+        ? (useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
             .activeTaskId ?? null)
         : null;
       if (nextSessionId === lastSyncedSessionIdRef.current) return;

@@ -1,7 +1,7 @@
 import type { GenUiStateTarget, GenUiTweak, GenUiTweakValues } from "@zcode/shared/gen-ui";
 export { collectGenUiSourcePaths, matchesGenUiSourcePath } from "@/gen-ui/domain/sourceFiles.js";
 export interface GenUiCardTarget extends GenUiStateTarget {
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   instanceKey: string;
 }
 export interface GenUiPageSnapshot {

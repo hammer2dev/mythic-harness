@@ -7,6 +7,7 @@ import {
   getUpstreamRequestRecordCount,
   waitForUpstreamRequest,
 } from "#e2e/helpers/conversation-session-network";
+import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   getV4GoalProjection,
   getV4PaneSnapshot,
@@ -20,6 +21,7 @@ import {
 } from "#e2e/helpers/v4-conversation";
 
 const E2E_TIMEOUT_MS = 180000;
+const HELD_VERIFIER_FIXTURE = "upstream-background-goal-verifier-passed";
 
 describe("BG34 v4 goal background queue", () => {
   after(async () => {
@@ -112,6 +114,7 @@ describe("BG34 v4 goal background queue", () => {
         { afterIndex: verifierIndex },
       ),
     ).toBe(0);
+    await releaseControlledReplay(HELD_VERIFIER_FIXTURE);
 
     // UI status panel 把 durable target complete 投影成 verified；CLI 回调仍由
     // TargetChangedPayload.target.status === "complete" 触发。

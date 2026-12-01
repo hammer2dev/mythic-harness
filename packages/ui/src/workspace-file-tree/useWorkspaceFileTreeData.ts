@@ -54,19 +54,17 @@ async function withWorkspaceFileTreeTimeout<T>(
 
 export function useWorkspaceFileTreeData({
   workspacePath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
   enableWorkspaceFeatures = true,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   enableWorkspaceFeatures?: boolean;
 }) {
   const { fileService, fileWatcherService, gitService } = useWorkspaceServices(
     workspacePath,
-    workspaceRemoteSessionId,
-    workspaceIdentity,
+    workspaceAttachmentSessionId,
+    undefined,
   );
   const workspaceGenerationRef = useRef(0);
   const requestVersionRef = useRef(0);
@@ -617,7 +615,7 @@ export function useWorkspaceFileTreeData({
         watchRefreshTimerRef.current = null;
       }
     };
-  }, [cancelRefreshBatch, loadDirectory, loadGitStatus, workspaceIdentity, workspacePath]);
+  }, [cancelRefreshBatch, loadDirectory, loadGitStatus, workspacePath]);
 
   const rows = useWorkspaceFileTreeRows({
     workspacePath,

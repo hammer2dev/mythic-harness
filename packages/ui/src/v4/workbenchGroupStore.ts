@@ -523,9 +523,7 @@ function sanitizeWorkspaceScope(value: unknown): PaneWorkspaceScope | null {
   }
   return {
     workspacePath: value.workspacePath,
-    workspaceIdentity:
-      typeof value.workspaceIdentity === "string" ? value.workspaceIdentity : undefined,
-    remoteSessionId: typeof value.remoteSessionId === "string" ? value.remoteSessionId : undefined,
+    attachmentSessionId: typeof value.attachmentSessionId === "string" ? value.attachmentSessionId : undefined,
   };
 }
 
@@ -808,7 +806,7 @@ export const useWorkbenchGroupStore = create<WorkbenchGroupStore>()((set, get) =
         return state;
       }
       // promote 后可见布局的唯一 owner 是 group；占比更新只替换 root，
-      // workspaceIdentity/remoteSessionId binding 与 sessionIndex 必须原样保留。
+      // workspacePath/attachmentSessionId binding 与 sessionIndex 必须原样保留。
       return replaceGroup(state, {
         ...group,
         root: nextLayout.root,

@@ -99,8 +99,7 @@ const WorkflowActorSessionContent = memo(function WorkflowActorSessionContent({
       focused={focused}
       telemetryVisible={focused}
       workspacePath={tab.workspacePath}
-      workspaceIdentity={tab.workspaceIdentity}
-      remoteSessionId={tab.remoteSessionId}
+      attachmentSessionId={tab.attachmentSessionId}
       onOpenBrowserUrl={onOpenBrowserUrl}
       onOpenCodeViewer={onOpenCodeViewer}
       onOpenFileLink={onOpenFileLink}
@@ -132,10 +131,9 @@ export const WorkflowActorSessionSidePane = memo(function WorkflowActorSessionSi
   const scope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-      ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+      ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     }),
-    [tab.remoteSessionId, tab.workspaceIdentity, tab.workspacePath],
+    [tab.attachmentSessionId, tab.workspacePath],
   );
 
   return (

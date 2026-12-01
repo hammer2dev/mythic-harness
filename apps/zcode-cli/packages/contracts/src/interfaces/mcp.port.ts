@@ -383,8 +383,7 @@ export interface McpWaitForServerOptions {
 export interface McpToolCatalogScope {
   servers: Record<string, McpServerConfig>;
   workingDirectory?: string;
-  /** 身份隔离使用 workspaceIdentity；本地缺省时才 fallback 到 workingDirectory。 */
-  workspaceIdentity?: string;
+  /** 身份隔离使用 workspaceAnchor；本地缺省时才 fallback 到 workingDirectory。 */
 }
 
 export type McpCatalogToolDescriptor = Pick<
@@ -448,11 +447,10 @@ export interface McpConnectOptions {
   signal?: AbortSignal;
   trace?: TraceContext;
   workingDirectory?: string;
-  /** 身份隔离使用 workspaceIdentity；本地缺省时才 fallback 到 workingDirectory。 */
-  workspaceIdentity?: string;
+  /** 身份隔离使用 workspaceAnchor；本地缺省时才 fallback 到 workingDirectory。 */
   /**
    * 会话所属 workspace 的 key，只用于发往 Host 的请求（官方 MCP 授权头）。受管 worktree 会话 =
-   * 项目；连接池分组仍按 workspaceIdentity || workingDirectory（stdio 进程的工作目录就是 cwd）。
+   * 项目；连接池分组仍按 workspaceAnchor || workingDirectory（stdio 进程的工作目录就是 cwd）。
    */
   workspaceKey?: string;
 }
@@ -466,9 +464,8 @@ export interface McpCallToolRequest {
   runtimeScope?: "main" | "subagent";
   /** 请求上下文仅用于 shared-host 隔离，不改变 MCP tool 参数。 */
   workspacePath?: string;
-  workspaceIdentity?: string;
   workspaceKey?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   clientMode?: string;
   deliveryKind?: string;
   turnId?: string;
@@ -514,7 +511,7 @@ export type OfficialMcpAuthHeadersResult =
  * adapter 不直接依赖 `packages/services`；Agent 进程经该端口向 host 索取本次请求的身份头。
  *
  * 失败必须走返回值而非抛异常，调用方禁止从错误文本解析原因。
- * `workspaceIdentity` / `workspacePath` / `pluginId` / `mcpKey` / `targetOrigin`
+ * `workspaceAnchor` / `workspacePath` / `pluginId` / `mcpKey` / `targetOrigin`
  * 仅用于路由、二次校验与审计，**不参与凭证选择**——凭证是 host 全局状态。
  */
 export interface OfficialMcpAuthHeadersPort {
@@ -522,7 +519,6 @@ export interface OfficialMcpAuthHeadersPort {
     pluginId: string;
     mcpKey: string;
     targetOrigin: string;
-    workspaceIdentity?: string;
     workspacePath?: string;
     /** 会话所属 workspace 的 key；Host 按它路由，缺省按 identity || workspacePath。 */
     workspaceKey?: string;

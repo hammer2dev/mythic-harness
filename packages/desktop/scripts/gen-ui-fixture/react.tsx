@@ -6,12 +6,10 @@ import { ServiceProvider } from "../../../ui/src/hooks/useServices.js";
 import { PlatformProvider } from "../../../ui/src/hooks/usePlatform.js";
 import { TabStoreProvider } from "../../../ui/src/store/TabStoreProvider.js";
 import { ZCodeIntlProvider } from "../../../ui/src/i18n/IntlProvider.js";
-import { useRemoteWorkspaceSessionStore } from "../../../ui/src/store/remoteWorkspaceSessionStore.js";
 import { registerPluginUiSessionActions } from "../../../ui/src/plugin-ui/hostPrimitives.js";
 import type { IServiceAccessor } from "@zcode/services";
 import type { GenUiStateChange } from "@zcode/shared/gen-ui";
 import type { PluginSandboxPortsEvent } from "@zcode/shared/mcp-apps";
-import { buildRemoteWorkspaceSessionServicesForRegistration } from "@desktop/renderer/src/remoteWorkspaceSessionServices.js";
 const harness = (window as any).harness;
 const ports = new Set<(event: PluginSandboxPortsEvent) => void>();
 const states = new Set<(event: GenUiStateChange) => void>();
@@ -42,8 +40,6 @@ void (async () => {
   const config = await harness.config(true);
   const target = {
     workspacePath: config.root,
-    workspaceIdentity: "ssh:fixture:/workspace",
-    remoteSessionId: "remote-1",
     sessionId: "fixture",
     path: config.path,
     instanceKey: "react:0",
@@ -87,19 +83,21 @@ void (async () => {
       },
     },
   } as unknown as IServiceAccessor;
-  const remote = buildRemoteWorkspaceSessionServicesForRegistration({
-    baseServices: base,
-    remoteServices,
-    targetKind: "ssh",
-    sourceServerId: new URLSearchParams(location.search).has("source")
-      ? "fixture-source"
-      : undefined,
+  // 远程 workspace 已下线：gen-ui 夹具直接使用本地 base services，只把文件读取接到
+  // harness 的受控读取上，保持 sandbox/bridge 的验证范围不变。
+  const genUiService = new Proxy(base.genUiService as object, {
+    get(target, method, receiver) {
+      if (method === "readDocument")
+        return (remoteServices.genUiService as { readDocument(input: unknown): unknown })
+          .readDocument;
+      return Reflect.get(target, method, receiver);
+    },
   });
-  useRemoteWorkspaceSessionStore.setState({
-    baseServices: base,
-    sessionsById: { "remote-1": { sessionId: "remote-1", services: remote } },
-    sessionIdByWorkspaceIdentity: { [target.workspaceIdentity]: "remote-1" },
-  });
+  const services = {
+    ...base,
+    fileService: remoteServices.fileService,
+    genUiService,
+  } as unknown as IServiceAccessor;
   const unregister = registerPluginUiSessionActions(target, {
     async sendFollowUp(message) {
       messages.push(message);
@@ -136,12 +134,11 @@ void (async () => {
   // 回归真实模型输出：从正文解析进入卡片，直接挂 GenUiCard 无法发现 directive 未识别。
   let mode: "normal" | "wide" = "wide";
   let summaryMode: "only" | "mixed" | "ordinary" | null = null;
-  let compact = false;
   const renderReply = (phase: "streaming" | "complete" | "hidden") =>
     reactRoot.render(
       <ZCodeIntlProvider initialLocale="en-US">
         <TabStoreProvider>
-          <ServiceProvider services={remote}>
+          <ServiceProvider services={services}>
             <PlatformProvider platform={(mobile ? mobilePlatform : platform) as never}>
               <div id="gen-ui-scroll" style={{ height: 650, overflow: "auto" }}>
                 <div className="w-full" style={{ padding: 5 }} data-conversation-selectable="true">
@@ -151,8 +148,6 @@ void (async () => {
                       streaming={phase === "streaming"}
                       messageKey="react"
                       workspacePath={target.workspacePath}
-                      workspaceIdentity={target.workspaceIdentity}
-                      workspaceRemoteSessionId={target.remoteSessionId}
                       sessionId={activeSession}
                     >
                       {`Before view\n\n::visualize${JSON.stringify({ path: config.paths[activeSession], title: viewTitle, ...(mode === "wide" ? { mode } : {}) })}\n\nAfter view`}
@@ -164,7 +159,6 @@ void (async () => {
                       path={config.path}
                       root={config.root}
                       mode={summaryMode}
-                      compact={compact}
                     />
                   )}
                   <div style={{ height: 1000 }} />
@@ -192,9 +186,8 @@ void (async () => {
       viewTitle = value;
       flushSync(() => renderReply("complete"));
     },
-    showFileSummary: (value: typeof summaryMode, mobile = false) => {
+    showFileSummary: (value: typeof summaryMode) => {
       summaryMode = value;
-      compact = mobile;
       flushSync(() => renderReply("complete"));
     },
     holdGesture: () => {

@@ -22,12 +22,11 @@ Main 只分发灰度配置、校验 batch 并使用自身凭据导出。Main 不
 
 ## Catalog
 
-### Core：25 个叶子 feature
+### Core：24 个叶子 feature
 
 | feature_id                         | action                                                                                                              |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `workspace.local.lifecycle`        | `open` / `switch` / `close`                                                                                         |
-| `workspace.remote.lifecycle`       | `open_dialog` / `connect` / `reconnect` / `disconnect`                                                              |
 | `workspace.project_binding`        | `attach` / `detach` / `work_outside_project`                                                                        |
 | `task.lifecycle`                   | `create` / `open` / `archive` / `rename` / `delete`                                                                 |
 | `task.layout`                      | `open_split` / `split_right` / `split_down` / `close_pane`                                                          |

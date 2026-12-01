@@ -8,7 +8,8 @@ import {
 } from "#e2e/helpers/highspeed-card";
 
 // Host Mock 场景：hit-after-timeout（draw 1.2s 后才命中，超出 1s 发送预算），见 helpers/highspeed-mock-env.ts。
-describe("Highspeed card draw timeout E2E", () => {
+// 本套用例依赖已退役的第一方账号和 Coding Plan 凭据。
+describe.skip("Highspeed card draw timeout E2E", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

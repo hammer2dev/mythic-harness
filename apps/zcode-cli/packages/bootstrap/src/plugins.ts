@@ -23,6 +23,7 @@ import {
   discoverNodePlugins,
   ensureMarketplaceManifestAvailable,
   getPluginSourceDiagnosticCode,
+  getRetiredDesktopAccountPluginIds,
   getPluginDataDir,
   installMarketplacePlugin,
   listInstalledPluginRecords,
@@ -81,8 +82,7 @@ import {
 export interface ResolveZCodePluginsOptions {
   pluginStorageLock?: PluginStorageLock;
   abortSignal?: AbortSignal;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   pluginPreparation?: OfficialPluginPreparation;
   pluginDiscovery?: PluginPort;
   configResult?: ConfigResult;
@@ -313,8 +313,7 @@ export async function resolveZCodePlugins(
         : discoverNodePlugins
     )(
       {
-        workspaceIdentity: options.workspaceIdentity,
-        remoteSessionId: options.remoteSessionId,
+        attachmentSessionId: options.attachmentSessionId,
         config: configResult.config.plugins,
         env: options.env ?? process.env,
         officialPluginRoots: await resolveOfficialPluginRoots({
@@ -333,7 +332,6 @@ export async function resolveZCodePlugins(
           env: options.env,
           logger: options.logger,
           workingDirectory,
-          workspaceIdentity: options.workspaceIdentity,
         }),
       },
       { signal: options.pluginPreparation?.signal },
@@ -388,7 +386,13 @@ export async function getZCodePluginsOverview(
     known,
     workingDirectory,
   });
-  const installed = listInstalledPluginRecords(pluginStorageRoot);
+  const env = options.env ?? process.env;
+  const retiredPluginIds = getRetiredDesktopAccountPluginIds(env);
+  const isAvailable = (name: string, marketplace: string) =>
+    !retiredPluginIds.has(`${name}@${marketplace}`);
+  const installed = listInstalledPluginRecords(pluginStorageRoot).filter(
+    (record) => !retiredPluginIds.has(record.id),
+  );
   const installedIds = new Set(installed.map((record) => record.id));
 
   // 每个市场的 manifest 只读一次：同时取 entries（目录条目）与 featured（策展名单）。
@@ -404,13 +408,15 @@ export async function getZCodePluginsOverview(
     const manifest = useCachedManifest
       ? loadMarketplaceManifestSync(pluginStorageRoot, record.id)
       : null;
+    const entries = manifest?.plugins.filter((entry) => isAvailable(entry.name, record.id));
+    const featured = manifest?.featured?.filter((name) => isAvailable(name, record.id));
     catalogs.push({
       summary: toMarketplaceSummaryData(
         record,
-        manifest?.featured,
-        countVisibleMarketplacePlugins(record.id, manifest?.plugins),
+        featured,
+        countVisibleMarketplacePlugins(record.id, entries),
       ),
-      entries: manifest?.plugins ?? [],
+      entries: entries ?? [],
     });
   }
 
@@ -444,9 +450,10 @@ export async function getZCodePluginsOverview(
   const suppressed = new Set(configResult.config.plugins.suppressedBuiltins);
   const restorableBuiltins: ZCodeAvailablePluginData[] = OFFICIAL_PLUGIN_DEFINITIONS.filter(
     (def) =>
+      isAvailable(def.name, ZCODE_OFFICIAL_PLUGIN_MARKETPLACE) &&
       suppressed.has(`${def.name}@${ZCODE_OFFICIAL_PLUGIN_MARKETPLACE}`) &&
       // computer-use 的恢复入口需要 internal 特性开启（与 restoreBuiltinPluginCore 同口径）。
-      (def.name !== "computer-use" || isZCodeCuaInternalFeatureEnabled(options.env ?? process.env)),
+      (def.name !== "computer-use" || isZCodeCuaInternalFeatureEnabled(env)),
   ).map((def) => {
     const listing = def.listing
       ? parseEntryStoreListing({ name: def.name, ...def.listing })
@@ -1161,6 +1168,7 @@ export async function describeZCodePlugin(
   const { pluginStorageRoot } = await resolvePluginContext(options);
   // 默认市场登记由 ensureMarketplaceManifestAvailable 在写锁内完成；这里不再无锁写 known 列表。
   return await describeMarketplacePlugin({
+    env: options.env ?? process.env,
     marketplace: options.marketplace,
     name: options.pluginName,
     storageRoot: pluginStorageRoot,

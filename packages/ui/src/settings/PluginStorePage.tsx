@@ -6,10 +6,6 @@ import { reportAppTelemetryEvent } from "@/lib/appTelemetry.js";
 /* eslint-disable max-lines -- 插件商店容器统一编排列表/详情、市场源对话框、卸载确认、试用跳转与技能刷新收尾，集中维护保证交互一致。 */
 import { PluginAddMenu } from "@/conversation-workspace-target/PluginAddMenu.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useStore } from "zustand";
-import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
-import { isWorkspaceTab } from "@/store/tabStore.js";
-import { marketingNavigation, finishMarketingNavigation } from "@/lib/marketingNavigation.js";
 import {
   ArrowLeft,
   Compass,
@@ -53,17 +49,12 @@ import {
   buildStoreItems,
   canUpdatePluginItem,
   hasInstallableUpdate,
-  isPluginVisibleForLoginRegion,
   isStoreItemInstallBlocked,
   resolveItemDisplayName,
-  resolvePluginLoginRegion,
   resolvePluginDisplayName,
-  type PluginLoginRegion,
   type StorePluginItem,
 } from "@/settings/pluginStoreListing.js";
 import { ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@zcode/shared";
-import { useOAuth } from "@/hooks/useOAuth.js";
-import { useZCodeStore } from "@/store/StoreProvider.js";
 import { PluginUninstallConfirmDialog } from "@/settings/PluginUninstallConfirmDialog.js";
 import { usePluginUninstall } from "@/settings/usePluginUninstall.js";
 import { claimMarketplaceAutoRefresh } from "@/settings/officialMarketplaceAutoRefresh.js";
@@ -79,12 +70,10 @@ interface PluginStorePageProps {
   isDesktop?: boolean;
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
-  isWebRemoteControl?: boolean;
   workspacePath?: string | null;
-  workspaceIdentity?: string;
   onCreateTask?: (request?: CreateTaskRequest) => void;
   sessionId?: string | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   embedded?: boolean;
   paneId?: string;
   onOpenDraftUi?: (request: DraftPluginUiOpenRequest) => void;
@@ -195,12 +184,10 @@ export function PluginStorePage({
   isDesktop = false,
   isMacDesktop = false,
   isWindowsDesktop = false,
-  isWebRemoteControl = false,
   workspacePath,
-  workspaceIdentity,
   onCreateTask,
   sessionId,
-  remoteSessionId,
+  attachmentSessionId,
   embedded = false,
   paneId,
   onOpenDraftUi,
@@ -216,12 +203,11 @@ export function PluginStorePage({
     paneId,
     onOpenDraftUi,
     workspacePath,
-    workspaceIdentity,
     sessionId,
-    remoteSessionId,
+    attachmentSessionId,
     onManageWorkspacePlugins: workspacePath
       ? () => {
-          setManagementScope(getWorkspaceKey(workspacePath, workspaceIdentity));
+          setManagementScope(getWorkspaceKey(workspacePath));
           setView("manage");
         }
       : undefined,
@@ -238,7 +224,6 @@ export function PluginStorePage({
   const restorableBuiltins = usePluginManagementStore((state) => state.restorableBuiltins);
   const loading = usePluginManagementStore((state) => state.loading);
   const loadedWorkspacePath = usePluginManagementStore((state) => state.workspacePath);
-  const loadedWorkspaceIdentity = usePluginManagementStore((state) => state.workspaceIdentity);
   const error = usePluginManagementStore((state) => state.error);
   const activeOperations = usePluginManagementStore((state) => state.activeOperations);
   const describeCache = usePluginManagementStore((state) => state.describeCache);
@@ -261,10 +246,10 @@ export function PluginStorePage({
         : view === "detail"
           ? ("store_detail" as const)
           : ("store_list" as const),
-      client_kind: isWebRemoteControl ? ("mobile" as const) : ("desktop" as const),
+      client_kind: "desktop" as const,
     };
     return withPluginTelemetry(pluginManagementService, telemetry);
-  }, [pluginManagementService, embedded, isWebRemoteControl, view]);
+  }, [pluginManagementService, embedded, view]);
 
   const [detailPluginId, setDetailPluginId] = useState<string | null>(null);
   const [segment, setSegment] = useState<PluginStoreSegment>("public");
@@ -284,7 +269,6 @@ export function PluginStorePage({
     if (initialNavigationTarget?.intent === "add-marketplace") setAddSourceOpen(true);
   }, [initialNavigationTarget]);
 
-  const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || null;
 
   useEffect(() => {
     if (!workspacePath) {
@@ -295,11 +279,10 @@ export function PluginStorePage({
     // 项目覆盖只在插件管理中维护；若仍读生效视图，项目已有覆盖时开关会被刷新弹回。
     void initialize({
       workspacePath,
-      workspaceIdentity,
       configScope: "user",
       pluginService: pluginManagementService,
     });
-  }, [initialize, pluginManagementService, workspaceIdentity, workspacePath]);
+  }, [initialize, pluginManagementService, workspacePath]);
 
   // 目录自动刷新（Catalog Auto-Refresh）：只针对 ZCode 官方市场。每次进入商店页都刷新 CDN 目录，
   // 否则新上架插件要等用户手动点刷新才可见；以 10 分钟窗口节流，并在发起时占位防抖（失败/在飞不重复），
@@ -314,15 +297,12 @@ export function PluginStorePage({
         ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID,
         withPluginTelemetry(pluginManagementService, {
           trigger: "automatic",
-          client_kind: isWebRemoteControl ? "mobile" : "desktop",
+          client_kind: "desktop",
         }),
       );
     }
-  }, [marketplaces, isWebRemoteControl, pluginManagementService, updateMarketplace]);
+  }, [marketplaces, pluginManagementService, updateMarketplace]);
 
-  const { region: loginRegion, pending: loginRegionPending } = usePluginLoginRegion();
-  // 商店浏览（分段、Featured、分类、UI 专区、搜索、详情定位）只看当前登录区域可见的条目；
-  // 已安装条目在 isPluginVisibleForLoginRegion 里保留，管理已安装视图用自己的全集不受影响。
   const items = useMemo(
     () =>
       buildStoreItems({
@@ -332,11 +312,10 @@ export function PluginStorePage({
         installedPlugins,
         plugins,
         restorableBuiltins,
-      }).filter((item) => isPluginVisibleForLoginRegion(item, loginRegion)),
+      }),
     [
       availablePlugins,
       installedPlugins,
-      loginRegion,
       marketplaceAvailabilityKnown,
       marketplaces,
       plugins,
@@ -345,16 +324,6 @@ export function PluginStorePage({
   );
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const detailItem = detailPluginId ? (itemById.get(detailPluginId) ?? null) : null;
-  const marketingRequest = useStore(marketingNavigation, (state) => state.request);
-  const isMarketingDestinationVisible = useOptionalTabStore((state) => {
-    const tab = state.tabs.find((tab) => tab.id === state.activeTabId);
-    return Boolean(
-      tab &&
-      isWorkspaceTab(tab) &&
-      (tab.workspaceIdentity?.trim() || tab.workspacePath) ===
-        (workspaceIdentity?.trim() || workspacePath),
-    );
-  });
   useEffect(() => {
     const root = rootRef.current;
     if (!root || view === "manage" || typeof IntersectionObserver === "undefined") return;
@@ -376,7 +345,7 @@ export function PluginStorePage({
                 : view === "detail"
                   ? "store_detail"
                   : "store_list",
-              client_kind: isWebRemoteControl ? "mobile" : "desktop",
+              client_kind: "desktop",
               ...(view === "detail" && detailPluginId ? { plugin_id: detailPluginId } : {}),
             },
           },
@@ -387,51 +356,7 @@ export function PluginStorePage({
     });
     observer.observe(root);
     return () => observer.disconnect();
-  }, [platform, view, detailPluginId, embedded, isWebRemoteControl]);
-  useEffect(() => {
-    if (embedded || marketingRequest?.target.page !== "plugin_marketplace") return;
-    if (!isMarketingDestinationVisible) return;
-    // 登录信息读取中时定向插件已隐藏，但还不能断定目标插件属于本区域；先不判定，
-    // 等读取结束后按过滤后的列表定位，避免读取期间误报不可用或打开被隐藏插件的详情。
-    // 读取失败不再等待：失败后区域保持 unknown 直到下次刷新，若继续等待，营销跳转会
-    // 一直挂到超时，连未标注插件也打不开。失败时直接按过滤后的列表处理（定向插件已隐藏，
-    // 会报不可用；未标注插件照常打开）。
-    if (loginRegionPending) return;
-    const pluginId = marketingRequest.target.plugin_id;
-    if (!workspacePath) {
-      finishMarketingNavigation(marketingRequest.id, new Error("marketing_navigation_unavailable"));
-      return;
-    }
-    if (
-      loading ||
-      loadedWorkspacePath !== workspacePath ||
-      loadedWorkspaceIdentity !== normalizedWorkspaceIdentity
-    )
-      return;
-    if (error || (pluginId && !itemById.has(pluginId))) {
-      finishMarketingNavigation(marketingRequest.id, new Error("marketing_plugin_unavailable"));
-    } else if (pluginId ? view === "detail" && detailPluginId === pluginId : view === "store") {
-      finishMarketingNavigation(marketingRequest.id);
-    } else {
-      setDetailPluginId(pluginId ?? null);
-      setView(pluginId ? "detail" : "store");
-      setQuery("");
-    }
-  }, [
-    embedded,
-    marketingRequest,
-    isMarketingDestinationVisible,
-    loginRegionPending,
-    workspacePath,
-    loading,
-    loadedWorkspacePath,
-    loadedWorkspaceIdentity,
-    normalizedWorkspaceIdentity,
-    error,
-    itemById,
-    view,
-    detailPluginId,
-  ]);
+  }, [platform, view, detailPluginId, embedded]);
   // 插件自身 warning 诊断（如声明的技能路径扫描为空）：详情高级区展示，避免静默失败。
   const detailPluginInfo = detailItem?.info;
   const detailPluginWarnings = detailPluginInfo
@@ -478,8 +403,7 @@ export function PluginStorePage({
     if (
       !target?.pluginId ||
       loading ||
-      loadedWorkspacePath !== workspacePath ||
-      loadedWorkspaceIdentity !== normalizedWorkspaceIdentity
+      loadedWorkspacePath !== workspacePath
     ) {
       return;
     }
@@ -493,10 +417,8 @@ export function PluginStorePage({
     setQuery(target.pluginId);
   }, [
     itemById,
-    loadedWorkspaceIdentity,
     loadedWorkspacePath,
     loading,
-    normalizedWorkspaceIdentity,
     openDetail,
     workspacePath,
   ]);
@@ -528,15 +450,13 @@ export function PluginStorePage({
   const refreshAfterPluginChange = useCallback(async () => {
     await invalidateDeferredDraftSessionForSkillChange({
       workspacePath,
-      workspaceIdentity: normalizedWorkspaceIdentity ?? undefined,
       reason: "settings-plugin-enabled",
     });
     await refreshSharedSkillStoreForWorkspace({
       workspacePath,
-      workspaceIdentity: normalizedWorkspaceIdentity,
       skillsService,
     });
-  }, [normalizedWorkspaceIdentity, skillsService, workspacePath]);
+  }, [skillsService, workspacePath]);
 
   const uninstall = usePluginUninstall({
     store: usePluginManagementStore,
@@ -737,6 +657,7 @@ export function PluginStorePage({
                 type="button"
                 variant="ghost"
                 size="icon"
+                data-testid="plugin-store-back"
                 aria-label={intl.formatMessage({ id: "project.back" })}
                 onClick={onBack}
               >
@@ -791,7 +712,6 @@ export function PluginStorePage({
                 testId="plugin-store-create"
                 variant="secondary"
                 size="lg"
-                isWebRemoteControl={isWebRemoteControl}
                 onCreateTask={onCreateTask}
                 onAddMarketplace={() => {
                   setAddMarketplaceError(null);
@@ -829,14 +749,12 @@ export function PluginStorePage({
         <PluginsSection
           initialTab={view}
           onCreateTask={onCreateTask}
-          isWebRemoteControl={isWebRemoteControl}
           mode={view === "mcps" ? "mcp" : "skill"}
           onOpenPluginStore={(_scope, intent) => {
             backToStore();
             if (intent === "add-marketplace") setAddSourceOpen(true);
           }}
           workspacePath={workspacePath ?? undefined}
-          workspaceIdentity={workspaceIdentity}
         />
       ) : view === "manage" ? (
         <div data-testid="plugin-store-manage" className="space-y-4">
@@ -861,8 +779,6 @@ export function PluginStorePage({
             isMacDesktop={isMacDesktop}
             isWindowsDesktop={isWindowsDesktop}
             workspacePath={workspacePath}
-            workspaceIdentity={workspaceIdentity}
-            isWebRemoteControl={isWebRemoteControl}
             initialScopeKey={managementScope}
             onScopeChange={setManagementScope}
             onCreateTask={onCreateTask}
@@ -874,8 +790,8 @@ export function PluginStorePage({
               embedded || onOpenDraftUi
                 ? (item, target, enable) => {
                     if (
-                      (target?.workspaceIdentity?.trim() || target?.workspacePath) !==
-                      (workspaceIdentity?.trim() || workspacePath)
+                      (target?.workspacePath) !==
+                      (workspacePath)
                     ) {
                       toast(intl.formatMessage({ id: "settings.plugins.store.ui.needsSession" }));
                       return;
@@ -981,7 +897,7 @@ export function PluginStorePage({
                   schema_version: "1",
                   action: "search",
                   entry: embedded ? "side_pane_market" : "store_list",
-                  client_kind: isWebRemoteControl ? "mobile" : "desktop",
+                  client_kind: "desktop",
                 },
               },
               "plugin-discovery",
@@ -1047,36 +963,4 @@ export function PluginStorePage({
       />
     </div>
   );
-}
-
-/**
- * 插件商店的登录区域（docs/plugin-marketplace-ui-ux.md「按登录区域定向展示」）。
- *
- * 区域只从 useOAuth 的读取状态（activeProvider、loadingProviders、activeProviderReadFailed）派生，
- * 不另外缓存；读取中或失败为 unknown。useOAuth 只在挂载时读一次
- * activeProvider；商店页常驻时用户可能退出、换号或换入口，所以订阅 store 里现成的登录信号
- * （用户身份与 OAuth 成功序号），变化时重新读取。不用超时或轮询。
- */
-function usePluginLoginRegion(): { region: PluginLoginRegion; pending: boolean } {
-  const { activeProvider, activeProviderReadFailed, loadingProviders, refreshProviders } =
-    useOAuth();
-  const userId = useZCodeStore((state) => state.user?.id ?? null);
-  const oauthSuccessSeq = useZCodeStore((state) => state.oauthSuccessSeq);
-  // 挂载时 useOAuth 已经读过一次，这里只响应之后的登录状态变化。
-  const observedRef = useRef({ userId, oauthSuccessSeq });
-  useEffect(() => {
-    const observed = observedRef.current;
-    if (observed.userId === userId && observed.oauthSuccessSeq === oauthSuccessSeq) return;
-    observedRef.current = { userId, oauthSuccessSeq };
-    void refreshProviders();
-  }, [oauthSuccessSeq, refreshProviders, userId]);
-  return {
-    region: resolvePluginLoginRegion({
-      activeProvider,
-      loading: loadingProviders,
-      readFailed: activeProviderReadFailed,
-    }),
-    // 只有读取中才让营销跳转等待；读取失败是确定的结果，不等。
-    pending: loadingProviders,
-  };
 }

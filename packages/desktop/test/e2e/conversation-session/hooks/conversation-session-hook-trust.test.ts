@@ -1,8 +1,4 @@
 import { openWorkspaceDraftFromSidebar } from "#e2e/helpers/workspace-agent-warmup";
-import { chromium, type Browser, type Page } from "playwright-core";
-import { join } from "node:path";
-import { openMobilePairingPage, seedMobileFixtureLogin } from "#e2e/helpers/mobile-pairing";
-import { obtainUnreadPairingUrl, showMobileTaskHome } from "#e2e/helpers/web-remote-unread";
 /**
  * 正式 E2E —— Workspace Hook Trust 软门禁与逐条持久信任（HK05–HK07、HK18–HK19）。
  * 已通过人工 review 并由 e2e:promote 从 manual-review/pending 晋级，
@@ -25,7 +21,6 @@ import {
   TID_SETTINGS_PAGE,
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
-  TID_TASK_ITEM,
   TID_V4_WORKSPACE_HOOK_PENDING_POPOVER,
   TID_V4_WORKSPACE_HOOK_PENDING_DISMISS,
   TID_V4_WORKSPACE_HOOK_PENDING_REVIEW,
@@ -38,6 +33,7 @@ import {
   waitForWorkspaceApp,
 } from "#e2e/helpers/desktop-app";
 import { sel } from "#e2e/helpers/selectors";
+import { clickOpenScopeMenuOption, openScopeProjectSubmenu } from "#e2e/helpers/settings-scope-menu";
 import {
   E2E_HOOK_TRUST_LABELS,
   E2E_HOOK_TRUST_SCRIPT_MISSING_LABEL,
@@ -47,18 +43,18 @@ import {
   waitForHookTrustStoreRecords,
 } from "#e2e/helpers/hook-trust-fixture";
 import {
-  getV4ConversationState,
   prepareV4ConversationE2E,
   sendV4Prompt,
   waitForV4Pane,
 } from "#e2e/helpers/v4-conversation";
 
 const HOOKS_SECTION_SELECTOR = '[data-testid="hooks-settings-section"]';
+const HOOKS_SCOPE_TRIGGER = `${HOOKS_SECTION_SELECTOR} [data-plugin-scope-trigger="true"]`;
 const HOOK_ROW_SELECTOR = '//div[@data-testid="configured-hook-row"]';
 // 信任按钮通过 ShieldCheck 图标定位（lucide class），不依赖 locale 文案。
 const TRUST_BUTTON_IN_ROW = './/button[.//*[contains(@class, "lucide-shield-check")]]';
 
-describe("Workspace Hook Trust (HK05–HK07, HK18–HK19)", () => {
+describe("Workspace Hook Trust (HK05–HK07, HK18)", () => {
   before(async function () {
     this.timeout(120000);
     await prepareV4ConversationE2E();
@@ -109,9 +105,6 @@ describe("Workspace Hook Trust (HK05–HK07, HK18–HK19)", () => {
       timeout: 15000,
     });
     await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-    await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "hooks"), {
-      timeout: 15000,
-    });
     await $(HOOKS_SECTION_SELECTOR).waitForDisplayed({ timeout: 15000 });
 
     // 三条可审核的 workspace Hook 声明全部未信任：只有“信任”按钮 + 锁定关闭的开关，
@@ -121,6 +114,18 @@ describe("Workspace Hook Trust (HK05–HK07, HK18–HK19)", () => {
     for (const label of Object.values(E2E_HOOK_TRUST_LABELS)) {
       await assertUntrustedHookRow(label);
     }
+    expect(await $(HOOKS_SCOPE_TRIGGER).getAttribute("data-plugin-scope-key")).toBe(
+      DEFAULT_WORKSPACE,
+    );
+
+    // 同一待审核会话仍存在。普通导航重新打开钩子页时，应在项目目录加载后仍选中用户。
+    await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "general"));
+    await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "hooks"));
+    await $(HOOKS_SCOPE_TRIGGER).waitForDisplayed({ timeout: 15000 });
+    await $(HOOKS_SCOPE_TRIGGER).click();
+    await openScopeProjectSubmenu("local");
+    expect(await $(HOOKS_SCOPE_TRIGGER).getAttribute("data-plugin-scope-key")).toBe("user");
+    await browser.keys("Escape");
 
     // 忽略图标 是 renderer 本地行为，不产生 Trust mutation。
     await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
@@ -229,7 +234,6 @@ describe("Workspace Hook Trust (HK05–HK07, HK18–HK19)", () => {
     await $(sel(TID_V4_WORKSPACE_HOOK_PENDING_TRIGGER)).click();
     await clickTestIdByDom(TID_V4_WORKSPACE_HOOK_PENDING_REVIEW, { timeout: 15000 });
     await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-    await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "hooks"), { timeout: 15000 });
     await $(HOOKS_SECTION_SELECTOR).waitForDisplayed({ timeout: 15000 });
     const row = await $(hookRowSelector(E2E_HOOK_TRUST_SCRIPT_MISSING_LABEL));
     await row.waitForDisplayed({ timeout: 15000 });
@@ -251,104 +255,7 @@ describe("Workspace Hook Trust (HK05–HK07, HK18–HK19)", () => {
       false,
     );
   });
-
-  // 手机 Web 远控与桌面共用同一 Host 设置数据：入口脚本缺失的行同样只显示原因，开关锁定，无信任按钮。
-  it("HK19: 手机 Web 远控设置页对入口脚本缺失的 Hook 显示原因、锁定开关、无信任按钮", async function () {
-    this.timeout(180000);
-    const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts";
-    const { taskId } = await getV4ConversationState();
-    expect(taskId).toBeTruthy();
-    // 前序用例的窄视口验收会让侧栏折叠；配对入口在侧栏底部，先展开。
-    if (await sidebarCollapsed()) {
-      await browser.execute(() => {
-        document
-          .querySelector<HTMLButtonElement>(
-            'button[aria-label="切换侧边栏"], button[aria-label="Toggle sidebar"]',
-          )
-          ?.click();
-      });
-      await browser.waitUntil(async () => !(await sidebarCollapsed()), {
-        timeout: 15000,
-        timeoutMsg: "HK19 could not expand the sidebar before pairing",
-      });
-    }
-    // 远控 fixture（web-remote-control-auth-gate-fixture 登记本 spec）提供本地 relay 与测试登录态，
-    // 否则桌面端的远控弹窗会停在登录门禁，拿不到配对链接。
-    const endpoint = process.env.ZCODE_WEB_REMOTE_CONTROL_URL;
-    if (!endpoint) throw new Error("HK19 requires the web remote control fixture");
-    const pairingUrl = await obtainUnreadPairingUrl(new URL(endpoint).origin);
-    const executablePath =
-      process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE || process.env.R3_MOBILE_CHROME;
-    let chrome: Browser | undefined;
-    let page: Page | undefined;
-    try {
-      chrome = await chromium.launch({
-        ...(executablePath ? { executablePath } : { channel: "chrome" }),
-        headless: true,
-      });
-      const context = await chrome.newContext({
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-        locale: "zh-CN",
-      });
-      await seedMobileFixtureLogin(context);
-      page = await context.newPage();
-      await openMobilePairingPage(page, pairingUrl, {
-        artifactDir,
-        caseMarker: "HK19",
-        phase: "mobile",
-        readySelector: '[data-testid="sidebar"], [data-mobile-page="chat"]',
-      });
-      await showMobileTaskHome(page);
-      await page.getByTestId(testId(TID_TASK_ITEM, taskId!)).click();
-      await page.getByTestId(TID_V4_WORKSPACE_HOOK_PENDING_TRIGGER).click();
-      await page.getByTestId(TID_V4_WORKSPACE_HOOK_PENDING_REVIEW).click();
-      await page.getByTestId(TID_SETTINGS_PAGE).waitFor({ state: "visible" });
-      const hooksNav = page.getByTestId(testId(TID_SETTINGS_SECTION_NAV, "hooks"));
-      if (await hooksNav.isVisible()) await hooksNav.click();
-      const row = page
-        .locator('[data-testid="configured-hook-row"]')
-        .filter({ hasText: E2E_HOOK_TRUST_SCRIPT_MISSING_LABEL });
-      await row.waitFor({ state: "visible" });
-      await row.scrollIntoViewIfNeeded();
-      expect(await row.innerText()).toContain(SCRIPT_UNAVAILABLE_TEXT["zh-CN"]!);
-      expect(await row.locator("button").count()).toBe(1);
-      expect(await row.locator(".lucide-shield-check").count()).toBe(0);
-      const switchControl = row.locator('button[role="switch"]');
-      expect(await switchControl.getAttribute("aria-checked")).toBe("false");
-      expect(await switchControl.isDisabled()).toBe(true);
-      const box = await row.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-      for (const theme of ["zai-light", "zai-dark"]) {
-        await page.evaluate((value) => {
-          (
-            window as typeof window & { __testActions: { setTheme(value: string): void } }
-          ).__testActions.setTheme(value);
-        }, theme);
-        await page.screenshot({
-          path: join(artifactDir, `hook-script-unavailable-mobile-${theme}.png`),
-        });
-      }
-    } catch (error) {
-      if (page && !page.isClosed()) {
-        await page.screenshot({ path: join(artifactDir, "HK19-mobile-failure.png") });
-      }
-      throw error;
-    } finally {
-      await chrome?.close();
-    }
-  });
 });
-
-async function sidebarCollapsed(): Promise<boolean> {
-  return browser.execute(
-    () =>
-      (document.querySelector('[data-testid="sidebar"]')?.getBoundingClientRect().width ?? 0) < 100,
-  );
-}
 
 const SCRIPT_UNAVAILABLE_TEXT: Record<string, string> = {
   "zh-CN": "入口脚本不存在或无法读取",
@@ -482,6 +389,23 @@ async function openHooksSettings(): Promise<void> {
     timeout: 15000,
   });
   await $(HOOKS_SECTION_SELECTOR).waitForDisplayed({ timeout: 15000 });
+  await selectWorkspaceScope();
+  await waitForHookTrustRowCount(4);
+}
+
+/** 任务设置按钮进入的是用户作用域；workspace Hook 行只在对应项目作用域可见。 */
+async function selectWorkspaceScope(): Promise<void> {
+  const trigger = $(HOOKS_SCOPE_TRIGGER);
+  await trigger.waitForDisplayed({ timeout: 15000 });
+  // 菜单列出项目前，解决办法只有等项目列表就绪；轮询会同时打开「项目」子菜单。
+  await trigger.click();
+  await clickOpenScopeMenuOption(DEFAULT_WORKSPACE, {
+    timeoutMsg: "Hook trust E2E could not select the workspace scope",
+  });
+  await browser.waitUntil(
+    async () => (await trigger.getAttribute("data-plugin-scope-key")) === DEFAULT_WORKSPACE,
+    { timeout: 15000, timeoutMsg: "Hook trust E2E workspace scope was not applied" },
+  );
 }
 
 async function closeHooksSettings(): Promise<void> {

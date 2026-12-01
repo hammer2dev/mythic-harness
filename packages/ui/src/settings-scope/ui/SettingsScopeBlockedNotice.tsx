@@ -1,6 +1,6 @@
 import { LoaderCircle, WifiOff } from "lucide-react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import type { SettingsScopeDevice, SettingsScopeState } from "@/settings-scope/contract.js";
+import type { SettingsScopeState } from "@/settings-scope/contract.js";
 
 export type SettingsScopeBlock = "offline" | "connecting";
 
@@ -16,24 +16,14 @@ export function resolveSettingsScopeBlock(
 ): SettingsScopeBlock | null {
   // 目录加载中或项目回退尚未完成时，不能用用户配置替代待解析的工作区。
   if (scope.resolution.status === "missing") return "connecting";
-  if (scope.resolution.status === "offline") return "offline";
   if (!userSelected) return null;
   if (scope.user.status === "ready") return null;
   return scope.user.status === "connecting" ? "connecting" : "offline";
 }
 
-export function SettingsScopeBlockedNotice({
-  state,
-  device,
-}: {
-  state: SettingsScopeBlock;
-  device: SettingsScopeDevice;
-}) {
+export function SettingsScopeBlockedNotice({ state }: { state: SettingsScopeBlock }) {
   const { intl } = useZCodeIntl();
-  const name =
-    device.kind === "local"
-      ? intl.formatMessage({ id: "settings.scope.localDevice" })
-      : device.name || intl.formatMessage({ id: "settings.machine.unknownRemote" });
+  const name = intl.formatMessage({ id: "settings.scope.localDevice" });
   const Icon = state === "offline" ? WifiOff : LoaderCircle;
   return (
     <div

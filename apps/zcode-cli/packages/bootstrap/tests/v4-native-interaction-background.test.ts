@@ -494,7 +494,8 @@ describe("V4InteractionRegistry", () => {
 describe("v4 原生 Workspace Hook review commands", () => {
   const target = {
     sessionId: "s1",
-    workspaceIdentity: "workspace:1",
+    taskId: "task-1",
+    runId: "run-1",
     bundleDigest: "a".repeat(64),
     reviewFlowId: "flow-1",
     generation: 1,
@@ -549,7 +550,6 @@ describe("v4 原生 Workspace Hook review commands", () => {
     await executor.execute(
       envelope("revokeWorkspaceHookTrust", {
         sessionId: "s1",
-        workspaceIdentity: "workspace:1",
         bundleDigest: "a".repeat(64),
         hookDeclarationDigests: ["b".repeat(64)],
       }),
@@ -570,7 +570,6 @@ describe("v4 原生 Workspace Hook review commands", () => {
     });
     expect(revokeWorkspaceHookTrust).toHaveBeenCalledWith({
       sessionId: "s1",
-      workspaceIdentity: "workspace:1",
       bundleDigest: "a".repeat(64),
       hookDeclarationDigests: ["b".repeat(64)],
     });
@@ -618,13 +617,11 @@ describe("v4 原生 Workspace Hook review commands", () => {
     await executor.execute(
       envelope("requestWorkspaceHookReview", {
         sessionId: "s1",
-        workspaceIdentity: "workspace:1",
         bundleDigest: "a".repeat(64),
       }),
     );
 
     expect(requestWorkspaceHookReview).toHaveBeenCalledWith({
-      workspaceIdentity: "workspace:1",
       bundleDigest: "a".repeat(64),
     });
   });
@@ -642,7 +639,6 @@ describe("v4 原生 Workspace Hook review commands", () => {
       executor.execute(
         envelope("requestWorkspaceHookReview", {
           sessionId: "s1",
-          workspaceIdentity: "workspace:1",
           bundleDigest: "a".repeat(64),
         }),
       ),
@@ -662,7 +658,6 @@ describe("v4 原生 Workspace Hook review commands", () => {
       executor.execute(
         envelope("requestWorkspaceHookReview", {
           sessionId: "other",
-          workspaceIdentity: "workspace:1",
           bundleDigest: "a".repeat(64),
         }),
       ),

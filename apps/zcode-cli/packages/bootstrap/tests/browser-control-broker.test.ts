@@ -18,9 +18,8 @@ function createContext(
   requestClient: ReturnType<typeof vi.fn>,
   options: {
     deliveryKind?: "desktop-continuous" | "web-remote-replayable";
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId?: string;
-    workspaceIdentity?: string;
     workspaceKey?: string;
     workspacePath?: string;
   } = {},
@@ -37,8 +36,7 @@ function createContext(
           workspace: {
             workspaceKey: options.workspaceKey ?? workspacePath,
             workspacePath,
-            ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-            ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+            ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
           },
         },
       ],
@@ -51,9 +49,8 @@ describe("createProtocolBrowserControlBroker", () => {
     const requestClient = vi.fn(async () => ({ browsers: [IAB_DESCRIPTOR] }));
     const context = createContext(requestClient, {
       deliveryKind: "web-remote-replayable",
-      remoteSessionId: "remote-session-1",
-      workspaceIdentity: "ssh://host/repo",
-      remoteSessionId: "remote-session-1",
+      attachmentSessionId: "remote-session-1",
+      attachmentSessionId: "remote-session-1",
       // 即使 record 中旧 workspaceKey 错了，也必须按统一公式重新计算。
       workspaceKey: "legacy-path-only-key",
       workspacePath: "/repo",
@@ -74,9 +71,8 @@ describe("createProtocolBrowserControlBroker", () => {
     expect(params).toMatchObject({
       sessionId: "sess-1",
       turnId: "turn-1",
-      workspaceKey: "ssh://host/repo",
+      workspaceKey: "/repo",
       workspacePath: "/repo",
-      workspaceIdentity: "ssh://host/repo",
       clientMode: "web-remote-replayable",
       sessionContext: "live",
     });
@@ -237,8 +233,7 @@ describe("createProtocolBrowserControlBroker", () => {
       const requestClient = vi.fn(async () => ({ browsers: [IAB_DESCRIPTOR] }));
       const context = createContext(requestClient, {
         deliveryKind: "web-remote-replayable",
-        remoteSessionId: "remote-session-1",
-        workspaceIdentity: "ssh://host/repo",
+        attachmentSessionId: "remote-session-1",
         workspacePath: "/repo",
       });
       const broker = createProtocolBrowserControlBroker(context);
@@ -253,10 +248,9 @@ describe("createProtocolBrowserControlBroker", () => {
       expect(requestClient.mock.calls[0]![1]).toMatchObject({
         sessionId: CHILD,
         turnId: "turn-a",
-        workspaceKey: "ssh://host/repo",
+        workspaceKey: "/repo",
         workspacePath: "/repo",
-        workspaceIdentity: "ssh://host/repo",
-        remoteSessionId: "remote-session-1",
+        attachmentSessionId: "remote-session-1",
         clientMode: "web-remote-replayable",
       });
     });
@@ -337,8 +331,7 @@ describe("createProtocolBrowserControlBroker", () => {
       const requestClient = vi.fn(async () => ({ browsers: [IAB_DESCRIPTOR] }));
       const context = createContext(requestClient, {
         deliveryKind: "web-remote-replayable",
-        remoteSessionId: "remote-session-1",
-        workspaceIdentity: "ssh://host/repo",
+        attachmentSessionId: "remote-session-1",
         workspacePath: "/repo",
       });
       const appBroker = createProtocolBrowserControlBroker(context);
@@ -354,8 +347,8 @@ describe("createProtocolBrowserControlBroker", () => {
       expect(requestClient.mock.calls[0]![1]).toMatchObject({
         sessionId: "sess-1",
         turnId: "turn-a",
-        workspaceKey: "ssh://host/repo",
-        remoteSessionId: "remote-session-1",
+        workspaceKey: "/repo",
+        attachmentSessionId: "remote-session-1",
         clientMode: "web-remote-replayable",
       });
     });
@@ -444,8 +437,7 @@ describe("浏览器控制资源在 runtime 退出后释放", () => {
   function setup() {
     const requestClient = vi.fn(async (..._args: unknown[]) => ({ ok: true, elapsedMs: 0 }));
     const context = createContext(requestClient, {
-      workspaceIdentity: "ssh://example.com/repo",
-      remoteSessionId: "remote-1",
+      attachmentSessionId: "remote-1",
       deliveryKind: "web-remote-replayable",
     });
     const isReady = vi.fn(() => true);
@@ -480,16 +472,16 @@ describe("浏览器控制资源在 runtime 退出后释放", () => {
     expect(s.requestClient.mock.calls.slice(1).map((call) => call[1])).toEqual([
       expect.objectContaining({
         sessionId: "sess-1",
-        workspaceKey: "ssh://example.com/repo",
-        remoteSessionId: "remote-1",
+        workspaceKey: "/repo",
+        attachmentSessionId: "remote-1",
         clientMode: "web-remote-replayable",
         browserGeneration: 3,
         command: { method: "turnEnded", turnId: "turn-old" },
       }),
       expect.objectContaining({
         sessionId: "sess-1",
-        workspaceKey: "ssh://example.com/repo",
-        remoteSessionId: "remote-1",
+        workspaceKey: "/repo",
+        attachmentSessionId: "remote-1",
         command: { method: "closeSession" },
       }),
     ]);
@@ -525,8 +517,8 @@ describe("浏览器控制资源在 runtime 退出后释放", () => {
     expect(s.requestClient).toHaveBeenCalledTimes(2);
     const cancel = s.requestClient.mock.calls[1]![1] as { requestId: string };
     expect(cancel).toMatchObject({
-      workspaceKey: "ssh://example.com/repo",
-      remoteSessionId: "remote-1",
+      workspaceKey: "/repo",
+      attachmentSessionId: "remote-1",
       command: { method: "cancelRequest", requestId: original.requestId },
     });
     expect(cancel.requestId).not.toBe(original.requestId);
@@ -585,7 +577,7 @@ describe("浏览器控制资源在 runtime 退出后释放", () => {
     expect(s.requestClient).toHaveBeenCalledTimes(1);
     expect(s.requestClient.mock.calls[0]![1]).toMatchObject({
       sessionId: "child",
-      workspaceKey: "ssh://example.com/repo",
+      workspaceKey: "/repo",
       command: { method: "closeSession", closeTabs: true },
     });
   });

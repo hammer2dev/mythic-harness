@@ -4,7 +4,6 @@ import type {
   ZCodeTaskChangeSummary,
   EditorInfo,
   GitRepositorySummary,
-  RemoteTarget,
   UserInfo,
 } from "@zcode/shared";
 
@@ -23,9 +22,7 @@ export interface WorkspaceHeaderTitleSectionProps {
   variant?: WorkspaceHeaderVariant;
   readOnlyReason?: string;
   workspaceAbsPath: string;
-  remoteSessionId?: string;
-  workspaceIdentity?: string;
-  remoteTarget?: RemoteTarget;
+  attachmentSessionId?: string;
   localWorkspacePath?: string;
   projectName: string;
   activeTaskTitle: string;
@@ -53,8 +50,6 @@ export interface WorkspaceHeaderTitleSectionProps {
   isMacDesktop?: boolean;
   isMacFullscreen?: boolean;
   isWindowsDesktop?: boolean;
-  isWebRemoteControl?: boolean;
-  simplifyForNarrowRemote?: boolean;
   selectedEditor: EditorInfo | null;
   compact?: boolean;
 }
@@ -65,10 +60,7 @@ export interface WorkspaceHeaderActionSectionProps {
   user?: UserInfo | null;
   readOnlyReason?: string;
   workspaceAbsPath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
-  remoteTarget?: RemoteTarget;
-  isWebRemoteControl?: boolean;
+  attachmentSessionId?: string;
   isDesktop?: boolean;
   isTerminalOpen: boolean;
   isSidePaneOpen: boolean;
@@ -76,7 +68,6 @@ export interface WorkspaceHeaderActionSectionProps {
   onToggleSidePane: () => void;
   toggleSidePaneShortcutLabel?: string;
   onSelectedEditorChange?: (editor: EditorInfo | null) => void;
-  simplifyForNarrowRemote?: boolean;
   hideHelpMenu?: boolean;
   showWindowControls?: boolean;
   useWindowsCaptionSpacing?: boolean;

@@ -61,7 +61,8 @@ async function restoreHighspeedAdmissionRegistryRace() {
   });
 }
 
-describe("Highspeed card admission rejection E2E", () => {
+// 本套用例依赖已退役的第一方账号和 Coding Plan 凭据。
+describe.skip("Highspeed card admission rejection E2E", () => {
   after(async () => {
     await restoreHighspeedAdmissionRegistryRace().catch(() => undefined);
     await browser.electron.restoreAllMocks();

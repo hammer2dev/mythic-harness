@@ -67,7 +67,7 @@ describe("AgentRuntime default project Memory branch", () => {
     };
     const runtime = createRecallRuntime({
       sessionName: "runtime-memory-semantic-branch",
-      workspaceIdentity: "ssh://host/workspace",
+      workspaceAnchor: "ssh://host/workspace",
       generateText,
     });
 
@@ -219,11 +219,10 @@ function createRecallRuntime(input: {
   registry?: ReturnType<typeof createToolRegistry>;
   sessionName: string;
   taskType?: SessionTaskType;
-  workspaceIdentity?: string;
 }): AgentRuntime {
   const rootDir = resolveProjectMemoryRoot({
     cliStorageRoot: CLI_STORAGE_ROOT,
-    workspaceIdentity: input.workspaceIdentity,
+    workspaceAnchor: input.workspaceAnchor,
     workspacePath: WORKSPACE_PATH,
   });
   const fileSystemPort = new RecallMemoryFileSystem({
@@ -246,7 +245,7 @@ function createRecallRuntime(input: {
         cliStorageRoot: CLI_STORAGE_ROOT,
         enabled: true,
         use: true,
-        workspaceIdentity: input.workspaceIdentity,
+        workspaceAnchor: input.workspaceAnchor,
         ...input.memory,
       },
       mode: "yolo",

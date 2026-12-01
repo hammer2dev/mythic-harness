@@ -6,8 +6,7 @@
 // 走各自 endpoint 的 agentService proxy，同 workspaceKey 不同 endpoint 不能共用 store。
 import type { IZCodeAgentService } from "@zcode/services";
 import { logger } from "@/logger.js";
-import { remoteAgentServiceGeneration } from "@/lib/remoteAgentServiceGeneration.js";
-import { findRemoteWorkspaceSessionIdForAgentService } from "@/store/remoteWorkspaceSessionStore.js";
+import { agentServiceGeneration } from "@/v4/agentServiceGeneration.js";
 import { createAgentSessionsIndexTransport } from "@/v4/agentSessionsIndexTransport.js";
 import { SessionsIndexStore } from "@/v4/sessionsIndexStore.js";
 
@@ -40,11 +39,10 @@ const reportedScopeEndpointMismatches = new Set<string>();
 export const LOCAL_SESSIONS_INDEX_ENDPOINT = "__base__";
 
 export interface SessionsIndexScope {
-  /** workspace 复用键（= services resolveWorkspaceKey 口径：workspaceIdentity ?? workspacePath）。 */
+  /** workspace 复用键（= services resolveWorkspaceKey 口径：workspacePath）。 */
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  /** endpoint 维度：remote shard 的 remoteSessionId；缺省 = 本机 __base__。 */
+  /** endpoint 维度：remote shard 的 attachmentSessionId；缺省 = 本机 __base__。 */
   endpointKey?: string;
 }
 
@@ -52,28 +50,14 @@ export interface SessionsIndexScope {
  * 诊断：scope 声明的 endpoint 必须与 agentService 实际所属的远程 session 一致，否则同一个
  * 远程 workspace 会被登记成两个条目、对同一 topic 发两条订阅，而 CLI 对同 connection/topic 只保留
  * 最新一条——先到的订阅被静默替换，侧栏从此收不到帧且没有任何错误。这类键不一致
- * （如 Settings tab 覆盖时 Root 丢掉 remoteSessionId）在生产日志里没有任何 renderer 痕迹，只能靠
+ * （如 Settings tab 覆盖时 Root 丢掉 attachmentSessionId）在生产日志里没有任何 renderer 痕迹，只能靠
  * RPC 指纹反推；这里用 lifecycle 通道落盘，让同类键不一致在用户日志里直接可见。只记录、不改键。
  */
 function reportScopeEndpointMismatch(
-  scope: SessionsIndexScope,
-  agentService: SessionsIndexAgentService,
-): void {
-  const remoteSessionId = findRemoteWorkspaceSessionIdForAgentService(agentService);
-  if (!remoteSessionId) return;
-  const endpointKey = scope.endpointKey ?? LOCAL_SESSIONS_INDEX_ENDPOINT;
-  if (endpointKey === remoteSessionId) return;
-  const reportKey = `${endpointKey}\0${scope.workspaceKey}\0${remoteSessionId}`;
-  if (reportedScopeEndpointMismatches.has(reportKey)) return;
-  reportedScopeEndpointMismatches.add(reportKey);
-  logger.lifecycle.warn("[v4-sessions-index] scope endpoint 与远程代理归属不一致", {
-    event: "v4.sessions_index.scope_endpoint_mismatch",
-    endpointKey,
-    remoteSessionId,
-    workspaceKey: scope.workspaceKey,
-    workspacePath: scope.workspacePath,
-  });
-}
+  _scope: SessionsIndexScope,
+  _agentService: SessionsIndexAgentService,
+): void {}
+
 
 export function resetSessionsIndexScopeEndpointMismatchReportsForTest(): void {
   reportedScopeEndpointMismatches.clear();
@@ -83,10 +67,8 @@ function createSessionsIndexTransport(
   scope: SessionsIndexScope,
   agentService: SessionsIndexAgentService,
 ) {
-  const workspaceIdentity = scope.workspaceIdentity?.trim();
   return createAgentSessionsIndexTransport(agentService, {
     workspacePath: scope.workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
   });
 }
 
@@ -97,7 +79,7 @@ export function buildSessionsIndexEntryKey(
 ): string {
   const entryKey = `${scope.endpointKey ?? LOCAL_SESSIONS_INDEX_ENDPOINT}\0${scope.workspaceKey}`;
   return agentService
-    ? `${entryKey}\0service-generation:${remoteAgentServiceGeneration(agentService)}`
+    ? `${entryKey}\0service-generation:${agentServiceGeneration(agentService)}`
     : entryKey;
 }
 
@@ -108,7 +90,7 @@ export function acquireSessionsIndex(
 ): SessionsIndexStore {
   reportScopeEndpointMismatch(scope, agentService);
   const entryKey = buildSessionsIndexEntryKey(scope);
-  const incomingServiceGeneration = remoteAgentServiceGeneration(agentService);
+  const incomingServiceGeneration = agentServiceGeneration(agentService);
   const existing = registry.get(entryKey);
   if (existing?.agentService === agentService) {
     existing.refCount += 1;

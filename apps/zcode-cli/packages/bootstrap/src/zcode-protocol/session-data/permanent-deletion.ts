@@ -15,6 +15,7 @@ import {
 import { createSessionResidentPoolHost, deactivateSessionRecord } from "../session-residency.js";
 import { parseParams, type ZCodeProtocolAgentServerContext } from "../server-types.js";
 import type { SessionDeletionHost } from "./contract.js";
+import { projectIdFromDirectory } from "../../app/paths.js";
 
 type SessionDataFile = Awaited<
   ReturnType<NonNullable<SessionDataFilesPort["listSessionFiles"]>>
@@ -138,12 +139,13 @@ async function inspectMany(
       }
       const snapshot = entry;
       try {
-        if (
-          snapshot.workspacePath &&
-          (snapshot.workspacePath !== params.workspace.workspacePath ||
-            (snapshot.workspaceIdentity ?? "") !== (params.workspace.workspaceIdentity ?? ""))
-        )
-          throw new Error("session-data.identity-mismatch");
+        // worktree 会话的 directory 是 cwd，项目身份按源仓库派生；不能只比 directory。
+        const expectedProjectId = projectIdFromDirectory(params.workspace.workspacePath);
+        const sameWorkspace = snapshot.workspacePath
+          ? snapshot.workspacePath === params.workspace.workspacePath ||
+            snapshot.projectId === expectedProjectId
+          : !snapshot.projectId || snapshot.projectId === expectedProjectId;
+        if (!sameWorkspace) throw new Error("session-data.identity-mismatch");
         const files: Array<SessionDataFile & { sessionId: string }> = [];
         for (const sessionId of snapshot.sessionIds)
           for (const file of await filesOf(sessionId)) files.push({ ...file, sessionId });

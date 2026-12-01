@@ -1,7 +1,3 @@
-import {
-  RemoteConversationBanner,
-  RemoteConversationDisconnected,
-} from "@/project-sidebar/RemoteConversationDisconnected.js";
 /* oxlint-disable eslint(max-lines) -- WorkbenchLeafPane 集中承载 pane focus、per-pane provider 与恢复守卫；拆散会让 focus/session 绑定链路跨文件跳转。 */
 // 分屏叶子 pane：Focus 层外壳 + per-pane 数据面接线 + 恢复守卫。宿主 = V4WorkspaceChatArea。
 import { memo, useCallback, useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
@@ -146,17 +142,16 @@ function PaneRestoredGuard({
 }: PaneRestoredGuardProps) {
   const services = useServices();
   const agentService = services.zcodeAgentService;
-  const { workspacePath, workspaceIdentity, remoteSessionId } = scope;
+  const { workspacePath, attachmentSessionId } = scope;
 
   useEffect(() => {
     if (!agentService) {
       return;
     }
     const indexScope: SessionsIndexScope = {
-      workspaceKey: paneWorkspaceKey({ workspacePath, workspaceIdentity }),
+      workspaceKey: paneWorkspaceKey({ workspacePath}),
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
-      ...(remoteSessionId ? { endpointKey: remoteSessionId } : {}),
+      ...(attachmentSessionId ? { endpointKey: attachmentSessionId } : {}),
     };
     const store = acquireSessionsIndex(indexScope, agentService);
     let disposed = false;
@@ -185,8 +180,7 @@ function PaneRestoredGuard({
     paneId,
     sessionId,
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId,
     onConfirmed,
     onMissing,
   ]);
@@ -197,14 +191,12 @@ function PaneRestoredGuard({
 /** primary pane 的 shell 侧绑定（activeTaskId 选择态 + 回调，不进 paneLayoutStore）。 */
 export interface WorkbenchShellBinding {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   /** Prompt 模板埋点当前仅覆盖 Desktop。 */
   isDesktop?: boolean;
   readOnly?: boolean;
   readOnlyReason?: string;
   allowEscapeStopOutsidePane?: boolean;
-  compactForRemoteControl?: boolean;
   sessionId: string | null;
   /** Shell 当前真正激活的 task；split pane 接管 active task 时不等于 primary sessionId。 */
   activeSessionId?: string | null;
@@ -275,7 +267,7 @@ function workspaceBadgeFor(scope: PaneWorkspaceScope): PaneWorkspaceBadge {
   return {
     label,
     workspacePath: scope.workspacePath,
-    remote: Boolean(scope.workspaceIdentity || scope.remoteSessionId),
+    remote: Boolean(scope.attachmentSessionId),
   };
 }
 
@@ -306,16 +298,14 @@ export function WorkbenchLeafPane({
     }
     return {
       workspacePath: shell.workspacePath,
-      ...(shell.workspaceIdentity ? { workspaceIdentity: shell.workspaceIdentity } : {}),
-      ...(shell.remoteSessionId ? { remoteSessionId: shell.remoteSessionId } : {}),
+      ...(shell.attachmentSessionId ? { attachmentSessionId: shell.attachmentSessionId } : {}),
     };
   }, [
     isPrimary,
     binding,
     primaryBinding,
     shell.workspacePath,
-    shell.workspaceIdentity,
-    shell.remoteSessionId,
+    shell.attachmentSessionId,
   ]);
 
   const style = useMemo(() => rectStyle(rect), [rect]);
@@ -393,8 +383,6 @@ export function WorkbenchLeafPane({
       <V4PaneConversationProvider
         scope={scope}
         sessionId={sessionId}
-        unavailableFallback={<RemoteConversationDisconnected {...scope} sessionId={sessionId} />}
-        disconnectedBanner={<RemoteConversationBanner {...scope} sessionId={sessionId} />}
       >
         {(isPrimary ? primaryBinding : binding)?.restoredUnvalidated && sessionId ? (
           <PaneRestoredGuard
@@ -417,10 +405,8 @@ export function WorkbenchLeafPane({
             shell.activeSelectionSideChatSessionId,
           )}
           workspacePath={scope.workspacePath}
-          workspaceIdentity={scope.workspaceIdentity}
-          remoteSessionId={scope.remoteSessionId}
+          attachmentSessionId={scope.attachmentSessionId}
           isDesktop={shell.isDesktop}
-          compactForRemoteControl={shell.compactForRemoteControl ?? false}
           provider={isPrimary && isShellWorkspace ? shell.provider : undefined}
           onSessionCreated={handleSessionCreated}
           onSessionDeleted={handleSessionDeleted}

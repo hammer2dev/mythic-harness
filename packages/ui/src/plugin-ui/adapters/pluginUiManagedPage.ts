@@ -380,7 +380,6 @@ export function createPage(
   const task = buildPluginUiSessionKey(input.scope);
   const workspaceEvents = services.zcodeTaskService.onDynamicWorkspaceEvent({
     workspacePath: input.scope.workspacePath,
-    workspaceIdentity: input.scope.workspaceIdentity,
   })((event) => {
     if (
       event.type === "workspace_task_list_changed" &&

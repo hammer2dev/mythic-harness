@@ -103,7 +103,6 @@ key       := [a-z] | [0-9] | "[" | "]" | "=" | "-" | "," | "." | "/" | "\\"
 | zoomIn               | menu   | `CmdOrCtrl+=`（菜单保留 Plus 可见项 + `=` 隐藏项的双条目模式） |
 | zoomOut              | menu   | `CmdOrCtrl+-`                                                  |
 | resetZoom            | menu   | `CmdOrCtrl+0`                                                  |
-| toggleVoiceInput     | window | `CmdOrCtrl+Shift+D`（仅桌面，见 §12.7）                        |
 
 - `window` 通道：renderer 内 `useAppKeyboard` 分发，三端一致生效。
 - `menu` 通道：桌面应用菜单 accelerator（main 进程）；menu 通道命令在 Web/手机端设置页置灰并标注「仅桌面端生效」，window 通道命令三端全部可配置。
@@ -234,7 +233,6 @@ e2e（packages/desktop/test/e2e/，涉及 App 交互按仓库要求必须有 e2e
 - 真实按键管线（`browser.keys()`，区别于合成 KeyboardEvent）：纯 Shift 组合录制→落盘→主界面生效（SC-04）；冲突后不按 Escape 直接重按第二组组合（SC-05）；录制态收到 IME 噪声事件按 code 录制（SC-06，合成 isComposing 事件）；纯 Shift+可打印键在可编辑目标内不触发命令且不吞字符（SC-07）；抢绑 menu 通道默认键后原 accelerator 摘除、按键只触发新 owner（SC-08，含 main 侧空数组语义）。
 - 「清除为未分配」（SC-10）：点击垃圾桶 → kbd 显示「未分配」且清除按钮禁用 → 主界面按原默认键不再触发该命令 → 重进设置页仍为未分配（覆盖 `[]` 持久化、不回退默认）；录制态 `Backspace` 恢复默认路径不受影响。
 - 按组合键搜索（SC-11/SC-12，`settings/shortcuts/shortcut-settings-key-search.test.ts`）：武装后按平台主修饰+K 过滤出默认绑定该组合的命令（openCommandCenter）且其它命令行消失 → 清除后恢复全量；无命中组合（CmdOrCtrl+Shift+9）展示空态 → 清除后重新武装、Escape 退出（aria-pressed 复位、列表不动）。
-- 默认键让位（VI-19，`ui-shell/composer/composer-voice-input.test.ts`）：`shortcutBindings` 里把 `CmdOrCtrl+Shift+d` 显式绑给 findInTask → 按该键只打开任务内查找，语音输入不开始；设置页语音输入一行显示「未分配」。
 
 ## 11. 实现步骤
 
@@ -382,6 +380,8 @@ preventDefault，工具条监听 defaultPrevented 守卫放弃，菜单静默死
   无需让位。纯函数 resolveComposerKeyAction 为两条分发路径共用。
 
 ### 12.7 语音输入快捷键（toggleVoiceInput）
+
+> 历史条目。桌面 Composer 语音输入快捷键和 VI 系列 E2E 已退役。
 
 | 命令               | 默认绑定            | 说明                         |
 | ------------------ | ------------------- | ---------------------------- |

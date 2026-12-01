@@ -6,6 +6,7 @@ import {
   TID_PROMPT_SUGGESTION_PANEL,
   TID_PROMPT_SUGGESTION_SECTION,
   TID_V4_COMPOSER_INPUT,
+  TID_V4_SESSION_PANE,
   testId,
 } from "@zcode/shared/test-ids";
 import {
@@ -15,6 +16,7 @@ import {
   waitForDefaultWorkspaceReady,
 } from "#e2e/helpers/desktop-app";
 import { callHandoffHost, installHandoffRpcProbe } from "#e2e/helpers/remote-project-handoff-probe";
+import { V4_MAIN_PANE_ID } from "#e2e/helpers/v4-conversation";
 
 type LexicalInputE2EBridge = {
   focus: () => void;
@@ -97,6 +99,11 @@ describe("chat input mention navigation", () => {
   // 列表被拉回开头。这里用真实 wheel 滚动，再走与后台任务变化相同的 state:projects 广播刷新候选。
   it("keeps the wheel scroll position when candidates refresh, and ArrowDown scrolls the selection into view", async () => {
     await waitForDefaultWorkspaceReady(30000);
+    // 草稿预热完成后，Mention 会改用真实会话的目录权限并重新加载候选。
+    const pane = testId(TID_V4_SESSION_PANE, V4_MAIN_PANE_ID);
+    await $(
+      `[data-testid="${pane}"][data-session-lifecycle="ready"][data-projection-seq]:not([data-projection-seq=""])`,
+    ).waitForDisplayed({ timeout: 30000, timeoutMsg: "主会话的预热和投影未就绪" });
     await mkdir(SCROLL_ANCHOR_DIR, { recursive: true });
     try {
       for (let index = 0; index < SCROLL_ANCHOR_FILE_COUNT; index += 1) {
@@ -112,8 +119,12 @@ describe("chat input mention navigation", () => {
         timeout: 15000,
       });
       await browser.waitUntil(
-        async () =>
-          ((await getListboxSnapshot())?.optionRowEstimate ?? 0) >= SCROLL_ANCHOR_FILE_COUNT,
+        async () => {
+          const snapshot = await getListboxSnapshot();
+          return (
+            snapshot?.loadingCount === 0 && snapshot.optionRowEstimate >= SCROLL_ANCHOR_FILE_COUNT
+          );
+        },
         { timeout: 30000, timeoutMsg: "长列表文件候选没有全部出现" },
       );
       const initial = await getListboxSnapshot();

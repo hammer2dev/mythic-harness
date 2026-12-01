@@ -8,14 +8,10 @@ import {
   TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM,
   TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER,
   TID_CHAT_VIEW,
-  TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
   TID_MODEL_PROVIDER_API_KEY_INPUT,
-  TID_MODEL_PROVIDER_MODEL_INPUT,
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_PAGE,
   TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
   TID_V4_MODEL_CONFIG,
   testId,
 } from "@zcode/shared/test-ids";
@@ -33,8 +29,12 @@ import {
 } from "./desktop-app.js";
 import { sel } from "./selectors.js";
 import { createAndConfigurePersonalProvider } from "./personal-provider-settings.js";
-import { saveProviderModelMetadataDialog } from "./provider-model-metadata-dialog.js";
+import { addModelThroughCatalog } from "./provider-model-metadata-dialog.js";
 import { resolveUpstreamModels } from "./upstream-recorded-models.js";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "./settings-model-provider-boundary.js";
 
 export const UPSTREAM_PROVIDER_ID = process.env.E2E_PROVIDER_ID?.trim() || "e2e-upstream";
 export const UPSTREAM_PROVIDER_NAV_KEY = `custom:${UPSTREAM_PROVIDER_ID}`;
@@ -106,23 +106,11 @@ export async function ensureUpstreamProviderForE2E(options: EnsureUpstreamProvid
     return;
   }
 
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "没有找到设置入口按钮",
-  });
-  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
+  await openModelProviderSettings();
 
   if (!(await tryClickUpstreamProviderNavItem())) {
     const createdProvider = await createMissingUpstreamProvider();
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "设置页返回按钮没有出现",
-    });
+    await leaveModelProviderSettings();
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
     await selectUpstreamProviderModelById(UPSTREAM_MODEL, {
       includePlainModelFallback: false,
@@ -132,7 +120,7 @@ export async function ensureUpstreamProviderForE2E(options: EnsureUpstreamProvid
     await selectUpstreamThoughtLevel();
     return;
   }
-  await waitForModelProviderNavSelected(UPSTREAM_PROVIDER_NAV_KEY);
+  await waitForUpstreamProviderDialog();
 
   await setInputValueByTestIdDom(TID_MODEL_PROVIDER_API_KEY_INPUT, upstreamApiKey, {
     timeout: 15000,
@@ -145,7 +133,7 @@ export async function ensureUpstreamProviderForE2E(options: EnsureUpstreamProvid
 
   const currentProvider = await readModelProvider(UPSTREAM_PROVIDER_ID);
   if (!currentProvider || !hasUpstreamModel(currentProvider, UPSTREAM_MODEL)) {
-    await addUpstreamProviderModel(UPSTREAM_MODEL, currentProvider?.models.length ?? 0);
+    await addModelThroughCatalog(UPSTREAM_MODEL);
   }
 
   await waitForUpstreamProviderSaved(
@@ -153,10 +141,7 @@ export async function ensureUpstreamProviderForE2E(options: EnsureUpstreamProvid
     `${UPSTREAM_PROVIDER_NAME} e2e 模型没有保存到 provider 配置`,
   );
 
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "设置页返回按钮没有出现",
-  });
+  await leaveModelProviderSettings();
   await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 
   if (options.skipToolbarSelection) {
@@ -222,12 +207,7 @@ async function createMissingUpstreamProvider() {
     providerName: UPSTREAM_PROVIDER_ID,
   });
 
-  await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "新增 provider 添加模型按钮没有出现",
-  });
-  await addUpstreamProviderModelThroughMetadataDialog(UPSTREAM_MODEL);
-  await waitForMetadataDialogClosed("新增 provider 模型 metadata 弹窗保存后没有关闭");
+  await addModelThroughCatalog(UPSTREAM_MODEL);
 
   return waitForCreatedProvider(UPSTREAM_PROVIDER_ID, baseURL, UPSTREAM_MODEL);
 }
@@ -260,31 +240,18 @@ export async function ensureUpstreamModelForE2E(modelId: string) {
     return;
   }
 
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "没有找到设置入口按钮",
-  });
-  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
+  await openModelProviderSettings();
   await clickUpstreamProviderNavItem();
-  await waitForModelProviderNavSelected(UPSTREAM_PROVIDER_NAV_KEY);
+  await waitForUpstreamProviderDialog();
 
-  const provider = await readModelProvider(UPSTREAM_PROVIDER_ID);
-  await addUpstreamProviderModel(modelId, provider?.models.length ?? 0);
+  await addModelThroughCatalog(modelId);
 
   await waitForUpstreamProviderSaved(
     (candidate) => hasUpstreamModel(candidate, modelId),
     `${UPSTREAM_PROVIDER_NAME} e2e 模型没有保存到 provider 配置: ${modelId}`,
   );
 
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "设置页返回按钮没有出现",
-  });
+  await leaveModelProviderSettings();
   await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 }
 
@@ -296,117 +263,6 @@ function hasUpstreamModel(
   // 旧 helper 只用 string includes，会把已经存在的模型误判为缺失。
   return provider.models.some((model) =>
     typeof model === "string" ? model === modelId : model.id === modelId,
-  );
-}
-
-async function addUpstreamProviderModel(modelId: string, nextModelIndex: number) {
-  await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: `${UPSTREAM_PROVIDER_NAME} provider 添加模型按钮没有出现`,
-  });
-  const modelInputTestId = testId(TID_MODEL_PROVIDER_MODEL_INPUT, String(nextModelIndex));
-  const hasInlineInput = await waitForTestIdByDom(modelInputTestId, {
-    timeout: 3000,
-    timeoutMsg: `${UPSTREAM_PROVIDER_NAME} provider 新模型输入框没有出现`,
-  })
-    .then(() => true)
-    .catch(() => false);
-
-  if (hasInlineInput) {
-    await setInputValueByTestIdDom(modelInputTestId, modelId, {
-      timeout: 15000,
-      timeoutMsg: `${UPSTREAM_PROVIDER_NAME} provider 新模型输入框没有出现`,
-    });
-    return;
-  }
-
-  // 修复原因：设置页新增模型已从内联空行改成 metadata 弹窗。
-  // E2E helper 需要兼容新旧两种形态，否则只在新增第二模型/变体时失败。
-  await addUpstreamProviderModelThroughMetadataDialog(modelId);
-}
-
-async function addUpstreamProviderModelThroughMetadataDialog(modelId: string) {
-  await browser.waitUntil(
-    () =>
-      browser.execute(() => {
-        const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-        return Boolean(dialog?.querySelector("input"));
-      }),
-    {
-      timeout: 15000,
-      timeoutMsg: `${UPSTREAM_PROVIDER_NAME} provider 新模型 metadata 弹窗没有出现`,
-    },
-  );
-
-  const inputDiagnostics = await browser.execute(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    if (!dialog) {
-      return {
-        inputCount: 0,
-        reason: "dialog-missing",
-        selectedInputIndex: -1,
-      };
-    }
-
-    const inputs = Array.from(dialog.querySelectorAll<HTMLInputElement>("input"));
-    const descriptors = inputs.map((input, index) => ({
-      index,
-      inputMode: input.getAttribute("inputmode") ?? "",
-      label: input.parentElement?.querySelector("label")?.textContent?.trim() ?? "",
-      placeholder: input.getAttribute("placeholder") ?? "",
-      readOnly: input.readOnly,
-      type: input.getAttribute("type") ?? "",
-      value: input.value,
-    }));
-    const selectedInputIndex =
-      descriptors.find((descriptor) =>
-        [descriptor.label, descriptor.placeholder].some((text) =>
-          /^(模型 ID|Model ID)$/i.test(text.trim()),
-        ),
-      )?.index ??
-      descriptors.find((descriptor) => descriptor.inputMode !== "numeric" && !descriptor.readOnly)
-        ?.index ??
-      -1;
-    return {
-      descriptors,
-      inputCount: inputs.length,
-      reason: selectedInputIndex >= 0 ? "model-input-found" : "model-input-missing",
-      selectedInputIndex,
-    };
-  });
-  if (inputDiagnostics.selectedInputIndex < 0) {
-    throw new Error(
-      `${UPSTREAM_PROVIDER_NAME} provider 新模型 metadata 弹窗没有模型 ID 输入框: ${JSON.stringify(
-        inputDiagnostics,
-      )}`,
-    );
-  }
-
-  const inputs = await $$('[role="dialog"] input');
-  const modelInput = inputs[inputDiagnostics.selectedInputIndex];
-  if (!modelInput) {
-    throw new Error(
-      `${UPSTREAM_PROVIDER_NAME} provider 新模型 metadata 弹窗输入框索引失效: ${JSON.stringify(
-        inputDiagnostics,
-      )}`,
-    );
-  }
-  await modelInput.waitForDisplayed({ timeout: 5000 });
-  await modelInput.setValue(modelId);
-  await browser.waitUntil(async () => (await modelInput.getValue()) === modelId, {
-    timeout: 5000,
-    timeoutMsg: `${UPSTREAM_PROVIDER_NAME} provider 新模型 ID 没有写入输入框: ${modelId}`,
-  });
-  await saveProviderModelMetadataDialog(UPSTREAM_PROVIDER_NAME);
-}
-
-async function waitForMetadataDialogClosed(timeoutMsg: string) {
-  await browser.waitUntil(
-    () => browser.execute(() => !document.querySelector<HTMLElement>('[role="dialog"]')),
-    {
-      timeout: 10000,
-      timeoutMsg,
-    },
   );
 }
 
@@ -551,24 +407,29 @@ async function collectProviderNavDiagnostics(navTestId: string) {
   };
 }
 
-async function waitForModelProviderNavSelected(navKey: string) {
-  const navTestId = testId(TID_MODEL_PROVIDER_NAV_ITEM, navKey);
+async function waitForUpstreamProviderDialog() {
+  const navTestId = testId(TID_MODEL_PROVIDER_NAV_ITEM, UPSTREAM_PROVIDER_NAV_KEY);
   await browser.waitUntil(
-    async () =>
+    () =>
       browser.execute((currentTestId) => {
-        const element = Array.from(document.querySelectorAll<HTMLElement>("[data-testid]")).find(
-          (item) => item.dataset.testid === currentTestId,
+        const editButton = document.querySelector(`[data-testid="${currentTestId}"]`);
+        const providerName = editButton
+          ?.closest('[data-testid="model-provider-row"]')
+          ?.querySelector("p")
+          ?.textContent?.trim();
+        const heading = document.querySelector<HTMLElement>(
+          '[data-testid="model-provider-dialog"][data-state="open"] [data-testid="model-provider-header"] h3',
         );
-        // 修复原因：模型供应商导航选中态是产品状态，不应依赖具体 CSS class。
-        // UI 现在通过 aria-selected / data-state 暴露稳定协议，E2E 读取语义字段。
-        return (
-          element?.getAttribute("aria-selected") === "true" ||
-          element?.getAttribute("data-state") === "selected"
+        // 列表编辑按钮不再保留选中态。以打开的弹窗和对应行的供应商名称确认编辑对象。
+        return Boolean(
+          providerName &&
+            heading?.getClientRects().length &&
+            heading.textContent?.trim() === providerName,
         );
       }, navTestId),
     {
       timeout: 15000,
-      timeoutMsg: `模型供应商导航没有选中 ${navKey}`,
+      timeoutMsg: `模型供应商配置弹窗没有打开 ${UPSTREAM_PROVIDER_NAV_KEY}`,
     },
   );
 }
@@ -891,10 +752,7 @@ async function isUpstreamThoughtLevelSelected(thoughtLevel: string) {
         const e2eWindow = window as Window & {
           __zcodeSessionStoreE2E?: {
             getState: () => {
-              getWorkspaceState?: (
-                workspacePath: string,
-                workspaceIdentity?: string,
-              ) => {
+              getWorkspaceState?: (workspacePath: string) => {
                 activeTaskId?: string | null;
                 configOptions?: Array<{
                   category?: string;
@@ -981,10 +839,7 @@ export function getSelectedUpstreamThoughtLevelLabel() {
         const e2eWindow = window as Window & {
           __zcodeSessionStoreE2E?: {
             getState: () => {
-              getWorkspaceState?: (
-                workspacePath: string,
-                workspaceIdentity?: string,
-              ) => {
+              getWorkspaceState?: (workspacePath: string) => {
                 activeTaskId?: string | null;
                 configOptions?: Array<{
                   category?: string;
@@ -1219,10 +1074,7 @@ async function collectModelDropdownDiagnostics(
       const e2eWindow = window as Window & {
         __zcodeSessionStoreE2E?: {
           getState: () => {
-            getWorkspaceState?: (
-              workspacePath: string,
-              workspaceIdentity?: string,
-            ) => {
+            getWorkspaceState?: (workspacePath: string) => {
               activeTaskId?: string | null;
               configOptions?: Array<{
                 category?: string;

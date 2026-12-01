@@ -43,7 +43,6 @@ import {
 import { ConversationPendingGuideList } from "@/v4/ConversationPendingGuideList.js";
 import type { AssistantFeedbackHandler, UserInputEditHandler } from "@/v4/ConversationRowView.js";
 import { ConversationTurnNavigator } from "@/v4/ConversationTurnNavigator.js";
-import { syncConversationShareSelectionPanelLayout } from "@/v4/conversationShareSelectionPanelLayout.js";
 import type { ConversationRowRenderContext } from "@/v4/conversationRowContext.js";
 import {
   isSameConversationLatestTurnSummary,
@@ -269,8 +268,6 @@ function getUnitHeightCacheKey(unit: ConversationTurnRenderUnit | undefined): st
 
 export interface ConversationTimelineProps {
   rows: readonly ConversationRow[];
-  /** 手机远控窄屏允许整条会话 flex 链按抽屉宽度收缩；桌面布局保持原样。 */
-  compactForRemoteControl?: boolean;
   /** CLI 权威 queue 中等待 model-step 注入的 guide；只改变 renderer 落位。 */
   pendingGuides?: readonly QueueItem[];
   /** runtime memory 状态，只交给当前 live turn，不进入历史虚拟列表。 */
@@ -306,28 +303,10 @@ export interface ConversationTimelineProps {
   turnNavigatorDirectoryRevision?: number;
   /** 与旧 ChatView 对齐：composer dock 属于同一个滚动视口，sticky 到滚动容器底部。 */
   bottomDock?: ReactNode;
-  /** 分享选择面板所在的共享父容器；用于把 dock 的真实位置写入同一坐标系。 */
-  selectionPanelLayoutContainerRef?: { current: HTMLElement | null };
-  /**
-   * 锁定背景滚动。
-   *
-   * 分享选择面板只用 scrim 隔离了正文指针事件，滚动容器仍是 overflow-y-auto，
-   * 原生滚动条拖拽和键盘 PageUp/Down 仍能改变 scrollTop，勾选目标会在面板下方漂走。
-   */
-  backgroundScrollLocked?: boolean;
   /** rows 为空时的可选内容；正式空 session 传空，草稿态传问候语。 */
   emptyState?: ReactNode;
-  /**
-   * 滚动容器内、消息层之上的常驻内容（分享导入的只读块 + 分割线）。
-   *
-   * 必须在容器内而不是做成固定横幅，才能与实时对话一起滚动；rows 为空时也要渲染，
-   * 所以它落在 emptyState 分支之外。
-   */
-  headerSlot?: ReactNode;
   /** 草稿态让 emptyState 与同一个 bottomDock 作为整体居中，不重挂 composer。 */
   centerEmptyStateWithDock?: boolean;
-  /** 窄屏/粗指针视口保留紧凑居中布局，不复用桌面草稿安全间距。 */
-  compactEmptyStateWithDock?: boolean;
   /**
    * Side Pane 完整视图浮窗形态：底部输入区不留内边距，输入框外壳即浮窗最外层；
    * 输入区脱离滚动流贴在时间线底部，滚动容器（含滚动条）止于输入框上方。
@@ -380,7 +359,6 @@ export interface ConversationTimelineProps {
  */
 function ConversationTimelineImpl({
   rows,
-  compactForRemoteControl = false,
   pendingGuides = EMPTY_PENDING_GUIDES,
   apiRetry = null,
   totalCount,
@@ -397,12 +375,8 @@ function ConversationTimelineImpl({
   onLoadAllOlder,
   turnNavigatorDirectoryRevision = 0,
   bottomDock,
-  selectionPanelLayoutContainerRef,
-  backgroundScrollLocked = false,
   emptyState,
-  headerSlot,
   centerEmptyStateWithDock = false,
-  compactEmptyStateWithDock = false,
   floatingComposerDock = false,
   onComposerDockHeightChange,
   onLatestTurnSummaryChange,
@@ -420,30 +394,6 @@ function ConversationTimelineImpl({
 }: ConversationTimelineProps) {
   const { intl } = useZCodeIntl();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const headerSlotRef = useRef<HTMLDivElement>(null);
-  // headerSlot 高度参与虚拟窗口换算（scrollMargin），必须随内容与宽度变化实时跟进，
-  // 否则只读块加载完成或窗口变宽换行后，虚拟行会整体错位。
-  //
-  // 依赖必须是「有没有 slot」而不是 headerSlot 本身：后者是 ReactNode，宿主传的是内联 JSX，
-  // 每次渲染都是新对象，会让 ResizeObserver 在流式输出期间每帧重建。
-  const hasHeaderSlot = Boolean(headerSlot);
-  const [headerSlotHeight, setHeaderSlotHeight] = useState(0);
-  useEffect(() => {
-    const element = headerSlotRef.current;
-    if (!element) {
-      setHeaderSlotHeight(0);
-      return;
-    }
-    const sync = () => {
-      const next = element.getBoundingClientRect().height;
-      setHeaderSlotHeight((current) => (Math.abs(current - next) < 0.5 ? current : next));
-    };
-    sync();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(sync);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [hasHeaderSlot]);
   const [liveNowMs, setLiveNowMs] = useState(() => Date.now());
   // 「冻结历史 + 尾轮」分区（spec：docs/ui/chat-virtual-scroll.md「每帧派生成本」）：
   // 下面的派生都按 history 引用缓存历史段，流式帧只计算尾轮。
@@ -548,7 +498,6 @@ function ConversationTimelineImpl({
   const turnNavigatorQueryRowIdsRef = useRef(turnNavigatorQueryRowIds);
   turnNavigatorQueryRowIdsRef.current = turnNavigatorQueryRowIds;
   const centeredEmptyLayout = centerEmptyStateWithDock && renderUnitCount === 0;
-  const responsiveCenteredEmptyLayout = centeredEmptyLayout && !compactEmptyStateWithDock;
   // 高频值经 ref 供稳定回调读取（不进依赖数组）。
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -630,54 +579,9 @@ function ConversationTimelineImpl({
   const [turnNavigatorHydrationRetryRevision, setTurnNavigatorHydrationRetryRevision] = useState(0);
   const timelineRootRef = useRef<HTMLDivElement>(null);
   const composerDockRef = useRef<HTMLDivElement>(null);
-  const shareSelectionPanelLayoutRef = useRef<{
-    centerYPx: number;
-    maxHeightPx: number;
-  } | null>(null);
   const contentWidthClassName = getConversationContentWidthClassName({
     centeredEmptyLayout,
   });
-
-  const syncShareSelectionPanelLayout = useCallback(() => {
-    if (!backgroundScrollLocked) return;
-    const container = selectionPanelLayoutContainerRef?.current;
-    const dock = composerDockRef.current;
-    if (!container || !dock) return;
-
-    // 选择面板是 SessionPane 的兄弟节点，不能把 CSS 变量写在 Timeline
-    // 自身，否则面板拿不到 dock 的真实边界；统一写入共享父容器供两者使用。
-    const layout = syncConversationShareSelectionPanelLayout(container, dock);
-    const previous = shareSelectionPanelLayoutRef.current;
-    if (previous?.centerYPx === layout.centerYPx && previous.maxHeightPx === layout.maxHeightPx) {
-      return;
-    }
-    shareSelectionPanelLayoutRef.current = layout;
-  }, [backgroundScrollLocked, selectionPanelLayoutContainerRef]);
-
-  useLayoutEffect(() => {
-    if (!backgroundScrollLocked) return;
-    const container = selectionPanelLayoutContainerRef?.current;
-    const dock = composerDockRef.current;
-    if (!container || !dock) return;
-
-    syncShareSelectionPanelLayout();
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(syncShareSelectionPanelLayout);
-      resizeObserver.observe(container);
-      resizeObserver.observe(timelineRootRef.current ?? container);
-      if (scrollRef.current) resizeObserver.observe(scrollRef.current);
-      resizeObserver.observe(dock);
-    }
-
-    // ResizeObserver 在部分 Electron flex 布局中可能晚于窗口尺寸变化回调，
-    // 因此窗口 resize 也始终触发一次几何同步，保证面板随窗口放大/缩小。
-    window.addEventListener("resize", syncShareSelectionPanelLayout);
-    return () => {
-      window.removeEventListener("resize", syncShareSelectionPanelLayout);
-      resizeObserver?.disconnect();
-    };
-  }, [backgroundScrollLocked, selectionPanelLayoutContainerRef, syncShareSelectionPanelLayout]);
 
   const hasBottomDock = Boolean(bottomDock);
   useLayoutEffect(() => {
@@ -867,10 +771,6 @@ function ConversationTimelineImpl({
     overscan: ROW_OVERSCAN,
     getItemKey,
     measureElement,
-    // headerSlot（分享导入的只读块）与虚拟列表同处一个滚动容器，
-    // 且高度可观。不告知这段偏移，虚拟窗口会按 scrollTop 直接索引 item，
-    // 渲染窗口整体偏移一个 header 高度，用户滚到的区域会是空白。
-    scrollMargin: headerSlotHeight,
   });
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
     return shouldAdjustVirtualizerForItemSizeChange({
@@ -1168,7 +1068,7 @@ function ConversationTimelineImpl({
     markProgrammaticScroll();
     // 草稿安全居中允许内容在低高度下向下溢出；若沿用真实会话吸底，
     // 顶部安全留白会被滚走。草稿始终展示顶部，真实会话继续吸底。
-    element.scrollTop = responsiveCenteredEmptyLayout ? 0 : element.scrollHeight;
+    element.scrollTop = centeredEmptyLayout ? 0 : element.scrollHeight;
     // 回读取钳制后的落点入账（浏览器会把赋值钳到最大可滚动距离）。
     lastObservedScrollTopRef.current = element.scrollTop;
     syncTurnNavigatorViewport(element);
@@ -1177,7 +1077,7 @@ function ConversationTimelineImpl({
     notifyScrollObserversAfterCommit(element);
   }, [
     cacheCurrentScrollMemoryState,
-    responsiveCenteredEmptyLayout,
+    centeredEmptyLayout,
     markProgrammaticScroll,
     notifyScrollObserversAfterCommit,
     syncTurnNavigatorViewport,
@@ -1905,7 +1805,6 @@ function ConversationTimelineImpl({
     isContentWidthChanging,
     markLayoutScrollGuard,
     commitFollowing,
-    headerSlotHeight,
     measuredLayoutRevision,
     pendingGuideKey,
     rowCount,
@@ -1958,7 +1857,6 @@ function ConversationTimelineImpl({
       ref={timelineRootRef}
       className={cn(
         "relative flex min-h-0 flex-1 flex-col",
-        compactForRemoteControl && "min-w-0",
         // 原先消息层的 mask 靠 scroll 回调追赶合成滚动，快速滚动会闪黑并漏字。
         // 把底部留白移到视口外，由原生 overflow 裁剪；输入框仍在同一视口内 sticky。
         hasBottomDock && !centeredEmptyLayout && !floatingComposerDock && "pb-4",
@@ -2000,7 +1898,6 @@ function ConversationTimelineImpl({
         ref={scrollRef}
         data-testid={TID_V4_TIMELINE}
         data-v4-timeline-scroll="true"
-        data-v4-timeline-scroll-locked={backgroundScrollLocked ? "true" : "false"}
         data-markdown-table-layout-root="true"
         data-row-count={rows.length}
         data-window-row-count={rows.length}
@@ -2024,10 +1921,6 @@ function ConversationTimelineImpl({
           // 只声明 overflow-y-auto 会让浏览器把横轴计算为 auto，宽内容会把
           // 整条 Conversation 撑出横向滚动；表格和代码块应由各自内部容器滚动。
           "min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable_both-edges] [--markdown-table-layout-left-inset:16px] [--markdown-table-layout-right-inset:16px] max-md:[--markdown-table-layout-left-inset:8px] max-md:[--markdown-table-layout-right-inset:8px]",
-          // 分享选择面板展开时改为 overflow-hidden：scrollTop 与 scrollbar-gutter 都保持不变，
-          // 但原生滚动条、滚轮和键盘翻页都不再能移动背景，勾选目标不会漂走。
-          backgroundScrollLocked && "!overflow-y-hidden",
-          compactForRemoteControl && "min-w-0",
           // 导航恢复 12px 左侧间距后，正文同步避让，避免其 24px 命中区再次盖住行首。
           !hideTurnNavigator &&
             turnNavigatorQueryRowIds.size >= 2 &&
@@ -2046,20 +1939,18 @@ function ConversationTimelineImpl({
             // 固定高度断点会在窗口跨过临界值时让问候语与 composer 整组跳动。
             // 顶部留白按视口高度伸缩，输入框的位置不再受下方推荐列表高度影响；
             // 空间不足时顶部可收缩到底线，底部继续随内容自然排布。
-            responsiveCenteredEmptyLayout
+            centeredEmptyLayout
               ? // Bugfix 根因：动态修改原生窗口下限会把内容换行反馈到窗口拖动，产生阻尼；
                 // 容器保留固有最小高度，由外层 timeline 统一承接受限高度下的溢出内容。
                 "flex min-h-full flex-col items-center px-2 before:block before:min-h-[52px] before:w-full before:shrink before:basis-[29dvh] before:content-[''] after:block after:min-h-4 after:w-full after:flex-1 after:content-['']"
-              : centeredEmptyLayout
-                ? "flex min-h-full flex-col items-center justify-center gap-4 px-2"
-                : "flex min-h-full flex-col",
+              : "flex min-h-full flex-col",
           )}
           // session 切到 draft 时内容高度骤降，Chrome 会把子树里的
           // sticky composer 选作原生 scroll anchor，并在切回后覆盖 layout/RAF 恢复值。
           // V4 已自管 prepend、吸底和记忆锚点；和其它虚拟列表一致，应从内容子树禁用锚点候选。
           style={{ overflowAnchor: "none" }}
         >
-          {renderUnitCount === 0 && !headerSlot ? (
+          {renderUnitCount === 0 ? (
             <div
               className={cn(
                 centeredEmptyLayout
@@ -2075,19 +1966,6 @@ function ConversationTimelineImpl({
               data-sandbox-page-container="true"
               className="relative w-full flex-1"
             >
-              {/*
-               * headerSlot 与实时消息列共用内容层及宽度类，保持同一个滚动和裁剪边界。
-               */}
-              {headerSlot ? (
-                <div
-                  ref={headerSlotRef}
-                  data-v4-timeline-header-slot="true"
-                  data-v4-timeline-content-column="true"
-                  className={cn("relative mx-auto w-full shrink-0", contentWidthClassName)}
-                >
-                  {headerSlot}
-                </div>
-              ) : null}
               <div
                 ref={virtualHistoryRef}
                 data-v4-timeline-virtual-history="true"
@@ -2113,7 +1991,7 @@ function ConversationTimelineImpl({
                       // virtual history 的子项通过 absolute 定位，父级 padding 不会缩小
                       // 它们的 containing block；正文响应式内边距必须落在 turn wrapper 自身。
                       className="absolute left-0 top-0 w-full"
-                      style={{ transform: `translateY(${virtualRow.start - headerSlotHeight}px)` }}
+                      style={{ transform: `translateY(${virtualRow.start}px)` }}
                     >
                       <ConversationTurnGroup
                         unit={unit}
@@ -2184,11 +2062,9 @@ function ConversationTimelineImpl({
                 // 输入区贴在时间线底部、不随消息滚动，也不被滚动容器裁剪。
                 floatingComposerDock
                   ? "absolute inset-x-0 bottom-0"
-                  : responsiveCenteredEmptyLayout
+                  : centeredEmptyLayout
                     ? "mt-3 shrink-0"
-                    : centeredEmptyLayout
-                      ? "shrink-0"
-                      : "sticky bottom-0",
+                    : "sticky bottom-0",
               )}
             >
               <div

@@ -7,13 +7,6 @@ import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useSessionRuntimeRestart } from "@/app-shell/useWorkspaceSessionReload.js";
 import { isRequestVerificationConfigNetworkError } from "@/request-security-edition/errors.js";
 import { useShallow } from "zustand/react/shallow";
-import { remoteHostIdFromWorkspaceIdentity } from "@zcode/shared";
-import { useRemoteConversationAvailable } from "@/v4/RemoteConversationAvailability.js";
-import {
-  createRemoteWorkspaceDisconnectedError,
-  getRemoteConnectionFailureCode,
-} from "@/lib/remoteWorkspaceServiceError.js";
-import { buildConversationShareItems } from "@/v4/conversationShareItems.js";
 import { resolveSelectionSideInheritedModel } from "@/lib/selectionSideInheritedModel.js";
 import { useStartPlanRecommendation } from "@/hooks/useStartPlanRecommendation.js";
 import type { SessionCreateSource } from "@zcode/shared";
@@ -36,13 +29,10 @@ import {
 import { Hand } from "lucide-react";
 import {
   buildCustomSupplierKey,
-  isRemoteWorkspaceIdentity,
   ZCODE_AGENT_PROVIDER,
 } from "@zcode/shared";
 import { TID_CHAT_EMPTY, TID_V4_SESSION_PANE, testId } from "@zcode/shared/test-ids";
 import type {
-  ConversationShareAccessMode,
-  ConversationShareTtlOptions,
   GitChangeSourceId,
   HighspeedCardSnapshot,
   HighspeedPrepareTurnResult,
@@ -70,22 +60,8 @@ import {
   useOpenPluginUi,
 } from "@/plugin-ui/index.js";
 import { useExtensionWorkbenchPane } from "@/extension-slots/index.js";
-import {
-  getConversationShareErrorDetails,
-  resolveConversationShareFallbackIssueCode,
-  resolveConversationSharePublishErrorMessageId,
-  sanitizeConversationShareWarnings,
-} from "@/lib/conversationShareError.js";
-import { localizeConversationShareUrl } from "@zcode/shared";
-import { resolveConversationSharePublishTtlMs } from "@/conversation-share-interaction/ConversationShareExpiryPicker.js";
-import type {
-  ConversationShareAllowedArtifact,
-  ConversationShareTurnPreflightResult,
-  ImportedConversationShare,
-} from "@zcode/services";
 import { useCodingPlanBillingDiscountFromService } from "@/CodingPlanBillingDiscount.js";
 import { toast } from "@/components/ui/toast.js";
-import { cn } from "@/components/lib/utils.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
@@ -194,14 +170,6 @@ import { useSettings } from "@/hooks/useSettingService.js";
 import { useZCodeStoreWithDefault } from "@/store/StoreProvider.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import {
-  DEFAULT_CONVERSATION_SHARE_ACCESS_MODE,
-  DEFAULT_CONVERSATION_SHARE_DOCK_STATE,
-  getConversationShareDockState,
-  getConversationShareSelectedProductTurnIds,
-  useConversationShareSelectionStore,
-  type ConversationShareDisplayWarnings,
-} from "@/store/conversationShareSelectionStore.js";
-import {
   ConversationComposer,
   type ConversationComposerSendOptions,
   type ConversationComposerSendResult,
@@ -235,31 +203,7 @@ import { ComposerStatusRow, ConversationStatusPanel } from "@/v4/ConversationSta
 import { SessionSubscriptionErrorPanel } from "@/v4/SessionSubscriptionErrorPanel.js";
 import { ConversationTimeline } from "@/v4/ConversationTimeline.js";
 import type { ConversationLatestTurnSummary } from "@/v4/conversationTimelineLiveTail.js";
-import { ConversationShareImportNotice } from "@/v4/ConversationShareImportNotice.js";
-import { ConversationShareConfirmationDock } from "@/v4/ConversationShareConfirmationDock.js";
-import { ConversationShareSuccessDock } from "@/v4/ConversationShareSuccessDock.js";
-import {
-  ConversationSharePreflightStatus,
-  type ConversationSharePreflightState,
-} from "@/conversation-share-interaction/ConversationSharePreflightStatus.js";
-import { ConversationShareSelectionPanel } from "@/v4/ConversationShareSelectionPanel.js";
-import { ConversationSharePopover } from "@/conversation-share-interaction/ConversationSharePopover.js";
-import {
-  conversationSharePreflightCacheKey,
-  conversationShareTurnFingerprint,
-  dedupeConversationShareIssues,
-  aggregateConversationShareBlockingIssues,
-  getMissingConversationSharePreflightTurnIds,
-} from "@/conversation-share-interaction/conversationSharePreflightCache.js";
-import { createConversationSharePreflightResponseHandlers } from "@/conversation-share-interaction/conversationSharePreflightResponse.js";
-import { scheduleConversationSharePreflightRequest } from "@/conversation-share-interaction/conversationSharePreflightRequest.js";
 import { ConversationBottomDockTransition } from "@/v4/ConversationBottomDockTransition.js";
-import {
-  ensureConversationShareAttempt,
-  retainConversationShareAttemptAfterFailure,
-} from "@/v4/conversationShareAttempt.js";
-import { resolveConversationSelectionTooltipEnabled } from "@/v4/conversationShareModePolicy.js";
-import { buildConversationTurnRenderUnits } from "@/v4/conversationTurnRenderUnits.js";
 import { SessionPluginReferenceIconBoundary } from "@/v4/SessionPluginReferenceIconProvider.js";
 import type { ConversationStatusPanelWorkflowRunTarget } from "@/v4/conversationStatusPanelModel.js";
 import {
@@ -345,7 +289,6 @@ import {
 import type { ZCodeUiError } from "@/lib/zcodeUiError.js";
 import {
   isModelNotInRegistryError,
-  type ChatErrorBannerModelConfigTarget,
 } from "@/ChatErrorBanner.js";
 import { isProviderNotReadyError } from "@/lib/chatPrepareError.js";
 import { useOptionalCodingPlanUpgradeDialog } from "@/settings/CodingPlanUpgradeDialogProvider.js";
@@ -409,11 +352,9 @@ export interface SessionPaneProps {
   /** 主会话划词动作只投递到 Side Pane 当前激活的辅助 child。 */
   activeSelectionSideChatSessionId?: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   /** Prompt 模板埋点当前仅覆盖 Desktop；Web / 手机远控保留 UI 行为但不触发该事件。 */
   isDesktop?: boolean;
-  compactForRemoteControl?: boolean;
   provider?: ZCodeProvider;
   onSessionCreated?: (sessionId: string, origin?: "draft-promotion") => void;
   /** deleteSession：删除当前会话后回到 draft（shell 起新草稿）。 */
@@ -478,7 +419,6 @@ export interface SessionPaneProps {
   onSearchResultHighlightDone?: (requestId: number) => void;
 }
 
-const MOBILE_PLAN_INTERACTION_RECONCILE_DELAY_MS = 500;
 function createSessionErrorKey(
   sessionId: string | null | undefined,
   error: SessionErrorInfo,
@@ -501,6 +441,10 @@ const EMPTY_SUBAGENT_PROJECTION: NonNullable<ConversationSnapshot["subagents"]> 
 };
 
 const MAX_CONVERSATION_FILE_CHANGES_CACHE_ENTRIES = 20;
+// 横幅关闭是会话事实而不是组件瞬时状态：进入设置页再返回会重挂载 SessionPane，
+// 组件 state 丢失会让已关闭的失效横幅重新弹出。键包含 session 与失效选择，换选择后重新提示。
+const dismissedSessionModelUnavailableKeys = new Set<string>();
+const dismissedSessionErrorKeys = new Set<string>();
 
 function toComposerUiError(
   sessionId: string | null | undefined,
@@ -658,10 +602,8 @@ export function SessionPane({
   selectionSideChat = false,
   activeSelectionSideChatSessionId = null,
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
   isDesktop = false,
-  compactForRemoteControl = false,
   provider,
   onSessionCreated,
   onSelectionSideChatUnavailable,
@@ -703,7 +645,6 @@ export function SessionPane({
   onSearchResultHighlightDone,
 }: SessionPaneProps) {
   const paneRef = useRef<HTMLDivElement>(null);
-  const remoteAvailable = useRemoteConversationAvailable();
   const {
     layer,
     sendCommand,
@@ -717,7 +658,6 @@ export function SessionPane({
   } = useV4Conversation();
   const platform = useOptionalPlatform();
   const {
-    conversationShareService,
     highspeedCardService,
     oauthService,
     modelSelectionService,
@@ -726,14 +666,14 @@ export function SessionPane({
     zcodeTaskService,
   } = useServices();
   const { intl, locale, localeResolved } = useZCodeIntl();
-  const slashCommands = useSlashCommands(workspacePath, workspaceIdentity);
+  const slashCommands = useSlashCommands(workspacePath, undefined);
   const baseWorkspaceServices = useBaseWorkspaceServices();
   const composerClientNamespace = useComposerClientNamespace();
   const composerProjectId = useZCodeSessionStore(
-    (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).draftProjectId,
+    (store) => store.getWorkspaceState(workspacePath, undefined).draftProjectId,
   );
   const draftWorktreeEnabled = useZCodeSessionStore((store) =>
-    Boolean(store.getWorkspaceState(workspacePath, workspaceIdentity).draftWorktree),
+    Boolean(store.getWorkspaceState(workspacePath, undefined).draftWorktree),
   );
   const viewWorktreeCreation = useZCodeSessionStore((state) => state.viewWorktreeCreation);
   // worktree 被删除后，任务按"工作区目录失效"规则只读（docs/git/worktree.md §3.12）。
@@ -741,7 +681,7 @@ export function SessionPane({
     cwd: sessionCwd,
     worktreeRoot: sessionWorktreeRoot,
     worktreeAvailable,
-  } = useTaskWorktreePlacement({ workspacePath, workspaceIdentity, remoteSessionId, sessionId });
+  } = useTaskWorktreePlacement({ workspacePath, attachmentSessionId, sessionId });
   const readOnly = workspaceReadOnly || !worktreeAvailable;
   const readOnlyReason =
     workspaceReadOnlyReason ??
@@ -749,11 +689,11 @@ export function SessionPane({
       ? undefined
       : intl.formatMessage({ id: "workspaceSidebar.unavailableLocalDirectory" }));
   const newTaskComposerScope = useMemo(
-    () => resolveComposerScope(composerProjectId, workspaceIdentity, composerClientNamespace),
-    [composerProjectId, workspaceIdentity, composerClientNamespace],
+    () => resolveComposerScope(composerProjectId, undefined, composerClientNamespace),
+    [composerProjectId, composerClientNamespace],
   );
   const composerDraftGeneration = useZCodeSessionStore(
-    (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).draftFocusVersion,
+    (store) => store.getWorkspaceState(workspacePath, undefined).draftFocusVersion,
   );
   const pendingAtEntry = useMemo(() => {
     if (sessionId !== null || newTaskComposerScope.projectId !== null) return null;
@@ -765,20 +705,17 @@ export function SessionPane({
     pendingAtEntry?.commandId !== resolvedDraftCommand ? pendingAtEntry : null;
   const workspaceHomePath = useWorkspaceHomePath({
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId,
   });
   // SessionPane 已位于目标 Workspace 的 ServiceProvider 内，直接订阅该 Host Service；
   // 不再从展示组件二次解析 workspace/remote 路由。
   const conversationTelemetry = useScopedConversationTelemetrySupervisor({
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
   });
   const conversationTelemetryForegroundEnabled = useScopedConversationTelemetryForegroundEnabled({
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
   });
   const conversationTelemetryForegroundOwnerRef = useRef<object>({});
   useEffect(() => {
@@ -828,8 +765,8 @@ export function SessionPane({
   const taskRestart = useSessionRuntimeRestart(
     workspacePath,
     sessionId,
-    remoteSessionId,
-    workspaceIdentity,
+    attachmentSessionId,
+    undefined,
   );
   const runtimeReady =
     sessionId === null ||
@@ -839,329 +776,6 @@ export function SessionPane({
       snapshot?.sessionId === sessionId &&
       (!snapshot.runtimeInitialization || snapshot.runtimeInitialization.status === "ready"));
   const newlyCreatedSessionIdRef = useRef<string | null>(null);
-  const shareDraft = useConversationShareSelectionStore((storeState) =>
-    sessionId ? storeState.drafts[sessionId] : undefined,
-  );
-  const shareDockState = useConversationShareSelectionStore((storeState) =>
-    sessionId ? storeState.dockStates[sessionId] : undefined,
-  );
-  const shareDock = shareDockState ?? DEFAULT_CONVERSATION_SHARE_DOCK_STATE;
-  const shareTitle = shareDock.title ?? snapshot?.meta.title?.trim() ?? sessionId ?? "";
-  const shareDisclosureAccepted = shareDock.disclosureAccepted;
-  const sharePublishing = shareDock.publishing;
-  const shareProgress = shareDock.progress;
-  const shareCompletedArtifacts = shareDock.completedArtifacts;
-  const shareTotalArtifacts = shareDock.totalArtifacts;
-  const publishedShareUrl = shareDock.publishedShareUrl;
-  const shareError = shareDock.error;
-  const shareWarnings = shareDock.warnings;
-  const shareActive = shareDraft?.open === true;
-  // pending 草稿存在即处于范围编辑，避免维护第二套 stage/view 状态。
-  const shareSelectionPanelVisible = shareActive && shareDraft?.pendingExcludedRowIds != null;
-  const closeShare = useConversationShareSelectionStore((value) => value.closeShare);
-  const updateShareDockState = useConversationShareSelectionStore((value) => value.updateDockState);
-  const confirmShareSelection = useConversationShareSelectionStore(
-    (value) => value.confirmSelectionEdit,
-  );
-  const beginShareSelection = useConversationShareSelectionStore(
-    (value) => value.beginSelectionEdit,
-  );
-  const syncAvailableTurns = useConversationShareSelectionStore(
-    (value) => value.syncAvailableTurns,
-  );
-  const toggleShareRow = useConversationShareSelectionStore((value) => value.togglePendingRow);
-  const setAllPendingShareRows = useConversationShareSelectionStore(
-    (value) => value.setAllPendingRowsSelected,
-  );
-  const deselectShareProductTurn = useConversationShareSelectionStore(
-    (value) => value.deselectProductTurn,
-  );
-  const setShareAccessMode = useConversationShareSelectionStore((value) => value.setAccessMode);
-  const setShareTtlMs = useConversationShareSelectionStore((value) => value.setTtlMs);
-  const cancelShareSelection = useConversationShareSelectionStore(
-    (value) => value.cancelSelectionEdit,
-  );
-  const dismissShareSelectionPanel = useCallback(() => {
-    if (sessionId) cancelShareSelection(sessionId);
-  }, [sessionId, cancelShareSelection]);
-  const pendingShareRowIds = useMemo(
-    () =>
-      new Set(
-        (shareDraft?.availableRowIds ?? []).filter(
-          (id) =>
-            !(shareDraft?.pendingExcludedRowIds ?? shareDraft?.excludedRowIds ?? []).includes(id),
-        ),
-      ),
-    [shareDraft],
-  );
-  const pendingShareTurnCount = useMemo(
-    () =>
-      new Set([...pendingShareRowIds].map((id) => shareDraft?.productTurnIdByRowId[id] ?? id)).size,
-    [pendingShareRowIds, shareDraft],
-  );
-  const shareRenderUnits = useMemo(
-    // 分享未打开时无需目录；原先每个文本 delta 都重复构建全部历史并生成分享摘要。
-    () => (shareActive ? buildConversationTurnRenderUnits(snapshot?.rows.window ?? []) : null),
-    [shareActive, snapshot?.rows.window],
-  );
-  const shareItems = useMemo(
-    () =>
-      shareRenderUnits
-        ? buildConversationShareItems(shareRenderUnits, {
-            assistantEmptyPreview: intl.formatMessage({
-              id: "chat.turnNavigator.emptyAssistant",
-            }),
-            assistantRunningPreview: intl.formatMessage({
-              id: "chat.turnNavigator.runningAssistant",
-            }),
-            userFallbackPreview: intl.formatMessage({
-              id: "chat.turnNavigator.userFallback",
-            }),
-          })
-        : [],
-    [intl, shareRenderUnits],
-  );
-  const eligibleShareItems = useMemo(
-    () => shareItems.filter((item) => !item.isRunning),
-    [shareItems],
-  );
-  useEffect(() => {
-    if (!sessionId || !shareActive) return;
-    const rowsById = new Map((snapshot?.rows.window ?? []).map((row) => [row.rowId, row]));
-    syncAvailableTurns(
-      sessionId,
-      eligibleShareItems.flatMap((item) => {
-        const productTurnId = rowsById.get(item.rowId)?.productTurnId;
-        return productTurnId ? [{ rowId: item.rowId, productTurnId }] : [];
-      }),
-    );
-  }, [eligibleShareItems, sessionId, shareActive, snapshot?.rows.window, syncAvailableTurns]);
-  const selectedShareProductTurnIds = useMemo(
-    () =>
-      sessionId
-        ? getConversationShareSelectedProductTurnIds(
-            useConversationShareSelectionStore.getState(),
-            sessionId,
-          )
-        : [],
-    [sessionId, shareDraft],
-  );
-  const preflightShareProductTurnIds = useMemo(
-    // 选择器预检读取待确认草稿；取消后自动回到已确认范围，不提前提交选择。
-    () =>
-      sessionId
-        ? getConversationShareSelectedProductTurnIds(
-            useConversationShareSelectionStore.getState(),
-            sessionId,
-            "pending",
-          )
-        : [],
-    [sessionId, shareDraft],
-  );
-  const sharePreflightMetaRef = useRef<{
-    revision: number;
-    logEpoch: string;
-    capabilitiesFingerprint: string;
-    supportedArtifactTypes: readonly ConversationShareAllowedArtifact[];
-    /** 有效期范围与发布走同一权威（本地 Host 或远端 Source Server），随预检刷新。 */
-    ttlOptions?: ConversationShareTtlOptions;
-  }>({
-    revision: 0,
-    logEpoch: "",
-    capabilitiesFingerprint: "",
-    supportedArtifactTypes: [],
-  });
-  const [sharePreflightVersion, setSharePreflightVersion] = useState(0);
-  const selectedShareTurnFingerprints = useMemo(
-    () =>
-      new Map(
-        preflightShareProductTurnIds.map((productTurnId) => [
-          productTurnId,
-          conversationShareTurnFingerprint(
-            snapshot?.rows.window ?? [],
-            productTurnId,
-            workspacePath,
-            {
-              workspaceKey: workspaceIdentity?.trim() || workspacePath,
-              remoteSessionId: remoteSessionId ?? "",
-              sessionId: sessionId ?? "",
-              revision: snapshot?.revision,
-              logEpoch: snapshot?.logEpoch,
-              capabilitiesFingerprint: sharePreflightMetaRef.current.capabilitiesFingerprint,
-            },
-          ),
-        ]),
-      ),
-    [
-      remoteSessionId,
-      preflightShareProductTurnIds,
-      sessionId,
-      sharePreflightVersion,
-      snapshot?.logEpoch,
-      snapshot?.revision,
-      snapshot?.rows.window,
-      workspaceIdentity,
-      workspacePath,
-    ],
-  );
-  const eligibleShareProductTurnIds = useMemo(() => {
-    if (eligibleShareItems.length === 0) return [];
-    const rowsById = new Map((snapshot?.rows.window ?? []).map((row) => [row.rowId, row]));
-    const seen = new Set<string>();
-    return eligibleShareItems.flatMap((item) => {
-      const productTurnId = rowsById.get(item.rowId)?.productTurnId;
-      if (!productTurnId || seen.has(productTurnId)) return [];
-      seen.add(productTurnId);
-      return [productTurnId];
-    });
-  }, [eligibleShareItems, snapshot?.rows.window]);
-  const sharePreflightCacheRef = useRef(new Map<string, ConversationShareTurnPreflightResult>());
-  // 传输类失败会被按 turn 缓存成阻断项，仅靠选择变化无法再次触发 RPC；
-  // 重试 token 变化时清缓存并重新发起，避免一次网络抖动把用户卡死在选择阶段。
-  const [sharePreflightRetryToken, setSharePreflightRetryToken] = useState(0);
-  const sharePreflightScopeKey = `${workspaceIdentity?.trim() || workspacePath}\u0000${remoteSessionId ?? ""}\u0000${sessionId ?? ""}`;
-  const sharePreflightScopeKeyRef = useRef<string | null>(null);
-  const sharePreflightCacheKey = useCallback(
-    (productTurnId: string) =>
-      conversationSharePreflightCacheKey(sharePreflightScopeKey, productTurnId),
-    [sharePreflightScopeKey],
-  );
-  const retrySharePreflight = useCallback(() => {
-    for (const productTurnId of preflightShareProductTurnIds) {
-      sharePreflightCacheRef.current.delete(sharePreflightCacheKey(productTurnId));
-    }
-    setSharePreflightRetryToken((token) => token + 1);
-    setSharePreflightVersion((version) => version + 1);
-  }, [preflightShareProductTurnIds, sharePreflightCacheKey]);
-  const shareHydratedSessionRef = useRef<string | null>(null);
-  const sharePreflight = useMemo<ConversationSharePreflightState>(() => {
-    if (!shareActive || !sessionId || compactForRemoteControl) {
-      return { status: "idle" };
-    }
-    if (preflightShareProductTurnIds.length === 0) {
-      return { status: "idle" };
-    }
-    const entries = preflightShareProductTurnIds.map((productTurnId) => {
-      const entry = sharePreflightCacheRef.current.get(sharePreflightCacheKey(productTurnId));
-      return entry?.turnFingerprint === selectedShareTurnFingerprints.get(productTurnId)
-        ? entry
-        : undefined;
-    });
-    if (entries.some((entry) => entry === undefined)) {
-      return { status: "checking" };
-    }
-    const resolvedEntries = entries.filter(
-      (entry): entry is ConversationShareTurnPreflightResult => entry !== undefined,
-    );
-    return {
-      status: "ready",
-      ...sharePreflightMetaRef.current,
-      blockingIssues: aggregateConversationShareBlockingIssues(resolvedEntries),
-      skippableWarnings: dedupeConversationShareIssues(
-        resolvedEntries.flatMap((entry) => entry.skippableWarnings),
-      ),
-      deferredIssues: dedupeConversationShareIssues(
-        resolvedEntries.flatMap((entry) => entry.deferredIssues),
-      ),
-      turnResults: resolvedEntries,
-    };
-  }, [
-    compactForRemoteControl,
-    sessionId,
-    preflightShareProductTurnIds,
-    selectedShareTurnFingerprints,
-    sharePreflightCacheKey,
-    shareActive,
-    sharePreflightVersion,
-  ]);
-
-  useEffect(() => {
-    if (sharePreflightScopeKeyRef.current === sharePreflightScopeKey) return;
-    sharePreflightScopeKeyRef.current = sharePreflightScopeKey;
-    sharePreflightCacheRef.current.clear();
-    sharePreflightMetaRef.current = {
-      revision: 0,
-      logEpoch: "",
-      capabilitiesFingerprint: "",
-      supportedArtifactTypes: [],
-    };
-    setSharePreflightVersion((version) => version + 1);
-  }, [sharePreflightScopeKey]);
-
-  useEffect(() => {
-    if (shareActive && sessionId) return;
-    sharePreflightCacheRef.current.clear();
-    sharePreflightMetaRef.current = {
-      revision: 0,
-      logEpoch: "",
-      capabilitiesFingerprint: "",
-      supportedArtifactTypes: [],
-    };
-    setSharePreflightVersion((version) => version + 1);
-  }, [sessionId, shareActive]);
-
-  useEffect(() => {
-    // 预检结果按 turn 缓存：选择/取消只重新聚合当前选中项，只有首次加入或 turn fingerprint
-    // 变化才触发 RPC；发布阶段仍走独立的权威 stat/read/SHA 校验，不能把这里的缓存当成最终事实。
-    const requestScopeKey = sharePreflightScopeKey;
-    if (
-      !shareActive ||
-      !sessionId ||
-      compactForRemoteControl ||
-      preflightShareProductTurnIds.length === 0
-    ) {
-      return undefined;
-    }
-    const missingProductTurnIds = getMissingConversationSharePreflightTurnIds(
-      sharePreflightScopeKey,
-      preflightShareProductTurnIds,
-      sharePreflightCacheRef.current,
-      selectedShareTurnFingerprints,
-    );
-    if (missingProductTurnIds.length === 0) return undefined;
-    const requestRows = snapshot?.rows.window ?? [];
-    return scheduleConversationSharePreflightRequest({
-      request: () =>
-        conversationShareService.preflight({
-          workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
-          ...(remoteSessionId ? { remoteSessionId } : {}),
-          sessionId,
-          selection: {
-            kind: "productTurns",
-            productTurnIds: missingProductTurnIds,
-          },
-        }),
-      ...createConversationSharePreflightResponseHandlers({
-        sessionId,
-        workspacePath,
-        workspaceIdentity,
-        remoteSessionId,
-        missingProductTurnIds,
-        requestRows,
-        selectedShareTurnFingerprints,
-        sharePreflightCacheRef,
-        sharePreflightMetaRef,
-        sharePreflightCacheKey,
-        isCurrent: () => shareActive && requestScopeKey === sharePreflightScopeKeyRef.current,
-        onUpdated: () => setSharePreflightVersion((version) => version + 1),
-      }),
-    });
-  }, [
-    compactForRemoteControl,
-    conversationShareService,
-    remoteSessionId,
-    preflightShareProductTurnIds,
-    selectedShareTurnFingerprints,
-    sharePreflightCacheKey,
-    sharePreflightRetryToken,
-    sharePreflightScopeKey,
-    sessionId,
-    shareActive,
-    snapshot?.rows.window,
-    workspaceIdentity,
-    workspacePath,
-  ]);
   const sessionLeaseReady = lease?.sessionId === sessionId;
   const shouldMeasureExistingSessionOpen =
     sessionLeaseReady && newlyCreatedSessionIdRef.current !== sessionId;
@@ -1185,42 +799,6 @@ export function SessionPane({
       newlyCreatedSessionIdRef.current = null;
     }
   }, [sessionId]);
-  const mobilePlanInteractionReconcileTimersRef = useRef(
-    new Map<string, ReturnType<typeof setTimeout>>(),
-  );
-  useEffect(() => {
-    const timers = mobilePlanInteractionReconcileTimersRef.current;
-    return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
-      timers.clear();
-    };
-  }, [lease, sessionId]);
-  const handleMobilePlanInteractionAccepted = useCallback(
-    (interactionId: string) => {
-      if (!compactForRemoteControl || !lease) return;
-      const timers = mobilePlanInteractionReconcileTimersRef.current;
-      if (timers.has(interactionId)) return;
-      const timer = setTimeout(() => {
-        timers.delete(interactionId);
-        const authoritativeSnapshot = lease.store.getState().snapshot;
-        const stillPending = authoritativeSnapshot?.pendingInteractions.some(
-          (interaction) => interaction.interactionId === interactionId,
-        );
-        if (!stillPending) return;
-        // Bug 根因：手机 Plan 回执 ACK 与 replayable 清场分属两条异步路径；清场帧
-        // 丢失时旧 interaction 会永久驻留。只在 grace 后仍读到权威 pending 时复用
-        // 既有 same-sub recovery，不本地隐藏弹窗，也不影响 desktop continuous。
-        logger.warn("[v4-pane] 手机 Plan ACK 后 pending 未收口，触发权威恢复", {
-          interactionId,
-          sessionId,
-          workspaceKey: workspaceIdentity?.trim() || workspacePath,
-        });
-        lease.store.recoverFromStaleAuthority();
-      }, MOBILE_PLAN_INTERACTION_RECONCILE_DELAY_MS);
-      timers.set(interactionId, timer);
-    },
-    [compactForRemoteControl, lease, sessionId, workspaceIdentity, workspacePath],
-  );
   const pluginReferenceIconsEnabled =
     isSessionPluginCatalogReady(state.status, sessionId, snapshot?.sessionId) &&
     rowsPartition !== null &&
@@ -1372,11 +950,7 @@ export function SessionPane({
   const composerEditWorkspaceModeRef = useRef<"preserve" | "rewind">("preserve");
   const [composerEditSubmitRequest, setComposerEditSubmitRequest] = useState(0);
   const timelineScrollToBottomRef = useRef<(() => void) | null>(null);
-  const timelineScrollToQueryRef = useRef<
-    ((target: { unitIndex: number; rowId: number }) => void) | null
-  >(null);
-  const conversationLayoutContainerRef = useRef<HTMLDivElement>(null);
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   // pane 每次重新绑定 Task / 工作区时递增代次：A → B → A 后 sessionId 相同但代次不同。
   // 与 sessionIdRef 一样在渲染期同步，供跨 await 的发送回调读取最新绑定。
   const paneBindingKey = `${workspaceKey}\u0000${sessionId ?? ""}`;
@@ -1691,7 +1265,7 @@ export function SessionPane({
     snapshot,
   ]);
   const workspaceConfigOptions = useZCodeSessionStore(
-    (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).configOptions,
+    (store) => store.getWorkspaceState(workspacePath, undefined).configOptions,
   );
   useEffect(() => {
     if (
@@ -1712,7 +1286,7 @@ export function SessionPane({
         workspacePath,
         sessionId,
         projectSessionConfigToTaskConfigOptions(workspaceConfigOptions, snapshot.config),
-        workspaceIdentity,
+        undefined,
       );
   }, [
     sessionId,
@@ -1722,7 +1296,6 @@ export function SessionPane({
     snapshot?.config.thought,
     snapshot?.sessionId,
     workspaceConfigOptions,
-    workspaceIdentity,
     workspacePath,
   ]);
   useEffect(() => {
@@ -1754,22 +1327,19 @@ export function SessionPane({
     autoOpenedAssistantPptxKeysRef.current.clear();
   }, [sessionId, snapshot?.logEpoch, workspaceKey]);
   const composerTextInsertRequest = useZCodeSessionStore(
-    (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).composerTextInsertRequest,
-  );
-  const timelineBottomRequest = useZCodeSessionStore(
-    (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).timelineBottomRequest,
+    (store) => store.getWorkspaceState(workspacePath, undefined).composerTextInsertRequest,
   );
   const draftRuntimeInvalidationVersion = useZCodeSessionStore(
     (store) =>
-      store.getWorkspaceState(workspacePath, workspaceIdentity).draftRuntimeInvalidationVersion,
+      store.getWorkspaceState(workspacePath, undefined).draftRuntimeInvalidationVersion,
   );
   const handleExternalTextInsertApplied = useCallback(
     (requestId: number) => {
       useZCodeSessionStore
         .getState()
-        .clearComposerTextInsertRequest(workspacePath, requestId, workspaceIdentity);
+        .clearComposerTextInsertRequest(workspacePath, requestId, undefined);
     },
-    [workspaceIdentity, workspacePath],
+    [workspacePath],
   );
   // 配置/发送顺序只属于当前会话，不能让 A 的慢回执阻塞 B。
   const configCommandBarrier = useMemo(
@@ -1840,34 +1410,23 @@ export function SessionPane({
   );
   const timelineScrollMemoryKey = buildChatSessionScrollMemoryKey({
     workspacePath,
-    workspaceIdentity,
     paneId,
     sessionId,
     taskId: null,
   });
 
   const {
-    agentStartupAllowed: providerAgentStartupAllowed,
+    agentStartupAllowed: draftAgentStartupAllowed,
     error: draftModelReadinessError,
     dismissError: dismissDraftModelReadinessError,
     ensureReadyForSend: ensureDraftModelReadyForSend,
     markProviderNotReady: markDraftProviderNotReady,
   } = useDraftModelReadinessGate({
     workspacePath,
-    workspaceIdentity,
     provider,
     sessionId,
     modelSelectionService,
   });
-
-  // 冷恢复可能先连上远端、后恢复项目归属；此时预热会发出缺 projectId 的创建并反复失败。
-  // 直接使用草稿 owner 的归属作为创建前置，选择项目后自然恢复；正式会话和本地未归类不受限。
-  const draftProjectReady =
-    sessionId !== null ||
-    !isRemoteWorkspaceIdentity(workspaceIdentity ?? "") ||
-    Boolean(composerProjectId);
-  const draftAgentStartupAllowed =
-    providerAgentStartupAllowed && remoteAvailable && draftProjectReady;
 
   // composer 编辑态：草稿切到 edit scope（docs/ui/composer-edit-mode.md），原草稿留在原 scope。
   const composerEditScopeId = useComposerEditStore((store) =>
@@ -1901,7 +1460,6 @@ export function SessionPane({
     dismissModelMigrationNotice,
   } = useDraftConfigControl({
     workspacePath,
-    workspaceIdentity,
     provider,
     sessionId,
     sessionConfig: runtimeReady && snapshot?.sessionId === sessionId ? snapshot.config : null,
@@ -1977,7 +1535,6 @@ export function SessionPane({
       if (row.highspeed.fallbackAt === undefined) continue;
       const sourceCommandId = row.sourceCommandId;
       if (
-        !compactForRemoteControl &&
         activeHighspeedCard?.taskId === sessionId &&
         activeHighspeedCard.cardId === row.highspeed.cardId
       ) {
@@ -2008,7 +1565,6 @@ export function SessionPane({
     }
   }, [
     activeHighspeedCard,
-    compactForRemoteControl,
     focused,
     intl,
     invalidateActiveHighspeedCard,
@@ -2043,8 +1599,8 @@ export function SessionPane({
     // Selection View。旧预热会话冻结了早期 fallback，即使最新 View 已包含当前账号连接，
     // Renderer 也会永久停在旧模型。未发送且无显式选择的草稿不是执行事实；View 更新时
     // 回收并按最新选择事实重建，已显式选择和正式会话仍保持冻结。
-    useZCodeSessionStore.getState().invalidateDraftRuntime(workspacePath, workspaceIdentity);
-  }, [draftConfigRef, modelSelectionView?.revision, sessionId, workspaceIdentity, workspacePath]);
+    useZCodeSessionStore.getState().invalidateDraftRuntime(workspacePath, undefined);
+  }, [draftConfigRef, modelSelectionView?.revision, sessionId, workspacePath]);
   const recommendStartPlan = useStartPlanRecommendation(modelSelectionView);
   const createSubmissionFromComposer = useMemo(
     () => createSubmissionConfigReader(draftConfigRef, modelSelectionView),
@@ -2094,19 +1650,16 @@ export function SessionPane({
         sessionId: createdSessionId,
         messageId,
         workspacePath,
-        workspaceIdentity,
-        remoteSessionId,
+        attachmentSessionId,
         source,
-        clientKind: isDesktop ? "desktop" : compactForRemoteControl ? "mobile" : "web",
+        clientKind: isDesktop ? "desktop" : "web",
       });
     },
     [
       platform,
       workspacePath,
-      workspaceIdentity,
-      remoteSessionId,
+      attachmentSessionId,
       isDesktop,
-      compactForRemoteControl,
     ],
   );
   const handleDraftSessionCreated = useCallback(
@@ -2133,8 +1686,7 @@ export function SessionPane({
               const task = {
                 taskId: createdSessionId,
                 workspacePath,
-                ...(workspaceIdentity ? { workspaceIdentity } : {}),
-                hostId: remoteHostIdFromWorkspaceIdentity(workspaceIdentity ?? "") ?? "local",
+                hostId: "local",
               };
               const attempt = async () => {
                 try {
@@ -2167,7 +1719,7 @@ export function SessionPane({
           : undefined;
       if (commitCreatedTask) {
         await commitCreatedTask(
-          { taskId: createdSessionId, workspacePath, workspaceIdentity },
+          { taskId: createdSessionId, workspacePath},
           commit,
           draftNavigation.controller.signal,
           organize,
@@ -2186,7 +1738,6 @@ export function SessionPane({
       reportDraftCreated,
       onSessionCreated,
       promoteComposerDraft,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -2235,7 +1786,7 @@ export function SessionPane({
           ? rootSessionId
           : targetSessionId;
       const { projectId } = await projectService.resolveSessionDirectories(
-        { workspacePath, workspaceIdentity, taskId },
+        { workspacePath, taskId },
         newTaskComposerScope.hostId,
       );
       return { ...newTaskComposerScope, projectId };
@@ -2247,7 +1798,6 @@ export function SessionPane({
       selectionSideChat,
       rootSessionId,
       workspacePath,
-      workspaceIdentity,
     ],
   );
 
@@ -2267,8 +1817,6 @@ export function SessionPane({
       creationTaskGroupId?: string | null,
       submittedDraftText?: string,
     ): Promise<CommandAck> => {
-      // 离线点击/快捷键不得进入 accepted 命令恢复账本，更不能在重连后自动发送。
-      if (!remoteAvailable) throw createRemoteWorkspaceDisconnectedError();
       const submission = submissionConfigFromCommand(type, payload);
       // 加速轮 payload 的 modelSelection 会被执行材料覆盖为隐藏加速 Provider；Recent 记录的是
       // 用户在 Composer 的原始选择（新任务草稿的模型种子），加速轮必须由调用方传入发送前
@@ -2307,7 +1855,7 @@ export function SessionPane({
         type === "createSession"
           ? creationProjectId !== undefined
             ? creationProjectId
-            : useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+            : useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
                 .draftProjectId
           : undefined;
       // 必须早于第一次上行：transport error/renderer refresh 后仍有可查询线索。
@@ -2317,7 +1865,6 @@ export function SessionPane({
           ? {
               workspace: {
                 workspacePath,
-                ...(workspaceIdentity ? { workspaceIdentity } : {}),
               },
               ...(projectId !== undefined ? { projectId } : {}),
               ...(recentReceipt
@@ -2336,15 +1883,15 @@ export function SessionPane({
                   ? creationTaskGroupId
                   : useZCodeSessionStore
                       .getState()
-                      .getWorkspaceState(workspacePath, workspaceIdentity).draftTaskGroupId,
+                      .getWorkspaceState(workspacePath, undefined).draftTaskGroupId,
               sessionCreateSource:
                 sessionCreateSource ??
-                useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+                useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
                   .draftCreateSource,
             }
           : recentReceipt
             ? {
-                workspace: { workspacePath, ...(workspaceIdentity ? { workspaceIdentity } : {}) },
+                workspace: { workspacePath },
                 ...(sessionId === null
                   ? {
                       projectId: recentScope.projectId,
@@ -2352,12 +1899,12 @@ export function SessionPane({
                         creationTaskGroupId ??
                         useZCodeSessionStore
                           .getState()
-                          .getWorkspaceState(workspacePath, workspaceIdentity).draftTaskGroupId,
+                          .getWorkspaceState(workspacePath, undefined).draftTaskGroupId,
                       sessionCreateSource:
                         sessionCreateSource ??
                         useZCodeSessionStore
                           .getState()
-                          .getWorkspaceState(workspacePath, workspaceIdentity).draftCreateSource,
+                          .getWorkspaceState(workspacePath, undefined).draftCreateSource,
                     }
                   : {}),
                 composer: {
@@ -2384,7 +1931,7 @@ export function SessionPane({
         }
         let ack: CommandAck;
         try {
-          if (telemetrySeed?.localTtft && !workspaceIdentity?.trim()) {
+          if (telemetrySeed?.localTtft && true) {
             envelope.ttft = getLocalTtftObserver()?.dispatch(
               telemetrySeed.localTtft,
               workspacePath,
@@ -2538,9 +2085,7 @@ export function SessionPane({
       layer,
       provider,
       sendCommand,
-      remoteAvailable,
       sessionId,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -2688,29 +2233,24 @@ export function SessionPane({
         ...request,
         rootSessionId: request.rootSessionId ?? rootSessionId ?? request.parentSessionId,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
-    [onOpenSubagentSession, remoteSessionId, rootSessionId, workspaceIdentity, workspacePath],
+    [onOpenSubagentSession, attachmentSessionId, rootSessionId, workspacePath],
   );
   const handleOpenSubagentDirectory = useCallback(
     (request: import("@/lib/workspaceSidePane.js").OpenSubagentDirectorySideTabRequest) => {
-      if (compactForRemoteControl) return;
       onOpenSubagentDirectory?.({
         ...request,
         rootSessionId: request.rootSessionId ?? rootSessionId ?? request.parentSessionId,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
     [
-      compactForRemoteControl,
       onOpenSubagentDirectory,
-      remoteSessionId,
+      attachmentSessionId,
       rootSessionId,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -2719,11 +2259,10 @@ export function SessionPane({
       onOpenPlanDetail?.({
         ...request,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
-    [onOpenPlanDetail, remoteSessionId, workspaceIdentity, workspacePath],
+    [onOpenPlanDetail, attachmentSessionId, workspacePath],
   );
   // 与 plan-detail 完全同构：卡片只发意图（runId + toolCallId + 展示名），
   // 会话与 workspace 身份一律由宿主（这里）补齐，卡片不感知 scope。
@@ -2732,11 +2271,10 @@ export function SessionPane({
       onOpenWorkflowRun?.({
         ...request,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
-    [onOpenWorkflowRun, remoteSessionId, workspaceIdentity, workspacePath],
+    [onOpenWorkflowRun, attachmentSessionId, workspacePath],
   );
   // 药丸 → 子代理 transcript：与 plan-detail / workflow-run 同构，卡片只交出实例身份，scope 在这里补。
   const handleOpenWorkflowActorSession = useCallback(
@@ -2744,11 +2282,10 @@ export function SessionPane({
       onOpenWorkflowActorSession?.({
         ...request,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
-    [onOpenWorkflowActorSession, remoteSessionId, workspaceIdentity, workspacePath],
+    [onOpenWorkflowActorSession, attachmentSessionId, workspacePath],
   );
   // 脚本药丸同构：卡片交出 run + 发起行 + 阶段，scope 在这里补。
   const handleOpenWorkflowWorkspace = useCallback(
@@ -2756,11 +2293,10 @@ export function SessionPane({
       onOpenWorkflowWorkspace?.({
         ...request,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
-    [onOpenWorkflowWorkspace, remoteSessionId, workspaceIdentity, workspacePath],
+    [onOpenWorkflowWorkspace, attachmentSessionId, workspacePath],
   );
   // 产物 chip 与 run 详情同构：卡片/通知行只发意图，scope 由这里补齐。
   const handleOpenWorkflowArtifact = useCallback(
@@ -2768,11 +2304,10 @@ export function SessionPane({
       onOpenWorkflowArtifact?.({
         ...request,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
-    [onOpenWorkflowArtifact, remoteSessionId, workspaceIdentity, workspacePath],
+    [onOpenWorkflowArtifact, attachmentSessionId, workspacePath],
   );
   // 工具卡 → workflow run 的关联表。权威来源是 workflowRuns 投影里每条 run 的 toolCallId
   // （schema 注释就写着它是「工具卡 → 详情页的关联键」）；工具行自己的 output 在 v4 下
@@ -2858,11 +2393,10 @@ export function SessionPane({
       onOpenWorkflowRunDirectory?.({
         ...request,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
       });
     },
-    [onOpenWorkflowRunDirectory, remoteSessionId, workspaceIdentity, workspacePath],
+    [onOpenWorkflowRunDirectory, attachmentSessionId, workspacePath],
   );
   const handleAddSelectionToCurrentTask = useCallback(
     (reference: ConversationSelectionReference) => {
@@ -2886,7 +2420,6 @@ export function SessionPane({
           try {
             await zcodeSessionService.readSession({
               workspacePath,
-              ...(workspaceIdentity ? { workspaceIdentity } : {}),
               sessionId: targetChildSessionId,
               messageLimit: 1,
             });
@@ -2904,8 +2437,7 @@ export function SessionPane({
         if (targetChildSessionId) {
           onOpenSelectionSideChat({
             workspacePath,
-            ...(workspaceIdentity ? { workspaceIdentity } : {}),
-            ...(remoteSessionId ? { remoteSessionId } : {}),
+            ...(attachmentSessionId ? { attachmentSessionId } : {}),
             parentSessionId: sessionId,
             childSessionId: targetChildSessionId,
           });
@@ -2931,8 +2463,7 @@ export function SessionPane({
         });
         onOpenSelectionSideChat({
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
-          ...(remoteSessionId ? { remoteSessionId } : {}),
+          ...(attachmentSessionId ? { attachmentSessionId } : {}),
           parentSessionId: sessionId,
           childSessionId,
           ...(replacesChildSessionId ? { replacesChildSessionId } : {}),
@@ -2956,10 +2487,9 @@ export function SessionPane({
       activeSelectionSideChatSessionId,
       dispatchCommand,
       onOpenSelectionSideChat,
-      remoteSessionId,
+      attachmentSessionId,
       selectionSideChatKey,
       sessionId,
-      workspaceIdentity,
       workspaceKey,
       workspacePath,
       zcodeSessionService,
@@ -3000,8 +2530,7 @@ export function SessionPane({
       });
       onOpenSelectionSideChat({
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
         parentSessionId: sessionId,
         childSessionId,
       });
@@ -3012,10 +2541,9 @@ export function SessionPane({
       modelSelectionView,
       recommendStartPlan,
       onOpenSelectionSideChat,
-      remoteSessionId,
+      attachmentSessionId,
       selectionSideChatKey,
       sessionId,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -3275,15 +2803,13 @@ export function SessionPane({
     () => ({
       workspacePath,
       workspaceHomePath,
-      workspaceIdentity,
-      workspaceRemoteSessionId: remoteSessionId ?? undefined,
+      workspaceAttachmentSessionId: attachmentSessionId ?? undefined,
       modelSelectionView: modelSelectionDisplayView,
       logEpoch: snapshot?.logEpoch,
       theme,
       codePreviewSettings,
       sessionId,
       rootSessionId: rootSessionId ?? sessionId,
-      compactForRemoteControl,
       chatLoadingBlockedByActiveWork,
       chatLoadingBlockedByInteraction,
       messageStreamShowReasoning,
@@ -3351,15 +2877,13 @@ export function SessionPane({
     [
       workspacePath,
       workspaceHomePath,
-      workspaceIdentity,
-      remoteSessionId,
+      attachmentSessionId,
       modelSelectionDisplayView,
       snapshot?.logEpoch,
       theme,
       codePreviewSettings,
       sessionId,
       rootSessionId,
-      compactForRemoteControl,
       chatLoadingBlockedByActiveWork,
       chatLoadingBlockedByInteraction,
       messageStreamShowReasoning,
@@ -3435,7 +2959,6 @@ export function SessionPane({
     onRuntimeRestart,
     onRuntimeLifecycle,
     prewarmSessionId,
-    workspaceIdentity,
     workspacePath,
   });
   const ensureDraftPrewarmConfigBeforeSendRef = useRef<(targetSessionId: string) => Promise<void>>(
@@ -3466,8 +2989,7 @@ export function SessionPane({
       sessionId,
       {
         workspacePath,
-        workspaceIdentity,
-        remoteSessionId: remoteSessionId ?? undefined,
+        attachmentSessionId: attachmentSessionId ?? undefined,
         sessionId: effectiveSessionId,
       },
       sessionId === null ? prewarmBinding?.retain : undefined,
@@ -3478,8 +3000,7 @@ export function SessionPane({
     effectiveSessionId,
     pluginUiRuntimeReady,
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId,
     readOnly,
     prewarmBinding,
   ]);
@@ -3490,13 +3011,11 @@ export function SessionPane({
       !readOnly &&
       !selectionSideChat &&
       !rootSessionId &&
-      !remoteSessionId &&
-      !(workspaceIdentity && isRemoteWorkspaceIdentity(workspaceIdentity))
+      !attachmentSessionId
       ? {
           paneId,
           sessionId: effectiveSessionId,
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
           isDraft: sessionId === null,
           focused,
           ...(sessionId === null && draftConfig.modelSelection
@@ -3507,7 +3026,7 @@ export function SessionPane({
   );
   const openPluginUi = useOpenPluginUi();
   const pluginUiOpenRequest = useZCodeSessionStore(
-    (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).pluginUiOpenRequest,
+    (store) => store.getWorkspaceState(workspacePath, undefined).pluginUiOpenRequest,
   );
   useEffect(() => {
     if (
@@ -3521,7 +3040,7 @@ export function SessionPane({
     const store = useZCodeSessionStore.getState();
     // 请求归属原草稿代际；StrictMode 重放与配置变化不能让旧请求打开新会话。
     if (
-      store.getWorkspaceState(workspacePath, workspaceIdentity).pluginUiOpenRequest !==
+      store.getWorkspaceState(workspacePath, undefined).pluginUiOpenRequest !==
       pluginUiOpenRequest
     )
       return;
@@ -3529,12 +3048,12 @@ export function SessionPane({
       store.clearPluginUiOpenRequest(
         workspacePath,
         pluginUiOpenRequest.requestId,
-        workspaceIdentity,
+        undefined,
       );
       return;
     }
     if (!pluginUiRuntimeReady || !effectiveSessionId || !openPluginUi) return;
-    store.clearPluginUiOpenRequest(workspacePath, pluginUiOpenRequest.requestId, workspaceIdentity);
+    store.clearPluginUiOpenRequest(workspacePath, pluginUiOpenRequest.requestId, undefined);
     const {
       requestId: _requestId,
       invalidationVersion: _version,
@@ -3548,7 +3067,6 @@ export function SessionPane({
     sessionId,
     readOnly,
     workspacePath,
-    workspaceIdentity,
     draftRuntimeInvalidationVersion,
     pluginUiRuntimeReady,
     effectiveSessionId,
@@ -3556,7 +3074,7 @@ export function SessionPane({
   ]);
 
   useEffect(() => {
-    if (!recoveringDraft?.commandId || !remoteAvailable) return;
+    if (!recoveringDraft?.commandId) return;
     let current = true;
     const commandId = recoveringDraft.commandId;
     const off = pendingCommandRegistry.subscribeResolution(commandId, (resolution) => {
@@ -3585,7 +3103,7 @@ export function SessionPane({
           recoveringDraft.sessionId ??
           null,
         (params) => layer.queryCommands(params),
-        workspaceIdentity?.trim() || workspacePath,
+        workspacePath,
       )
       .catch((error) => {
         logger.warn("[v4-composer] 首发结果恢复查询失败，保留草稿身份", error);
@@ -3596,12 +3114,10 @@ export function SessionPane({
     };
   }, [
     recoveringDraft,
-    remoteAvailable,
     layer,
     handleDraftSessionCreated,
     newTaskComposerScope,
     workspacePath,
-    workspaceIdentity,
   ]);
   const showModelChangeNotice = useCallback(
     (sourceModel: ModelSelectionSource | null, targetModel: ModelSelectionSource) => {
@@ -3656,7 +3172,6 @@ export function SessionPane({
       provider,
       sessionId,
       showModelChangeNotice,
-      workspaceIdentity,
       workspaceKey,
       workspacePath,
     ],
@@ -3673,7 +3188,6 @@ export function SessionPane({
     status: state.status,
     subscriptionId: state.subscriptionId,
     workspacePath,
-    workspaceIdentity,
   });
 
   useEffect(() => {
@@ -3819,10 +3333,10 @@ export function SessionPane({
   const readGroupedDraftId = useCallback(
     () =>
       String(
-        useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+        useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
           .draftFocusVersion,
       ),
-    [workspacePath, workspaceIdentity],
+    [workspacePath],
   );
   /**
    * 冻结本次发送起点（spec §9.2）。必须在触发发送的同步阶段调用：早于配置屏障、草稿模型就绪、
@@ -3985,7 +3499,6 @@ export function SessionPane({
             const context = selectGenUiModelContext(
               await baseWorkspaceServices.genUiService.listState({
                 workspacePath,
-                workspaceIdentity,
                 sessionId: args[2],
               }),
             );
@@ -4013,7 +3526,7 @@ export function SessionPane({
         contextAttachmentCount,
       });
 
-      if (!draftProjectReady || !(await ensureDraftModelReadyForSend())) {
+      if (!(await ensureDraftModelReadyForSend())) {
         return "blocked" as const;
       }
 
@@ -4073,14 +3586,14 @@ export function SessionPane({
       // （docs/git/worktree.md §8.1）。这里只交出命令，进度与结果都来自 Host 的创建记录。
       const draftWorktree =
         sessionId === null
-          ? useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+          ? useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
               .draftWorktree
           : null;
       if (draftWorktree) {
         const service = baseWorkspaceServices.managedWorktreeService;
         const projectId = useZCodeSessionStore
           .getState()
-          .getWorkspaceState(workspacePath, workspaceIdentity).draftProjectId;
+          .getWorkspaceState(workspacePath, undefined).draftProjectId;
         if (!service || !projectId) return "blocked" as const;
         if (slashCommand !== null) {
           toast(intl.formatMessage({ id: "git.managedWorktree.error.slash-unsupported" }));
@@ -4111,7 +3624,7 @@ export function SessionPane({
           return "blocked" as const;
         }
         onAcceptedSelection?.();
-        viewWorktreeCreation(workspacePath, started.creationId, workspaceIdentity);
+        viewWorktreeCreation(workspacePath, started.creationId, undefined);
         return "sent" as const;
       }
       const prewarmTargetBeforeSend =
@@ -4277,7 +3790,6 @@ export function SessionPane({
       baseWorkspaceServices,
       captureAcceptedModelSelection,
       dispatchSlashCommand,
-      draftProjectReady,
       ensureDraftModelReadyForSend,
       availableSelectionSideSlashCommandNames,
       appSlashCommands,
@@ -4299,7 +3811,7 @@ export function SessionPane({
     (text: string, options?: ConversationComposerSendOptions) => {
       const createSource = useZCodeSessionStore
         .getState()
-        .getWorkspaceState(workspacePath, workspaceIdentity).draftCreateSource;
+        .getWorkspaceState(workspacePath, undefined).draftCreateSource;
       const submissionOptions = {
         ...options,
         submission:
@@ -4309,7 +3821,7 @@ export function SessionPane({
       const highspeedOrigin = captureHighspeedPaneOrigin();
       const taskGroupId =
         sessionId === null
-          ? useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+          ? useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
               .draftTaskGroupId
           : undefined;
       // followupMode 仍通过 Session CAS 同步；模型和模式已封装进 Submission，不再
@@ -4342,7 +3854,6 @@ export function SessionPane({
       markDraftProviderNotReady,
       sessionId,
       workspacePath,
-      workspaceIdentity,
     ],
   );
 
@@ -4380,9 +3891,7 @@ export function SessionPane({
         // 这里把 admission 前失败收口为 pane-local 错误横幅，不改变 desktop continuous 或
         // Web remote replayable 的发送/恢复语义，草稿仍由 Composer 原路径保留。
         setSendSubmissionError({
-          code:
-            getRemoteConnectionFailureCode(error) ??
-            (runtimeModelUnavailable ? "ZCODE_RUNTIME_MODEL_UNAVAILABLE" : "SEND_FAILED"),
+          code: runtimeModelUnavailable ? "ZCODE_RUNTIME_MODEL_UNAVAILABLE" : "SEND_FAILED",
           message: runtimeModelUnavailable
             ? detail
             : intl.formatMessage({ id: "chat.error.sendFailed" }),
@@ -4465,7 +3974,7 @@ export function SessionPane({
             return;
           }
           // 主区切到创建记录；子任务启动后由 Shell 的 settlement 处理打开（§3.6）。
-          viewWorktreeCreation(workspacePath, result.creationId, workspaceIdentity);
+          viewWorktreeCreation(workspacePath, result.creationId, undefined);
         },
         (error: unknown) => {
           logger.warn("[v4-pane] fork 到 worktree 失败", { error });
@@ -4478,7 +3987,6 @@ export function SessionPane({
       intl,
       sessionId,
       viewWorktreeCreation,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -4592,9 +4100,8 @@ export function SessionPane({
   const composerEdit = useComposerEditMode({
     sessionId,
     workspacePath,
-    workspaceIdentity,
     workspaceKey,
-    remoteSessionId: remoteSessionId ?? undefined,
+    attachmentSessionId: attachmentSessionId ?? undefined,
     snapshot,
     snapshotRef,
     composerDraftStateRef,
@@ -5234,34 +4741,31 @@ export function SessionPane({
           isGhostSupplier: false,
           supplierMismatchReason: null,
         },
-        workspaceIdentity,
+        undefined,
       );
-      store.setConfigOptionsStatus(workspacePath, "loading", workspaceIdentity);
+      store.setConfigOptionsStatus(workspacePath, "loading", undefined);
       logger.info("[v4-pane] configOptions error custom provider recovery start", {
         modelId: modelSelection.modelId,
         providerId: modelSelection.providerId,
-        workspaceIdentity: workspaceIdentity ?? null,
         workspacePath,
       });
 
       try {
         await zcodeTaskService.restartWorkspaceProcess({
           workspacePath,
-          workspaceIdentity,
           provider: displayProvider,
           bumpRuntimeEpoch: true,
         });
 
         const prepareResult = await prepareWorkspaceWithZCodeSessionService({
           workspacePath,
-          workspaceIdentity,
           provider: displayProvider,
           zcodeSessionService,
         });
         handleDraftSelectModel(modelSelection.providerId, modelSelection.modelId);
-        store.setConfigOptions(workspacePath, prepareResult.configOptions ?? [], workspaceIdentity);
-        store.setConfigOptionsStatus(workspacePath, "ready", workspaceIdentity);
-        store.setSlashCommands(workspacePath, prepareResult.slashCommands ?? [], workspaceIdentity);
+        store.setConfigOptions(workspacePath, prepareResult.configOptions ?? [], undefined);
+        store.setConfigOptionsStatus(workspacePath, "ready", undefined);
+        store.setSlashCommands(workspacePath, prepareResult.slashCommands ?? [], undefined);
         logger.info("[v4-pane] configOptions error custom provider recovery done", {
           configOptionsCount: prepareResult.configOptions?.length ?? 0,
           modelId: modelSelection.modelId,
@@ -5269,7 +4773,7 @@ export function SessionPane({
           workspacePath,
         });
       } catch (error) {
-        store.setConfigOptionsStatus(workspacePath, "error", workspaceIdentity);
+        store.setConfigOptionsStatus(workspacePath, "error", undefined);
         logger.warn("[v4-pane] configOptions error custom provider recovery failed", {
           error: error instanceof Error ? error.message : String(error),
           modelId: modelSelection.modelId,
@@ -5284,7 +4788,6 @@ export function SessionPane({
       handleDraftSelectModel,
       sessionId,
       showModelChangeNotice,
-      workspaceIdentity,
       workspacePath,
       zcodeSessionService,
       zcodeTaskService,
@@ -5372,12 +4875,6 @@ export function SessionPane({
   // 主、辅对话可同时 focused（各自布局的可见态），不能据此争抢窗口 Esc。
   // 面板打开时按 DOM 归属隔离；关闭时由 Shell 授权主区接收对话外 Esc，避免焦点离开输入框后无法停止。
   // 保留窗口冒泡阶段，让 mention/slash 的 preventDefault 和 dialog 优先处理。
-  // 语音输入快捷键沿用同一归属判定：区域内按事件目标归属，区域外只归焦点主区（isKeyboardEventForPane）。
-  const ownsComposerKeyboardShortcut = useCallback(
-    (event: KeyboardEvent) =>
-      isKeyboardEventForPane(event, paneRef.current, focused && allowEscapeStopOutsidePane),
-    [allowEscapeStopOutsidePane, focused],
-  );
   useEffect(() => {
     if (!focused || readOnly) return;
     if (!sessionId || !snapshot?.control.canStop) return;
@@ -5423,7 +4920,6 @@ export function SessionPane({
       try {
         await zcodeTaskService.restartWorkspaceProcess({
           workspacePath,
-          workspaceIdentity,
           provider: provider ?? ZCODE_AGENT_PROVIDER,
           bumpRuntimeEpoch: true,
         });
@@ -5440,7 +4936,6 @@ export function SessionPane({
     intl,
     zcodeTaskService,
     workspacePath,
-    workspaceIdentity,
     provider,
   ]);
 
@@ -5457,17 +4952,6 @@ export function SessionPane({
           logEpoch: snapshot?.logEpoch ?? "unknown",
         });
   }, [lease, snapshot?.logEpoch]);
-
-  useEffect(() => {
-    if (!shareActive || !sessionId || !hasOlderRows(snapshot)) return;
-    const key = `${sessionId}:${snapshot?.logEpoch ?? "unknown"}`;
-    if (shareHydratedSessionRef.current === key) return;
-    shareHydratedSessionRef.current = key;
-    void handleLoadAllOlder().catch((error) => {
-      shareHydratedSessionRef.current = null;
-      logger.warn("[conversation-share] 补齐分享目录失败", { error });
-    });
-  }, [handleLoadAllOlder, sessionId, shareActive, snapshot]);
 
   useEffect(() => {
     if (
@@ -5504,7 +4988,7 @@ export function SessionPane({
   // runtime 不在线（崩溃后重连中或重连失败）时，旧快照里的运行项已经没有执行者：胶囊计时停在
   // 断开前、停止入口隐藏；重连后的 CLI 投影给出真正的终态。
   const runtimeOffline = sessionId !== null && snapshot !== null && state.status !== "live";
-  const runtimeExitNotice = useAgentRuntimeExitNotice({ workspacePath, workspaceIdentity });
+  const runtimeExitNotice = useAgentRuntimeExitNotice({ workspacePath});
   const runtimeExitBanner = runtimeExitNotice.exit ? (
     <AgentRuntimeExitBanner exit={runtimeExitNotice.exit} onDismiss={runtimeExitNotice.dismiss} />
   ) : null;
@@ -5527,13 +5011,13 @@ export function SessionPane({
     snapshot?.availability.fork.allowed !== false;
   const forkToWorktreeSupport = useWorktreeSupport(
     workspacePath,
-    workspaceIdentity,
-    forkActionsEnabled && !compactForRemoteControl,
+    undefined,
+    forkActionsEnabled,
   );
   // 辅助对话复用主对话的注释能力：注释写入本 pane（子会话）自己的 composer，不再排除辅助对话。
   const selectionCommentSupported = useSelectionCommentSupport(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     Boolean(sessionId) && !readOnly && !isMobileTextInputViewport,
   );
   // value 保持稳定引用，避免每次渲染让所有行组件的 memo 失效。
@@ -5569,121 +5053,14 @@ export function SessionPane({
   const timelineHasRows = (timelineRows?.totalCount ?? 0) > 0;
   useEffect(() => {
     if (sessionId && (timelineHasRows || errored))
-      finishWorktreeHandoff(workspacePath, sessionId, workspaceIdentity);
+      finishWorktreeHandoff(workspacePath, sessionId, undefined);
   }, [
     errored,
     finishWorktreeHandoff,
     sessionId,
     timelineHasRows,
-    workspaceIdentity,
     workspacePath,
   ]);
-  const shareHandoverContext =
-    snapshot?.sharedContextImport && "contextId" in snapshot.sharedContextImport
-      ? snapshot.sharedContextImport
-      : null;
-  // 导入的分享对话：读取落盘的公开 rows 用于会话顶部的只读块。
-  // 分享页可能过期或未上线，所以只读本地副本，不回源。
-  const [importedShare, setImportedShare] = useState<ImportedConversationShare | null>(null);
-  const importedShareContextId =
-    shareHandoverContext && shareHandoverContext.status !== "discarded"
-      ? shareHandoverContext.contextId
-      : null;
-  useEffect(() => {
-    if (!importedShareContextId || compactForRemoteControl) {
-      setImportedShare(null);
-      return;
-    }
-    let disposed = false;
-    void conversationShareService
-      .getImportedConversation({
-        workspacePath,
-        contextId: importedShareContextId,
-      })
-      .then((imported) => {
-        if (disposed) return;
-        setImportedShare(imported);
-      })
-      .catch((error: unknown) => {
-        if (disposed) return;
-        // 只读块是增强，读不到就不渲染，不打断会话。
-        logger.warn("[conversation-share] 读取导入的分享对话失败", { error });
-        setImportedShare(null);
-      });
-    return () => {
-      disposed = true;
-    };
-  }, [compactForRemoteControl, conversationShareService, importedShareContextId, workspacePath]);
-  // normalizeConversationShareMarkdown 在 artifactNames 里找不到匹配名字时，会把正文里的
-  // 文件引用替换成空字符串（直接删掉）。不接这份映射，只读块里的文件引用会静默消失。
-  const importedShareArtifactNames = useMemo(
-    () =>
-      new Map(
-        (importedShare?.artifacts ?? []).map((artifact) => [
-          artifact.artifactId,
-          artifact.displayName,
-        ]),
-      ),
-    [importedShare],
-  );
-  const importedShareArtifactWorkspaceRelativePaths = useMemo(() => {
-    const entries: Array<[string, string]> = [];
-    for (const artifact of importedShare?.artifacts ?? []) {
-      if (artifact.workspaceRelativePath) {
-        entries.push([artifact.artifactId, artifact.workspaceRelativePath]);
-      }
-    }
-    return new Map(entries);
-  }, [importedShare]);
-  useLayoutEffect(() => {
-    if (
-      compactForRemoteControl ||
-      !timelineBottomRequest ||
-      timelineBottomRequest.taskId !== sessionId ||
-      !importedShare ||
-      importedShare.contextId !== importedShareContextId
-    ) {
-      return;
-    }
-    // 分享块是异步挂载的；请求保留到目标 task 与本地副本都就绪，再在布局稳定后消费。
-    const scrollToBottom = () => {
-      const action = timelineScrollToBottomRef.current;
-      if (!action) return false;
-      action();
-      return true;
-    };
-    let secondFrame: number | null = null;
-    const firstFrame = window.requestAnimationFrame(() => {
-      scrollToBottom();
-      secondFrame = window.requestAnimationFrame(() => {
-        if (!scrollToBottom()) return;
-        useZCodeSessionStore
-          .getState()
-          .clearTimelineBottomRequest(
-            workspacePath,
-            timelineBottomRequest.requestId,
-            workspaceIdentity,
-          );
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(firstFrame);
-      if (secondFrame !== null) window.cancelAnimationFrame(secondFrame);
-    };
-  }, [
-    compactForRemoteControl,
-    importedShare,
-    importedShareContextId,
-    sessionId,
-    timelineBottomRequest,
-    workspaceIdentity,
-    workspacePath,
-  ]);
-  const handleOpenImportedShareUrl = useCallback(() => {
-    if (!shareHandoverContext || !onOpenBrowserUrl) return;
-    // 持久化的是规范 /cn/share/ 路径；展示/打开时才按界面语言本地化。
-    onOpenBrowserUrl(localizeConversationShareUrl(shareHandoverContext.shareUrl, locale));
-  }, [locale, onOpenBrowserUrl, shareHandoverContext]);
   const initialDraftConfigForDiagnostics = isDraft ? resolveInitialDraftConfig() : undefined;
   const telemetryDraftConfig = draftConfig;
   // CLI V4 projection 是 running/count/manifest 的唯一权威；renderer 不再在 spawn
@@ -5745,7 +5122,10 @@ export function SessionPane({
     ? createSessionErrorKey(snapshot?.sessionId ?? sessionId, controlLastError)
     : null;
   const projectedComposerError =
-    controlLastError && controlLastErrorKey && !dismissedErrorKeys.includes(controlLastErrorKey)
+    controlLastError &&
+    controlLastErrorKey &&
+    !dismissedErrorKeys.includes(controlLastErrorKey) &&
+    !dismissedSessionErrorKeys.has(controlLastErrorKey)
       ? toComposerUiError(snapshot?.sessionId ?? sessionId, controlLastError)
       : null;
   // 官方 Server MCP 不可用（额度耗尽 / 无 Coding Plan）：事实来自 tool row 上的结构化标识，
@@ -5775,9 +5155,22 @@ export function SessionPane({
       return { error: sendSubmissionError, dismiss: () => setSendSubmissionError(null) };
     }
     // 会话模型已失效是当前最可操作的事实（解释了发送为何被禁用），先于历史投影错误显示。
-    if (sessionModelUnavailable && sessionModelUnavailable.key !== dismissedModelUnavailableKey) {
+    if (
+      sessionModelUnavailable &&
+      sessionModelUnavailable.key !== dismissedModelUnavailableKey &&
+      !(
+        sessionId !== null &&
+        dismissedSessionModelUnavailableKeys.has(`${sessionId}:${sessionModelUnavailable.key}`)
+      )
+    ) {
       const { error, key } = sessionModelUnavailable;
-      return { error, dismiss: () => setDismissedModelUnavailableKey(key) };
+      return {
+        error,
+        dismiss: () => {
+          if (sessionId !== null) dismissedSessionModelUnavailableKeys.add(`${sessionId}:${key}`);
+          setDismissedModelUnavailableKey(key);
+        },
+      };
     }
     // Core 残余路径（子代理、目标续跑）产生的 provider_not_found / model_not_found 与上面的横幅是同一
     // 事实、同一文案；模型仍失效时不再重复显示，避免关掉一条又弹出一条相同提示。
@@ -5794,8 +5187,10 @@ export function SessionPane({
       error: projected,
       // v4 control.lastError 是投影事实，单纯关闭 banner 不会改投影。
       // 这里只记录当前错误指纹，避免下一次 render 把同一条错误立刻重新顶回来；新错误 at/message 变化仍会显示。
-      dismiss: () =>
-        setDismissedErrorKeys((keys) => (keys.includes(key) ? keys : [...keys.slice(-19), key])),
+      dismiss: () => {
+        dismissedSessionErrorKeys.add(key);
+        setDismissedErrorKeys((keys) => (keys.includes(key) ? keys : [...keys.slice(-19), key]));
+      },
     };
   }, [
     controlLastErrorKey,
@@ -5805,6 +5200,7 @@ export function SessionPane({
     projectedComposerError,
     quotaBanner.takesOverError,
     sendSubmissionError,
+    sessionId,
     sessionModelUnavailable,
   ]);
   const composerError = composerBanner?.error ?? null;
@@ -5847,13 +5243,6 @@ export function SessionPane({
     setDismissedModelUnavailableKey(null);
   }, [sessionId]);
   const handleDismissComposerError = useCallback(() => composerBanner?.dismiss(), [composerBanner]);
-  // 远端 workspace 的模型目录来自远端 Registry；本机配置保存后由 Provisioning 自动下发，
-  // 因此缺模型横幅只切换措辞，配置/升级动作仍统一指向本机。
-  const modelConfigTarget: ChatErrorBannerModelConfigTarget = isRemoteWorkspaceIdentity(
-    workspaceIdentity ?? "",
-  )
-    ? "remote"
-    : "local";
   const handleOpenModelSettings = useCallback(() => {
     setPendingSettingsSectionIntent("modelProvider");
     openSettingsTab();
@@ -5885,320 +5274,6 @@ export function SessionPane({
     quotaBanner.upgradeActionLabelId,
     quotaBanner.upgradeProviderId,
   ]);
-
-  const handleConfirmShareDisclosure = useCallback(async () => {
-    if (!sessionId || !shareDraft || sharePublishing) return;
-    const productTurnIds = getConversationShareSelectedProductTurnIds(
-      useConversationShareSelectionStore.getState(),
-      sessionId,
-    );
-    if (productTurnIds.length === 0 || !shareTitle.trim()) return;
-    const ttlMs = resolveConversationSharePublishTtlMs(
-      shareDraft.ttlMs,
-      sharePreflightMetaRef.current.ttlOptions,
-    );
-    const attemptKey = JSON.stringify({
-      title: shareTitle.trim(),
-      accessMode: shareDraft.accessMode,
-      ttlMs: ttlMs ?? null,
-      productTurnIds,
-      revision: snapshot?.revision ?? null,
-      logEpoch: snapshot?.logEpoch ?? null,
-    });
-    const shareAttempt = ensureConversationShareAttempt(
-      getConversationShareDockState(useConversationShareSelectionStore.getState(), sessionId)
-        .attempt,
-      attemptKey,
-      sessionId,
-      { randomUUID: () => globalThis.crypto?.randomUUID?.() },
-    );
-    const operationId = `share-operation-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`;
-    let activePhase = "collecting";
-    let collectedWarnings: ConversationShareDisplayWarnings | null = null;
-    const progressSubscription = conversationShareService.onDynamicPublishProgress(operationId)((
-      progress,
-    ) => {
-      activePhase = progress.phase;
-      updateShareDockState(sessionId, {
-        progress: progress.phase === "complete" ? "checking" : progress.phase,
-        completedArtifacts: progress.completedArtifacts,
-        totalArtifacts: progress.totalArtifacts,
-      });
-      const warnings = sanitizeConversationShareWarnings(progress.warnings);
-      if (warnings.length > 0) {
-        collectedWarnings = {
-          issues: warnings,
-          issueCount: warnings.length,
-          ...(progress.omittedWarningCount
-            ? { omittedIssueCount: progress.omittedWarningCount }
-            : {}),
-        };
-      }
-    });
-    updateShareDockState(sessionId, {
-      attempt: shareAttempt,
-      publishing: true,
-      progress: "collecting",
-      completedArtifacts: 0,
-      totalArtifacts: 0,
-      publishedShareUrl: null,
-      error: null,
-      warnings: null,
-    });
-    try {
-      const share = await conversationShareService.publish(
-        {
-          workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
-          ...(remoteSessionId ? { remoteSessionId } : {}),
-          sessionId,
-          title: shareTitle.trim(),
-          accessMode: shareDraft.accessMode,
-          ...(ttlMs === undefined ? {} : { ttlMs }),
-          selection: { kind: "productTurns", productTurnIds },
-          clientRequestId: shareAttempt.clientRequestId,
-          disclosureAcceptedAt: shareAttempt.disclosureAcceptedAt,
-          locale,
-        },
-        operationId,
-      );
-      const warnings = collectedWarnings as ConversationShareDisplayWarnings | null;
-      updateShareDockState(sessionId, {
-        publishedShareUrl: share.share_url,
-        warnings,
-      });
-      // collectedWarnings 只在 progress 回调里赋值，TS 的控制流分析看不到跨闭包写入，
-      // 会把它收窄成 null，这里显式还原真实类型。
-      if (warnings) {
-        toast(
-          intl.formatMessage(
-            { id: "conversationShare.publishSucceededWithSkips" },
-            { count: warnings.issueCount },
-          ),
-        );
-      } else {
-        toast(intl.formatMessage({ id: "conversationShare.publishSucceeded" }));
-      }
-    } catch (error) {
-      const details = getConversationShareErrorDetails(error);
-      // 401 等传输错误通常没有服务端 issues，不能再降级成 collecting 阶段的通用文案。
-      const resolvedMessageId = resolveConversationSharePublishErrorMessageId(error);
-      const messageId =
-        resolvedMessageId === "conversationShare.publishFailed" ? undefined : resolvedMessageId;
-      updateShareDockState(sessionId, {
-        attempt: retainConversationShareAttemptAfterFailure(
-          shareAttempt,
-          details.code,
-          details.rejection?.rule,
-        ),
-        error:
-          details.issues && details.issues.length > 0
-            ? {
-                issues: details.issues,
-                issueCount: details.issueCount ?? details.issues.length,
-                omittedIssueCount: details.omittedIssueCount,
-                requestId: details.requestId,
-                clientRequestId: details.clientRequestId,
-                operationId,
-                status: details.status,
-                code: details.code,
-                rejection: details.rejection,
-              }
-            : {
-                issues: [
-                  {
-                    code: resolveConversationShareFallbackIssueCode(details),
-                    scope: "transport",
-                    phase: activePhase as "collecting" | "uploading" | "checking" | "complete",
-                  },
-                ],
-                issueCount: 1,
-                requestId: details.requestId,
-                clientRequestId: details.clientRequestId,
-                operationId,
-                status: details.status,
-                code: details.code,
-                rejection: details.rejection,
-                messageId,
-                ...(details.retryAfterMs === undefined
-                  ? {}
-                  : { retryAfterSeconds: Math.ceil(details.retryAfterMs / 1000) }),
-              },
-      });
-      logger.warn("[conversation-share] 会话发布失败", {
-        sessionId,
-        operationId,
-        phase: activePhase,
-        accessMode: shareDraft.accessMode,
-        selectedProductTurnCount: productTurnIds.length,
-        remoteWorkspace: Boolean(workspaceIdentity || remoteSessionId),
-        errorName: details.name,
-        kind: details.kind,
-        ...(details.reasonCode === undefined ? {} : { reasonCode: details.reasonCode }),
-        ...(details.diagnostics === undefined ? {} : { diagnostics: details.diagnostics }),
-        ...(details.status === undefined ? {} : { status: details.status }),
-        ...(details.code === undefined ? {} : { code: details.code }),
-        ...(details.rejection ? { rejection: details.rejection } : {}),
-        ...(details.requestId === undefined ? {} : { requestId: details.requestId }),
-      });
-    } finally {
-      progressSubscription.dispose();
-      updateShareDockState(sessionId, { publishing: false });
-    }
-  }, [
-    conversationShareService,
-    intl,
-    remoteSessionId,
-    sessionId,
-    shareDraft,
-    sharePublishing,
-    shareTitle,
-    snapshot?.logEpoch,
-    snapshot?.revision,
-    updateShareDockState,
-    workspaceIdentity,
-    workspacePath,
-  ]);
-
-  const handleCopyPublishedShare = useCallback(async () => {
-    if (!publishedShareUrl || !navigator.clipboard?.writeText) return false;
-    try {
-      await navigator.clipboard.writeText(publishedShareUrl);
-      toast(intl.formatMessage({ id: "conversationShare.copySucceeded" }));
-      return true;
-    } catch {
-      toast(intl.formatMessage({ id: "conversationShare.copyFailed" }));
-      return false;
-    }
-  }, [intl, publishedShareUrl]);
-
-  const handleOpenPublishedShare = useCallback(() => {
-    if (!publishedShareUrl || !onOpenBrowserUrl) return;
-    // 服务端保存规范 /cn/share/ 路径；打开时再按当前界面语言切换落地页路径。
-    onOpenBrowserUrl(localizeConversationShareUrl(publishedShareUrl, locale));
-  }, [locale, onOpenBrowserUrl, publishedShareUrl]);
-
-  const handleCopyShareRequestId = useCallback(() => {
-    const requestId = shareError?.requestId;
-    if (!requestId || !navigator.clipboard?.writeText) {
-      toast(intl.formatMessage({ id: "conversationShare.copyFailed" }));
-      return;
-    }
-    void navigator.clipboard.writeText(requestId).then(
-      () => toast(intl.formatMessage({ id: "conversationShare.copySucceeded" })),
-      () => toast(intl.formatMessage({ id: "conversationShare.copyFailed" })),
-    );
-  }, [intl, shareError?.requestId]);
-
-  const handleShareCancel = useCallback(() => {
-    if (sharePublishing || !sessionId) return;
-    closeShare(sessionId);
-  }, [closeShare, sessionId, sharePublishing]);
-
-  const handleConfirmShareSelection = useCallback(() => {
-    if (!sharePublishing && sessionId) confirmShareSelection(sessionId);
-  }, [confirmShareSelection, sessionId, sharePublishing]);
-
-  const handleDismissShareError = useCallback(() => {
-    if (sessionId) updateShareDockState(sessionId, { error: null });
-  }, [sessionId, updateShareDockState]);
-  const handleDismissShareWarnings = useCallback(() => {
-    if (sessionId) updateShareDockState(sessionId, { warnings: null });
-  }, [sessionId, updateShareDockState]);
-
-  const handleDeselectShareTurn = useCallback(
-    (productTurnId: string) => {
-      if (!sessionId || !productTurnId) return;
-      // 按 product turn 身份整轮移除：service 的 issue 已带 productTurnId，
-      // 不再用 turnOrdinal 索引 UI 的 per-query 列表（两套编号会错位）。
-      deselectShareProductTurn(sessionId, productTurnId);
-    },
-    [deselectShareProductTurn, sessionId],
-  );
-
-  const handleShareTitleChange = useCallback(
-    (value: string) => {
-      if (!sessionId) return;
-      updateShareDockState(sessionId, {
-        title: value,
-        disclosureAccepted: false,
-        publishedShareUrl: null,
-        error: null,
-        warnings: null,
-      });
-    },
-    [sessionId, updateShareDockState],
-  );
-
-  const handleShareAccessModeChange = useCallback(
-    (accessMode: ConversationShareAccessMode) => {
-      if (!sessionId) return;
-      setShareAccessMode(sessionId, accessMode);
-      updateShareDockState(sessionId, {
-        disclosureAccepted: false,
-        publishedShareUrl: null,
-        error: null,
-        warnings: null,
-      });
-    },
-    [sessionId, setShareAccessMode, updateShareDockState],
-  );
-
-  const handleShareTtlChange = useCallback(
-    (ttlMs: number) => {
-      if (!sessionId) return;
-      // 有效期不改变公开内容，不重置敏感信息确认；只清掉与旧输入绑定的结果与错误。
-      setShareTtlMs(sessionId, ttlMs);
-      updateShareDockState(sessionId, { publishedShareUrl: null, error: null, warnings: null });
-    },
-    [sessionId, setShareTtlMs, updateShareDockState],
-  );
-
-  // 内联回调会让 memo 确认 Dock 每次重渲染；依赖当前 session，避免切换后写回旧会话。
-  const handleShareDisclosureAcceptedChange = useCallback(
-    (accepted: boolean) => {
-      if (sessionId) {
-        updateShareDockState(sessionId, { disclosureAccepted: accepted });
-      }
-    },
-    [sessionId, updateShareDockState],
-  );
-
-  const handleEditShareSelection = useCallback(() => {
-    if (sharePublishing || publishedShareUrl || !sessionId) return;
-    updateShareDockState(sessionId, { error: null });
-    beginShareSelection(sessionId);
-  }, [beginShareSelection, publishedShareUrl, sessionId, sharePublishing, updateShareDockState]);
-
-  const handleShareConfirm = useCallback(() => {
-    if (
-      !shareDisclosureAccepted ||
-      shareSelectionPanelVisible ||
-      sharePreflight.status !== "ready" ||
-      sharePreflight.blockingIssues.length > 0
-    )
-      return;
-    void handleConfirmShareDisclosure();
-  }, [
-    handleConfirmShareDisclosure,
-    shareDisclosureAccepted,
-    shareSelectionPanelVisible,
-    sharePreflight,
-  ]);
-
-  const handleShareSelectionToggle = useCallback(
-    (rowId: number) => {
-      if (sessionId) toggleShareRow(sessionId, rowId);
-    },
-    [sessionId, toggleShareRow],
-  );
-
-  const handleShareSelectionInspect = useCallback(
-    (target: { unitIndex: number; rowId: number }) => {
-      timelineScrollToQueryRef.current?.(target);
-    },
-    [],
-  );
 
   const recoverableCommand = recoverableCommands[0] ?? null;
   const handleDismissPendingRecovery = useCallback(() => {
@@ -6237,7 +5312,7 @@ export function SessionPane({
         ) {
           const originWorkspace = replay.clientContext?.workspace;
           const originWorkspaceKey =
-            originWorkspace?.workspaceIdentity?.trim() || originWorkspace?.workspacePath;
+            originWorkspace?.workspacePath;
           if (originWorkspaceKey && originWorkspaceKey !== workspaceKey) {
             // 防御 stale UI/旧闭包直接触发跨 workspace replay；正常入口已在 hook 过滤。
             logger.error("[v4-pending-command] 拒绝跨 workspace 提交 createSession 恢复结果", {
@@ -6270,7 +5345,6 @@ export function SessionPane({
     <ConversationStatusPanel
       workspacePath={workspacePath}
       gitCwd={sessionCwd}
-      workspaceIdentity={workspaceIdentity}
       gitSummary={gitSummary}
       gitDirtyFileCount={gitDirtyFileCount}
       gitWorktreeReviewSourceId={gitWorktreeReviewSourceId}
@@ -6304,8 +5378,7 @@ export function SessionPane({
           ? (work) =>
               onOpenBackgroundBash({
                 workspacePath,
-                workspaceIdentity: workspaceIdentity ?? undefined,
-                remoteSessionId: remoteSessionId ?? undefined,
+                attachmentSessionId: attachmentSessionId ?? undefined,
                 rootSessionId: rootSessionId ?? sessionId,
                 sessionId,
                 workId: work.workId,
@@ -6318,19 +5391,13 @@ export function SessionPane({
       timersPaused={runtimeOffline}
       pendingSubagentStops={panelPendingSubagentStops}
       onOpenSubagentSession={onOpenSubagentSession ? handleOpenSubagentSession : undefined}
-      onOpenSubagentDirectory={
-        onOpenSubagentDirectory && !compactForRemoteControl
-          ? handleOpenSubagentDirectory
-          : undefined
-      }
+      onOpenSubagentDirectory={onOpenSubagentDirectory ? handleOpenSubagentDirectory : undefined}
       onOpenWorkflowRun={
         onOpenWorkflowRun && sessionId ? handleOpenWorkflowRunFromPanel : undefined
       }
       endedWorkflowRunCount={endedWorkflowRunCount}
       onOpenWorkflowRunDirectory={
-        onOpenWorkflowRunDirectory && !compactForRemoteControl
-          ? handleOpenWorkflowRunDirectoryFromPanel
-          : undefined
+        onOpenWorkflowRunDirectory ? handleOpenWorkflowRunDirectoryFromPanel : undefined
       }
     />
   ) : null;
@@ -6385,7 +5452,6 @@ export function SessionPane({
       replaceComposerDraft={replaceComposerDraft}
       modelSelectionPending={modelSelectionPending}
       submissionReady={
-        draftProjectReady &&
         composerSubmissionReady &&
         runtimeReady &&
         !recoveringDraft &&
@@ -6410,18 +5476,15 @@ export function SessionPane({
       externalTextInsertRequest={focused && sessionId === null ? composerTextInsertRequest : null}
       onExternalTextInsertApplied={handleExternalTextInsertApplied}
       autoFocusEnabled={focused}
-      ownsKeyboardShortcut={ownsComposerKeyboardShortcut}
       disabled={
         connecting ||
         draftRuntimeRebuilding ||
         composerEdit.pendingLockQueueItemId !== null ||
         quotaBanner.state.blocksSubmit
       }
-      isWebRemoteControl={compactForRemoteControl}
       workspacePath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
       worktreeCwd={sessionWorktreeRoot ? sessionCwd : undefined}
-      remoteSessionId={remoteSessionId ?? undefined}
+      bridgeSessionId={attachmentSessionId ?? undefined}
       modelSelectionView={modelSelectionDisplayView}
       modelSelectionState={modelSelectionRead.state}
       modelSelectionReload={modelSelectionRead.reload}
@@ -6469,85 +5532,12 @@ export function SessionPane({
       onRetryInitialization={handleRetrySubscribe}
       onRetryError={retryConfigReadEnabled ? handleRetryConfigRead : undefined}
       onOpenModelSettings={handleOpenModelSettings}
-      modelConfigTarget={modelConfigTarget}
       onOpenCodeViewer={onOpenCodeViewer}
       suppressGoalCommands={selectionSideChat}
       appSlashCommands={appSlashCommands}
       onDropTargetControllerChange={handleDropTargetControllerChange}
     />
   );
-  const sharePreflightContent = useMemo(
-    () => (
-      <ConversationSharePreflightStatus
-        preflight={sharePreflight}
-        onDeselectTurn={handleDeselectShareTurn}
-        onRetryPreflight={retrySharePreflight}
-      />
-    ),
-    [sharePreflight, handleDeselectShareTurn, retrySharePreflight],
-  );
-  const handleSelectAllShareRows = useCallback(
-    (selected: boolean) => {
-      if (sessionId) setAllPendingShareRows(sessionId, selected);
-    },
-    [sessionId, setAllPendingShareRows],
-  );
-  const sharePopoverContent =
-    readOnly || !sessionId ? null : publishedShareUrl ? (
-      <ConversationShareSuccessDock
-        url={publishedShareUrl}
-        title={shareTitle}
-        warnings={shareWarnings}
-        onOpen={handleOpenPublishedShare}
-        onCopy={handleCopyPublishedShare}
-        onDismiss={handleShareCancel}
-      />
-    ) : (
-      <ConversationShareConfirmationDock
-        preflightChecking={
-          sharePreflight.status === "checking" ||
-          sharePreflight.status === "stale" ||
-          (sharePreflight.status === "idle" && preflightShareProductTurnIds.length > 0)
-        }
-        selectionEditing={shareSelectionPanelVisible}
-        publishDisabled={
-          sharePreflight.status !== "ready" || sharePreflight.blockingIssues.length > 0
-        }
-        preflightContent={sharePreflightContent}
-        selectedCount={selectedShareProductTurnIds.length}
-        totalCount={eligibleShareProductTurnIds.length}
-        title={shareTitle}
-        accessMode={shareDraft?.accessMode ?? DEFAULT_CONVERSATION_SHARE_ACCESS_MODE}
-        ttlOptions={sharePreflightMetaRef.current.ttlOptions}
-        ttlMs={shareDraft?.ttlMs ?? null}
-        onTtlChange={handleShareTtlChange}
-        progressLabel={intl.formatMessage({
-          id:
-            shareProgress === "uploading"
-              ? "conversationShare.progress.uploading"
-              : shareProgress === "checking"
-                ? "conversationShare.progress.checking"
-                : "conversationShare.progress.collecting",
-        })}
-        progressPhase={shareProgress}
-        completedArtifacts={shareCompletedArtifacts}
-        totalArtifacts={shareTotalArtifacts}
-        pending={sharePublishing}
-        error={shareError}
-        warnings={shareWarnings}
-        onDismissError={handleDismissShareError}
-        onDismissWarnings={handleDismissShareWarnings}
-        onCopyRequestId={handleCopyShareRequestId}
-        onDeselectTurn={handleDeselectShareTurn}
-        onTitleChange={handleShareTitleChange}
-        onAccessModeChange={handleShareAccessModeChange}
-        disclosureAccepted={shareDisclosureAccepted}
-        onDisclosureAcceptedChange={handleShareDisclosureAcceptedChange}
-        onCancel={handleShareCancel}
-        onEditSelection={handleEditShareSelection}
-        onConfirm={handleShareConfirm}
-      />
-    );
   // 目录失效仍禁止输入；将宿主已有原因放回原输入区，不在 pane 内探测或恢复目录。
   const conversationBottomDockContent = readOnly ? (
     <>
@@ -6597,14 +5587,9 @@ export function SessionPane({
           resolveRecentScope={resolveRecentScope}
           sessionId={effectiveSessionId}
           workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
-          remoteSessionId={remoteSessionId ?? undefined}
-          isWebRemoteControl={compactForRemoteControl}
+          attachmentSessionId={attachmentSessionId ?? undefined}
           provider={provider}
           snapshot={snapshot}
-          onPlanInteractionAccepted={
-            compactForRemoteControl ? handleMobilePlanInteractionAccepted : undefined
-          }
         />
       ) : null}
       {/* 阻塞交互只隐藏编辑器；队列是已接纳输入，必须仍可管理。
@@ -6632,14 +5617,12 @@ export function SessionPane({
           className="mt-4"
           proactive
           onOpenAutomations={
-            onOpenAutomationsMain && !compactForRemoteControl
+            onOpenAutomationsMain
               ? (automationTab) => onOpenAutomationsMain(undefined, automationTab)
               : undefined
           }
           workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
-          remoteSessionId={remoteSessionId ?? undefined}
-          isWebRemoteControl={compactForRemoteControl}
+          attachmentSessionId={attachmentSessionId ?? undefined}
           isDesktop={isDesktop}
         />
       ) : null}
@@ -6667,11 +5650,7 @@ export function SessionPane({
     </ConversationBottomDockTransition>
   ) : null;
 
-  const { agents: presentationAgents } = useSubagents(
-    workspacePath,
-    ZCODE_AGENT_PROVIDER,
-    workspaceIdentity,
-  );
+  const { agents: presentationAgents } = useSubagents(workspacePath, ZCODE_AGENT_PROVIDER);
   const agentPresentationCapabilities = useMemo(
     () => createAgentPresentationCapabilities(presentationAgents),
     [presentationAgents],
@@ -6680,8 +5659,7 @@ export function SessionPane({
   const paneContent = (
     <PluginUiSessionProvider
       workspacePath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
-      remoteSessionId={remoteSessionId}
+      attachmentSessionId={attachmentSessionId}
       sessionId={pluginUiRuntimeReady ? effectiveSessionId : null}
       readOnly={readOnly || !pluginUiRuntimeReady || (sessionId === null && !focused)}
       sendText={dispatchSendText}
@@ -6690,7 +5668,6 @@ export function SessionPane({
     >
       <div
         ref={paneRef}
-        // 窗口级快捷键按此标记路由到所在对话区域（isKeyboardEventForPane）
         data-session-pane-root=""
         data-testid={testId(TID_V4_SESSION_PANE, paneId)}
         data-session-id={sessionId ?? "draft"}
@@ -6711,10 +5688,7 @@ export function SessionPane({
         onDragOver={effectiveDropTargetController?.onDragOver}
         onDragLeave={effectiveDropTargetController?.onDragLeave}
         onDrop={effectiveDropTargetController?.onDrop}
-        className={cn(
-          "relative flex h-full min-h-0 flex-col",
-          compactForRemoteControl && "min-w-0",
-        )}
+        className="relative flex h-full min-h-0 flex-col"
       >
         {effectiveDropTargetController?.active ? (
           <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-accent/55 backdrop-blur-sm">
@@ -6737,39 +5711,7 @@ export function SessionPane({
           workspaceBadge={workspaceBadge}
         />
 
-        <div
-          ref={conversationLayoutContainerRef}
-          className={cn(
-            "@container/conversation relative flex min-h-0 flex-1 flex-col",
-            compactForRemoteControl && "min-w-0",
-          )}
-        >
-          {sessionId && !compactForRemoteControl ? (
-            <ConversationSharePopover
-              key={sessionId}
-              sessionId={sessionId}
-              open={shareActive}
-              publishing={sharePublishing}
-              selecting={shareSelectionPanelVisible}
-              onClose={handleShareCancel}
-              onCancelSelection={dismissShareSelectionPanel}
-            >
-              {sharePopoverContent}
-            </ConversationSharePopover>
-          ) : null}
-          <ConversationShareSelectionPanel
-            visible={shareSelectionPanelVisible}
-            items={shareItems}
-            selectedRowIds={pendingShareRowIds}
-            selectedCount={pendingShareTurnCount}
-            preflight={sharePreflight}
-            onSelectAllChange={handleSelectAllShareRows}
-            onToggle={handleShareSelectionToggle}
-            onInspect={handleShareSelectionInspect}
-            onConfirm={handleConfirmShareSelection}
-            onCancel={dismissShareSelectionPanel}
-          />
-
+        <div className="@container/conversation relative flex min-h-0 flex-1 flex-col">
           {readOnly && controlLastError ? (
             <div
               role="alert"
@@ -6780,7 +5722,7 @@ export function SessionPane({
             </div>
           ) : null}
 
-          {errored && remoteAvailable ? (
+          {errored ? (
             <>
               <SessionSubscriptionErrorPanel
                 error={state.lastError ?? intl.formatMessage({ id: "chat.error.connectionLost" })}
@@ -6802,22 +5744,17 @@ export function SessionPane({
           ) : (
             <SessionPluginReferenceIconBoundary
               enabled={pluginReferenceIconsEnabled}
-              remoteSessionId={remoteSessionId}
+              attachmentSessionId={attachmentSessionId}
               sessionId={sessionId}
-              workspaceIdentity={workspaceIdentity}
               workspacePath={workspacePath}
             >
               <BotGroupDeliveryProvider
                 taskId={sessionId}
                 workspacePath={workspacePath}
-                workspaceIdentity={workspaceIdentity}
               >
                 <ForkDestinationContext.Provider value={forkDestinationValue}>
                   <ConversationTimeline
-                    compactForRemoteControl={compactForRemoteControl}
                     scrollToBottomActionRef={timelineScrollToBottomRef}
-                    scrollToQueryActionRef={timelineScrollToQueryRef}
-                    selectionPanelLayoutContainerRef={conversationLayoutContainerRef}
                     rows={timelineRows?.window ?? []}
                     pendingGuides={timelineSnapshot ? pendingGuideProjection?.pendingGuides : []}
                     apiRetry={timelineSnapshot?.control.apiRetry ?? null}
@@ -6843,45 +5780,10 @@ export function SessionPane({
                     onLoadAllOlder={state.editPresentation ? undefined : handleLoadAllOlder}
                     turnNavigatorDirectoryRevision={state.turnNavigatorDirectoryRevision}
                     bottomDock={conversationBottomDock}
-                    hideTurnNavigator={shareSelectionPanelVisible && !compactForRemoteControl}
-                    backgroundScrollLocked={false}
-                    headerSlot={
-                      // unsupportedRowCount 也要开这个门：整份副本的行都被本 build 跳过时
-                      // rows 为空，但只读块必须留下来显示「需要更新 ZCode」，不能整块消失。
-                      importedShare &&
-                      (importedShare.rows.length > 0 || importedShare.unsupportedRowCount > 0) ? (
-                        <ConversationShareImportNotice
-                          rows={importedShare.rows}
-                          contentBlocks={importedShare.contentBlocks}
-                          unsupportedRowCount={importedShare.unsupportedRowCount}
-                          artifactNames={importedShareArtifactNames}
-                          artifactWorkspaceRelativePaths={
-                            importedShareArtifactWorkspaceRelativePaths
-                          }
-                          workspacePath={workspacePath}
-                          {...(workspaceIdentity ? { workspaceIdentity } : {})}
-                          {...(remoteSessionId
-                            ? { workspaceRemoteSessionId: remoteSessionId }
-                            : {})}
-                          locale={locale}
-                          theme={theme}
-                          codePreviewSettings={codePreviewSettings}
-                          onOpenShareUrl={onOpenBrowserUrl ? handleOpenImportedShareUrl : undefined}
-                          onOpenFileLink={onOpenFileLink}
-                          onOpenCodeViewer={onOpenCodeViewer}
-                        />
-                      ) : null
-                    }
                     emptyState={
-                      !remoteAvailable ? (
-                        <div className="p-6 text-center text-ui-base text-foreground-subtle">
-                          {intl.formatMessage({ id: "remote.conversation.placeholder" })}
-                        </div>
-                      ) : isDraft ? (
+                      isDraft ? (
                         <div data-testid={TID_CHAT_EMPTY} className="w-full">
-                          <ConversationDraftEmptyState
-                            compactForRemoteControl={compactForRemoteControl}
-                          />
+                          <ConversationDraftEmptyState />
                         </div>
                       ) : null
                     }
@@ -6898,7 +5800,6 @@ export function SessionPane({
                         ? handleFloatingLatestTurnSummaryChange
                         : undefined
                     }
-                    compactEmptyStateWithDock={compactForRemoteControl}
                     conversationFindQuery={!isDraft && focused ? conversationFindQuery : ""}
                     conversationFindActiveIndex={
                       !isDraft && focused ? conversationFindActiveIndex : -1
@@ -6920,10 +5821,7 @@ export function SessionPane({
                       // 出现阻塞都走同一条 enabled 变 false 路径，关闭浮层并丢弃未保存输入。
                       !isDraft && sessionId && !readOnly && !isMobileTextInputViewport
                         ? {
-                            enabled: resolveConversationSelectionTooltipEnabled({
-                              selectionActionsEnabled: focused && !blockingInteractionId,
-                              partialShareActive: shareActive,
-                            }),
+                            enabled: focused && !blockingInteractionId,
                             commentEnabled: selectionCommentSupported,
                             annotationWorkspaceKey: workspaceKey,
                             onAddToCurrentTask: handleAddSelectionToCurrentTask,
@@ -6948,7 +5846,7 @@ export function SessionPane({
   return (
     <ToolPresentationCapabilitiesProvider value={agentPresentationCapabilities}>
       <GitBranchActionsHost
-        scopeKey={JSON.stringify([workspaceIdentity, sessionId, sessionCwd ?? workspacePath])}
+        scopeKey={JSON.stringify([undefined, sessionId, sessionCwd ?? workspacePath])}
         workspacePath={sessionCwd ?? workspacePath}
         gitSummary={gitSummary}
         dirtyFileCount={gitDirtyFileCount ?? 0}
@@ -6958,29 +5856,4 @@ export function SessionPane({
       </GitBranchActionsHost>
     </ToolPresentationCapabilitiesProvider>
   );
-}
-
-/** SessionPane 根节点选择器，对应根节点上的 data-session-pane-root。 */
-const SESSION_PANE_ROOT_SELECTOR = "[data-session-pane-root]";
-// TaskFindDialog 的行内查找条是 aria-modal="false" 的非模态 dialog，不拦截。
-const MODAL_DIALOG_SELECTOR = '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]';
-
-/**
- * 窗口级快捷键的对话区域路由（docs/chat/composer-voice-input.md「快捷键」）。
- * 一个窗口可能同时挂着多个 SessionPane（分屏、侧栏辅助对话、未显示的 workspace），各自在 window 上监听，
- * 按事件目标所在的对话区域决定归属，保证只有一个 pane 响应：
- * - 目标在某个 SessionPane 根节点内：只归该 pane；
- * - 目标不在任何 SessionPane 内：在模态对话框里不处理，否则只归可接收区域外按键的 pane。
- */
-function isKeyboardEventForPane(
-  event: KeyboardEvent,
-  pane: HTMLElement | null,
-  acceptOutsidePane: boolean,
-): boolean {
-  if (!pane) return false;
-  const target = event.target instanceof Element ? event.target : null;
-  const targetPane = target?.closest(SESSION_PANE_ROOT_SELECTOR) ?? null;
-  if (targetPane) return targetPane === pane;
-  if (target?.closest(MODAL_DIALOG_SELECTOR)) return false;
-  return acceptOutsidePane;
 }

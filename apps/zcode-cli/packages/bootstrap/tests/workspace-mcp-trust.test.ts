@@ -277,24 +277,6 @@ it("HTTP/SSE 未信任不发出任何请求；secret 不进入审核显示或存
   }
 });
 
-it("同名 server 不跨 workspaceIdentity 继承授权，包括连接池 lease 复用", async () => {
-  const f = await fixture();
-  const other = createWorkspaceMcpTrust({ ...f.options, workspaceIdentity: "remote:other" });
-  await f.authority.decide("probe", (await f.authority.inspect()).probe!.declarationDigest, true);
-  const pool = createMcpAdapterConnectionPool({ idleGraceMs: 0 });
-  const first = f.authority.guard(pool.acquireLease());
-  const second = other.guard(pool.acquireLease());
-  try {
-    expect((await first.connectServer("probe", f.config)).status).toBe("connected");
-    expect((await second.connectServer("probe", f.config)).status).toBe("untrusted");
-    expect(await second.listTools()).toEqual([]);
-  } finally {
-    await first.close();
-    await second.close();
-    await pool.close();
-  }
-});
-
 it("损坏授权文件拒绝执行与授权；项目 storage.dir 不改变用户域记录位置", async () => {
   const f = await fixture();
   const review = (await f.authority.inspect()).probe!;
@@ -337,36 +319,6 @@ it("连接使用审核时的私有配置副本，调用方修改对象不能改�
   } finally {
     await port.close();
   }
-});
-
-it("并发进程批准不同 workspace 时不丢失记录", async () => {
-  const f = await fixture();
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const run = promisify(execFile);
-  const moduleUrl = new URL("../src/workspace-mcp-trust/index.ts", import.meta.url).href;
-  const script = `const { createWorkspaceMcpTrust } = await import(process.argv[1]);
-const authority = createWorkspaceMcpTrust(JSON.parse(process.argv[2]));
-await authority.decide('probe', (await authority.inspect()).probe.declarationDigest, true);`;
-  await Promise.all(
-    ["first", "second"].map((workspaceIdentity) =>
-      run(process.execPath, [
-        "--import",
-        "tsx",
-        "--input-type=module",
-        "-e",
-        script,
-        moduleUrl,
-        JSON.stringify({ ...f.options, workspaceIdentity }),
-      ]),
-    ),
-  );
-  const store = JSON.parse(
-    await readFile(join(f.root, "user-data/security/workspace-mcp-trust-v1.json"), "utf8"),
-  );
-  expect(
-    store.records.map((record: { workspaceIdentity: string }) => record.workspaceIdentity).sort(),
-  ).toEqual(["first", "second"]);
 });
 
 it("stdio 审核不显示以命令参数传入的常见密钥", async () => {
@@ -770,7 +722,7 @@ it("未信任邻项和撤销均不能阻止 MCP App 订阅释放", async () => {
 
 it("会话准入提示只包含启用且未信任的声明，授权与撤销刷新但不连接", async () => {
   const f = await fixture();
-  const states: Array<{ pendingCount: number; bundleDigest: string; workspaceIdentity?: string }> =
+  const states: Array<{ pendingCount: number; bundleDigest: string; workspacePath?: string }> =
     [];
   const authority = createWorkspaceMcpTrust({
     ...f.options,
@@ -783,7 +735,7 @@ it("会话准入提示只包含启用且未信任的声明，授权与撤销刷�
     await port.refreshWorkspaceTrustAdmission!();
     await port.refreshWorkspaceTrustAdmission!();
     expect(states).toHaveLength(1);
-    expect(states[0]).toMatchObject({ pendingCount: 1, workspaceIdentity: f.workspace });
+    expect(states[0]).toMatchObject({ pendingCount: 1 });
     const firstDigest = states[0]!.bundleDigest;
     await port.refreshWorkspaceTrustAdmission!(true);
     expect(states).toHaveLength(2);

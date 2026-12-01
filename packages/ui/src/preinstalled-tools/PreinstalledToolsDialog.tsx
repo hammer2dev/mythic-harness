@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { isRemoteWorkspaceIdentity } from "@zcode/shared";
 import type {
   PreinstalledToolsCommand,
   PreinstalledToolsState,
@@ -368,12 +367,7 @@ export function PreinstalledToolsDialog({ open, onOpenChange }: PreinstalledTool
       (tab) =>
         tab.kind === "workspace" &&
         tab.workspacePath === store.activeWorkspacePath &&
-        (tab.workspaceIdentity ?? null) === store.activeWorkspaceIdentity &&
-        Boolean(
-          tab.remoteSessionId ||
-          tab.remoteTarget ||
-          isRemoteWorkspaceIdentity(tab.workspaceIdentity ?? ""),
-        ),
+        Boolean(tab.attachmentSessionId),
     ),
   );
   const text = (key: string) => intl.formatMessage({ id: `preinstalledTools.${key}` });

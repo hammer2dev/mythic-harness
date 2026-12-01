@@ -5,10 +5,15 @@ import {
   TID_BROWSER_DESIGN_INSPECTOR,
   TID_BROWSER_ELEMENT_PICKER_BUTTON,
 } from "@zcode/shared/test-ids";
-import { clickTestIdByDom, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
+import {
+  clickTestIdByDom,
+  DEFAULT_WORKSPACE,
+  waitForDefaultWorkspaceReady,
+} from "#e2e/helpers/desktop-app";
 import {
   clickPluginControl,
   getPluginList,
+  leavePluginManagementSettings,
   openPluginSettings,
   setPluginEnabledThroughUi,
   waitForPluginCard,
@@ -17,14 +22,22 @@ import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
 import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
 
 /** Design 默认关闭；设计交互用例必须像用户一样显式启用。 */
+
 export async function enableDesignPlugin(): Promise<void> {
   const pluginId = "design@zcode-plugins-official";
-  if ((await getPluginList()).plugins.some((plugin) => plugin.id === pluginId && plugin.enabled))
+  if ((await getPluginList()).plugins.some((plugin) => plugin.id === pluginId && plugin.enabled)) {
+    // 前置用例可能停在插件市场/浏览器完整视图；重载回工作区，保留已启用插件。
+    await browser.refresh();
+    await waitForDefaultWorkspaceReady(30000);
+    await startDraftFromProject(DEFAULT_WORKSPACE);
+    await prepareV4ConversationE2E({ skipProvider: true });
     return;
+  }
   await openPluginSettings();
   await waitForPluginCard(pluginId, 60_000);
   await clickPluginControl("plugin-store-card", { pluginId });
   await setPluginEnabledThroughUi(pluginId, true);
+  await leavePluginManagementSettings();
   await startDraftFromProject(DEFAULT_WORKSPACE);
   await prepareV4ConversationE2E({ skipProvider: true });
 }

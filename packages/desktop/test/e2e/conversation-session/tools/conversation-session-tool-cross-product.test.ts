@@ -22,6 +22,7 @@ import {
   getV4PaneSnapshot,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
   waitForV4CompactMarker,
@@ -204,9 +205,11 @@ async function runCompletedToolTurn(
 
   const marker = markerForToolCase(toolCase);
   const prompt = buildToolCrossProductPrompt(toolCase, scenario, runId);
-  await sendV4Prompt(prompt);
-  await waitForV4ComposerText("", `${toolCase.toolName}: 首发工具 prompt 后输入框没有清空`);
-  await waitForV4UserMessageContaining(prompt);
+  await sendV4PromptAndWaitAccepted(
+    prompt,
+    prompt,
+    `${toolCase.toolName}: 首发工具 prompt 未在当前会话完成接纳`,
+  );
   await waitForUpstreamRequest(
     {
       includes: [marker],

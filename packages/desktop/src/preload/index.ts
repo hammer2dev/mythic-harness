@@ -48,7 +48,6 @@ contextBridge.exposeInMainWorld("__ZCODE_DEVICE_ID__", parseDeviceIdFromArgs());
 import type {
   AppSettings,
   ApplicationIconRequest,
-  BindRemoteWorkspaceSessionContextIpcResult,
   BrowserViewOperationPayload,
   BrowserGuestAttachResult,
   BrowserViewScreenshotSurfacePreparePayload,
@@ -75,18 +74,14 @@ import type {
   EmbeddedBrowserSitePermissionsSnapshot,
   Locale,
   OAuthStateRegistration,
-  WebRemoteControlAuthStateChange,
   OpenInEditorOptions,
   FileApplicationTarget,
-  RemoteTarget,
   TaskNotificationPayload,
   TelemetryRendererContext,
   RendererActionTraceBatchV1,
   RendererActionTraceConfigV1,
   RendererHeapSample,
   PostUpdateReleaseNotesPayload,
-  RemoteSessionClosedEvent,
-  RemoteSessionReconnectedEvent,
   UpdateCheckResultPayload,
   UpdateStatePayload,
   ZCodeStdioTapDevState,
@@ -96,20 +91,8 @@ import type {
   SaveFileRequest,
   SaveFileResult,
   PrintPageToPdfResult,
-  MicrophoneAccessResetResult,
-  MicrophoneAccessResult,
-  MicrophoneSettingsTarget,
   CaptureBrowserGuestPageRequest,
   CaptureBrowserGuestPageResult,
-  SSHConfigAliasOption,
-  WebRemoteControlContext,
-  WebRemoteControlReconnectWorkspaceRequest,
-  WebRemoteControlReconnectWorkspaceResult,
-  WebRemoteControlRendererActionRequest,
-  WebRemoteControlRendererActionResult,
-  WebRemoteControlStatus,
-  WebRemoteControlWorkspaceTarget,
-  RemoteConnectionRuntimeLog,
   WindowControlsOverlayMetrics,
   WindowControlsOverlayReadyPayload,
   CreateTempTextAttachmentRequest,
@@ -122,7 +105,6 @@ import {
   InternalChannels,
   PlatformChannels,
   formatZCodeRendererProcessName,
-  scopedServicePortPayloadSchema,
   shouldEnableE2ETestBridge,
 } from "@zcode/shared";
 import { createOAuthCallbackHandler } from "./oauthCallbackBridge.js";
@@ -145,8 +127,6 @@ let latestReadyUpdateVersion: string | null = null;
 let latestUpdateState: UpdateStatePayload | null = null;
 let latestPostUpdateReleaseNotes: PostUpdateReleaseNotesPayload | null = null;
 const pendingOpenWorkspacePaths: string[] = [];
-const shareImportCallbacks = new Set<(payload: { shareCode: string }) => void>();
-const pendingShareImports: { shareCode: string }[] = [];
 const MACOS_WINDOW_CONTROLS_BASE_LEFT_PADDING_PX = 96;
 const WINDOWS_WINDOW_CONTROLS_BASE_RIGHT_PADDING_PX = 136;
 const WINDOWS_TITLE_BAR_HEIGHT_PX = 48;
@@ -235,14 +215,6 @@ ipcRenderer.on(PlatformChannels.OpenWorkspacePath, (_event: unknown, path: strin
   }
 });
 
-ipcRenderer.on(PlatformChannels.ShareImport, (_event: unknown, payload: { shareCode: string }) => {
-  if (shareImportCallbacks.size === 0) {
-    pendingShareImports.push(payload);
-    return;
-  }
-  for (const callback of shareImportCallbacks) callback(payload);
-});
-
 function updateRendererProcessTitle(): void {
   process.title = formatZCodeRendererProcessName(document.title);
 }
@@ -304,57 +276,6 @@ contextBridge.exposeInMainWorld("zcode", {
     ipcRenderer.on(PlatformChannels.PreinstalledToolsState, handler);
     return () => ipcRenderer.removeListener(PlatformChannels.PreinstalledToolsState, handler);
   },
-  connectRemote: (
-    options: RemoteTarget,
-    requestId?: string,
-    context?: {
-      workspacePath?: string;
-      workspaceIdentity?: string;
-      connectTrigger?: import("@zcode/shared").RemoteWorkspaceConnectTrigger;
-      confirmSourceServerInstall?: boolean;
-    },
-  ) =>
-    ipcRenderer.invoke(PlatformChannels.ConnectRemote, {
-      target: options,
-      requestId,
-      ...(context ? context : {}),
-    }),
-  requestSourceSettingsAttachment: (sourceServerId: string) =>
-    ipcRenderer.invoke(PlatformChannels.RequestSourceSettingsAttachment, {
-      sourceServerId,
-    }),
-  cancelPendingRemoteConnection: (requestId?: string): Promise<void> =>
-    ipcRenderer.invoke(PlatformChannels.CancelPendingRemoteConnection, {
-      requestId,
-    }),
-  bindRemoteWorkspaceSessionContext: (context: {
-    remoteSessionId: string;
-    workspacePath: string;
-    workspaceIdentity?: string;
-    workspacePurpose?: import("@zcode/shared").WorkspacePurpose;
-  }): Promise<BindRemoteWorkspaceSessionContextIpcResult> =>
-    // 原样返回结构化结果：在 preload 抛出的 Error 跨 contextBridge 会丢失 code，由 renderer 还原。
-    ipcRenderer.invoke(PlatformChannels.BindRemoteWorkspaceSessionContext, context),
-  startWebRemoteControl: (context: WebRemoteControlContext) =>
-    ipcRenderer.invoke(PlatformChannels.StartWebRemoteControl, context),
-  stopWebRemoteControl: (): Promise<void> =>
-    ipcRenderer.invoke(PlatformChannels.StopWebRemoteControl),
-  getWebRemoteControlStatus: () => ipcRenderer.invoke(PlatformChannels.GetWebRemoteControlStatus),
-  onWebRemoteControlStatusChanged: (
-    callback: (status: WebRemoteControlStatus) => void,
-  ): (() => void) => {
-    const handler = (_event: unknown, payload: WebRemoteControlStatus) => callback(payload);
-    ipcRenderer.on(PlatformChannels.WebRemoteControlStatusChanged, handler);
-    return () =>
-      ipcRenderer.removeListener(PlatformChannels.WebRemoteControlStatusChanged, handler);
-  },
-  disposeRemoteSession: (sessionId: string): Promise<void> =>
-    ipcRenderer.invoke(PlatformChannels.DisposeRemoteSession, sessionId),
-  isDockerAvailable: (): Promise<boolean> => ipcRenderer.invoke(PlatformChannels.IsDockerAvailable),
-  listWSLDistros: () => ipcRenderer.invoke(PlatformChannels.ListWSLDistros),
-  listDockerContainers: () => ipcRenderer.invoke(PlatformChannels.ListDockerContainers),
-  listSSHConfigAliases: (): Promise<SSHConfigAliasOption[]> =>
-    ipcRenderer.invoke(PlatformChannels.ListSSHConfigAliases),
   loadMcpFromUserDirectory: (payload?: LoadCliMcpFromUserDirectoryRequest) =>
     ipcRenderer.invoke(PlatformChannels.LoadMcpFromUserDirectory, payload ?? {}),
   saveMcpToUserDirectory: (payload: SaveCliMcpToUserDirectoryRequest) =>
@@ -380,15 +301,6 @@ contextBridge.exposeInMainWorld("zcode", {
   /** 将当前页面的 print 媒体版面导出为 PDF（Chromium 打印引擎，矢量文本） */
   printPageToPdf: (): Promise<PrintPageToPdfResult> =>
     ipcRenderer.invoke(PlatformChannels.PrintToPdf),
-  /** 语音输入：检查并按需请求系统麦克风权限 */
-  ensureMicrophoneAccess: (): Promise<MicrophoneAccessResult> =>
-    ipcRenderer.invoke(PlatformChannels.MicrophoneAccess),
-  /** 语音输入：macOS 重置本 App 的麦克风授权记录并重新请求 */
-  resetMicrophoneAccess: (): Promise<MicrophoneAccessResetResult> =>
-    ipcRenderer.invoke(PlatformChannels.ResetMicrophoneAccess),
-  /** 语音输入：打开系统麦克风权限 / 声音输入设置页 */
-  openMicrophoneSettings: (target: MicrophoneSettingsTarget): Promise<boolean> =>
-    ipcRenderer.invoke(PlatformChannels.OpenMicrophoneSettings, target),
   /** 在 main 截取内置浏览器 guest 当前视口为 PNG（renderer 侧 <webview>.capturePage 会崩溃） */
   captureBrowserGuestPage: (
     payload: CaptureBrowserGuestPageRequest,
@@ -407,79 +319,11 @@ contextBridge.exposeInMainWorld("zcode", {
   /** dwf 产物「作为文件打开」：把某一版的字节落成本机副本 */
   materializeWorkflowArtifactFile: (payload: MaterializeWorkflowArtifactFileRequest) =>
     ipcRenderer.invoke(PlatformChannels.MaterializeWorkflowArtifactFile, payload),
-  /** 订阅当前窗口内远程连接过程日志，返回 disposer */
-  onRemoteConnectionLog: (callback: (entry: RemoteConnectionRuntimeLog) => void) => {
-    const handler = (_event: unknown, payload: unknown) =>
-      callback(payload as RemoteConnectionRuntimeLog);
-    ipcRenderer.on(PlatformChannels.RemoteConnectionLog, handler);
-    return () => ipcRenderer.removeListener(PlatformChannels.RemoteConnectionLog, handler);
-  },
-  /** 订阅当前窗口内远程 session 关闭事件，返回 disposer */
-  onRemoteSessionClosed: (callback: (event: RemoteSessionClosedEvent) => void) => {
-    const handler = (_event: unknown, payload: unknown) =>
-      callback(payload as RemoteSessionClosedEvent);
-    ipcRenderer.on(PlatformChannels.RemoteSessionClosed, handler);
-    return () => ipcRenderer.removeListener(PlatformChannels.RemoteSessionClosed, handler);
-  },
-  /** 订阅 Source 自动重连后的 logical session 换代事件。 */
-  onRemoteSessionReconnected: (callback: (event: RemoteSessionReconnectedEvent) => void) => {
-    const handler = (_event: unknown, payload: unknown) =>
-      callback(payload as RemoteSessionReconnectedEvent);
-    ipcRenderer.on(PlatformChannels.RemoteSessionReconnected, handler);
-    return () => ipcRenderer.removeListener(PlatformChannels.RemoteSessionReconnected, handler);
-  },
   /** 检查目录是否已在其他窗口打开 */
   activateOrSetWorkspace: (path: string): Promise<{ activated: boolean }> =>
     ipcRenderer.invoke(PlatformChannels.ActivateOrSetWorkspace, path),
   /** 同步当前窗口所有 tab 的 workspace 路径到 main 进程 */
   syncWindowTabs: (paths: string[]) => ipcRenderer.send(PlatformChannels.SyncWindowTabs, paths),
-  /** 同步当前窗口里 Web 远程控制允许切换的 workspace */
-  syncWebRemoteControlWorkspaces: (workspaces: WebRemoteControlWorkspaceTarget[]) =>
-    ipcRenderer.send(PlatformChannels.SyncWebRemoteControlWorkspaces, workspaces),
-  onWebRemoteControlReconnectWorkspace: (
-    callback: (
-      request: WebRemoteControlReconnectWorkspaceRequest,
-    ) => Promise<WebRemoteControlReconnectWorkspaceResult>,
-  ) => {
-    const handler = async (event: Electron.IpcRendererEvent, payload: unknown) => {
-      const request = payload as WebRemoteControlReconnectWorkspaceRequest;
-      try {
-        const result = await callback(request);
-        event.sender.send(PlatformChannels.WebRemoteControlReconnectWorkspace, result);
-      } catch (error) {
-        event.sender.send(PlatformChannels.WebRemoteControlReconnectWorkspace, {
-          requestId: request.requestId,
-          workspaceKey: request.workspaceKey,
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        } satisfies WebRemoteControlReconnectWorkspaceResult);
-      }
-    };
-    ipcRenderer.on(PlatformChannels.WebRemoteControlReconnectWorkspace, handler);
-    return () =>
-      ipcRenderer.removeListener(PlatformChannels.WebRemoteControlReconnectWorkspace, handler);
-  },
-  onWebRemoteControlRendererAction: (
-    callback: (
-      request: WebRemoteControlRendererActionRequest,
-    ) => Promise<WebRemoteControlRendererActionResult>,
-  ) => {
-    const handler = async (event: Electron.IpcRendererEvent, payload: unknown) => {
-      const request = payload as WebRemoteControlRendererActionRequest;
-      try {
-        event.sender.send(PlatformChannels.WebRemoteControlRendererAction, await callback(request));
-      } catch (error) {
-        event.sender.send(PlatformChannels.WebRemoteControlRendererAction, {
-          requestId: request.requestId,
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        } satisfies WebRemoteControlRendererActionResult);
-      }
-    };
-    ipcRenderer.on(PlatformChannels.WebRemoteControlRendererAction, handler);
-    return () =>
-      ipcRenderer.removeListener(PlatformChannels.WebRemoteControlRendererAction, handler);
-  },
   /** 同步当前窗口的未读 task 数到 main 进程 */
   syncWindowUnreadCount: (count: number) =>
     ipcRenderer.send(PlatformChannels.SyncWindowUnreadCount, count),
@@ -563,7 +407,7 @@ contextBridge.exposeInMainWorld("zcode", {
   onBrowserViewReady: (
     callback: (payload: {
       workspaceKey: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       sessionId: string;
       tabId: string;
       browserId: string;
@@ -574,7 +418,7 @@ contextBridge.exposeInMainWorld("zcode", {
       _event: unknown,
       payload: {
         workspaceKey: string;
-        remoteSessionId?: string;
+        attachmentSessionId?: string;
         sessionId: string;
         tabId: string;
         browserId: string;
@@ -626,7 +470,7 @@ contextBridge.exposeInMainWorld("zcode", {
     callback: (payload: {
       visible: boolean;
       workspaceKey: string;
-      remoteSessionId: string | undefined;
+      attachmentSessionId: string | undefined;
       sessionId: string;
       tabId?: string;
       browserId: string;
@@ -638,7 +482,7 @@ contextBridge.exposeInMainWorld("zcode", {
       payload: {
         visible: boolean;
         workspaceKey: string;
-        remoteSessionId: string | undefined;
+        attachmentSessionId: string | undefined;
         sessionId: string;
         tabId?: string;
         browserId: string;
@@ -805,8 +649,6 @@ contextBridge.exposeInMainWorld("zcode", {
   /** 从权限浮窗拖拽 Helper.app 到 macOS 权限列表。必须是 send —— invoke 的往返会错过手势。 */
   startCuaHelperPermissionDrag: () =>
     ipcRenderer.send(PlatformChannels.StartCuaHelperPermissionDrag),
-  notifyWebRemoteControlAuthStateChanged: (change: WebRemoteControlAuthStateChange) =>
-    ipcRenderer.send(PlatformChannels.WebRemoteControlAuthStateChanged, change),
   /** 上报 OAuth state 用于 deep link 路由 */
   registerOAuthState: (payload: OAuthStateRegistration) =>
     ipcRenderer.send(PlatformChannels.OAuthRegisterState, payload),
@@ -823,14 +665,6 @@ contextBridge.exposeInMainWorld("zcode", {
     const handler = (_event: unknown, url: string) => callback(url);
     ipcRenderer.on(PlatformChannels.PaymentCallback, handler);
     return () => ipcRenderer.removeListener(PlatformChannels.PaymentCallback, handler);
-  },
-  onShareImport: (callback: (payload: { shareCode: string }) => void): (() => void) => {
-    shareImportCallbacks.add(callback);
-    while (pendingShareImports.length > 0) {
-      const payload = pendingShareImports.shift();
-      if (payload) callback(payload);
-    }
-    return () => shareImportCallbacks.delete(callback);
   },
   /** 通知 main process renderer 已就绪 */
   notifyRendererReady: () => ipcRenderer.send(PlatformChannels.RendererReady),
@@ -902,7 +736,7 @@ contextBridge.exposeInMainWorld("zcode", {
     webContentsId: number;
     active?: boolean;
     workspaceKey?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId?: string;
     residencyGeneration?: number;
   }): Promise<BrowserGuestAttachResult> =>
@@ -1060,76 +894,8 @@ ipcRenderer.on(InternalChannels.ServicePort, (event, payload: unknown) => {
   else port?.close();
 });
 
-ipcRenderer.on(InternalChannels.ScopedServicePort, (event, payload: unknown) => {
-  const [port] = event.ports;
-  const parsed = scopedServicePortPayloadSchema.safeParse(payload);
-  if (!port || !parsed.success) return;
-  // Bug 根因：这里曾用手工字段白名单重建 payload；Main 新增 workspace scope 后
-  // Preload 未同步白名单，Renderer 因而把 project logical session 原地绑定成 conversation。
-  window.postMessage(
-    {
-      type: InternalChannels.ScopedServicePort,
-      ...parsed.data,
-    },
-    "*",
-    [port],
-  );
-});
 
-ipcRenderer.on(InternalChannels.ScopedServicePortReleased, (_event, payload: unknown) => {
-  // 与 port 一样交给 renderer world；是否释放由 renderer 按当前登记判断。
-  if (!payload || typeof payload !== "object") return;
-  window.postMessage({ ...payload, type: InternalChannels.ScopedServicePortReleased }, "*");
-});
 
-ipcRenderer.on(
-  InternalChannels.SourceSettingsServicePort,
-  (
-    event,
-    payload: {
-      attachmentId?: string;
-      sourceServerId?: string;
-    },
-  ) => {
-    const [port] = event.ports;
-    if (!port) return;
-    window.postMessage(
-      {
-        type: InternalChannels.SourceSettingsServicePort,
-        attachmentId: payload.attachmentId,
-        sourceServerId: payload.sourceServerId,
-      },
-      "*",
-      [port],
-    );
-  },
-);
-
-window.addEventListener("message", (event) => {
-  if (event.source !== window || typeof event.data !== "object" || event.data === null) {
-    return;
-  }
-  const payload = event.data as {
-    type?: unknown;
-    attachmentId?: unknown;
-    sessionId?: unknown;
-  };
-  if (
-    payload.type !== InternalChannels.ScopedServicePortReady ||
-    typeof payload.attachmentId !== "string" ||
-    !payload.attachmentId ||
-    typeof payload.sessionId !== "string" ||
-    !payload.sessionId
-  ) {
-    return;
-  }
-  // MessagePort 注册发生在隔离的 renderer world，Main 不能把“已投递”误当作“已可用”。
-  // preload 只把 renderer 的 ready ACK 薄转发给 Main，业务 attachment 状态仍由窗口 session manager 管理。
-  ipcRenderer.send(InternalChannels.ScopedServicePortReady, {
-    attachmentId: payload.attachmentId,
-    sessionId: payload.sessionId,
-  });
-});
 
 ipcRenderer.on(PlatformChannels.TaskNotificationSound, () => {
   window.postMessage(InternalChannels.TaskNotificationSound, "*");

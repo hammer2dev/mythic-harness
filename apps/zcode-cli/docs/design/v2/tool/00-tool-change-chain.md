@@ -2174,12 +2174,10 @@ execution backstop 的双层 tool 边界。实现细节和稳定错误见
 禁止把该兼容扩展成全局连字符/下划线归一化。第三方 server 即使使用相同 display name，
 也不能获得官方 CUA alias、not-ready retry 或其他 trusted-origin 行为。
 
-## Todo103：Off-Peak 工具整合
+## 闲时任务退役
 
-Host 当前 View/灰度经 policy 或创建参数控制 OffPeakPort 注入，工具默认选择由 Host 生成
-完整 ModelSelection。CLI 保留闲时 turn 的防递归标记/denylist，完成、拒绝、排队、抛错均恢复
-先前 activeOffPeakTaskId；继续传递 sharedContextRefs 与现行 modelExecution，不恢复旧
-turnRuntimeModel/overlay/模型还原接口。完整链路见仓库根 `docs/off-peak-task/tech-design.md` §4.7。
+Agent 工具目录已移除 OffPeakCreate 和 OffPeakList。V4 输入和 legacy session/send
+在开始执行前拒绝闲时任务请求。Cron 继续使用普通 Automation 入口和现有工具权限规则。
 
 ## Todo104：模型媒体能力字段统一
 

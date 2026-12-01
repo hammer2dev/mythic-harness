@@ -46,7 +46,14 @@ function resolveDefaultDuration(state: ProviderDetailFeedbackState): number {
   return state === "failure" ? 8_000 : 3_500;
 }
 
-export function ProviderDetailFeedbackBoundary({ children }: { children: ReactNode }) {
+export function ProviderDetailFeedbackBoundary({
+  children,
+  placement = "default",
+}: {
+  children: ReactNode;
+  /** dialog：覆盖层止于弹窗 footer 之上，避免反馈条遮挡完成/取消按钮。 */
+  placement?: "default" | "dialog";
+}) {
   const [items, setItems] = useState<ProviderDetailFeedbackInput[]>([]);
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
@@ -97,8 +104,15 @@ export function ProviderDetailFeedbackBoundary({ children }: { children: ReactNo
   return (
     <ProviderDetailFeedbackContext.Provider value={contextValue}>
       {children}
-      {/* 整页滚动后，内容底部可能在屏外；覆盖层不占高度，sticky 以 main 视口定位反馈。 */}
-      <div className="pointer-events-none absolute inset-3 flex flex-col justify-end sm:inset-4">
+      {/* 覆盖层不占布局高度。仅反馈按钮接收鼠标，输入框失焦后出现的提示不会挡住原点击。 */}
+      <div
+        className={cn(
+          "pointer-events-none absolute flex flex-col justify-end",
+          placement === "dialog"
+            ? "inset-x-3 top-3 bottom-20 sm:inset-x-4 sm:top-4 sm:bottom-24"
+            : "inset-3 sm:inset-4",
+        )}
+      >
         <div
           className="sticky bottom-3 z-20 flex flex-col gap-2 sm:bottom-4"
           data-testid="provider-detail-feedback-viewport"
@@ -110,7 +124,7 @@ export function ProviderDetailFeedbackBoundary({ children }: { children: ReactNo
               role={item.state === "failure" ? "alert" : "status"}
               data-provider-detail-feedback-state={item.state}
               className={cn(
-                "pointer-events-auto flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-2.5 backdrop-blur-sm",
+                "flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-2.5 backdrop-blur-sm",
                 item.state === "success" &&
                   (item.successEmphasis
                     ? "border-success/30 bg-success/10 text-success shadow-md"
@@ -129,7 +143,13 @@ export function ProviderDetailFeedbackBoundary({ children }: { children: ReactNo
               )}
               <span className="min-w-0 flex-1 text-ui-sm font-medium">{item.message}</span>
               {item.actionLabel && item.onAction ? (
-                <Button type="button" variant="ghost" size="sm" onClick={item.onAction}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="pointer-events-auto"
+                  onClick={item.onAction}
+                >
                   {item.actionLabel}
                 </Button>
               ) : null}
@@ -138,6 +158,7 @@ export function ProviderDetailFeedbackBoundary({ children }: { children: ReactNo
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className="pointer-events-auto"
                   aria-label={item.dismissLabel ?? item.message}
                   onClick={() => dismissFeedback(item.key)}
                 >

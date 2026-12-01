@@ -60,13 +60,12 @@ function normalizeWorkspaceFilterMode(
 
 export function useClaudeSessionMigration(params: {
   workspacePath: string | null;
-  workspaceIdentity?: string;
   isDesktop?: boolean;
 }) {
   const zcodeTaskService = useZCodeTaskService(
     params.workspacePath ?? undefined,
     undefined,
-    params.workspaceIdentity,
+    undefined,
   );
   const tabStoreApi = useTabStoreApi();
   const [workspaceFilterModeState, setWorkspaceFilterModeState] =
@@ -91,12 +90,12 @@ export function useClaudeSessionMigration(params: {
     () => (workspaceFilterMode === "current" ? params.workspacePath ?? undefined : undefined),
     [workspaceFilterMode, params.workspacePath],
   );
-  const effectiveWorkspaceIdentity = useMemo(
+  const effectiveWorkspaceKey = useMemo(
     () =>
       workspaceFilterMode === "current"
-        ? params.workspaceIdentity?.trim() || undefined
+        ? undefined
         : undefined,
-    [params.workspaceIdentity, workspaceFilterMode],
+    [workspaceFilterMode],
   );
 
   const supportState = useMemo<ClaudeSessionMigrationSupportState>(() => {
@@ -158,8 +157,8 @@ export function useClaudeSessionMigration(params: {
       );
       const nextCandidates = await zcodeTaskService.scanImportableClaudeSessions({
         workspacePath: effectiveWorkspacePath,
-        ...(effectiveWorkspaceIdentity
-          ? { workspaceIdentity: effectiveWorkspaceIdentity }
+        ...(effectiveWorkspaceKey
+          ? { }
           : {}),
         modifiedSince: resolveModifiedSince(range),
         ...(scanLimit === undefined ? {} : { limit: scanLimit }),
@@ -184,7 +183,7 @@ export function useClaudeSessionMigration(params: {
     }
   }, [
     zcodeTaskService,
-    effectiveWorkspaceIdentity,
+    effectiveWorkspaceKey,
     effectiveWorkspacePath,
     range,
     scanLimit,
@@ -205,8 +204,8 @@ export function useClaudeSessionMigration(params: {
       );
       const result = await zcodeTaskService.importClaudeSessions({
         workspacePath: effectiveWorkspacePath,
-        ...(effectiveWorkspaceIdentity
-          ? { workspaceIdentity: effectiveWorkspaceIdentity }
+        ...(effectiveWorkspaceKey
+          ? { }
           : {}),
         sessionIds,
       });
@@ -248,7 +247,7 @@ export function useClaudeSessionMigration(params: {
     }
   }, [
     zcodeTaskService,
-    effectiveWorkspaceIdentity,
+    effectiveWorkspaceKey,
     effectiveWorkspacePath,
     supportState.supported,
     tabStoreApi,

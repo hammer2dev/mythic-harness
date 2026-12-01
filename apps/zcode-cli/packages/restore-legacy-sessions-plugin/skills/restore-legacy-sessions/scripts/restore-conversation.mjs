@@ -76,8 +76,8 @@ function projectIdFromPath(workspacePath) {
   return "proj_" + workspacePath.replace(/^\//, "").replace(/\//g, "-");
 }
 
-function workspaceKey(workspacePath, workspaceIdentity) {
-  return (workspaceIdentity || "").trim() || workspacePath;
+function workspaceKey(workspacePath) {
+  return workspacePath;
 }
 
 function optionalString(value) {
@@ -289,7 +289,6 @@ function buildRestorePlan(snapshotPath) {
     throw new Error(`Snapshot has no workspacePath: ${snapshotPath}`);
   }
 
-  const workspaceIdentity = optionalString(meta.workspaceIdentity) || "";
   const workspaceHash = basename(dirname(snapshotPath));
   const sourceProvider = optionalString(meta.provider) || "unknown";
   const title = optionalString(meta.title) || "Untitled session";
@@ -306,7 +305,6 @@ function buildRestorePlan(snapshotPath) {
     traceId,
     title,
     workspacePath,
-    workspaceIdentity: workspaceIdentity || undefined,
     createdAt,
     updatedAt,
     mode,
@@ -329,9 +327,8 @@ function buildRestorePlan(snapshotPath) {
     legacyTaskId,
     restoredTaskId,
     workspacePath,
-    workspaceIdentity,
     workspaceHash,
-    workspaceKey: workspaceKey(workspacePath, workspaceIdentity),
+    workspaceKey: workspaceKey(workspacePath),
     projectId: projectIdFromPath(workspacePath),
     sourceProvider,
     title,
@@ -364,16 +361,15 @@ function printPlan(plan, dryRun) {
 function writeTaskIndex(taskDb, plan) {
   const upsertTask = taskDb.prepare(`
     INSERT INTO tasks
-      (workspace_key, workspace_path, workspace_identity, task_id, title,
+      (workspace_key, workspace_path, task_id, title,
        task_status, provider, mode, model, migration_source, forked_from_task_id,
        created_at, updated_at, unread_at, meta_json, searchable_text)
     VALUES
-      (@workspace_key, @workspace_path, @workspace_identity, @task_id, @title,
+      (@workspace_key, @workspace_path, @task_id, @title,
        @task_status, @provider, @mode, @model, NULL, @forked_from_task_id,
        @created_at, @updated_at, @unread_at, @meta_json, @searchable_text)
     ON CONFLICT(workspace_key, task_id) DO UPDATE SET
       workspace_path = excluded.workspace_path,
-      workspace_identity = excluded.workspace_identity,
       title = CASE
         WHEN tasks.title_overridden = 1 THEN tasks.title
         ELSE excluded.title
@@ -397,7 +393,6 @@ function writeTaskIndex(taskDb, plan) {
   upsertTask.run({
     workspace_key: plan.workspaceKey,
     workspace_path: plan.workspacePath,
-    workspace_identity: plan.workspaceIdentity || null,
     task_id: plan.restoredTaskId,
     title: plan.title,
     task_status: optionalString(plan.meta.status) || null,

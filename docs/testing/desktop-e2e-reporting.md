@@ -34,7 +34,8 @@ Electron 进程采样通过 WDIO 的 Electron session 调用 `app.getAppMetrics(
 - `summary.json`：机器可读报告摘要
 - `summary.md`：人工可读报告摘要
 - `workers.ndjson`：完成 worker 级环境登记的 cid/spec；若数量少于 `before-session`，说明前置事务在登记前失败
-- `lifecycle-events.ndjson`：prepare/worker/session/hook/complete 的耗时；失败事件必须同时记录 `status=failed` 与错误摘要
+- `lifecycle-events.ndjson`：prepare/worker/session/hook/complete 的耗时；失败事件必须同时记录 `status=failed` 与错误摘要。失败的 Mocha hook 会记录 hook 名、关联用例和错误。
+- `summary.md` 的整轮结果使用 runner 退出状态。记录的用例成功率按已有用例结果计算，未开始的用例及其失败 hook 单列在生命周期失败中。
 - `perf/process-samples-*.ndjson`：通过 Electron `app.getAppMetrics()` 采集 main / renderer / GPU / utility 进程 CPU 和内存
 - `perf/container-samples.ndjson`：容器模式下通过 `docker stats` 采集 CPU、内存、网络 IO、块 IO 和 PID 数
 - `coverage/ui-renderer-istanbul-raw.json`：`ZCODE_E2E_COVERAGE=1` 时从 renderer `globalThis.__coverage__` 采集的 Istanbul 原始覆盖率数据
@@ -95,9 +96,10 @@ pnpm test:e2e:all:coverage
 
 入口会同时设置 `ZCODE_E2E_COVERAGE=1` 和 `ZCODE_E2E_MANUAL_REVIEW=1`。每个 worker
 再按自身 spec 隔离 provider：正式 case 与已有 case-local fixture 的 pending case 使用 replay；
-缺 fixture 的 pending case 和 `upstream-provider.test.ts` 使用 capture。单 worker 不允许混用两种模式。
-独立真实 provider smoke 仅在同时配置了 `E2E_PROVIDER_BASE_URL` 与真实 `E2E_PROVIDER_API_KEY`（非 replay 占位值）时纳入；
-否则入口会精确排除该外部 smoke 并打印原因，避免把缺 key 的 401 误报成产品回归。SSH 环境齐全时包含 SSH case；环境不齐时仅排除 SSH case，并在其余范围内继续全量执行。
+缺 fixture 的 pending case 和显式选中的 `upstream-provider.test.ts` 默认使用 capture。单个 worker 不能混用两种模式。
+覆盖命令只有在同时配置 `E2E_PROVIDER_BASE_URL` 和真实 `E2E_PROVIDER_API_KEY` 时才会显式选择上游 smoke。
+缺少凭据时会排除该 smoke 并打印原因。其余用例仍由各自的模式决定是否需要凭据。
+显式要求 replay 或提供回放文件时，上游 smoke 验证对应的回放路径。
 
 renderer coverage 在 `ZCODE_E2E_COVERAGE=1` 时由 Vite 在构建阶段插入 Istanbul instrumentation。E2E 结束时，reporter 通过 WebdriverIO `browser.getPuppeteer()` 连接真实 renderer target，从页面里的 `globalThis.__coverage__` 读取 counter，再生成 Istanbul 标准报告。
 

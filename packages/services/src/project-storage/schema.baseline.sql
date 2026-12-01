@@ -26,7 +26,6 @@ CREATE TABLE automations (
         model_selection TEXT,
         workspace_key TEXT NOT NULL,
         workspace_path TEXT NOT NULL,
-        workspace_identity TEXT,
         target_task_id TEXT,
         bot_delivery_target TEXT,
         location_kind TEXT NOT NULL DEFAULT 'local',
@@ -68,7 +67,6 @@ CREATE TABLE off_peak_tasks (
         model_selection    TEXT,
         workspace_key      TEXT NOT NULL,
         workspace_path     TEXT NOT NULL,
-        workspace_identity TEXT,
         status             TEXT NOT NULL,
         queued_at          INTEGER NOT NULL,
         started_at         INTEGER,
@@ -100,11 +98,6 @@ CREATE TABLE projects (
  pinned_at INTEGER, deleted INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER,
  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 
-CREATE TABLE remote_project_entries (
- entry_id TEXT PRIMARY KEY, host_id TEXT NOT NULL REFERENCES hosts(host_id) ON DELETE CASCADE,
- remote_project_id TEXT, cached_name TEXT NOT NULL, cached_roots_json TEXT NOT NULL DEFAULT '[]',
- legacy_workspace_json TEXT, last_synced_at INTEGER, initial_position INTEGER, cached_deleted INTEGER NOT NULL DEFAULT 0, UNIQUE(host_id,remote_project_id));
-
 CREATE TABLE "schema_migration" (id text primary key, checksum text not null, app_version text, "applied_at" integer not null);
 
 CREATE TABLE session_creation_commands (
@@ -128,7 +121,6 @@ CREATE TABLE task_group_members (
         group_id TEXT NOT NULL,
         workspace_key TEXT NOT NULL,
         workspace_path TEXT NOT NULL,
-        workspace_identity TEXT,
         task_id TEXT NOT NULL,
         sort_order INTEGER,
         added_at INTEGER NOT NULL,
@@ -171,7 +163,6 @@ CREATE TABLE task_purge (
 CREATE TABLE tasks (
         workspace_key TEXT NOT NULL,
         workspace_path TEXT NOT NULL,
-        workspace_identity TEXT,
         task_id TEXT NOT NULL,
         title TEXT NOT NULL DEFAULT '',
         task_status TEXT,

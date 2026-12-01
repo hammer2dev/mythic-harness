@@ -50,13 +50,11 @@ function setReminderState(key: string, state: ReminderState): void {
 export interface WorkspaceHookAdmissionInfo {
   pendingCount: number;
   bundleDigest: string;
-  workspaceIdentity?: string;
 }
 
 export interface WorkspaceHookPendingIndicatorProps {
   sessionId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 受管 worktree 任务的会话 cwd；普通任务为 undefined。 */
   worktreeCwd?: string;
   admission: WorkspaceHookAdmissionInfo | null;
@@ -66,7 +64,6 @@ export interface WorkspaceHookPendingIndicatorProps {
 export const WorkspaceHookPendingIndicator = memo(function WorkspaceHookPendingIndicator({
   sessionId,
   workspacePath,
-  workspaceIdentity,
   worktreeCwd,
   admission,
 }: WorkspaceHookPendingIndicatorProps) {
@@ -85,30 +82,25 @@ export const WorkspaceHookPendingIndicator = memo(function WorkspaceHookPendingI
 
   const handleReview = useCallback(() => {
     setOpen(false);
-    // 两行式打开设置页：设置 intent 再 open tab（仿 V4ComposerToolbar 的 handleOpenModelProviderSettings）
-    // ZP-20261110-06：worktree 任务的 Hook 从会话 cwd 发现，只传 section 时设置页按项目目录
-    // 发现，看不到 worktree 中待审核的声明。带上项目范围与 cwd，设置页按 cwd 发现（D23）。
+    // 「去审核」明确打开当前任务的项目范围；worktree 任务同时传入用于发现声明的 cwd（D23）。
     setPendingSettingsSectionIntent("hooks", {
-      ...(worktreeCwd
-        ? {
-            pluginScopeKey: getWorkspaceKey(workspacePath, workspaceIdentity),
-            hookWorkspacePath: worktreeCwd,
-          }
-        : {}),
+      pluginScopeKey: getWorkspaceKey(workspacePath),
+      hookWorkspacePath: worktreeCwd,
     });
     openSettingsTab?.();
 
     // 通过 command binding 发送 requestWorkspaceHookReview 命令。
     // 该通道正是为无 pending review interaction 时保留命令通道而设。
-    const binding = findWorkspaceHookCommandBinding(
-      commandBindings,
-      workspacePath,
-      workspaceIdentity,
-    );
+    // 同一路径可能同时有源仓库任务与受管 worktree 任务；审核命令必须发给产生
+    // 当前 admission 的会话，否则会拿到另一个会话的不可变 snapshot 而 digest 不匹配。
+    const binding =
+      Object.values(commandBindings).find(
+        (candidate) =>
+          candidate.sessionId === sessionId && candidate.workspacePath === workspacePath,
+      ) ?? findWorkspaceHookCommandBinding(commandBindings, workspacePath, undefined);
     if (binding && admission) {
       const payload = {
         sessionId,
-        workspaceIdentity: admission.workspaceIdentity ?? workspaceIdentity ?? workspacePath,
         bundleDigest: admission.bundleDigest,
       };
       void sendWorkspaceHookCommand(
@@ -130,7 +122,6 @@ export const WorkspaceHookPendingIndicator = memo(function WorkspaceHookPendingI
     commandBindings,
     openSettingsTab,
     sessionId,
-    workspaceIdentity,
     workspacePath,
     worktreeCwd,
   ]);
@@ -215,29 +206,22 @@ export const WorkspaceHookPendingIndicator = memo(function WorkspaceHookPendingI
 export const WorkspaceMcpPendingIndicator = memo(function WorkspaceMcpPendingIndicator({
   sessionId,
   workspacePath,
-  workspaceIdentity,
   admission,
 }: {
   sessionId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   admission: WorkspaceMcpAdmissionSnapshotState;
 }) {
   const { intl } = useZCodeIntl();
   const openSettingsTab = useOptionalTabStore((state) => state.openSettingsTab);
   const [open, setOpen] = useState(false);
-  const workspaceKey = getWorkspaceKey(workspacePath, workspaceIdentity);
+  const workspaceKey = getWorkspaceKey(workspacePath);
   // MCP 与 Hook 共用 renderer 订阅机制；类型和工作区参与 key，避免已读/忽略互相覆盖。
   const reminderKey = JSON.stringify(["mcp", workspaceKey, sessionId, admission.bundleDigest]);
   const reminderState = useSyncExternalStore(subscribeReminder, () =>
     reminderStates.get(reminderKey),
   );
-  if (
-    admission.pendingCount <= 0 ||
-    (admission.workspaceIdentity && admission.workspaceIdentity !== workspaceKey) ||
-    reminderState === "dismissed"
-  )
-    return null;
+  if (admission.pendingCount <= 0 || reminderState === "dismissed") return null;
   const message = intl.formatMessage(
     { id: "chat.workspaceMcpPending.message" },
     { count: admission.pendingCount },

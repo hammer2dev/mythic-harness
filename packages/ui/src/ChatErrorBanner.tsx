@@ -1,6 +1,4 @@
 import { resolveRequestSecurityErrorMessageId } from "@/request-security-edition/errors.js";
-import { getRemoteConnectionFailureCode } from "@/lib/remoteWorkspaceServiceError.js";
-import { formatRemoteConnectionError } from "@/lib/remoteConnectionPresentation.js";
 /**
  * ChatErrorBanner — 错误提示组件
  *
@@ -35,7 +33,6 @@ import { getProviderBusinessErrorMessageId } from "@/lib/providerBusinessError.j
 import { buildErrorFeedbackDescription } from "@/lib/errorFeedbackDraft.js";
 import {
   isSuspiciousEmptyModelResultMessage,
-  resolveOffPeakTicketExpiredBusinessCode,
   resolveRequestVerificationBusinessCode,
 } from "@/lib/providerBusinessError.js";
 import type { ZCodeUiError } from "@/lib/zcodeUiError.js";
@@ -99,31 +96,12 @@ function parseClaudeUnknownCommandMessage(message: string): {
   };
 }
 
-/**
- * 缺模型横幅的措辞目标。远端 workspace 的模型目录来自远端 Registry，但本机配置保存后
- * 会由 Provisioning 自动下发到远端，因此只区分措辞，配置/升级动作始终指向本机。
- */
-export type ChatErrorBannerModelConfigTarget = "local" | "remote";
-
 export function resolveChatErrorBannerDisplayMessage(
   error: ZCodeUiError,
   intl: IntlInstance,
-  modelConfigTarget: ChatErrorBannerModelConfigTarget = "local",
 ): string {
-  const remoteCode = getRemoteConnectionFailureCode(error);
-  if (remoteCode)
-    return formatRemoteConnectionError({
-      fallback: error.message,
-      reasonCode: remoteCode,
-      formatMessage: intl.formatMessage,
-    });
   if (isModelConfigMissingError(error)) {
-    return intl.formatMessage({
-      id:
-        modelConfigTarget === "remote"
-          ? "chat.error.remoteNoAvailableModel"
-          : "chat.error.noAvailableModel",
-    });
+    return intl.formatMessage({ id: "chat.error.noAvailableModel" });
   }
 
   if (error.code === "CLAUDE_UNKNOWN_COMMAND") {
@@ -150,7 +128,6 @@ export function resolveChatErrorBannerDisplayMessage(
 
   const providerBusinessCode =
     resolveRequestVerificationBusinessCode(error.code, error.message) ??
-    resolveOffPeakTicketExpiredBusinessCode(error.code, error.message) ??
     error.code;
   const providerBusinessMessageId = getProviderBusinessErrorMessageId(providerBusinessCode);
   if (providerBusinessMessageId) {
@@ -188,19 +165,13 @@ export function ChatErrorBanner({
   retryDisabled,
   onDismiss,
   onOpenModelSettings,
-  modelConfigTarget = "local",
-  onReconnect,
-  remoteKind,
 }: {
   error: ZCodeUiError;
-  onReconnect?: () => void;
-  remoteKind?: string;
   onRetry?: () => void;
   retryLabel?: string;
   retryDisabled?: boolean;
   onDismiss?: () => void;
   onOpenModelSettings?: () => void;
-  modelConfigTarget?: ChatErrorBannerModelConfigTarget;
 }) {
   const { intl } = useZCodeIntl();
   const openFeedbackSubmit = useFeedbackStore((state) => state.openSubmit);
@@ -208,12 +179,7 @@ export function ChatErrorBanner({
   const actionButtonClassName = "shrink-0";
   const requestConfigError = Boolean(resolveRequestSecurityErrorMessageId(error));
   const iconButtonClassName = "shrink-0";
-  const localizedErrorMessage = resolveChatErrorBannerDisplayMessage(
-    error,
-    intl,
-    modelConfigTarget,
-  );
-  const remoteConnectionFailure = Boolean(getRemoteConnectionFailureCode(error));
+  const localizedErrorMessage = resolveChatErrorBannerDisplayMessage(error, intl);
   const modelConfigMissing = isModelConfigMissingError(error);
   const hookBlocked = error.code === "fault.runtime.hookBlocked";
   if (shouldSuppressChatErrorBanner(error)) {
@@ -224,13 +190,7 @@ export function ChatErrorBanner({
     openFeedbackSubmit({
       title: localizedErrorMessage.slice(0, 80),
       type: "bug",
-      module: remoteConnectionFailure
-        ? remoteKind === "ssh"
-          ? "SSH连接失败"
-          : remoteKind === "wsl"
-            ? "WSL连接失败"
-            : "其它"
-        : "模型调用报错",
+      module: "模型调用报错",
       severity: "P2-中",
       includeLogs: true,
       description: buildErrorFeedbackDescription({
@@ -396,12 +356,7 @@ export function ChatErrorBanner({
           </Button>
         ) : null}
 
-        {remoteConnectionFailure && onReconnect ? (
-          <Button variant="secondary" size="sm" onClick={onReconnect}>
-            {intl.formatMessage({ id: "remote.conversation.reconnect" })}
-          </Button>
-        ) : null}
-        {!remoteConnectionFailure && !modelConfigMissing && onRetry ? (
+        {!modelConfigMissing && onRetry ? (
           <Button variant="secondary" size="sm" onClick={onRetry} disabled={retryDisabled}>
             {retryLabel ?? intl.formatMessage({ id: "chat.error.retry" })}
           </Button>

@@ -1,5 +1,7 @@
 # 云端公共弹窗：完整实施与验收计划
 
+> 2026-11-30 内容弹窗与开发 mock 随营销触达退役。以下命令与验收步骤是历史记录。
+
 日期：2026-09-04。状态：Desktop mock 与公共组件 P0–P5 已交付，生产接入不在本轮范围。当前契约与使用方式见 `docs/cloud-content-dialog.md`，测试证据见 `docs/testing/cloud-content-dialog-coverage.md`。下方阶段方案和开工基线保留为设计轨迹，不代表当前缺失项。
 
 当前交付：P0/P1 契约与运行时校验、P2 Desktop ZIP 资源服务、P3 四类 Hero 与公共壳、P4 App HTTP mock 入口、P5 Weekend 适配均已实现。完整 App preview 4/4 与 Weekend 4/4 通过；已验证真实 WebM/Lottie、ZIP 下载/校验/缓存/释放、HTML、动态按钮、中英/主题、390px 布局和 reduced-motion。收尾补充受控弹窗的关闭焦点恢复，最终结果统一记录在 coverage 文档。

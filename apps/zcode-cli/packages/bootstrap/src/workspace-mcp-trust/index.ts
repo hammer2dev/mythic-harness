@@ -21,14 +21,25 @@ import type { WorkspaceMcpTrustContract, WorkspaceMcpTrustReview } from "./contr
 
 export type { WorkspaceMcpTrustContract, WorkspaceMcpTrustReview } from "./contract.js";
 const STORE_NAME = "workspace-mcp-trust-v1.json";
-const recordSchema = z
+const recordSchema = z.preprocess(
+  (value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const record = { ...(value as Record<string, unknown>) };
+    if (typeof record.workspacePath !== "string" && typeof record.workspaceIdentity === "string") {
+      record.workspacePath = record.workspaceIdentity;
+    }
+    delete record.workspaceIdentity;
+    return record;
+  },
+  z
   .object({
-    workspaceIdentity: z.string().min(1),
+    workspacePath: z.string().min(1),
     serverName: z.string().min(1),
     declarationDigest: z.string().regex(/^[a-f0-9]{64}$/u),
     grantedAt: z.string().datetime(),
   })
-  .strict();
+  .strict(),
+);
 const storeSchema = z
   .object({ schemaVersion: z.literal(1), records: z.array(recordSchema) })
   .strict();
@@ -39,12 +50,11 @@ type Declaration = { config: McpServerConfig; sourcePaths: string[]; declaration
 export function createWorkspaceMcpTrust(
   options: ConfigFactoryOptions & {
     workingDirectory: string;
-    workspaceIdentity?: string;
     onAdmissionChanged?: (state: WorkspaceMcpAdmissionUpdatedPayload) => Promise<void>;
   },
 ): WorkspaceMcpTrustContract {
   const workingDirectory = resolve(options.workingDirectory);
-  const workspaceIdentity = options.workspaceIdentity?.trim() || workingDirectory;
+  const workspacePath = workingDirectory;
   const requiredNames = new Set<string>();
   const storePath = async () =>
     join(
@@ -58,7 +68,8 @@ export function createWorkspaceMcpTrust(
   const digest = (name: string, config: McpServerConfig, sourcePaths: string[]) =>
     hash({
       version: 1,
-      workspaceIdentity,
+      // 旧 digest 合同含 workspaceIdentity 字段；保持该 hash 形状，避免存量本地授权升级后全部失效。
+      workspaceIdentity: workspacePath,
       workingDirectory,
       serverName: name,
       sourcePaths,
@@ -115,7 +126,7 @@ export function createWorkspaceMcpTrust(
     return raw === undefined ? [] : storeSchema.parse(raw).records;
   }
   const matches = (record: TrustRecord, name: string, value: string) =>
-    record.workspaceIdentity === workspaceIdentity &&
+    record.workspacePath === workspacePath &&
     record.serverName === name &&
     record.declarationDigest === value;
   async function inspect(): Promise<Record<string, WorkspaceMcpTrustReview>> {
@@ -181,7 +192,7 @@ export function createWorkspaceMcpTrust(
         const next = current.filter((record) => !matches(record, name, declarationDigest));
         if (trusted)
           next.push({
-            workspaceIdentity,
+            workspacePath,
             serverName: name,
             declarationDigest,
             grantedAt: new Date().toISOString(),
@@ -193,7 +204,7 @@ export function createWorkspaceMcpTrust(
       guardPort(
         port,
         authority,
-        { workingDirectory, workspaceIdentity },
+        { workingDirectory},
         signal,
         options.onAdmissionChanged,
       ),
@@ -277,7 +288,6 @@ function guardPort(
   authority: WorkspaceMcpTrustContract,
   target: {
     workingDirectory: string;
-    workspaceIdentity: string;
   },
   signal?: AbortSignal,
   onAdmissionChanged?: (state: WorkspaceMcpAdmissionUpdatedPayload) => Promise<void>,
@@ -302,7 +312,6 @@ function guardPort(
       const state = {
         pendingCount: pending.length,
         bundleDigest: hash(pending),
-        workspaceIdentity: target.workspaceIdentity,
       };
       const serialized = JSON.stringify(state);
       if (isClosed() || (!reannounce && publishedAdmission === serialized)) return;

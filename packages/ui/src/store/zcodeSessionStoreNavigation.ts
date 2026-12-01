@@ -37,7 +37,6 @@ export function notifyTaskNavigationCommitted(target: Omit<TaskNavEntry, "kind">
 export interface TaskNavigationRequest {
   taskId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 /**
@@ -65,7 +64,7 @@ export function createNavigationSlice(set: SetFn, get: GetFn) {
 
     taskNavPushAutomations: (
       workspacePath: string,
-      workspaceIdentity?: string,
+      _unused?: string,
       automationId?: string,
       automationTab?: AutomationsNavigationTab,
     ) => {
@@ -73,19 +72,19 @@ export function createNavigationSlice(set: SetFn, get: GetFn) {
         taskNavHistory: pushAutomationsNavEntry(
           state.taskNavHistory,
           workspacePath,
-          workspaceIdentity,
+          undefined,
           automationId,
           automationTab,
         ),
       }));
     },
 
-    taskNavPushPluginStore: (workspacePath: string, workspaceIdentity?: string) => {
+    taskNavPushPluginStore: (workspacePath: string, _unused?: string) => {
       set((state) => ({
         taskNavHistory: pushPluginStoreNavEntry(
           state.taskNavHistory,
           workspacePath,
-          workspaceIdentity,
+          undefined,
         ),
       }));
     },

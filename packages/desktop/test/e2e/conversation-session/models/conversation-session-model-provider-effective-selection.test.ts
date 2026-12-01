@@ -7,9 +7,6 @@ import {
   TID_MODEL_PROVIDER_CONNECTION_MODE_ITEM,
   TID_MODEL_PROVIDER_CONNECTION_MODE_TRIGGER,
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
   TID_AUTOMATIONS_OPEN,
   TID_AUTOMATION_CREATE_MANUALLY,
   TID_AUTOMATION_CREATE_MENU,
@@ -53,6 +50,10 @@ import {
   waitForV4Pane,
   E2E_REPLY_TOKEN,
 } from "#e2e/helpers/v4-conversation";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
 import {
   selectRegistryProviderModelById,
@@ -64,6 +65,10 @@ const individual = BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan;
 const team = BUILTIN_MODEL_PROVIDER_IDS.bigmodelTeamCodingPlan;
 
 describe("SR87 当前有效选择与原意图", () => {
+  // 官方账号 Provider 随第一方账号功能退役，Start Plan/Team 导航与模型事实不存在。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
@@ -393,8 +398,7 @@ function readAutomationSelections(title: string): {
 }
 
 async function selectConnection(key: string) {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 15000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), { timeout: 15000 });
+  await openModelProviderSettings();
   await clickTestIdByDom(
     testId(TID_MODEL_PROVIDER_NAV_ITEM, `preset:${BUILTIN_MODEL_PROVIDER_IDS.bigmodelStartPlan}`),
     { timeout: 30000 },
@@ -412,7 +416,7 @@ async function selectConnection(key: string) {
       timeoutMsg: `连接方式尚未保存：${key}`,
     },
   );
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, { timeout: 15000 });
+  await leaveModelProviderSettings();
 }
 
 async function seedLegacyDisabledPlanModel() {

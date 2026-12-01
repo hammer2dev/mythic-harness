@@ -4,14 +4,12 @@ import { formatWorkspaceContextPath } from "@/WorkspaceHeaderSections/workspaceC
 
 export function WorkspaceContextPath({
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }) {
-  const { systemService } = useWorkspaceServices(workspacePath, remoteSessionId, workspaceIdentity);
+  const { systemService } = useWorkspaceServices(workspacePath, attachmentSessionId, undefined);
   const [home, setHome] = useState<{ service: typeof systemService; path: string } | null>(null);
   useEffect(() => {
     let disposed = false;

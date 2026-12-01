@@ -18,10 +18,8 @@ import {
   Globe2,
   Cable,
   WandSparkles,
-  HardDrive,
   Keyboard,
   FileSearch,
-  RefreshCw,
   User,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
@@ -155,14 +153,6 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     titleId: "settings.computerUse.title",
     groupId: "basics",
   },
-  // 远程设备放在电脑控制下方，保持浏览器与电脑控制两个本机操控入口相邻。
-  {
-    id: "remoteDevices",
-    icon: HardDrive,
-    titleId: "settings.remoteDevicesTitle",
-    contentTitleId: "settings.remoteDevicesTitle",
-    groupId: "basics",
-  },
   // 键盘快捷键收纳在基础设置尾部，位于远程设备之后。
   {
     id: "shortcuts",
@@ -176,14 +166,6 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     icon: FileSearch,
     titleId: "settings.workspaceFileSearch.title",
     groupId: "basics",
-  },
-  // 数据同步是「数据与统计」的第一项（docs/remote/data-sync.md），仅桌面端显示。
-  {
-    id: "dataSync",
-    icon: RefreshCw,
-    titleId: "remoteSync.title",
-    contentTitleId: "remoteSync.title",
-    groupId: "dataAndStats",
   },
   {
     id: "usage",
@@ -256,8 +238,6 @@ export type { SettingsSectionId };
 
 /** 依赖本机 Source Server 管理与设备连接的设置页，Web 与手机远控不显示。 */
 const DESKTOP_ONLY_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
-  "remoteDevices",
-  "dataSync",
   "shares",
 ]);
 

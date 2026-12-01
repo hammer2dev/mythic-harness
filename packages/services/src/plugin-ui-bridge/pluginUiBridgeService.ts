@@ -46,7 +46,6 @@ export interface PluginUiBridgeServiceDependencies {
 
   readMcpResource?: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     sessionId: string;
     pluginId: string;
     serverName: string;
@@ -163,8 +162,7 @@ export function createPluginUiBridgeService(
       const handle = await dependencies.registerSandbox({
         instance,
         workspacePath: params.workspacePath,
-        ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-        ownerWebContentsId: params.ownerWebContentsId,
+                ownerWebContentsId: params.ownerWebContentsId,
         sessionId: params.sessionId,
         pluginId: params.pluginId,
         // partition 按 server 身份派生（插件 server 跨工作区共享；普通 MCP server 按工作区隔离）。
@@ -366,8 +364,7 @@ async function readListLevelResourceMeta(
   const scope = {
     instance: params.instance,
     workspacePath: params.workspacePath,
-    ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-    sessionId: params.sessionId,
+        sessionId: params.sessionId,
     pluginId: params.pluginId,
     serverName: params.serverName,
   };

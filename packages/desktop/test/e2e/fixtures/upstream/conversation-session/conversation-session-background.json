@@ -745,10 +745,10 @@
           "id": "toolu_e2e_bg37_explicit_timeout",
           "name": "Bash",
           "input": {
-            "command": "printf 'E2E_BG37_STARTED\\n'; sleep 8; printf 'E2E_BG37_DONE\\n'",
+            "command": "printf 'E2E_BG37_STARTED\\n'; while [ ! -f .zcode-e2e/conversation-session-background/bg37-bash-release ]; do sleep 0.1; done; printf 'E2E_BG37_DONE\\n'",
             "description": "BG37 explicit timeout bash",
             "run_in_background": true,
-            "timeout": 10
+            "timeout": 4000
           }
         }
       }
@@ -879,7 +879,7 @@
           "id": "toolu_e2e_bg38_parent_abort",
           "name": "Bash",
           "input": {
-            "command": "printf 'E2E_BG38_STARTED\\n' > .zcode-e2e/conversation-session-background/bg38-bash-started; printf 'E2E_BG38_STARTED\\n'; sleep 4; printf 'E2E_BG38_DONE\\n'",
+            "command": "printf 'E2E_BG38_STARTED\\n' > .zcode-e2e/conversation-session-background/bg38-bash-started; printf 'E2E_BG38_STARTED\\n'; i=0; while [ ! -f .zcode-e2e/conversation-session-background/bg38-bash-release ] && [ \"$i\" -lt 45 ]; do sleep 1; i=$((i+1)); done; test -f .zcode-e2e/conversation-session-background/bg38-bash-release || exit 1; printf 'E2E_BG38_DONE\\n'",
             "description": "BG38 parent abort bash",
             "run_in_background": true,
             "timeout": 10

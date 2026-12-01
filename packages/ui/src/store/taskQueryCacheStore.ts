@@ -61,19 +61,19 @@ interface TaskQueryCacheState {
     nextState: TaskListMembershipState;
   }) => void;
   setTaskUnreadOverlay: (
-    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
     unreadAt: number | undefined,
   ) => void;
   reconcileTaskUnread: (
-    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
     unreadAt: number | undefined,
   ) => void;
   rollbackTaskUnread: (
-    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
     unreadAt: number | undefined,
   ) => void;
   removeTask: (
-    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
   ) => boolean;
   markWorkspaceKeysStale: (workspaceKeys: string[]) => void;
   invalidateWorkspaceKeys: (workspaceKeys: string[]) => void;
@@ -133,7 +133,7 @@ function matchesTaskDescriptor(
   task: ZCodeTaskMeta,
   membership: TaskListMembershipState,
 ): boolean {
-  const workspaceKey = buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity);
+  const workspaceKey = buildTaskWorkspaceKey(task.workspacePath, undefined);
   if (!descriptor.workspaceKeys.includes(workspaceKey)) {
     return false;
   }
@@ -938,19 +938,19 @@ export function selectTaskListCacheResult(queryKey: TaskListCacheKey) {
 }
 
 export function invalidateTaskQueryCacheByScopes(
-  scopes: Array<{ workspacePath: string; workspaceIdentity?: string }>,
+  scopes: Array<{ workspacePath: string; }>,
 ): void {
   const workspaceKeys = scopes.map((scope) =>
-    buildTaskWorkspaceKey(scope.workspacePath, scope.workspaceIdentity),
+    buildTaskWorkspaceKey(scope.workspacePath, undefined),
   );
   useTaskQueryCacheStore.getState().invalidateWorkspaceKeys(workspaceKeys);
 }
 
 export function markTaskQueryCacheScopesStale(
-  scopes: Array<{ workspacePath: string; workspaceIdentity?: string }>,
+  scopes: Array<{ workspacePath: string; }>,
 ): void {
   const workspaceKeys = scopes.map((scope) =>
-    buildTaskWorkspaceKey(scope.workspacePath, scope.workspaceIdentity),
+    buildTaskWorkspaceKey(scope.workspacePath, undefined),
   );
   useTaskQueryCacheStore.getState().markWorkspaceKeysStale(workspaceKeys);
 }
@@ -973,28 +973,28 @@ export function applyTaskQueryCacheMutation(params: {
 }
 
 export function setTaskQueryCacheUnreadOverlay(
-  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
   unreadAt: number | undefined,
 ): void {
   useTaskQueryCacheStore.getState().setTaskUnreadOverlay(task, unreadAt);
 }
 
 export function reconcileTaskQueryCacheUnread(
-  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
   unreadAt: number | undefined,
 ): void {
   useTaskQueryCacheStore.getState().reconcileTaskUnread(task, unreadAt);
 }
 
 export function rollbackTaskQueryCacheUnread(
-  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
   unreadAt: number | undefined,
 ): void {
   useTaskQueryCacheStore.getState().rollbackTaskUnread(task, unreadAt);
 }
 
 export function removeTaskFromTaskQueryCaches(
-  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+  task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">,
 ): boolean {
   return useTaskQueryCacheStore.getState().removeTask(task);
 }

@@ -91,7 +91,9 @@ function promote({ apply, reviewed, spec }) {
     warnings.push("Do not apply until screenshots and behavior have passed human review.");
 
   if (errors.length === 0) {
-    actions.push(`Move ${relative(repoRoot, sourcePath)} -> ${relative(repoRoot, targetPath)}`);
+    const sourceLabel = relative(repoRoot, sourcePath).replaceAll("\\", "/");
+    const targetLabel = relative(repoRoot, targetPath).replaceAll("\\", "/");
+    actions.push(`Move ${sourceLabel} -> ${targetLabel}`);
     actions.push(
       "Rewrite pending helper imports and update the case manifest and coverage matrix paths.",
     );

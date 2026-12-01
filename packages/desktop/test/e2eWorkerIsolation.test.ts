@@ -153,7 +153,7 @@ describe("desktop e2e worker isolation", () => {
       resolveE2EWorkerModelStreamIdleTimeoutMs([
         "./test/e2e/conversation-session/subagents/conversation-session-subagent-respond-to-coordinator.test.ts",
       ]),
-    ).toBe(10_000);
+    ).toBe(30_000);
     expect(
       resolveE2EWorkerModelStreamIdleTimeoutMs([
         "./test/e2e/conversation-session/models/conversation-session-thought-level-session-isolation.test.ts",

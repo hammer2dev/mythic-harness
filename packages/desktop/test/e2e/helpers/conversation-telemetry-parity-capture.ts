@@ -71,7 +71,7 @@ export interface ConversationTelemetryCaptureHandle {
  * 之后真实请求直接出网、一条都记不到（background 的 4 个 case 增量恒为 `{}`）。
  * 修法：记录器直接装在当前 Main 进程，每次 begin 都按当前进程重装/清空，不依赖 wdio mock 登记。
  */
-async function installTelemetryFetchRecorder(): Promise<TelemetryFetchRecorder> {
+export async function installTelemetryFetchRecorder(): Promise<TelemetryFetchRecorder> {
   await browser.electron.execute((electron) => {
     type Recorded = [string, { body?: string }];
     type RecordingFetch = ((input: unknown, init?: { body?: unknown }) => Promise<unknown>) & {

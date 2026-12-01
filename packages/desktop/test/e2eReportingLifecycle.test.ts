@@ -188,6 +188,74 @@ describe("desktop e2e reporting lifecycle", () => {
     expect(lifecycleEvents.trim().split("\n")).toHaveLength(1);
   });
 
+  it("reports failed Mocha hooks separately from recorded case results", async () => {
+    const artifactsDir = await createArtifactsDir();
+    process.env.ZCODE_E2E_ARTIFACT_DIR = artifactsDir;
+    const spec = "./test/e2e/conversation-session/subagents/peer.test.ts";
+    const reporter = createE2EReporter({
+      containerE2E: false,
+      desktopDir: artifactsDir,
+      repoRoot: process.cwd(),
+      requestedSpecs: [spec],
+    });
+    reporter.prepare([spec]);
+    reporter.recordTestResult({ title: "executed case", file: spec }, { duration: 10, passed: true });
+    reporter.recordHookFailure(
+      { title: '"before each" hook' },
+      {
+        currentTest: {
+          title: "blocked case",
+          fullTitle: () => "peer suite blocked case",
+          file: spec,
+        },
+      },
+      { duration: 5000, error: new Error("risk dialog was not clickable"), passed: false },
+      "beforeEach",
+      [spec],
+    );
+    reporter.recordHookFailure(
+      { title: '"after each" hook' },
+      { currentTest: { title: "executed case" } },
+      { duration: 10, error: new Error("cleanup failed"), passed: false },
+      "afterEach",
+      [spec],
+    );
+    reporter.recordHookFailure(
+      { title: '"before each" hook' },
+      undefined,
+      { duration: 1, passed: false, skipped: true },
+      "beforeEach",
+      [spec],
+    );
+    reporter.writeSummary(1);
+
+    const summary = JSON.parse(await readFile(path.join(artifactsDir, "summary.json"), "utf8"));
+    expect(summary.exitCode).toBe(1);
+    expect(summary.tests).toMatchObject({ total: 1, passed: 1, failed: 0 });
+    expect(summary.lifecycle.failures).toMatchObject([
+      {
+        phase: "test-hook",
+        hookName: "beforeEach",
+        testTitle: "peer suite blocked case",
+        specs: [spec],
+        error: "risk dialog was not clickable",
+      },
+      {
+        phase: "test-hook",
+        hookName: "afterEach",
+        testTitle: "executed case",
+        specs: [spec],
+        error: "cleanup failed",
+      },
+    ]);
+    const markdown = await readFile(path.join(artifactsDir, "summary.md"), "utf8");
+    expect(markdown).toContain("- Run result: `FAIL`");
+    expect(markdown).toContain("- Recorded case pass rate: `100.0%`");
+    expect(markdown).toContain("### Lifecycle failures");
+    expect(markdown).toContain("beforeEach · peer suite blocked case");
+    expect(markdown).toContain("risk dialog was not clickable");
+  });
+
   it("records bounded failure-artifact collection errors without replacing the test result", async () => {
     const artifactsDir = await createArtifactsDir();
     process.env.ZCODE_E2E_ARTIFACT_DIR = artifactsDir;

@@ -60,8 +60,7 @@ export function resolveProviderConfigOpenTargetPath(
 
 export function useTaskListItemContextActions({
   workspacePath,
-  remoteSessionId,
-  workspaceIdentity,
+  attachmentSessionId,
   taskId,
   provider,
   intl,
@@ -69,8 +68,7 @@ export function useTaskListItemContextActions({
   loadProviderConfig = true,
 }: {
   workspacePath: string;
-  remoteSessionId?: string;
-  workspaceIdentity?: string;
+  attachmentSessionId?: string;
   taskId: string;
   provider?: ZCodeProvider;
   intl: {
@@ -85,11 +83,10 @@ export function useTaskListItemContextActions({
   const platform = usePlatform();
   const workspaceOpenTarget = useWorkspaceOpenInEditorTarget({
     workspacePath,
-    workspaceIdentity,
-    workspaceRemoteSessionId: remoteSessionId,
+    workspaceAttachmentSessionId: attachmentSessionId,
   });
   const taskProvider = provider ?? "glm";
-  const taskSessionFile = useTaskSessionFilePath(workspacePath, taskId, workspaceIdentity, {
+  const taskSessionFile = useTaskSessionFilePath(workspacePath, taskId, undefined, {
     // task session/log 路径只用于右键菜单项；菜单未打开时不要在列表重排中批量触发 RPC。
     enabled: loadTaskPaths,
   });
@@ -97,20 +94,20 @@ export function useTaskListItemContextActions({
     workspacePath,
     taskId,
     provider ?? null,
-    workspaceIdentity,
+    undefined,
     { enabled: loadTaskPaths },
   );
   const providerConfigFile = useWorkspaceProviderConfigFile(
     workspacePath,
     taskProvider,
-    remoteSessionId,
-    workspaceIdentity,
+    attachmentSessionId,
+    undefined,
     {
       // Bugfix: 远程 workspace 里“前往配置”用于打开本机可编辑的 provider 配置入口。
       // 之前这里跟随 remote zcodeTaskService 取路径，会返回远端机器上的绝对路径（例如 /root/...），
       // 再交给本机平台层打开时就会定位到错误位置或直接失败。
       // 这里远程场景强制改走 base service，保证 UI 拿到的是本机可打开的配置路径。
-      serviceScope: remoteSessionId ? "base" : "workspace",
+      serviceScope: attachmentSessionId ? "base" : "workspace",
       // Bugfix: 任务列表里每个 item 都会挂载右键菜单动作；如果挂载时就读取 provider 配置路径，
       // 远程 workspace 会按任务数量放大 base RPC 和日志。这里改成菜单真正打开时才加载。
       enabled: loadProviderConfig,
@@ -138,38 +135,6 @@ export function useTaskListItemContextActions({
   );
 
   const handleOpenTaskPathInFileManager = useCallback(async () => {
-    const hasRemoteWorkspaceScope = Boolean(
-      remoteSessionId ||
-        workspaceIdentity?.trim() ||
-        workspaceOpenTarget.isRemoteWorkspace,
-    );
-    if (hasRemoteWorkspaceScope) {
-      if (workspaceOpenTarget.remoteTarget?.kind !== "wsl") {
-        // 远程项目路径不是宿主机路径。无法精确解析为 WSL 时必须失败关闭，
-        // 避免 SSH/Docker 的 Linux 路径误落到原生 Windows、macOS 或 Linux 文件管理器。
-        logger.warn("[TaskListItem] 远程 workspace 不支持本机文件管理器", {
-          taskId,
-          path: workspacePath,
-          remoteKind: workspaceOpenTarget.remoteTarget?.kind ?? "unresolved",
-        });
-        return;
-      }
-
-      const result = await platform.openInEditor("explorer", workspacePath, {
-        pathKind: "directory",
-        remoteTarget: workspaceOpenTarget.remoteTarget,
-        workspaceIdentity,
-      });
-      if (!result.success) {
-        logger.warn("[TaskListItem] 打开 WSL workspace 路径失败", {
-          taskId,
-          path: workspacePath,
-          error: result.error ?? "unknown-error",
-        });
-      }
-      return;
-    }
-
     const isMac = isMacLike();
     const isWindows = isWindowsLike();
     if (isMac || isWindows) {
@@ -194,11 +159,7 @@ export function useTaskListItemContextActions({
     }
   }, [
     platform,
-    remoteSessionId,
     taskId,
-    workspaceIdentity,
-    workspaceOpenTarget.isRemoteWorkspace,
-    workspaceOpenTarget.remoteTarget,
     workspacePath,
   ]);
 

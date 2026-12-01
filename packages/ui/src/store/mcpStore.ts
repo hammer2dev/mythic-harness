@@ -40,7 +40,6 @@ import {
   safeReadJson,
   safeWriteJson,
 } from "@/store/mcpStoreHelpers.js";
-import { isRemoteWorkspaceDisconnectedError } from "@/lib/remoteWorkspaceServiceError.js";
 import { mergeMcpServerStatusSnapshots } from "@/store/mcpStoreStatusList.js";
 
 let mcpPlatformService: McpPlatformService | null = null;
@@ -59,10 +58,10 @@ interface McpStoreState {
   servers: ZCodeMcpServer[];
   statusSnapshots: Record<string, ZCodeMcpServerStatusSnapshot>;
   currentProjectPath: string;
-  currentWorkspaceIdentity?: string;
+  currentWorkspaceKey?: string;
   currentAuthorityKey?: string;
   /**
-   * 当前目标的目录服务，与 currentProjectPath / currentWorkspaceIdentity / currentAuthorityKey
+   * 当前目标的目录服务，与 currentProjectPath / currentWorkspaceKey / currentAuthorityKey
    * 是同一组绑定，只由 setCurrentProjectPath / ensureLoadedForWorkspace 一起写入。
    */
   currentDirectoryService: McpDirectoryService | null;
@@ -76,7 +75,7 @@ interface McpStoreState {
   ensureLoadedForWorkspace: (
     workspacePath?: string,
     directoryService?: McpDirectoryService | null,
-    workspaceIdentity?: string,
+    _unused?: string,
     authorityKey?: string,
   ) => Promise<boolean>;
   saveConfig: () => void;
@@ -132,7 +131,7 @@ interface McpStoreState {
   getServer: (id: string) => ZCodeMcpServer | undefined;
   setCurrentProjectPath: (
     path: string,
-    workspaceIdentity?: string,
+    _unused?: string,
     directoryService?: McpDirectoryService | null,
     authorityKey?: string,
   ) => void;
@@ -160,8 +159,8 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
   }
 
   function currentTargetKey(): string {
-    const { currentAuthorityKey, currentWorkspaceIdentity, currentProjectPath } = get();
-    return `${currentAuthorityKey?.trim() || "workspace"}\0${currentWorkspaceIdentity?.trim() || currentProjectPath}`;
+    const { currentAuthorityKey, currentWorkspaceKey, currentProjectPath } = get();
+    return `${currentAuthorityKey?.trim() || "workspace"}\0${currentWorkspaceKey?.trim() || currentProjectPath}`;
   }
 
   /**
@@ -175,8 +174,8 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
    * 远端目标没有绑定服务时 fail-closed，不回退本机。
    */
   function resolveTargetDirectoryService(): McpDirectoryService | null {
-    const { currentAuthorityKey, currentDirectoryService, currentWorkspaceIdentity } = get();
-    if (!currentWorkspaceIdentity && !currentAuthorityKey) {
+    const { currentAuthorityKey, currentDirectoryService, currentWorkspaceKey } = get();
+    if (!currentWorkspaceKey && !currentAuthorityKey) {
       return null;
     }
     if (!currentDirectoryService) {
@@ -271,7 +270,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     servers: [],
     statusSnapshots: {},
     currentProjectPath: "",
-    currentWorkspaceIdentity: undefined,
+    currentWorkspaceKey: undefined,
     currentAuthorityKey: undefined,
     currentDirectoryService: null,
     enabledStates: {},
@@ -318,7 +317,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         return await loadMcpPromise;
       }
 
-      const { currentProjectPath, currentWorkspaceIdentity } = get();
+      const { currentProjectPath, currentWorkspaceKey } = get();
       const latestWorkspacePath = currentProjectPath || undefined;
       loadMcpWorkspaceKey = requestWorkspaceKey;
       loadMcpPromise = (async () => {
@@ -327,7 +326,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
           // 与 requestWorkspaceKey 属于同一组目标，不能拿 B 的服务读取 C 的路径。
           const activeDirectoryService = resolveTargetDirectoryService();
           logger.info(
-            `[mcpStore] loadMcpFromUserDirectory workspace=${latestWorkspacePath ?? "<none>"} identity=${currentWorkspaceIdentity ?? "<none>"}`,
+            `[mcpStore] loadMcpFromUserDirectory workspace=${latestWorkspacePath ?? "<none>"} identity=${currentWorkspaceKey ?? "<none>"}`,
           );
           let servers = await fetchNativeMcpServers(
             mcpPlatformService,
@@ -351,11 +350,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         } catch (e) {
           // 读取失败不是“配置为空”；调用方必须保持 workspace not-ready，
           // 否则会显式下发空 mcpServers 并触发 replace，断开仍在运行的 MCP。
-          // remote session attachment 绑定前只能拿到断连代理；这是初始化时序，不是
-          // MCP 配置读取失败。只过滤该精确错误码，避免吞掉真实的目录或 RPC 故障。
-          if (!isRemoteWorkspaceDisconnectedError(e)) {
-            logger.warn("[mcpStore] loadMcpFromUserDirectory failed", String(e));
-          }
+          logger.warn("[mcpStore] loadMcpFromUserDirectory failed", String(e));
           return false;
         } finally {
           loadMcpPromise = null;
@@ -369,7 +364,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     ensureLoadedForWorkspace: async (
       workspacePath,
       directoryService,
-      workspaceIdentity,
+      _unused,
       authorityKey,
     ) => {
       if (!get().isConfigLoaded) {
@@ -377,16 +372,16 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
       }
 
       const normalizedWorkspacePath = workspacePath ?? "";
-      const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || undefined;
+      const normalizedWorkspaceKey = undefined;
       const normalizedAuthorityKey = authorityKey?.trim() || undefined;
       if (
         normalizedWorkspacePath !== get().currentProjectPath ||
-        normalizedWorkspaceIdentity !== get().currentWorkspaceIdentity ||
+        normalizedWorkspaceKey !== get().currentWorkspaceKey ||
         normalizedAuthorityKey !== get().currentAuthorityKey
       ) {
         get().setCurrentProjectPath(
           normalizedWorkspacePath,
-          normalizedWorkspaceIdentity,
+          normalizedWorkspaceKey,
           directoryService,
           normalizedAuthorityKey,
         );
@@ -622,12 +617,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
 
     getServer: (id) => get().servers.find((s) => s.id === id),
 
-    setCurrentProjectPath: (path, workspaceIdentity, directoryService, authorityKey) => {
+    setCurrentProjectPath: (path, _unused, directoryService, authorityKey) => {
       invalidateStatusListRequests();
       const {
         config,
         currentProjectPath,
-        currentWorkspaceIdentity,
+        currentWorkspaceKey,
         currentAuthorityKey,
         deletedPreloadMcpServers,
         enabledStates,
@@ -635,16 +630,16 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         nativeServers,
         servers,
       } = get();
-      const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || undefined;
+      const normalizedWorkspaceKey = undefined;
       const normalizedAuthorityKey = authorityKey?.trim() || undefined;
       const workspaceChanged =
         path !== currentProjectPath ||
-        normalizedWorkspaceIdentity !== currentWorkspaceIdentity ||
+        normalizedWorkspaceKey !== currentWorkspaceKey ||
         normalizedAuthorityKey !== currentAuthorityKey;
       const nextNativeServers = workspaceChanged ? [] : nativeServers;
       set({
         currentProjectPath: path,
-        currentWorkspaceIdentity: normalizedWorkspaceIdentity,
+        currentWorkspaceKey: normalizedWorkspaceKey,
         currentAuthorityKey: normalizedAuthorityKey,
         currentDirectoryService: directoryService ?? null,
         nativeServers: nextNativeServers,

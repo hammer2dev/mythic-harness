@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import test from "node:test";
 import type { WorkspaceHookTrustCliStatus } from "@zcode/bootstrap";
 import type { RunContext } from "@zcode/shared-types";
@@ -32,7 +33,6 @@ function context(argv: string[]): RunContext & {
 function status(overrides: Partial<WorkspaceHookTrustCliStatus> = {}): WorkspaceHookTrustCliStatus {
   return {
     workspacePath: "/repo",
-    workspaceIdentity: "/repo",
     bundleDigest: "b".repeat(64),
     reasonCode: "workspace_hooks_pending_trust",
     items: [
@@ -56,9 +56,8 @@ test("hooks trust status emits stable JSON and resolves a local workspace path",
   const code = await run(ctx, {
     cwd: () => "/work",
     inspectWorkspaceHookTrust: async (target) => {
-      assert.equal(target.workspacePath, "/work/repo");
-      assert.equal(target.workspaceIdentity, undefined);
-      return status({ workspacePath: "/work/repo", workspaceIdentity: "/work/repo" });
+      assert.equal(target.workspacePath, resolve("/work/repo"));
+      return status({ workspacePath: "/work/repo" });
     },
   });
 
@@ -81,7 +80,7 @@ test("hooks trust grant binds all-current to the exact bundle digest", async () 
   ]);
   const code = await run(ctx, {
     grantWorkspaceHookTrust: async (input) => {
-      assert.equal(input.workspacePath, "/repo");
+      assert.equal(input.workspacePath, resolve("/repo"));
       assert.equal(input.allCurrent, true);
       assert.equal(input.bundleDigest, bundleDigest);
       return status({ reasonCode: "workspace_hooks_trusted_persistent" });
@@ -90,29 +89,6 @@ test("hooks trust grant binds all-current to the exact bundle digest", async () 
 
   assert.equal(code, 0);
   assert.match(ctx.stdout.output(), /workspace_hooks_trusted_persistent/);
-});
-
-test("hooks trust status treats remote identity as identity and inspects the current host path", async () => {
-  const ctx = context([
-    "hooks",
-    "trust",
-    "status",
-    "--workspace",
-    "remote:ssh:host:/repo",
-    "--json",
-  ]);
-  const code = await run(ctx, {
-    cwd: () => "/mounted/repo",
-    inspectWorkspaceHookTrust: async (target) => {
-      assert.equal(target.workspacePath, "/mounted/repo");
-      assert.equal(target.workspaceIdentity, "remote:ssh:host:/repo");
-      return status({
-        workspacePath: "/mounted/repo",
-        workspaceIdentity: "remote:ssh:host:/repo",
-      });
-    },
-  });
-  assert.equal(code, 0);
 });
 
 test("hooks trust failures use structured reasonCode in JSON mode", async () => {
@@ -152,12 +128,11 @@ test("hooks trust status 在受管 worktree 中提示命令回填当前路径，
     inspectWorkspaceHookTrust: async () =>
       status({
         workspacePath: "/data/.zcode/worktrees/3f2a/repo",
-        workspaceIdentity: "/projects/repo",
       }),
   });
   assert.equal(code, 0);
   const output = ctx.stdout.output();
-  assert.match(output, /workspace: \/projects\/repo/);
+  assert.match(output, /workspace: \/data\/\.zcode\/worktrees\/3f2a\/repo/);
   assert.match(output, /grant --workspace "?\/data\/\.zcode\/worktrees\/3f2a\/repo"?/);
   assert.doesNotMatch(output, /grant --workspace "?\/projects\/repo/);
 });

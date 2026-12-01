@@ -64,7 +64,6 @@ export class ToolExecutorImpl implements ToolExecutor {
       artifactStore: options.artifactStore,
       sessionControl: options.sessionControl,
       automationPort: options.automationPort,
-      offPeakPort: options.offPeakPort,
       topicResourcePort: options.topicResourcePort,
       pluginDiscoveryPort: options.pluginDiscoveryPort,
       sessionStore: options.sessionStore,
@@ -93,9 +92,8 @@ export class ToolExecutorImpl implements ToolExecutor {
           options.getWorkingDirectory?.() ??
           options.workingDirectory ??
           "."),
-      workspaceIdentity: options.workspaceIdentity,
       workspaceKey: options.workspaceKey,
-      remoteSessionId: options.remoteSessionId,
+      attachmentSessionId: options.attachmentSessionId,
       clientMode: options.clientMode,
       deliveryKind: options.deliveryKind,
       getMemoryRoot: options.getMemoryRoot,

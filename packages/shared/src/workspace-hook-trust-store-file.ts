@@ -6,7 +6,7 @@ import { z } from "zod";
  *
  * 完整 schema 不能只存在于 contracts（CLI 侧，zod3）：
  * services 层无法依赖 apps 下的包，只好手写局部字段校验（只看
- * workspaceIdentity 与 digest 形状）。结果同一份"JSON 合法但结构非法"的
+ * workspacePath 与 digest 形状）。结果同一份"JSON 合法但结构非法"的
  * store 文件，runtime/adapters 判 corrupt（fail-closed 全部阻断），services
  * 却把其中的 digest 当作已信任展示——UI 显示"已信任"、执行层永远拒绝，
  * 且无法通过统一路径诊断。信任存储是权限边界，所有消费者必须对同一
@@ -36,7 +36,7 @@ const nonnegativeIntegerSchema = z.number().int().nonnegative();
 
 export const workspaceHookTrustRecordSchema = z
   .object({
-    workspaceIdentity: nonEmptyStringSchema,
+    workspacePath: nonEmptyStringSchema,
     hookDeclarationDigest: sha256DigestSchema,
     digestAlgorithm: z.literal("sha256"),
     decision: z.literal("trusted"),
@@ -63,13 +63,13 @@ export const workspaceHookTrustStoreFileSchema = z
   .strict()
   .superRefine((store, context) => {
     const keys = store.records.map(
-      (record) => `${record.workspaceIdentity}\u0000${record.hookDeclarationDigest}`,
+      (record) => `${record.workspacePath}\u0000${record.hookDeclarationDigest}`,
     );
     if (new Set(keys).size !== keys.length) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["records"],
-        message: "workspace identity and declaration digest keys must be unique",
+        message: "workspace path and declaration digest keys must be unique",
       });
     }
   });

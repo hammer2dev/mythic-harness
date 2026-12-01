@@ -60,7 +60,6 @@ export function createPluginSandboxRegistry(
   const idempotencyKey = (input: {
     ownerWebContentsId: number;
     workspacePath?: string;
-    workspaceIdentity?: string;
     sessionId?: string;
     contentKind?: PluginSandboxRecord["contentKind"];
     pluginId?: string;
@@ -70,7 +69,7 @@ export function createPluginSandboxRegistry(
   }) =>
     JSON.stringify([
       input.ownerWebContentsId,
-      input.workspaceIdentity?.trim() || input.workspacePath || "",
+      input.workspacePath || "",
       input.sessionId ?? "",
       input.contentKind ?? "mcp-app",
       input.pluginId,
@@ -166,7 +165,6 @@ export function createPluginSandboxRegistry(
               }),
         ownerWebContentsId: input.ownerWebContentsId,
         ...(input.workspacePath ? { workspacePath: input.workspacePath } : {}),
-        ...(input.workspaceIdentity ? { workspaceIdentity: input.workspaceIdentity } : {}),
         ...(input.sessionId ? { sessionId: input.sessionId } : {}),
         contentKind: input.contentKind,
         pluginId: input.pluginId,

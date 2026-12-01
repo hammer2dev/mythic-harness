@@ -31,7 +31,6 @@ import type { AgentRuntimeInternal } from "../internal.js";
 import { resetProjectMemoryRecall } from "../helpers/project-memory-recall.js";
 import { restoreDynamicWorkflowActivationOnResume } from "./dynamic-workflow-activation.js";
 import { restoreSessionFeaturesOnResume } from "../session-features/contract.js";
-import { repairPersistedRemoteSessionPaths } from "../helpers/persisted-remote-session-path-repair.js";
 import {
   restoreWorkspaceCheckpointEntries,
   restoreWorkspaceFileRewindEntries,
@@ -100,17 +99,7 @@ export async function resumeFromStore(
       recoverable: true,
     });
   }
-  const session = await repairPersistedRemoteSessionPaths(this.sessionStore, persistedSession, {
-    onPersistenceFailure: (error) => {
-      this.logger?.warn("Session path repair persistence failed; using in-memory repair", {
-        ...traceContextToLogContext(traceContext),
-        errorMessage: error instanceof Error ? error.message : String(error),
-        event: "session.path_repair.persist_failed",
-        module: "core.runtime",
-        sessionId: this.sessionId,
-      });
-    },
-  });
+  const session = persistedSession;
 
   const messages =
     options?.persistedMessages ??
@@ -144,12 +133,6 @@ export async function resumeFromStore(
 
   this.workingDirectory = session.directory;
   this.config.taskType = session.taskType;
-  if (this.config.memory) {
-    // Memory root 必须使用会话落盘时的 workspace identity，不能沿用进程启动 workspace。
-    this.config.memory.workspaceIdentity = session.workspaceID
-      ? String(session.workspaceID)
-      : undefined;
-  }
   resetProjectMemoryRecall(this);
   this.messageHistory = new MessageHistoryImpl(() => this.now().getTime());
   this.contextBuilder = null;

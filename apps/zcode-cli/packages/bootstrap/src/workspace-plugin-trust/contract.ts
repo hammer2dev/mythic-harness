@@ -11,7 +11,6 @@ export type WorkspacePluginTrustReasonCode =
 
 export interface WorkspacePluginTrustTarget {
   workingDirectory: string;
-  workspaceIdentity?: string;
   env?: Record<string, string | undefined>;
 }
 

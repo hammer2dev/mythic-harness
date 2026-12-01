@@ -32,7 +32,7 @@ const TRUSTED_SHA = "1".repeat(64);
 function snapshot(state: WorkspaceHookScriptState): WorkspaceHookBundleSnapshot {
   return createWorkspaceHookBundleSnapshot({
     schemaVersion: 1,
-    workspaceIdentity: WORKSPACE,
+    workspacePath: WORKSPACE,
     discoveredAt: "2026-11-13T00:00:00.000Z",
     sourceFiles: [
       {
@@ -203,7 +203,7 @@ describe("Workspace Hook 入口脚本派发前复核（D24）", () => {
       recorded: { kind: "file", sha256: TRUSTED_SHA },
       current: { kind: "file", sha256: TRUSTED_SHA },
       beforeResolve: (coordinator) =>
-        coordinator.revoke({ workspaceIdentity: WORKSPACE, hookDeclarationDigests: [DIGEST] }),
+        coordinator.revoke({ workspacePath: WORKSPACE, hookDeclarationDigests: [DIGEST] }),
     });
     expect(result.commands).toEqual([]);
     expect(result.payload?.errorCode).toBe("workspace_hooks_revoked");

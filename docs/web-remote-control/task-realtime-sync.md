@@ -1,12 +1,13 @@
 # Task Realtime Sync
 
-> 状态：V4 wire v3 当前有效说明。
+> 历史记录。本文保留远程工作区和手机远控退役前的 V4 wire v3 设计。
+> 现行 Desktop 与独立 Web 协议见 [ZCode Protocol](../zcode-protocol.md)。
 >
 > 桌面和手机 attach 到同一个 host/service/CLI runtime，但连接、订阅和 delivery profile 相互隔离。
 > `TaskRealtimeBus` 继续承担 owner lease、stale-run 与跨 host 命令路由；它不保存第二份
 > conversation queue、projection 或 replayable 业务状态。
 
-本文描述 ZCode task/session 的实时订阅、snapshot/resync、跨端输入和断线恢复边界。
+本文记录当时的 task/session 实时订阅、snapshot/resync、跨端输入和断线恢复边界。
 
 ## 核心不变量
 

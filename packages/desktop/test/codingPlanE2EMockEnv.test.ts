@@ -9,34 +9,10 @@ import {
   clearCodingPlanTeamMockEnv,
   clearCodingPlanUpgradeMockEnv,
   shouldPrepareCodingPlanTeamMock,
-  isOffPeakTeamPlanSpec,
   applyZaiBusinessTeamMockEnv,
 } from "./e2e/helpers/coding-plan-mock-env.js";
 
 describe("Coding Plan E2E mock env", () => {
-  it.each(["", "manual-review/pending/"])(
-    "Team 闲时身份回归在 %s 路径启用确定性请求记录场景",
-    (directory) => {
-      expect(
-        isOffPeakTeamPlanSpec([
-          `./test/e2e/conversation-session/${directory}conversation-session-off-peak-team-plan.test.ts`,
-        ]),
-      ).toBe(true);
-      expect(
-        isOffPeakTeamPlanSpec(["./test/e2e/automations/off-peak/off-peak-create-manage.test.ts"]),
-      ).toBe(false);
-    },
-  );
-  it.each(["", "manual-review/pending/"])(
-    "分享发布用例在 %s 路径提供登录态和本地分享 API",
-    (directory) => {
-      expect(
-        shouldPrepareCodingPlanTeamMock([
-          `./test/e2e/conversation-session/${directory}conversation-session-share-publish-import.test.ts`,
-        ]),
-      ).toBe(true);
-    },
-  );
   it("商店登录区域用例把 Z.ai 业务域也留在 team mock，换用例时只清理自己写入的值", () => {
     const baseUrl = "http://127.0.0.1:43123";
     const environment: Record<string, string | undefined> = {};
@@ -71,15 +47,8 @@ describe("Coding Plan E2E mock env", () => {
       }),
     ).toBe(false);
   });
-  it.each(["off-peak-automations-home-layout.test.ts", "off-peak-limit-pre-gate.test.ts"])(
-    "prepares account model facts for off-peak UI %s",
-    (spec) => {
-      expect(shouldPrepareCodingPlanTeamMock([`./test/e2e/${spec}`])).toBe(true);
-    },
-  );
   it.each([
     "settings/general/settings-ui-polish.test.ts",
-    "settings/general/settings-ui-polish-ssh.test.ts",
     "ui-shell/panels/side-pane-tabs-responsive-interactions.test.ts",
     "conversation-session/plugins/manual-review/pending/conversation-session-mcp-async-startup-wait.test.ts",
   ])("所选回归用例隔离模拟账号控制面：%s", (spec) => {
@@ -102,7 +71,6 @@ describe("Coding Plan E2E mock env", () => {
     ".\\test\\e2e\\**\\*.test.ts",
     "./test/e2e/conversation-session/queue/**/*.test.ts",
     "./test/e2e/settings/providers/*.test.ts",
-    ".\\test\\e2e\\automations\\off-peak\\*.test.ts",
   ])("prepares the mock before workers expand the suite glob %s", (spec) => {
     expect(shouldPrepareCodingPlanTeamMock([spec])).toBe(true);
   });
@@ -141,11 +109,7 @@ describe("Coding Plan E2E mock env", () => {
     "conversation-session-r3-mixed-entries.test.ts",
     "conversation-session-r3-mobile.test.ts",
     "conversation-session-create-telemetry.test.ts",
-    "conversation-session-offpeak-create.test.ts",
-    "conversation-session-offpeak-create-existing-session.test.ts",
-    "conversation-session-offpeak-subagent-model-inheritance.test.ts",
-    "conversation-session-off-peak-invalid-ticket.test.ts",
-  ])("prepares account facts as well as the off-peak gateway for %s", (spec) => {
+  ])("prepares account facts for %s", (spec) => {
     expect(
       shouldPrepareCodingPlanTeamMock([
         `./test/e2e/conversation-session/manual-review/pending/${spec}`,
@@ -201,7 +165,7 @@ describe("Coding Plan E2E mock env", () => {
     expect(environment.ZCODE_E2E_CODING_PLAN_MOCK_URL).toBe(upgradeBaseUrl);
   });
 
-  it("prepares the team mock for targeted login, provider transition, and off-peak cases", () => {
+  it("prepares the team mock for targeted login and provider transition", () => {
     expect(
       shouldPrepareCodingPlanTeamMock([
         "./test/e2e/subagents/subagent-coding-plan-login-catalog-stale.test.ts",
@@ -210,11 +174,6 @@ describe("Coding Plan E2E mock env", () => {
     expect(
       shouldPrepareCodingPlanTeamMock([
         "./test/e2e/conversation-session/models/conversation-session-model-provider-settings-transition.test.ts",
-      ]),
-    ).toBe(true);
-    expect(
-      shouldPrepareCodingPlanTeamMock([
-        "./test/e2e/conversation-session/automations/conversation-session-off-peak-team-plan.test.ts",
       ]),
     ).toBe(true);
   });

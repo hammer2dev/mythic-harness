@@ -13,12 +13,12 @@ const HIDDEN: WorktreeSupport = { visible: false, available: false };
 
 export function useWorktreeSupport(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   enabled: boolean,
 ): WorktreeSupport {
   const { managedWorktreeService, gitService } = useServices();
   const [state, setState] = useState<{ path: string; support: WorktreeSupport } | null>(null);
-  const active = enabled && Boolean(managedWorktreeService) && !workspaceIdentity?.trim();
+  const active = enabled && Boolean(managedWorktreeService);
   useEffect(() => {
     if (!active || !managedWorktreeService) return;
     let disposed = false;

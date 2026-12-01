@@ -28,7 +28,7 @@ export function ConversationWorkflowDigests({
   // 子代理模型名里的 provider 名从会话的模型清单来（卡本身不碰 store，宿主把查找函数递进去）。
   const subagentModelProviderName = useWorkflowSubagentModelProviderName(
     context.workspacePath,
-    context.workspaceIdentity,
+    undefined,
   );
   if (digests.length === 0) return null;
   const fallbackName = intl.formatMessage({ id: "chat.toolCall.workflow.fallbackName" });
@@ -134,11 +134,8 @@ export function ConversationWorkflowDigests({
           amendSettings !== undefined && isWorkflowRunConfigurable(summary?.run)
             ? {
                 workspacePath: context.workspacePath,
-                ...(context.workspaceIdentity
-                  ? { workspaceIdentity: context.workspaceIdentity }
-                  : {}),
-                ...(context.workspaceRemoteSessionId
-                  ? { remoteSessionId: context.workspaceRemoteSessionId }
+                ...(context.workspaceAttachmentSessionId
+                  ? { attachmentSessionId: context.workspaceAttachmentSessionId }
                   : {}),
                 ...(context.workflowSessionModel === undefined
                   ? {}

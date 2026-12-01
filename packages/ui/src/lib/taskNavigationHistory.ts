@@ -7,7 +7,6 @@
 
 interface WorkspaceNavEntryBase {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface TaskNavEntry extends WorkspaceNavEntryBase {
@@ -15,9 +14,7 @@ export interface TaskNavEntry extends WorkspaceNavEntryBase {
   taskId: string;
 }
 
-// "workflow" 是自动化页的顶级「工作流」标签；
-// scheduled / idle 仍是「自动化」标签内部的胶囊。
-export type AutomationsNavigationTab = "scheduled" | "idle" | "workflow";
+export type AutomationsNavigationTab = "scheduled" | "workflow";
 
 export type OpenAutomationsMain = (
   automationId?: string,
@@ -70,8 +67,7 @@ function isSameNavEntry(
 ): boolean {
   if (
     left.kind !== right.kind ||
-    left.workspacePath !== right.workspacePath ||
-    left.workspaceIdentity !== right.workspaceIdentity
+    left.workspacePath !== right.workspacePath
   ) {
     return false;
   }
@@ -116,14 +112,13 @@ export function pushNavEntry(
   history: TaskNavigationHistory,
   workspacePath: string,
   taskId: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): TaskNavigationHistory {
   // 远程 workspace 的导航不能只记路径。
   // 同一路径在本地/远端或多台远端机器上可能同时存在，必须把身份隔离键一起入栈。
   return pushEntry(history, {
     kind: "task",
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     taskId,
   });
 }
@@ -132,14 +127,13 @@ export function pushNavEntry(
 export function pushAutomationsNavEntry(
   history: TaskNavigationHistory,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
   automationId?: string,
   automationTab?: AutomationsNavigationTab,
 ): TaskNavigationHistory {
   return pushEntry(history, {
     kind: "automations",
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     ...(automationId ? { automationId } : {}),
     ...(automationTab ? { automationTab } : {}),
   });
@@ -148,12 +142,11 @@ export function pushAutomationsNavEntry(
 export function pushPluginStoreNavEntry(
   history: TaskNavigationHistory,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): TaskNavigationHistory {
   return pushEntry(history, {
     kind: "plugin-store",
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
   });
 }
 

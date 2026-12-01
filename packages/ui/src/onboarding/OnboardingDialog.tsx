@@ -47,14 +47,12 @@ const ONBOARDING_STEP_ORDER: OnboardingWizardStep[] = [
 
 export function OnboardingDialog(props: {
   workspacePath?: string;
-  workspaceIdentity?: string;
   isDesktop?: boolean;
 }) {
   const { intl } = useZCodeIntl();
   const confirmDialog = useConfirmDialog();
   const settingsSync = useSettingsSync({
     workspacePath: props.workspacePath,
-    workspaceIdentity: props.workspaceIdentity,
   });
   const sessionMigration = useClaudeSessionMigration({
     workspacePath: props.workspacePath ?? null,
@@ -75,14 +73,12 @@ export function OnboardingDialog(props: {
     enabled: wizardStep === "skills-import",
     settingsSyncService,
     workspacePath: props.workspacePath,
-    workspaceIdentity: props.workspaceIdentity,
   });
   const mcpImportState = useExternalAgentImportCategoryState({
     category: "mcpServers",
     enabled: wizardStep === "mcp-import",
     settingsSyncService,
     workspacePath: props.workspacePath,
-    workspaceIdentity: props.workspaceIdentity,
   });
   /*
    * 插件导入步骤未启用。
@@ -91,7 +87,7 @@ export function OnboardingDialog(props: {
    *   enabled: wizardStep === "plugins-import",
    *   settingsSyncService,
    *   workspacePath: props.workspacePath,
-   *   workspaceIdentity: props.workspaceIdentity,
+   *   workspacePath: props.workspacePath,
    * });
    */
   const commandsImportState = useExternalAgentImportCategoryState({
@@ -99,12 +95,10 @@ export function OnboardingDialog(props: {
     enabled: wizardStep === "commands-import",
     settingsSyncService,
     workspacePath: props.workspacePath,
-    workspaceIdentity: props.workspaceIdentity,
   });
   const agentsFileMigration = useOnboardingAgentsFileMigration({
     enabled: wizardStep === "agents-file",
     workspacePath: props.workspacePath,
-    workspaceIdentity: props.workspaceIdentity,
   });
 
   const workspaceCandidates = useMemo<OnboardingWorkspaceCandidate[]>(() => {
@@ -322,7 +316,6 @@ export function OnboardingDialog(props: {
       if (!confirmed) {
         logger.info("[OnboardingDialog] AGENTS.md migration canceled by user", {
           workspacePath: props.workspacePath ?? null,
-          workspaceIdentity: props.workspaceIdentity ?? null,
         });
         return;
       }
@@ -335,7 +328,6 @@ export function OnboardingDialog(props: {
     agentsFileMigration.status?.targetPath,
     confirmDialog,
     intl,
-    props.workspaceIdentity,
     props.workspacePath,
   ]);
 
@@ -347,7 +339,6 @@ export function OnboardingDialog(props: {
 
     logger.info("[OnboardingDialog] migration close requested while running", {
       workspacePath: props.workspacePath ?? null,
-      workspaceIdentity: props.workspaceIdentity ?? null,
       currentTaskLabel: finishExecution.currentTaskLabel,
       overallProgress,
     });
@@ -364,7 +355,6 @@ export function OnboardingDialog(props: {
     if (!confirmed) {
       logger.info("[OnboardingDialog] migration close canceled by user", {
         workspacePath: props.workspacePath ?? null,
-        workspaceIdentity: props.workspaceIdentity ?? null,
       });
       return;
     }
@@ -376,7 +366,6 @@ export function OnboardingDialog(props: {
     finishExecution.running,
     intl,
     overallProgress,
-    props.workspaceIdentity,
     props.workspacePath,
     settingsSync.actions,
   ]);

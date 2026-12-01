@@ -1,4 +1,3 @@
-import type { WebRemoteControlAuthStateChange } from "./web-remote-control.js";
 /* eslint-disable max-lines -- 通信频道和请求响应映射必须集中定义，避免跨进程 channel 字符串散落。 */
 import type {
   ResourceUsageSnapshot,
@@ -9,18 +8,6 @@ import type {
   SaveCliMcpToUserDirectoryRequest,
 } from "./index.js";
 import type { OAuthStateRegistration } from "./oauth.js";
-import type {
-  WebRemoteControlContext,
-  WebRemoteControlReconnectWorkspaceRequest,
-  WebRemoteControlReconnectWorkspaceResult,
-  WebRemoteControlStartOperationResult,
-  WebRemoteControlStatus,
-  WebRemoteControlWorkspaceTarget,
-} from "./web-remote-control.js";
-import type {
-  WebRemoteControlRendererActionRequest,
-  WebRemoteControlRendererActionResult,
-} from "#src/web-remote-relay/index.js";
 import type { AppSettings, Locale } from "./protocol.js";
 import type { StorageCleanRequest, StorageCleanResult, StorageUsageSnapshot } from "./storage.js";
 import type {
@@ -41,8 +28,6 @@ import type {
   NotificationsShowResult,
 } from "#src/extension-host/notifications.js";
 import type {
-  CancelPendingRemoteConnectionRequest,
-  BindRemoteWorkspaceSessionContextRequest,
   BrowserViewScreenshotSurfacePreparePayload,
   BrowserViewScreenshotSurfaceReadyPayload,
   BrowserViewScreenshotSurfaceReleasePayload,
@@ -54,10 +39,8 @@ import type {
   BrowserViewRestoredTabShell,
   BrowserViewRestoreTabsRequest,
   BrowserViewViewportChangedPayload,
-  ConnectRemoteRequest,
   DesktopCommandId,
   DesktopTitleBarTheme,
-  DockerContainerInfo,
   EmbeddedBrowserOpenUrlRequest,
   EmbeddedBrowserPermissionPromptEvent,
   EmbeddedBrowserPermissionResolveRequest,
@@ -74,18 +57,11 @@ import type {
   SaveFileRequest,
   SaveFileResult,
   PrintPageToPdfResult,
-  MicrophoneAccessResetResult,
-  MicrophoneAccessResult,
-  MicrophoneSettingsTarget,
   CaptureBrowserGuestPageRequest,
   CaptureBrowserGuestPageResult,
   OpenInEditorOptions,
   PostUpdateReleaseNotesPayload,
-  RemoteSessionClosedEvent,
-  RemoteSessionReconnectedEvent,
-  SSHConfigAliasOption,
   TaskNotificationPayload,
-  WSLDistro,
   UpdateCheckResultPayload,
   UpdateStatePayload,
   DesktopZoomState,
@@ -136,13 +112,9 @@ export const ServiceChannels = {
   /** 受管 worktree 任务管理（列表、删除、起点、fork 到新 worktree），仅本地桌面 Host。 */
   ManagedWorktrees: "managed-worktrees",
   TaskGroups: "task-groups",
-  RemoteProjects: "remote-projects",
   /** 手机远端 attachment 的窗口目录；原 project 继续属于工作区。 */
   WindowProject: "window-project",
-  WindowRemoteProjects: "window-remote-projects",
   WindowProjectChanges: "window-project-changes",
-  /** 会话分享发布、预览与 continuation API 编排 */
-  ConversationShare: "conversation-share",
   /** 文件系统监视服务 */
   FileWatcher: "file-watcher",
   /** OAuth 认证服务 */
@@ -151,16 +123,8 @@ export const ServiceChannels = {
   ProviderSettings: "provider-settings",
   /** 新 Provider Registry 的模型选择 Facade */
   ModelSelection: "model-selection",
-  /** 远端 Environment 内部 Provider Provisioning target */
+  /** Server/CLI 内部 Provider Provisioning target */
   ProviderProvisioningTarget: "provider-provisioning-target",
-  /** Source Server 端 workspace 身份解析服务 */
-  SourceServerWorkspace: "source-server-workspace",
-  /** 桌面 Host 的 Source Server 目录与连接管理服务 */
-  SourceServerManagement: "source-server-management",
-  /** 桌面 Host 的数据同步设备状态（按 sourceServerId 记录上次同步结果，仅本机注册） */
-  DeviceSyncState: "device-sync-state",
-  /** 桌面 Host 的数据同步页模型提供商：读取 / 重试 Main 协调器的 Provisioning lane（仅本机注册） */
-  ProviderProvisioningStatus: "provider-provisioning-status",
   /** 桌面 Host 的扩展门面（docs/plugins/extension-host.md）：贡献表、扩展进程状态、命令、重新加载（仅本机注册） */
   Extensions: "extensions",
   /** 桌面 Host 的扩展视图门面（docs/plugins/extension-host.md §8）：视图实例、页面请求与通知、views.open（仅本机注册） */
@@ -174,20 +138,14 @@ export const ServiceChannels = {
   ClientConfig: "client-config",
   /** ZCode 客户端场景配置服务 */
   ClientScenes: "client-scenes",
-  CloudContent: "cloud-content",
-  MarketingTouch: "marketing-touch",
-  /** 桌面 Host 的语音输入：连接 zcode-server ASR（docs/chat/composer-voice-input.md，仅本机 base 连接） */
-  VoiceInput: "voice-input",
   /** Skills 管理服务 */
   Skills: "skills",
   /** SSH 远程 skills 同步服务 */
-  SkillSync: "skill-sync",
   /** SSH 远程 MCP 同步服务 */
-  McpSync: "mcp-sync",
   /** SSH 远程 plugin 同步服务 */
-  PluginSync: "plugin-sync",
   /** 数据同步：子智能体、命令、钩子共用的用户配置同步通道（按 category 区分，不进手机白名单） */
-  UserConfigSync: "user-config-sync",
+  /** 本机 MCP 配置读写与运行态状态 */
+  McpSync: "mcp-sync",
   /** 插件管理服务 */
   Plugins: "plugins",
   /** 设置页插件管理服务（UI 平台能力面收敛，不再直触 zcodeAgentService） */
@@ -214,9 +172,7 @@ export const ServiceChannels = {
   /** 用户反馈工单服务 */
   Feedback: "feedback",
   /** Composer 附件在 host-local 与 remote runtime 之间的预传服务 */
-  PromptAttachmentTransfer: "prompt-attachment-transfer",
   /** 闲时任务管理服务（与 automation 服务面独立） */
-  OffPeakTask: "off-peak-task",
   /** Highspeed 加速卡抽取与分享服务 */
   HighspeedCard: "highspeed-card",
   /** Onboarding 完成记录服务（本地持久化，后续上传服务器） */
@@ -258,50 +214,13 @@ export const PlatformChannels = {
   SaveFile: "zcode:save-file",
   /** Renderer → Main：用 Chromium 打印引擎把当前页面 print 媒体版面导出为 PDF */
   PrintToPdf: "zcode:print-to-pdf",
-  /** Renderer → Main：检查并按需请求系统麦克风权限 */
-  MicrophoneAccess: "zcode:microphone-access",
-  /** Renderer → Main：macOS 重置本 App 的麦克风授权记录并重新请求 */
-  ResetMicrophoneAccess: "zcode:reset-microphone-access",
-  /** Renderer → Main：打开系统麦克风权限 / 声音输入设置页 */
-  OpenMicrophoneSettings: "zcode:open-microphone-settings",
   /** Renderer → Main：在 main 截取内置浏览器 guest 当前视口为 PNG（renderer 侧 capturePage 会崩溃） */
   CaptureBrowserGuestPage: "zcode:capture-browser-guest-page",
   /** Main → Renderer：转发远程连接过程日志 */
-  RemoteConnectionLog: "zcode:remote-connection-log",
   /** Main → Renderer：远程 workspace session 已关闭 */
-  RemoteSessionClosed: "zcode:remote-session-closed",
   /** Main → Renderer：Source 自动重连后的 logical session 已换代并完成 port ready */
-  RemoteSessionReconnected: "zcode:remote-session-reconnected",
   /** 检查目录是否已在其他窗口打开，如果是则激活该窗口 */
   ActivateOrSetWorkspace: "zcode:activate-or-set-workspace",
-  /** 建立 SSH 远程连接 */
-  ConnectRemote: "zcode:connect-remote",
-  /** Desktop Renderer → Main：为在线 Source 创建配置专用 attachment */
-  RequestSourceSettingsAttachment: "zcode:request-source-settings-attachment",
-  /** 取消当前窗口正在进行中的远程连接 */
-  CancelPendingRemoteConnection: "zcode:cancel-pending-remote-connection",
-  /** Renderer → Main：绑定远程 logical session 的 canonical workspace context */
-  BindRemoteWorkspaceSessionContext: "zcode:bind-remote-workspace-session-context",
-  /** 为当前 workspace 开启 Web 远程控制 */
-  StartWebRemoteControl: "zcode:start-web-remote-control",
-  /** 关闭当前窗口的 Web 远程控制 */
-  StopWebRemoteControl: "zcode:stop-web-remote-control",
-  /** 查询当前窗口的 Web 远程控制状态 */
-  GetWebRemoteControlStatus: "zcode:get-web-remote-control-status",
-  /** Renderer → Main：OAuth 会话变化通知，不携带凭据 */
-  WebRemoteControlAuthStateChanged: "zcode:web-remote-control-auth-state-changed",
-  /** Main → Renderer：当前窗口 Web 远程控制状态变化 */
-  WebRemoteControlStatusChanged: "zcode:web-remote-control-status-changed",
-  /** 释放当前窗口里的远程 session */
-  DisposeRemoteSession: "zcode:dispose-remote-session",
-  /** Renderer → Main：检查本机 Docker daemon 是否可用 */
-  IsDockerAvailable: "zcode:is-docker-available",
-  /** Renderer → Main：列出本机可用的 WSL 发行版 */
-  ListWSLDistros: "zcode:list-wsl-distros",
-  /** Renderer → Main：列出当前可连接的 Docker 容器 */
-  ListDockerContainers: "zcode:list-docker-containers",
-  /** Renderer → Main：列出 SSH config 里可用于快速填表的 alias */
-  ListSSHConfigAliases: "zcode:list-ssh-config-aliases",
   /** Renderer → Main：从用户目录加载 CLI MCP 配置 */
   LoadMcpFromUserDirectory: "zcode:load-mcp-from-user-directory",
   /** Renderer → Main：保存 CLI MCP 配置到用户目录 */
@@ -312,12 +231,6 @@ export const PlatformChannels = {
   Log: "zcode:log",
   /** Renderer → Main：同步当前窗口所有 tab 的 workspace 路径 */
   SyncWindowTabs: "zcode:sync-window-tabs",
-  /** Renderer → Main：同步当前窗口可供 Web 远程控制切换的 workspace */
-  SyncWebRemoteControlWorkspaces: "zcode:sync-web-remote-control-workspaces",
-  /** Main → Renderer：手机端请求重连当前窗口里的远程 workspace */
-  WebRemoteControlReconnectWorkspace: "zcode:web-remote-control-reconnect-workspace",
-  /** Main → Renderer：手机请求置顶/归档任务或新建本地项目，Renderer 按侧栏同一路径执行 */
-  WebRemoteControlRendererAction: "zcode:web-remote-control-renderer-action",
   /** Renderer → Main：同步当前窗口的未读 task 数 */
   SyncWindowUnreadCount: "zcode:sync-window-unread-count",
   /** Renderer → Main：当前窗口 active task，只更新 Main 的临时焦点映射。 */
@@ -429,8 +342,6 @@ export const PlatformChannels = {
   OAuthCallback: "zcode:oauth-callback",
   /** Main → Renderer：转发支付 deep link URL */
   PaymentCallback: "zcode:payment-callback",
-  /** Main → Renderer：外部分享页请求导入 share code。 */
-  ShareImport: "zcode:share-import",
   /** Renderer → Main：OAuth 回调已处理完成，可继续后置启动流程 */
   OAuthCallbackHandled: "zcode:oauth-callback-handled",
   /** Renderer → Main：renderer 已就绪，可接收缓存的 deep link */
@@ -657,13 +568,9 @@ export const InternalChannels = {
   /** main → renderer 转发 MessagePort（通过 webContents.postMessage） */
   ServicePort: "zcode:service-port",
   /** main → renderer 转发窗口 Host 的 scoped MessagePort */
-  ScopedServicePort: "zcode:scoped-service-port",
   /** renderer → main：scoped MessagePort 已注册，可安全切换 attachment */
-  ScopedServicePortReady: "zcode:scoped-service-port-ready",
   /** main → renderer：ready ACK 到达时 route 已不存在，窗口释放这次 attachment 的登记 */
-  ScopedServicePortReleased: "zcode:scoped-service-port-released",
   /** main → renderer：在线 Source 的配置专用 MessagePort */
-  SourceSettingsServicePort: "zcode:source-settings-service-port",
   /** preload → renderer：主进程已确认系统通知展示，renderer 可播放提示音 */
   TaskNotificationSound: "zcode:task-notification-sound",
   /** main → 宿主 renderer：插件 UI 沙箱的 MessagePort 组（port2[]），payload { sandboxId, initId, names } */
@@ -686,25 +593,19 @@ export const HostMessageTypes = {
   /** Main → Host：数据存储路径切换时的系统密钥登记结果，只含受控错误码。 */
   CredentialKeyShareResult: "credential-key-share-result",
   /** main → Host：准备手机项目目录，只复用已在线物理 Source。 */
+  /** main → Host：准备手机项目目录，只复用本地项目。 */
   PrepareProjectWorkspace: "prepare-project-workspace",
   DatabaseStartupControl: "database-startup-control",
   /** 初始化本地服务 */
   InitLocal: "init-local",
   /** main → window Host：在当前窗口建立一个远程 logical session */
-  ConnectRemoteWorkspace: "connect-remote-workspace",
   /** main → window Host：取消尚未完成的远程连接 */
-  CancelRemoteWorkspaceConnect: "cancel-remote-workspace-connect",
   /** main → window Host：为 logical session 绑定 canonical workspace 身份 */
-  BindRemoteWorkspaceContext: "bind-remote-workspace-context",
   /** main → window Host：取消已超时的 workspace bind */
-  CancelRemoteWorkspaceBind: "cancel-remote-workspace-bind",
   /** main → window Host：释放一个远程 logical session */
-  DisposeRemoteWorkspaceSession: "dispose-remote-workspace-session",
   /** main → host：复用现有服务，对新的 RPC MessagePort 暴露服务 */
-  SetTerminalOwner: "set-terminal-owner",
   AttachServicePort: "attach-service-port",
   /** main → host：精确释放一个 RPC MessagePort attachment */
-  DetachServicePort: "detach-service-port",
   /** 窗口关闭，清理资源 */
   Dispose: "dispose",
   /** 广播消息中转 */
@@ -728,7 +629,6 @@ export const HostMessageTypes = {
   /** main → host：定时任务到点派发；会话内 cron 复用 targetTaskId，历史未绑定任务才建 session */
   CronRun: "cron-run",
   /** main → host：闲时任务派发；首跑 createTask 新建 session，续跑带 conversationId/sessionId resume */
-  OffPeakRun: "off-peak-run",
   /** main → host：browser-use 命令执行结果（CDP 执行完回传，按 requestId 关联） */
   BrowserExecuteResult: "browser-execute-result",
   /** main → host：本地视频 canonical path 授权结果 */
@@ -738,9 +638,7 @@ export const HostMessageTypes = {
   /** Main → Host：全局前台 ZCode 窗口派生的 producer focus fact。 */
   CuaPipFocusChanged: "cua-pip-focus-changed",
   /** main → host：要求 Host 现读本地 Source，并同步指定 Remote Environment。 */
-  ProviderProvisioningExecute: "provider-provisioning-execute",
   /** main → host：数据同步页读取 / 重试 Provisioning lane 的结果。 */
-  ProviderProvisioningLaneResult: "provider-provisioning-lane-result",
   /** main → host：资源管理器请求 Host 采样其后代进程（Agent / MCP / 终端）的 CPU 与内存 */
   ResourceUsageSnapshotRequest: "resource-usage-snapshot-request",
   ResourceUsageSnapshotCancel: "resource-usage-snapshot-cancel",
@@ -764,19 +662,12 @@ export const HostResponseTypes = {
   ProjectWorkspacePrepared: "project-workspace-prepared",
   DatabaseStartupState: "database-startup-state",
   /** window Host → main：按 requestId 上报远程连接过程日志 */
-  RemoteWorkspaceConnectionLog: "remote-workspace-connection-log",
   /** window Host → main：远程 logical session 已建立 */
-  RemoteWorkspaceConnected: "remote-workspace-connected",
   /** window Host → main：workspace canonical 准备完成，可安全建立新 attachment */
-  RemoteWorkspaceContextBound: "remote-workspace-context-bound",
   /** window Host → main：workspace canonical 准备失败 */
-  RemoteWorkspaceContextBindFailed: "remote-workspace-context-bind-failed",
   /** window Host → main：Source transport 重连后 logical session 已换代 */
-  RemoteWorkspaceReconnected: "remote-workspace-reconnected",
   /** window Host → main：远程 logical session 建立失败 */
-  RemoteWorkspaceConnectFailed: "remote-workspace-connect-failed",
   /** window Host → main：已连接的远程 logical session 关闭 */
-  RemoteWorkspaceClosed: "remote-workspace-closed",
   /** host 进程日志上报 */
   Log: "log",
   /** host 内拉起新的 agent 子进程 */
@@ -798,7 +689,6 @@ export const HostResponseTypes = {
   ToolExecResource: "tool-exec-resource",
   /** 自动化 Host 首次输入 accepted 后报告新建 Session。 */
   SessionCreateTelemetry: "session-create-telemetry",
-  RemoteConversationTelemetry: "remote-conversation-telemetry",
   PluginTelemetry: "plugin-telemetry",
   /** host → main：资源管理器采样结果（按 requestId 关联） */
   ResourceUsageSnapshotResult: "resource-usage-snapshot-result",
@@ -812,7 +702,6 @@ export const HostResponseTypes = {
   /** host → main：Windows desktop-local CUA turn 的操作提示状态 */
   CuaOperationState: "cua-operation-state",
   /** host → main：workspace generation 已可安全 attach */
-  RemoteWorkspaceAcquired: "remote-workspace-acquired",
   /** 广播消息 */
   Broadcast: "broadcast",
   /** host → main：申请跨窗口原子 claim */
@@ -844,11 +733,9 @@ export const HostResponseTypes = {
   /** host → main：定时任务派发结果（成功回填 taskId/sessionId，失败带 transient/permanent） */
   CronRunResult: "cron-run-result",
   /** host → main：闲时任务派发结果（成功回填 conversationId/sessionId，失败带 transient/permanent） */
-  OffPeakRunResult: "off-peak-run-result",
   /** host → main：manual run 已落库，请立即唤醒 scheduler 认领派发 */
   CronSchedulerWakeRequest: "cron-scheduler-wake-request",
   /** host → main：闲时任务翻 schedulable，请立即唤醒 scheduler 认领派发（与 cron 消息独立） */
-  OffPeakSchedulerWakeRequest: "off-peak-scheduler-wake-request",
   /** host → main：执行一条 browser-use 命令（main 用 WebContentsView+CDP 执行，按 requestId 关联） */
   BrowserExecuteRequest: "browser-execute-request",
   /** host → main：请求授权 Agent 已精确校验的本地视频路径 */
@@ -903,41 +790,9 @@ export interface PlatformChannelMap {
     request: void;
     response: PrintPageToPdfResult;
   };
-  [PlatformChannels.MicrophoneAccess]: {
-    request: void;
-    response: MicrophoneAccessResult;
-  };
-  [PlatformChannels.ResetMicrophoneAccess]: {
-    request: void;
-    response: MicrophoneAccessResetResult;
-  };
-  [PlatformChannels.OpenMicrophoneSettings]: {
-    request: MicrophoneSettingsTarget;
-    response: boolean;
-  };
   [PlatformChannels.CaptureBrowserGuestPage]: {
     request: CaptureBrowserGuestPageRequest;
     response: CaptureBrowserGuestPageResult;
-  };
-  [PlatformChannels.RemoteConnectionLog]: {
-    request: {
-      label: string;
-      requestId?: string;
-      sessionId?: string;
-      level: "info" | "warn" | "error";
-      source: string;
-      message: string;
-      timestamp: string;
-    };
-    response: void;
-  };
-  [PlatformChannels.RemoteSessionClosed]: {
-    request: RemoteSessionClosedEvent;
-    response: void;
-  };
-  [PlatformChannels.RemoteSessionReconnected]: {
-    request: RemoteSessionReconnectedEvent;
-    response: void;
   };
   [PlatformChannels.ActivateOrSetWorkspace]: {
     request: string;
@@ -946,68 +801,6 @@ export interface PlatformChannelMap {
   [PlatformChannels.OpenWorkspacePath]: {
     request: string;
     response: void;
-  };
-  [PlatformChannels.ConnectRemote]: {
-    request: ConnectRemoteRequest;
-    response: {
-      success: boolean;
-      error?: string;
-      reasonCode?: string;
-      retryable?: boolean;
-      sessionId?: string;
-    };
-  };
-  [PlatformChannels.RequestSourceSettingsAttachment]: {
-    request: { sourceServerId: string };
-    response: { attachmentId: string };
-  };
-  [PlatformChannels.CancelPendingRemoteConnection]: {
-    request: CancelPendingRemoteConnectionRequest;
-    response: void;
-  };
-  [PlatformChannels.BindRemoteWorkspaceSessionContext]: {
-    request: BindRemoteWorkspaceSessionContextRequest;
-    response: import("./platform.js").BindRemoteWorkspaceSessionContextIpcResult;
-  };
-  [PlatformChannels.StartWebRemoteControl]: {
-    request: WebRemoteControlContext;
-    response: WebRemoteControlStartOperationResult;
-  };
-  [PlatformChannels.StopWebRemoteControl]: {
-    request: void;
-    response: void;
-  };
-  [PlatformChannels.WebRemoteControlAuthStateChanged]: {
-    request: WebRemoteControlAuthStateChange;
-    response: void;
-  };
-  [PlatformChannels.GetWebRemoteControlStatus]: {
-    request: void;
-    response: WebRemoteControlStatus;
-  };
-  [PlatformChannels.WebRemoteControlStatusChanged]: {
-    request: WebRemoteControlStatus;
-    response: void;
-  };
-  [PlatformChannels.DisposeRemoteSession]: {
-    request: string;
-    response: void;
-  };
-  [PlatformChannels.IsDockerAvailable]: {
-    request: void;
-    response: boolean;
-  };
-  [PlatformChannels.ListWSLDistros]: {
-    request: void;
-    response: WSLDistro[];
-  };
-  [PlatformChannels.ListDockerContainers]: {
-    request: void;
-    response: DockerContainerInfo[];
-  };
-  [PlatformChannels.ListSSHConfigAliases]: {
-    request: void;
-    response: SSHConfigAliasOption[];
   };
   [PlatformChannels.LoadMcpFromUserDirectory]: {
     request: LoadCliMcpFromUserDirectoryRequest;
@@ -1024,18 +817,6 @@ export interface PlatformChannelMap {
   [PlatformChannels.Log]: {
     request: { level: "info" | "warn" | "error"; args: unknown[] };
     response: void;
-  };
-  [PlatformChannels.SyncWebRemoteControlWorkspaces]: {
-    request: WebRemoteControlWorkspaceTarget[];
-    response: void;
-  };
-  [PlatformChannels.WebRemoteControlReconnectWorkspace]: {
-    request: WebRemoteControlReconnectWorkspaceRequest;
-    response: WebRemoteControlReconnectWorkspaceResult;
-  };
-  [PlatformChannels.WebRemoteControlRendererAction]: {
-    request: WebRemoteControlRendererActionRequest;
-    response: WebRemoteControlRendererActionResult;
   };
   [PlatformChannels.SyncWindowUnreadCount]: {
     request: number;
@@ -1112,7 +893,7 @@ export interface PlatformChannelMap {
   [PlatformChannels.BrowserViewReady]: {
     request: {
       workspaceKey: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       sessionId: string;
       tabId: string;
       browserId: string;
@@ -1124,7 +905,7 @@ export interface PlatformChannelMap {
     request: {
       visible: boolean;
       workspaceKey: string;
-      remoteSessionId: string | undefined;
+      attachmentSessionId: string | undefined;
       sessionId: string;
       tabId?: string;
       browserId: string;
@@ -1203,10 +984,6 @@ export interface PlatformChannelMap {
   };
   [PlatformChannels.PaymentCallback]: {
     request: string;
-    response: void;
-  };
-  [PlatformChannels.ShareImport]: {
-    request: { shareCode: string };
     response: void;
   };
   [PlatformChannels.OAuthCallbackHandled]: {
@@ -1318,7 +1095,7 @@ export interface PlatformChannelMap {
       webContentsId: number;
       active?: boolean;
       workspaceKey?: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       sessionId?: string;
       residencyGeneration?: number;
     };

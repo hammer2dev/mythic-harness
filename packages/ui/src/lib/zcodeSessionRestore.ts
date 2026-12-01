@@ -76,7 +76,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
   zcodeSessionService: ZCodeSessionRestoreService;
   zcodeTaskService?: ZCodeLegacyTaskSnapshotRestoreService;
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string;
   messageLimit?: number;
   model?: ModelSelection;
@@ -90,7 +89,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
     const resumeStartedAt = Date.now();
     resumedSessionSnapshot = await params.zcodeSessionService.resumeSession({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       sessionId: params.sessionId,
       // Bugfix: 历史 task 首次打开时必须带上 task meta 里的模型。
       // 同时带 task-local thoughtLevel，避免 draft/workspace 默认思考强度污染同模型 active task。
@@ -103,7 +101,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
       sessionId: params.sessionId,
       snapshot: getSessionSnapshotDiagnostics(resumedSessionSnapshot),
       totalDurationMs: Date.now() - startedAt,
-      workspaceIdentity: params.workspaceIdentity ?? null,
       workspacePath: params.workspacePath,
     });
   } catch (error) {
@@ -123,7 +120,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
           requestedModelId: params.model?.modelId ?? null,
           requestedProviderId: params.model?.providerId ?? null,
           sessionId: params.sessionId,
-          workspaceIdentity: params.workspaceIdentity ?? null,
           workspacePath: params.workspacePath,
           ...getRuntimeModelUnavailableDiagnostics(error),
         },
@@ -136,7 +132,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
     const legacySnapshot = await params.zcodeTaskService.getTaskSnapshot({
       taskId: params.sessionId,
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       ...(typeof params.messageLimit === "number" ? { messageLimit: params.messageLimit } : {}),
       clientMode: "desktop-continuous",
     });
@@ -149,7 +144,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
       messageLimit: params.messageLimit ?? null,
       sessionId: params.sessionId,
       totalDurationMs: Date.now() - startedAt,
-      workspaceIdentity: params.workspaceIdentity ?? null,
       workspacePath: params.workspacePath,
     });
     return {
@@ -168,7 +162,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
   const readStartedAt = Date.now();
   const readSessionSnapshot = await params.zcodeSessionService.readSession({
     workspacePath: params.workspacePath,
-    workspaceIdentity: params.workspaceIdentity,
     sessionId: params.sessionId,
     deliveryKind: "desktop-continuous",
     ...(typeof params.messageLimit === "number" ? { messageLimit: params.messageLimit } : {}),
@@ -187,7 +180,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
       messageCount: snapshot.messages.length,
       status: snapshot.meta.status,
     },
-    workspaceIdentity: params.workspaceIdentity ?? null,
     workspacePath: params.workspacePath,
   });
   return {
@@ -199,7 +191,6 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
 export async function readWebRemoteReplayableSessionConfigOptions(params: {
   zcodeSessionService: ZCodeSessionRestoreService;
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string;
   model?: ModelSelection;
   thoughtLevel?: string;
@@ -212,7 +203,6 @@ export async function readWebRemoteReplayableSessionConfigOptions(params: {
       // 先带历史模型激活 session，避免 readSession 读取到被默认模型污染的 settings/context window。
       const resumed = await params.zcodeSessionService.resumeSession({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         sessionId: params.sessionId,
         model: params.model,
         ...(params.thoughtLevel ? { thoughtLevel: params.thoughtLevel } : {}),
@@ -224,13 +214,11 @@ export async function readWebRemoteReplayableSessionConfigOptions(params: {
         sessionId: params.sessionId,
         snapshot: getSessionSnapshotDiagnostics(resumed),
         totalDurationMs: Date.now() - startedAt,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
     }
     const snapshot = await params.zcodeSessionService.readSession({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       sessionId: params.sessionId,
       deliveryKind: "web-remote-replayable",
       messageLimit: 1,
@@ -241,7 +229,6 @@ export async function readWebRemoteReplayableSessionConfigOptions(params: {
       durationMs: Date.now() - startedAt,
       sessionId: params.sessionId,
       snapshot: getSessionSnapshotDiagnostics(snapshot),
-      workspaceIdentity: params.workspaceIdentity ?? null,
       workspacePath: params.workspacePath,
     });
     return options;
@@ -250,7 +237,6 @@ export async function readWebRemoteReplayableSessionConfigOptions(params: {
       logger.info("[zcodeSessionRestore] replayable task 配置读取跳过，session 不活跃", {
         durationMs: Date.now() - startedAt,
         sessionId: params.sessionId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
       return null;

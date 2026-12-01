@@ -217,40 +217,38 @@ export function getTasksIndexDatabasePath(): string {
   return join(getAppConfigDir(), "tasks-index.sqlite");
 }
 
-/** workspace 级身份键：远程优先使用 workspaceIdentity，本地回退 workspacePath。 */
-function getWorkspaceKey(workspacePath: string, workspaceIdentity?: string): string {
-  return workspaceIdentity?.trim() || workspacePath;
+/** workspace 级身份键：远程优先使用 workspacePath，本地回退 workspacePath。 */
+function getWorkspaceKey(workspacePath: string): string {
+  return workspacePath;
 }
 
 /** 与 ZCode session 持久化一致：使用 workspaceKey 的 SHA-256 前 12 位 */
-export function getWorkspaceHash(workspacePath: string, workspaceIdentity?: string): string {
+export function getWorkspaceHash(workspacePath: string): string {
   return createHash("sha256")
-    .update(getWorkspaceKey(workspacePath, workspaceIdentity))
+    .update(getWorkspaceKey(workspacePath))
     .digest("hex")
     .slice(0, 12);
 }
 
 /** ~/.zcode/v2/sessions/{workspaceHash} */
-function getTaskSessionDir(workspacePath: string, workspaceIdentity?: string): string {
-  return join(getAppConfigDir(), "sessions", getWorkspaceHash(workspacePath, workspaceIdentity));
+function getTaskSessionDir(workspacePath: string): string {
+  return join(getAppConfigDir(), "sessions", getWorkspaceHash(workspacePath));
 }
 
 /** ~/.zcode/v2/sessions/{workspaceHash}/{taskId}.json */
 export function getLegacyTaskSessionSnapshotPath(
   workspacePath: string,
   taskId: string,
-  workspaceIdentity?: string,
 ): string {
-  return join(getTaskSessionDir(workspacePath, workspaceIdentity), `${taskId}.json`);
+  return join(getTaskSessionDir(workspacePath), `${taskId}.json`);
 }
 
 /** ~/.zcode/v2/sessions/{workspaceHash}/{taskId}.deleted.json */
 export function getLegacyDeletedTaskSessionSnapshotPath(
   workspacePath: string,
   taskId: string,
-  workspaceIdentity?: string,
 ): string {
-  return join(getTaskSessionDir(workspacePath, workspaceIdentity), `${taskId}.deleted.json`);
+  return join(getTaskSessionDir(workspacePath), `${taskId}.deleted.json`);
 }
 
 /**

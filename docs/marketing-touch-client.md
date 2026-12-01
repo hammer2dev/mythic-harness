@@ -1,5 +1,7 @@
 # Marketing Touch 客户端接入
 
+> 2026-11-30 已退役匿名营销。客户端已移除 Banner、弹窗、任务完成刷新、投放服务注册和相关 E2E。以下保留旧实现及验证记录。
+
 ## Banner hover 桥接（2026-09-15）
 
 Banner iframe 保留 pointer-events:none、inert、不可聚焦及忽略包内 action。App Banner 是 hover 唯一 owner：鼠标移入/移出整块 Banner，经已有 `zcode-cloud-hero-v1` 发送 `{type:"hover",instanceId,hovered:boolean}`；不发送坐标、点击或业务事件，不改服务端投放字段。
@@ -408,7 +410,7 @@ App -> Marketing Touch GET -> URL/hash 授权 -> ZIP prepare/release -> Dialog
 - 两个新 E2E 均位于 `packages/desktop/test/e2e/ui-shell/manual-review/pending/marketing-touch-*.test.ts`。按 e2e-case-lifecycle 保持 pending，自动通过不代表人工视觉验收或正式 suite promotion。
 - 未执行：线上真实 Campaign/领取、真实安全校验服务、多窗口实机、Windows/Linux、手机 Web及双主题窄屏视觉验收；不得以本地 fixture 冒充这些验证。
 
-2026-09-12 用户确认转正：三个 spec（delivery、entitlement、anonymous）位于 `packages/desktop/test/e2e/ui-shell/`。复跑：`pnpm --filter @zcode/desktop exec wdio run wdio.conf.ts --spec './test/e2e/ui-shell/marketing-touch-*.test.ts'`，不需要 MANUAL_REVIEW 开关。fixture 自动提供 Banner、独立 Popup、ZIP Hero、挂起/释放领取与上报 ledger；不访问真实套餐。使用本机 Electron，不使用 Docker。最新证据与覆盖边界见 `docs/testing/marketing-touch-e2e-implementation.md`；上方 pending 路径是历史记录。
+2026-09-12 历史验证：delivery、entitlement 和 anonymous 已转正，使用隔离 HTTP fixture 在本机 Electron 覆盖 Banner、独立弹窗、ZIP Hero、领取与上报。对应 spec 已随营销触达退役，旧测试结果见 [E2E 实施记录](testing/marketing-touch-e2e-implementation.md)。
 
 # 推送回归修复约束（2026-09-11）
 

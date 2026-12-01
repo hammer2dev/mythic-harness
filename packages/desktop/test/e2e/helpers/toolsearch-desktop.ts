@@ -1,12 +1,16 @@
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
+import { ApiKeyAccessConfig, ProviderConfig } from "@zcode/provider";
+import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
 import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
-import { getE2EAppDataPaths, setInputValueByTestIdDom } from "./desktop-app.js";
 import {
-  restartIntoWorkspace,
-  seedBigModelConnectionSelection,
-  seedBigModelOAuthCredential,
-} from "./model-provider-restart.js";
-import { seedPersonalProviderConfig } from "./model-provider-restart-config.js";
+  getE2EAppDataPaths,
+  setInputValueByTestIdDom,
+  waitForDefaultWorkspaceReady,
+} from "./desktop-app.js";
+import { restartIntoWorkspace } from "./model-provider-restart.js";
+import {
+  seedPersonalProviderConfig,
+  type PersonalModelConfigSeed,
+} from "./model-provider-restart-config.js";
 import { skipOccupationOnboardingIfPresent } from "./occupation-onboarding.js";
 import {
   clickV4Send,
@@ -21,27 +25,72 @@ import {
   toolSearchBlocks,
   TOOLSEARCH_DEFERRED_TOOL,
   TOOLSEARCH_NOTICE,
+  TOOLSEARCH_REPLAY_HOST,
   type ToolSearchRecord,
 } from "./toolsearch-provider.js";
 
-export const TOOLSEARCH_PLAN_PROVIDER = BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan;
+export const TOOLSEARCH_KEY_PROVIDER = "toolsearch-coding-plan-key-e2e";
 export const TOOLSEARCH_PLAIN_PROVIDER = "toolsearch-anthropic-e2e";
 export const TOOLSEARCH_MODEL = "GLM-5.3";
+export const TOOLSEARCH_PROVIDER_HEADER = "x-zcode-e2e-toolsearch-provider";
+// 官方地址会由 Agent 改写到网关；独占测试域让真实 Anthropic 请求停在回放代理。
+const TOOLSEARCH_REPLAY_BASE_URL = `https://${TOOLSEARCH_REPLAY_HOST}/api/anthropic`;
+
+export async function seedToolSearchCodingPlanKeyProvider(
+  file: string,
+  model: PersonalModelConfigSeed = { id: TOOLSEARCH_MODEL },
+) {
+  const apiKey = "e2e-toolsearch-coding-plan.test-secret";
+  await seedPersonalProviderConfig(file, {
+    id: TOOLSEARCH_KEY_PROVIDER,
+    label: "ToolSearch Coding Plan API Key",
+    apiFormat: "anthropic-messages",
+    apiKey,
+    baseURL: TOOLSEARCH_REPLAY_BASE_URL,
+    headers: { [TOOLSEARCH_PROVIDER_HEADER]: TOOLSEARCH_KEY_PROVIDER },
+    models: [model],
+  });
+  // Auto 的 Native 分支需要生产支持的手输套餐 Key 类型，通用 seed 默认写普通 Key。
+  const repository = new NodePersonalProviderConfigRepository({
+    filePath: file,
+    pollingIntervalMs: false,
+  });
+  try {
+    await repository.update((current) => {
+      const rule = current.providers.getRule(TOOLSEARCH_KEY_PROVIDER)!;
+      return {
+        ...current,
+        providers: current.providers.setRule({
+          ...rule,
+          config: rule.config.overlay(
+            new ProviderConfig({
+              access: new ApiKeyAccessConfig({ type: "zhipu-coding-plan-api-key", apiKey }),
+            }),
+          ),
+        }),
+      };
+    });
+  } finally {
+    repository.dispose();
+  }
+}
 
 export async function setupToolSearchDesktop() {
-  // 批量运行可能沿用测试账号；新 profile 的职业引导仍需通过 UI 完成。
+  // 新 profile 的职业引导仍需通过 UI 完成。
   await skipOccupationOnboardingIfPresent();
-  await prepareV4ConversationE2E({ skipProvider: true });
+  // 首次启动还没有覆写供应商，等待 Agent 的 slash 目录会把播种和重启挡在就绪门外。
+  await waitForDefaultWorkspaceReady(30_000);
   await restartIntoWorkspace({
     afterElectronProcessExit: async () => {
-      await seedBigModelConnectionSelection({ kind: "individual-coding-plan" });
-      await seedBigModelOAuthCredential();
-      await seedPersonalProviderConfig(getE2EAppDataPaths().configFile, {
+      const { configFile } = getE2EAppDataPaths();
+      await seedToolSearchCodingPlanKeyProvider(configFile);
+      await seedPersonalProviderConfig(configFile, {
         id: TOOLSEARCH_PLAIN_PROVIDER,
         label: "ToolSearch Plain Anthropic",
         apiFormat: "anthropic-messages",
         apiKey: "e2e-toolsearch.test-secret",
-        baseURL: "https://open.bigmodel.cn/api/anthropic",
+        baseURL: TOOLSEARCH_REPLAY_BASE_URL,
+        headers: { [TOOLSEARCH_PROVIDER_HEADER]: TOOLSEARCH_PLAIN_PROVIDER },
         models: [{ id: TOOLSEARCH_MODEL }],
       });
     },
@@ -51,7 +100,7 @@ export async function setupToolSearchDesktop() {
 export async function newToolSearchTask() {
   // 冷恢复按项目目录读取夹具；全局新建的独立 cwd 不属于该 fixture。
   await prepareV4ConversationE2E({ skipProvider: true });
-  await switchV4Model(TOOLSEARCH_PLAN_PROVIDER, TOOLSEARCH_MODEL, "");
+  await switchV4Model(TOOLSEARCH_KEY_PROVIDER, TOOLSEARCH_MODEL, "");
 }
 
 export async function toolSearchTurn(prompt: string): Promise<ToolSearchRecord[]> {
@@ -87,7 +136,11 @@ export function expectToolSearchUnloaded(
 }
 
 export function expectToolSearchDisabled(record: ToolSearchRecord) {
-  expect(record.requestJson.tools?.some((tool) => tool.name === "ToolSearch")).toBe(false);
+  expect(
+    record.requestJson.tools?.some(
+      (tool) => tool.name === "ToolSearch" || tool.name === "LocalToolSearch",
+    ),
+  ).toBe(false);
   expect(record.requestJson.tools?.some((tool) => tool.name === TOOLSEARCH_DEFERRED_TOOL)).toBe(
     true,
   );

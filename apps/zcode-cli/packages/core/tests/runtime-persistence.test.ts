@@ -47,7 +47,6 @@ import {
   type TodoItem,
   type TurnUsageRecord,
   type UsageStorePort,
-  type WorkspaceId,
 } from "@zcode/contracts";
 import { createTestAgentRuntime } from "./test-agent-runtime.js";
 import { resolveProjectMemoryRoot } from "../src/memory/project-root.js";
@@ -376,15 +375,13 @@ describe("AgentRuntime session persistence", () => {
     });
   });
 
-  it("persists and restores the opaque workspace identity before Memory context initialization", async () => {
+  it("persists and restores the local working directory before Memory context initialization", async () => {
     const sessionId = createSessionId("runtime-persistence-memory-workspace");
     const persistedDirectory = "/tmp/zcode-runtime-persisted-memory-workspace";
     const startupDirectory = "/tmp/zcode-runtime-stale-memory-workspace";
     const cliStorageRoot = "/tmp/zcode-runtime-memory-storage/cli";
-    const workspaceIdentity = "ssh:example:/workspace/app";
     const expectedMemoryRoot = resolveProjectMemoryRoot({
       cliStorageRoot,
-      workspaceIdentity,
       workspacePath: persistedDirectory,
     });
     const store = createRecordingSessionStore();
@@ -397,7 +394,6 @@ describe("AgentRuntime session persistence", () => {
           cliStorageRoot,
           enabled: true,
           use: true,
-          workspaceIdentity,
         },
         taskType: "selection_side_chat",
         workingDirectory: persistedDirectory,
@@ -423,8 +419,8 @@ describe("AgentRuntime session persistence", () => {
 
     expect(store.createdSessions[0]).toMatchObject({
       directory: persistedDirectory,
+      path: persistedDirectory,
       taskType: "selection_side_chat",
-      workspaceID: workspaceIdentity,
     });
     expect(providerMessagesToText(initialRequests[0] ?? [])).toContain(expectedMemoryRoot);
 
@@ -436,7 +432,6 @@ describe("AgentRuntime session persistence", () => {
           cliStorageRoot,
           enabled: true,
           use: true,
-          workspaceIdentity: "stale-workspace-identity",
         },
         taskType: "workflow_child",
         workingDirectory: startupDirectory,
@@ -458,16 +453,17 @@ describe("AgentRuntime session persistence", () => {
       },
     );
 
-    await resumedRuntime.resumeFromStore();
+    expect(await resumedRuntime.resumeFromStore()).toMatchObject({ directory: persistedDirectory });
     await resumedRuntime.executeTurn("continue persisted memory workspace");
 
     const resumedRequestText = providerMessagesToText(resumedRequests[0] ?? []);
     expect(resumedRequestText).toContain(expectedMemoryRoot);
-    expect(resumedRequestText).not.toContain("stale-workspace-identity");
-    expect(resumedRequestText).not.toContain(startupDirectory);
+    expect(resumedRequestText).not.toContain(
+      resolveProjectMemoryRoot({ cliStorageRoot, workspacePath: startupDirectory }),
+    );
   });
 
-  it("falls back to the persisted directory when the resumed session has no workspace identity", async () => {
+  it("restores project Memory for a persisted workflow parent session", async () => {
     const sessionId = createSessionId("runtime-persistence-memory-directory-fallback");
     const persistedDirectory = "/tmp/zcode-runtime-persisted-memory-directory";
     const cliStorageRoot = "/tmp/zcode-runtime-memory-storage/cli";
@@ -494,7 +490,6 @@ describe("AgentRuntime session persistence", () => {
           cliStorageRoot,
           enabled: true,
           use: true,
-          workspaceIdentity: "stale-workspace-identity",
         },
         taskType: "workflow_child",
         workingDirectory: "/tmp/zcode-runtime-stale-memory-directory",
@@ -521,7 +516,6 @@ describe("AgentRuntime session persistence", () => {
 
     const requestText = providerMessagesToText(requests[0] ?? []);
     expect(requestText).toContain(expectedMemoryRoot);
-    expect(requestText).not.toContain("stale-workspace-identity");
   });
 
   it("loads the current MEMORY.md read state after cold-resume history hydration", async () => {
@@ -1095,34 +1089,6 @@ describe("AgentRuntime session persistence", () => {
       expect.objectContaining({
         directory: "/tmp/zcode-runtime-local-workspace/",
         path: "/tmp/zcode-runtime-local-workspace/",
-      }),
-    ]);
-  });
-
-  it("persists remote workspace identity without changing the execution directory", async () => {
-    const sessionId = createSessionId("runtime-persistence-remote-workspace");
-    const store = createRecordingSessionStore();
-    const workspaceIdentity = "remote:ssh:example.test:22:coder:/workspace/project" as WorkspaceId;
-    const runtime = createTestAgentRuntime(
-      sessionId,
-      {
-        mode: "build",
-        workingDirectory: "/workspace/project",
-        workspaceIdentity,
-      },
-      {
-        eventStore: createTestSessionEventStore(),
-        sessionStore: store,
-      },
-    );
-
-    await runtime.ensureSessionPersistedForExternalActivity("hello");
-
-    expect(store.createdSessions).toEqual([
-      expect.objectContaining({
-        directory: "/workspace/project",
-        path: "/workspace/project",
-        workspaceID: workspaceIdentity,
       }),
     ]);
   });

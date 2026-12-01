@@ -94,23 +94,23 @@ const acceptedSequences = new WeakMap<StorageLike, Map<string, number>>();
 
 function resolveComposerRecentKey(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
   scope?: ComposerScope,
 ): string {
   if (scope) return `zcode-composer-recent:v2:${composerScopeKey(scope)}`;
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   return `${COMPOSER_RECENT_KEY_PREFIX}:${workspaceKey}`;
 }
 
 export function readComposerRecent(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
   storage: StorageLike | null = browserStorage(),
   scope?: ComposerScope,
 ): ComposerRecent | null {
   if (!storage) return null;
   try {
-    const raw = storage.getItem(resolveComposerRecentKey(workspacePath, workspaceIdentity, scope));
+    const raw = storage.getItem(resolveComposerRecentKey(workspacePath, undefined, scope));
     if (!raw) return null;
     const record: unknown = JSON.parse(raw);
     if (!record || typeof record !== "object" || Array.isArray(record)) return null;
@@ -140,12 +140,12 @@ export function readComposerRecent(
 export function captureComposerRecentSubmission(
   workspacePath: string,
   submission: { readonly modelSelection: ModelSelection; readonly mode: SubmissionMode },
-  workspaceIdentity?: string,
+  _unused?: string,
   storage: StorageLike | null = browserStorage(),
   scope?: ComposerScope,
 ): () => void {
   if (!storage) return () => {};
-  const key = resolveComposerRecentKey(workspacePath, workspaceIdentity, scope);
+  const key = resolveComposerRecentKey(workspacePath, undefined, scope);
   const mode = submissionModeSchema.safeParse(submission.mode);
   const modelSelection = normalizeSparseModelSelection(submission.modelSelection);
   if (modelSelection && isHighspeedProviderId(modelSelection.providerId)) {
@@ -154,7 +154,6 @@ export function captureComposerRecentSubmission(
     // 只拦截直接拿覆盖后 payload 调用的路径；跳过不推进序号，保留上一次合法记录。
     logger.warn("[ComposerRecent] 提交指向加速卡 Provider，跳过偏好记录", {
       workspacePath,
-      workspaceIdentity,
     });
     return () => {};
   }
@@ -162,7 +161,6 @@ export function captureComposerRecentSubmission(
     // Recent 是发送后的附带偏好；输入异常时只放弃记录，不能阻断权威 command。
     logger.warn("[ComposerRecent] 最近提交配置格式无效，跳过偏好记录", {
       workspacePath,
-      workspaceIdentity,
     });
     return () => {};
   }
@@ -188,7 +186,6 @@ export function captureComposerRecentSubmission(
       // 权威发送已经接纳，本地偏好写入失败不能把它报告成发送失败。
       logger.warn("[ComposerRecent] 保存最近提交配置失败", {
         workspacePath,
-        workspaceIdentity,
         error,
       });
     }

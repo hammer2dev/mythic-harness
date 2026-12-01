@@ -9,6 +9,11 @@ export interface TelemetryFieldAudit {
   }>;
 }
 
+export function inspectTelemetryFields(options: {
+  records: readonly Record<string, unknown>[];
+  contractPath?: string;
+}): Promise<TelemetryFieldAudit>;
+
 export function auditTelemetryFields(options: {
   records: readonly Record<string, unknown>[];
   contractPath?: string;

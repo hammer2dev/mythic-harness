@@ -98,17 +98,15 @@ type CodingPlanUsageTrendRange = Extract<CodingPlanUsageRange, "7d" | "30d">;
 export function CodingPlanUsagePanel({
   loadingSources,
   selectedSource,
-  workspaceIdentity,
   workspacePath,
 }: {
   loadingSources: boolean;
   selectedSource?: CodingPlanUsageSource | null;
-  workspaceIdentity?: string;
   workspacePath?: string;
 }) {
   const { intl } = useZCodeIntl();
   const [range, setRange] = useState<CodingPlanUsageTrendRange>("7d");
-  void workspaceIdentity;
+  void undefined;
   void workspacePath;
   const effectiveSource = selectedSource ?? null;
   const effectiveProviderId = effectiveSource?.providerId;

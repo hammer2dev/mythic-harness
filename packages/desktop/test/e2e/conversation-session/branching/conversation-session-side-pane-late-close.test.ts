@@ -1,13 +1,13 @@
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { PlatformChannels } from "@zcode/shared";
+import { TID_VIRTUAL_PROJECT_ADD } from "@zcode/shared/test-ids";
 import {
-  TID_LOGIN_TRIGGER,
-  TID_LOGIN_MENU_ITEM,
-  TID_LOGIN_USE_API_KEY_BUTTON,
-  TID_LOGIN_API_KEY_SKIP_BUTTON,
-  TID_SIDE_PANE_TOGGLE,
-} from "@zcode/shared/test-ids";
-import { clearAppData, DEFAULT_WORKSPACE, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
+  clearAppData,
+  DEFAULT_WORKSPACE,
+  getE2EAppDataPaths,
+  waitForWorkspaceApp,
+} from "#e2e/helpers/desktop-app";
 import {
   prepareV4ConversationE2E,
   sendV4Prompt,
@@ -17,9 +17,11 @@ import {
 } from "#e2e/helpers/v4-conversation";
 import {
   clickCloseButton,
+  ensureSidePaneEntryVisible,
   openFirstBrowserTab,
   readBrowserTabIds,
 } from "#e2e/helpers/browser-side-pane";
+import { selectNativeProjectDirectories, startDraftFromProject } from "#e2e/helpers/project-sidebar";
 import { buildTerminalProbeCommand } from "#e2e/helpers/web-remote-terminal-probe";
 
 type CloseHandler = (...args: unknown[]) => Promise<unknown>;
@@ -29,16 +31,10 @@ declare global {
     | undefined;
 }
 
-async function remountThroughLogin(taskId: string): Promise<void> {
-  await $(`[data-testid="${TID_LOGIN_TRIGGER}"]`).click();
-  await $(`[data-testid="${TID_LOGIN_MENU_ITEM}"]`).waitForClickable();
-  await $(`[data-testid="${TID_LOGIN_MENU_ITEM}"]`).click();
-  await $(`[data-testid="${TID_LOGIN_USE_API_KEY_BUTTON}"]`).waitForDisplayed();
-  await $(`[data-testid="${TID_LOGIN_USE_API_KEY_BUTTON}"]`).click();
-  await $(`[data-testid="${TID_LOGIN_API_KEY_SKIP_BUTTON}"]`).click();
-  await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30_000);
-  // 登录返回可能恢复另一草稿；显式回到原任务，避免将 scope 隐藏误判为标签丢失。
+async function returnToOriginalTask(taskId: string): Promise<void> {
   await selectV4TaskById(taskId);
+  await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30_000);
+  await ensureSidePaneEntryVisible();
 }
 
 async function terminalText(): Promise<string> {
@@ -70,20 +66,34 @@ async function runTerminalProbe(label: string): Promise<string> {
   return terminalText();
 }
 
-describe("侧栏迟到关闭与 App 重挂", () => {
+describe("侧栏迟到关闭与工作区切换", () => {
   after(async () => {
     await browser.electron.execute(() => globalThis.__sidePaneLateClose?.restore());
     await clearAppData();
   });
 
-  it("旧浏览器关闭完成后，重挂新增终端的标签、历史和 PID 仍保留", async function () {
+  it("离开原工作区后完成旧浏览器关闭，返回时保留新增终端标签、历史和 PID", async function () {
     this.timeout(120_000);
     await prepareV4ConversationE2E();
     await sendV4Prompt("E2E_SIDE_PANE_LATE_CLOSE_SESSION: 只回复固定回放内容。");
     await waitForV4AssistantMessageContaining("E2E_SIDE_PANE_LATE_CLOSE_READY", 60_000);
     const taskId = (await getV4ConversationState()).taskId;
     if (!taskId) throw new Error("Persisted task missing");
-    await $(`[data-testid="${TID_SIDE_PANE_TOGGLE}"]`).click();
+
+    const otherProjectName = "late-close-workspace";
+    const otherWorkspace = join(getE2EAppDataPaths().homeDir, otherProjectName);
+    await mkdir(otherWorkspace);
+    await $('[data-testid="project-section"]').moveTo();
+    await $(`[data-testid="${TID_VIRTUAL_PROJECT_ADD}"]`).click();
+    await $('[data-testid="virtual-project-name"]').setValue(otherProjectName);
+    await selectNativeProjectDirectories([otherWorkspace]);
+    const saveProject = await $('[data-testid="virtual-project-save"]');
+    await saveProject.click();
+    const trustFolder = await $('[data-testid="project-folder-trust-confirm"]');
+    await trustFolder.waitForDisplayed();
+    await trustFolder.click();
+    await saveProject.waitForExist({ reverse: true });
+    await returnToOriginalTask(taskId);
     await openFirstBrowserTab();
     const [browserTab] = await readBrowserTabIds();
     if (!browserTab) throw new Error("Browser tab missing");
@@ -121,11 +131,17 @@ describe("侧栏迟到关闭与 App 重挂", () => {
     await browser.waitUntil(() =>
       browser.electron.execute(() => Boolean(globalThis.__sidePaneLateClose?.held)),
     );
-    await remountThroughLogin(taskId);
-    await $("[data-side-pane-add-tab-trigger]").waitForClickable();
-    await $("[data-side-pane-add-tab-trigger]").click();
-    await $('[data-side-pane-open-tab-item="terminal"]').waitForClickable();
-    await $('[data-side-pane-open-tab-item="terminal"]').click();
+    await startDraftFromProject(otherWorkspace);
+    await waitForWorkspaceApp(otherWorkspace, 30_000);
+    await returnToOriginalTask(taskId);
+    const terminalEntry = await $('[data-side-pane-open-tab-item="terminal"]');
+    if (!(await terminalEntry.isClickable())) {
+      const addTab = await $("[data-side-pane-add-tab-trigger]");
+      await addTab.waitForClickable({ timeout: 15000 });
+      await addTab.click();
+    }
+    await terminalEntry.waitForClickable({ timeout: 15000 });
+    await terminalEntry.click();
     await browser.waitUntil(async () => /[$#>%]\s*$/u.test(await terminalText()), {
       timeout: 30_000,
     });
@@ -135,11 +151,15 @@ describe("侧栏迟到关闭与 App 重挂", () => {
     const before = await runTerminalProbe("LATE_CLOSE_BEFORE");
     const pid = before.match(/PTY_OWNER=(\d+)/u)?.[1];
     expect(pid).toBeTruthy();
+    // Complete the old browser close while its workspace is inactive.
+    await startDraftFromProject(otherWorkspace);
+    await waitForWorkspaceApp(otherWorkspace, 30_000);
     await browser.electron.execute(() => globalThis.__sidePaneLateClose?.release());
     await browser.waitUntil(() =>
       browser.electron.execute(() => Boolean(globalThis.__sidePaneLateClose?.completed)),
     );
-    await remountThroughLogin(taskId);
+    await returnToOriginalTask(taskId);
+    expect(await readBrowserTabIds()).not.toContain(browserTab);
     // 不对父版本已有的浏览器壳同步问题作断言；只验证新标签及其真实 PTY。
     await $(`[data-side-pane-tab-id="${terminalId}"]`).waitForDisplayed();
     await $(`[data-side-pane-tab-id="${terminalId}"]`).click();

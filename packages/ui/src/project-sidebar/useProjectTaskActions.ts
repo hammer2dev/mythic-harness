@@ -3,7 +3,6 @@ import { mutateProjectTask, type ProjectTaskMutation } from "@/project-sidebar/t
 import type { ProjectTask } from "@/project-sidebar/contract.js";
 import { ProjectTaskListContext } from "@/project-sidebar/ProjectTaskListContext.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { useResolvedRemoteWorkspaceSessionId } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { toast } from "@/components/ui/toast.js";
@@ -16,23 +15,18 @@ export function useProjectTaskActions(task: ProjectTask, refresh: () => Promise<
   const { onPin } = useContext(ProjectTaskListContext);
   const removeTaskState = useZCodeSessionStore((state) => state.removeTaskState);
   const { intl } = useZCodeIntl();
-  const remoteSessionId = useResolvedRemoteWorkspaceSessionId(
-    task.workspacePath,
-    undefined,
-    task.workspaceIdentity,
-  );
+  const attachmentSessionId = null;
   const target = useMemo(
     () => ({
       workspacePath: task.workspacePath,
-      workspaceIdentity: task.workspaceIdentity,
       taskId: task.taskId,
     }),
-    [task.workspacePath, task.workspaceIdentity, task.taskId],
+    [task.workspacePath, task.taskId],
   );
   const mutate = useCallback(
     (mutation: ProjectTaskMutation) =>
-      mutateProjectTask({ service, controller }, target, mutation, remoteSessionId),
-    [service, controller, target, remoteSessionId],
+      mutateProjectTask({ service, controller }, target, mutation, attachmentSessionId),
+    [service, controller, target, attachmentSessionId],
   );
   const report = useCallback(
     (kind: string, error: unknown) => {
@@ -73,7 +67,7 @@ export function useProjectTaskActions(task: ProjectTask, refresh: () => Promise<
     try {
       const result = await mutate({ kind: "archive", archived: !task.archived });
       // 重构漏掉了归档后的 UI 清理，导致侧栏消失而主区继续显示；与 Header 保持同一语义。
-      if (!task.archived) removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
+      if (!task.archived) removeTaskState(task.workspacePath, task.taskId, undefined);
       await refresh();
       return result ?? null;
     } catch (error) {
@@ -96,5 +90,5 @@ export function useProjectTaskActions(task: ProjectTask, refresh: () => Promise<
     },
     [mutate, refresh, task.unreadAt, report],
   );
-  return { remoteSessionId, rename, pin, archive, unread };
+  return { attachmentSessionId, rename, pin, archive, unread };
 }

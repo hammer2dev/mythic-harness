@@ -4,6 +4,7 @@ import {
   type CatalogSkillPort,
 } from "@zcode/adapters/skills/catalog";
 import { resolvePath, type ConfigResult } from "@zcode/adapters/config";
+import { getRetiredDesktopAccountPluginIds } from "@zcode/adapters/plugins";
 import { discoverWorkspaceHookConfigPathsAsync } from "@zcode/shared/workspace-hook-discovery";
 import type { Logger, PluginLoadOutcome, SkillRoot } from "@zcode/contracts";
 import type { ZCodeAppOptions } from "./types.js";
@@ -51,7 +52,10 @@ export async function createAppSkillPort(input: {
         ? collectDynamicWorkflowDisabledSkillPaths(input.bundledSkillRoots)
         : [],
     // 终端会话没有内联视图宿主；只过滤官方插件身份，与启动时的 visualize 门一致。
-    excludedPluginIds: options.includeVisualize ? [] : [OFFICIAL_VISUALIZE_PLUGIN_ID],
+    excludedPluginIds: [
+      ...(options.includeVisualize ? [] : [OFFICIAL_VISUALIZE_PLUGIN_ID]),
+      ...getRetiredDesktopAccountPluginIds(options.env ?? process.env),
+    ],
     logger: input.logger,
   };
   const source = options.skillCatalogSourceRegistry

@@ -11,6 +11,8 @@ export async function checkSessionReady(
   check: (name: string, run: () => Promise<void>) => Promise<void>,
 ) {
   await check("cold session restore and App opening share readiness without reload", async () => {
+    const note = (stage: string) =>
+      process.stdout.write(`[session-ready] ${new Date().toISOString()} ${stage}\n`);
     const scope = await env.agent.session(join(root, "session-ready"), "session-ready");
     // 空白会话关闭后不会保留；先经真实发送链路写入一轮历史，再模拟闲置卸载。
     const turnOffset = env.agent.notifications.history.length;
@@ -36,10 +38,12 @@ export async function checkSessionReady(
     );
     assert.equal(terminal.params.status, "success");
     await env.agent.call("session/lifecycle/stop", { sessionId: scope.sessionId });
+    note("stop acknowledged");
     assert.equal(
       (await env.agent.call("session/lifecycle/getState", { sessionId: scope.sessionId })).state,
       "unloaded",
     );
+    note("session state confirmed unloaded");
     // 控制真实冷恢复的反向请求，保证插件在 starting 窗口打开；不用固定等待碰竞态。
     const gate = Promise.withResolvers<void>();
     env.agent.runtimePreferenceGates.set(scope.sessionId, gate.promise);
@@ -47,18 +51,25 @@ export async function checkSessionReady(
     const runtimeOffset = env.agent.runtimePreferences.history.length;
     const notificationOffset = env.agent.notifications.history.length;
     const mcpOffset = env.agent.events.history.length;
+    note("submitting session resume");
     const restoring = env.agent.call("session/resume", {
       sessionId: scope.sessionId,
       workspace: scope.workspace,
       mcpServers: env.agent.mcpServers("session-ready"),
     });
-    void restoring.catch(() => {});
     let owner: BrowserWindow | undefined;
     try {
-      await env.agent.runtimePreferences.wait(
-        (r) => r.params.sessionId === scope.sessionId,
-        runtimeOffset,
-      );
+      await Promise.race([
+        env.agent.runtimePreferences.wait(
+          (r) => r.params.sessionId === scope.sessionId,
+          runtimeOffset,
+        ),
+        restoring.then(() => {
+          throw new Error("Session resumed before requesting runtime preferences");
+        }),
+      ]);
+      note("received runtime preferences request");
+      note("creating plugin owner window");
       const opening = env.createWindow(scope);
       void opening.catch(() => {});
       const arrived = await Promise.race([

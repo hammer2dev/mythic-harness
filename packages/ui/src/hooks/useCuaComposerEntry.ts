@@ -5,7 +5,7 @@
  * 判定规则本身全部在 lib/cuaComposerEntryState.ts，这里不复制任何一条分支。
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { isRemoteWorkspaceIdentity, ZCODE_CUA_OFFICIAL_PLUGIN_ID } from "@zcode/shared";
+import { ZCODE_CUA_OFFICIAL_PLUGIN_ID } from "@zcode/shared";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useServices } from "@/hooks/useServices.js";
 import { useSettings } from "@/hooks/useSettingService.js";
@@ -29,10 +29,7 @@ const RUNNING_TASK_STATUSES = new Set(["creating", "restoring", "streaming"]);
 
 export interface UseCuaComposerEntryParams {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
-  /** 手机 Web 远控壳；远控保护约束下不渲染本机 CUA 入口。 */
-  isWebRemoteControl?: boolean;
+  attachmentSessionId?: string | null;
   /** 当前 composer 的 v4 snapshot.control.canStop，作为运行态的低延迟权威。 */
   currentSessionBusy?: boolean;
 }
@@ -45,9 +42,7 @@ export interface CuaComposerEntryController {
 
 export function useCuaComposerEntry({
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
-  isWebRemoteControl = false,
+  attachmentSessionId,
   currentSessionBusy = false,
 }: UseCuaComposerEntryParams): CuaComposerEntryController {
   const platform = usePlatform();
@@ -59,10 +54,7 @@ export function useCuaComposerEntry({
   const windowsLocalDesktop = supportsLocalWindowsCuaEntry(platform);
   // 与 ComputerUseSection 同口径的本地 workspace 判定：远程 workspace 的 CUA 会操作
   // 远端机器的屏幕，产品上不提供。
-  const isLocalWorkspace =
-    !isWebRemoteControl &&
-    !remoteSessionId &&
-    !(workspaceIdentity?.trim() && isRemoteWorkspaceIdentity(workspaceIdentity.trim()));
+  const isLocalWorkspace = !attachmentSessionId;
 
   // 默认隐藏：只有显式存过 false 才展示。
   // 用 !== false 而不是 === true，是因为 settings 未加载（null）或老用户缺该字段时都应按
@@ -89,12 +81,11 @@ export function useCuaComposerEntry({
     if (!platformSupported || hiddenBySettings || !workspacePath || !pluginManagementService) {
       return;
     }
-    const key = `${workspacePath}\0${workspaceIdentity ?? ""}`;
+    const key = `${workspacePath}\0${""}`;
     if (initializedKeyRef.current === key) return;
     initializedKeyRef.current = key;
     void initializePlugins({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
       pluginService: pluginManagementService,
     });
   }, [
@@ -102,7 +93,6 @@ export function useCuaComposerEntry({
     initializePlugins,
     platformSupported,
     pluginManagementService,
-    workspaceIdentity,
     workspacePath,
   ]);
 
@@ -111,13 +101,13 @@ export function useCuaComposerEntry({
   // 启动语义。哪怕加上「按钮可见 + mac + 插件已启用」的门禁也不改变这一点：用户开了插件不
   // 等于此刻要付 Helper 启动的代价。权限真值只在两处读：设置页（打开时查询）与显式授权流。
   // permissionStatus 恒为 null；resolveUiState 把 null 归入 idle 中性态（非 error）。
-  const { status: permissionStatus } = useCuaPermissionStatus(null, workspaceIdentity);
+  const { status: permissionStatus } = useCuaPermissionStatus(null, undefined);
 
   // session-busy 判定粒度是 workspace：切换插件会让该 workspace 全部会话的
   // 工具集变化、prompt 缓存失效，影响面与禁用面必须一致，因此不能只看当前 task。
   // 复用 getWorkspaceState 的 identity→path fallback，避免这里重写一份 workspaceKey 规则。
   const workspaceSessionBusy = useZCodeSessionStore((state) => {
-    const workspaceState = getWorkspaceState(state, workspacePath, workspaceIdentity);
+    const workspaceState = getWorkspaceState(state, workspacePath, undefined);
     const runtimeBusy = Object.values(workspaceState.taskRuntimeByTaskId ?? {}).some(
       (runtime) =>
         RUNNING_TASK_STATUSES.has(runtime.status) || Boolean(runtime.activeInputId?.trim()),

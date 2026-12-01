@@ -105,8 +105,6 @@ export function createFileApplicationService(options: Options): FileOpenAppsCont
       typeof target.path !== "string" ||
       target.path.includes("\0") ||
       target.pathKind !== "file" ||
-      target.remoteTarget ||
-      target.workspaceIdentity?.trim() ||
       !(process.platform === "win32" ? win32.isAbsolute(target.path) : isAbsolute(target.path))
     )
       return false;

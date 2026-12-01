@@ -1,9 +1,4 @@
-/* CR-01 —— 官方 MCP 身份头端口构造协议参数的定向测试（spec §7.1 / §7.2）。
- *
- * 覆盖缺口说明：officialMcpAuthRemoteRouting.test.ts 验证的是 service 层**收到** workspace
- * 之后的响应路由，不覆盖本端口把 OfficialMcpAuthHeadersPort 入参转成协议参数这一段。
- * 同路径、不同 identity 的远端 workspace 在这里如果丢掉 identity，审计上下文就无法区分。
- */
+/* 官方 MCP 请求按本机 workspace 或受管 worktree 的会话键转发。 */
 import { describe, expect, it, vi } from "vitest";
 import { zcodeProtocolMethods } from "@zcode/shared";
 import {
@@ -13,25 +8,17 @@ import {
 
 const OK = { headers: { Authorization: "Bearer jwt" }, ok: true as const };
 
-/** 与 zcode-protocol-entrypoint.ts 相同的构造口径：workspaceKey = 会话 key || identity?.trim() || path。 */
 function entrypointResolveWorkspace(fallbackCwd: string) {
   return ({
-    workspaceIdentity,
     workspacePath,
     workspaceKey,
   }: {
-    workspaceIdentity?: string;
     workspacePath?: string;
     workspaceKey?: string;
   }) => {
     const path = workspacePath ?? fallbackCwd;
     if (!path) return undefined;
-    const identity = workspaceIdentity?.trim();
-    return {
-      ...(identity ? { workspaceIdentity: identity } : {}),
-      workspaceKey: workspaceKey || identity || path,
-      workspacePath: path,
-    };
+    return { workspaceKey: workspaceKey || path, workspacePath: path };
   };
 }
 
@@ -56,21 +43,18 @@ const BASE_REQUEST = {
 };
 
 describe("official mcp auth headers port", () => {
-  it("CR-01: keeps same-path workspaces distinguishable by workspaceIdentity", async () => {
+  it("CR-01: distinguishes separate local workspaces by path", async () => {
     const { port, sentWorkspace } = createHarness();
 
     await port.resolveHeaders({
       ...BASE_REQUEST,
-      workspaceIdentity: "remote:wsl:ubuntu:/workspace/app",
-      workspacePath: "/workspace/app",
+      workspacePath: "/workspace/other",
     });
     await port.resolveHeaders({ ...BASE_REQUEST, workspacePath: "/workspace/app" });
 
-    // 同 workspacePath，但 identity 不同 -> 协议参数必须可区分
     expect(sentWorkspace(0)).toEqual({
-      workspaceIdentity: "remote:wsl:ubuntu:/workspace/app",
-      workspaceKey: "remote:wsl:ubuntu:/workspace/app",
-      workspacePath: "/workspace/app",
+      workspaceKey: "/workspace/other",
+      workspacePath: "/workspace/other",
     });
     expect(sentWorkspace(1)).toEqual({
       workspaceKey: "/workspace/app",

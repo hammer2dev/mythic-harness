@@ -16,7 +16,6 @@ import { safeParseLegacyTaskSessionFile } from "#src/session/legacyTaskSessionFi
 
 export interface ImportedClaudeHistoryRepairTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
 }
 
@@ -34,7 +33,6 @@ export interface ImportedClaudeSessionRepairTarget extends ImportedClaudeHistory
 
 export interface ImportedClaudeSessionRepairCreateParams {
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string;
   mode: ZCodeSessionStateSnapshot["session"]["mode"];
   model: ZCodeSessionStateSnapshot["settings"]["model"]["current"];
@@ -95,12 +93,10 @@ function readLegacyImportedClaudeHistory(
     getLegacyTaskSessionSnapshotPath(
       target.workspacePath,
       target.taskId,
-      target.workspaceIdentity,
     ),
     getLegacyDeletedTaskSessionSnapshotPath(
       target.workspacePath,
       target.taskId,
-      target.workspaceIdentity,
     ),
   ].find((path) => existsSync(path));
   if (!snapshotPath) {
@@ -199,7 +195,6 @@ export async function repairImportedClaudeSessionSnapshot<T>(params: {
   // 幂等回填 importedHistory，让 session/read、task snapshot 和远控恢复路径走同一套修复。
   return params.createSession({
     workspacePath: params.target.workspacePath,
-    workspaceIdentity: params.target.workspaceIdentity,
     sessionId: params.target.taskId,
     mode: params.snapshot.session.mode,
     model: params.snapshot.settings.model.current,

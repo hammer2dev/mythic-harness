@@ -16,7 +16,6 @@ export const OFFICIAL_ENDPOINT_ERROR_HEADER = "X-ZCode-Official-Endpoint-Error";
 /** 发起命令的会话所在的 workspace；与该会话的 MCP 连接用同一对值。 */
 export interface OfficialCommandWorkspace {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 /** 端点为某个 session 观察到的事实。 */

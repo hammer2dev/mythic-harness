@@ -141,12 +141,10 @@ export interface CuaPermissionRestartOptions {
 export interface ICuaPermissionService {
   getStatus(
     workspacePath: string,
-    workspaceIdentity?: string,
     options?: CuaPermissionStatusQueryOptions,
   ): Promise<CuaPermissionStatusResult>;
   restartHelper(
     workspacePath?: string,
-    workspaceIdentity?: string,
     options?: CuaPermissionRestartOptions,
   ): Promise<CuaPermissionRestartResult>;
 }

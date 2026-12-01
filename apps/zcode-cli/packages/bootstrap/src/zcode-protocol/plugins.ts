@@ -244,8 +244,7 @@ export async function listPlugins(
   const outcome = await resolveZCodePlugins({
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     configResult,
     logger: context.logger,
     workingDirectory: params.workspace.workspacePath,
@@ -276,8 +275,7 @@ export async function setPluginEnabled(
     abortSignal,
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     enabled: params.enabled,
     logger: context.logger,
     plugin: params.pluginId,
@@ -303,7 +301,6 @@ export async function setPluginWorkspaceTrust(
   const params = parseParams(zcodePluginsWorkspaceTrustParamsSchema, rawParams);
   const result = await setWorkspacePluginTrust({
     workingDirectory: params.workspace.workspacePath,
-    workspaceIdentity: params.workspace.workspaceIdentity,
     env: context.deps?.env,
     pluginRoot: params.pluginRoot,
     declarationDigest: params.declarationDigest,
@@ -329,10 +326,10 @@ export async function getPluginsOverview(
     workingDirectory: params.workspace.workspacePath,
   });
   const overview = await getZCodePluginsOverview({
+    env: context.deps?.env,
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     configResult: await createPluginConfigView(
       context,
       params.workspace.workspacePath,
@@ -418,8 +415,7 @@ export async function installPlugin(
   const result = await installZCodeMarketplacePlugin({
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     abortSignal,
     dryRun: params.dryRun,
     logger: context.logger,
@@ -443,8 +439,7 @@ export async function uninstallPlugin(
   const removed = await uninstallZCodeMarketplacePlugin({
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     logger: context.logger,
     marketplace: params.marketplace,
     pluginId: params.pluginId,
@@ -484,8 +479,7 @@ export async function updatePlugin(
         pluginStorageLock: lock,
         pluginPreparation: context.deps?.pluginPreparation,
         pluginDiscovery: context.deps?.pluginDiscovery,
-        workspaceIdentity: params.workspace.workspaceIdentity,
-        remoteSessionId: params.workspace.remoteSessionId,
+        attachmentSessionId: params.workspace.attachmentSessionId,
         logger: context.logger,
         marketplace: record.marketplace,
         pluginName: record.name,
@@ -510,8 +504,7 @@ export async function restoreBuiltinPlugin(
   await restoreBuiltinPluginCore({
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     logger: context.logger,
     pluginId: params.pluginId,
     workingDirectory: params.workspace.workspacePath,
@@ -527,8 +520,7 @@ export async function configurePlugin(
   await configureZCodePlugin({
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     clearOptionKeys: params.clearOptionKeys,
     dryRun: params.dryRun,
     logger: context.logger,
@@ -584,6 +576,7 @@ export async function describePlugin(
   const params = parseParams(zcodePluginsDescribeParamsSchema, rawParams);
   // 已安装目录、已缓存 manifest 与临时 source 解析都不持锁；只有懒加载 manifest 写入进锁。
   const result = await describeZCodePlugin({
+    env: context.deps?.env,
     logger: context.logger,
     marketplace: params.marketplace,
     pluginName: params.pluginName,

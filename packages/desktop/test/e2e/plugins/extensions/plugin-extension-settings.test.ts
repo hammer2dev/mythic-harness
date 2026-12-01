@@ -14,15 +14,11 @@ import { cp, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path";
 import {
   TID_NAV_PRIMARY_ITEM,
-  TID_SETTINGS_BACK_BUTTON,
   TID_SIDE_PANE_EXTENSION_VIEW_ITEM,
+  TID_V4_SESSION_PANE,
+  testId,
 } from "@zcode/shared/test-ids";
-import {
-  DEFAULT_WORKSPACE,
-  clearAppData,
-  clickTestIdByDom,
-  getE2EAppDataPaths,
-} from "#e2e/helpers/desktop-app";
+import { DEFAULT_WORKSPACE, clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart-runtime";
 import {
   createExtensionLog,
@@ -32,10 +28,11 @@ import {
   waitForViewPane,
   writePluginDirsConfig,
 } from "#e2e/helpers/extension-host-views";
-import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
+import { prepareV4ConversationE2E, V4_MAIN_PANE_ID } from "#e2e/helpers/v4-conversation";
 import {
   capturePluginManualReview,
   clickPluginControl,
+  leavePluginManagementSettings,
   openInstalledPluginSettingsAdvanced,
   openPluginManagementSettings,
   requirePluginManualReview,
@@ -240,8 +237,8 @@ async function readIconClass(selector: string): Promise<string | null> {
 async function callAccountTool(name: string, args: Record<string, unknown>): Promise<unknown> {
   const pane = await waitForViewPane(
     ACCOUNT_VIEW,
-    (item) => item.phase === "running" && item.displayed,
-    "the account view should be running",
+    (item) => item.scope === "session" && item.phase === "running" && item.displayed,
+    "the account view should be running in the current session scope",
   );
   const raw = await evaluateInViewPage<string>(
     pane.sandbox!,
@@ -399,11 +396,14 @@ describe("PLM-EXT-P2D 插件设置与扩展的 settings 能力", () => {
     await capturePluginManualReview(CASE_ID, "settings-cleared-zh-CN-zai-light");
 
     // (h) settings.update（P4 H1，§18.1）：视图工具 login 写敏感键。只进 plugin-secrets.json，onDidChange 触发。
-    // 视图在对话主视图的侧栏里：先关掉设置页。
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "the settings back button should be visible",
-    });
+    // 视图在对话主视图的侧栏里：先退出插件商店主视图。
+    await leavePluginManagementSettings();
+    // 预热就绪时侧栏会从工作区切到会话并销毁原沙箱。等当前会话投影就绪再打开视图，
+    // 避免在旧沙箱中发出写请求，却在切换时丢掉返回值。
+    const sessionPane = testId(TID_V4_SESSION_PANE, V4_MAIN_PANE_ID);
+    await $(
+      `[data-testid="${sessionPane}"][data-session-lifecycle="ready"][data-projection-seq]:not([data-projection-seq=""])`,
+    ).waitForDisplayed({ timeout: 60_000 });
     const linesBeforeLogin = (await log.lines()).length;
     // H4（§18.1）：启动页条目、导航条目与视图标签用 GitLab 示例的图标（log-in、git-merge、git-pull-request），
     // 不退回通用插件图标。读 Lucide 渲染的 svg class。

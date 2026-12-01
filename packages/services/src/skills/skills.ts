@@ -5,12 +5,10 @@ import { createServiceDescriptor } from "../descriptors.js";
 export interface ISkillsService {
   list(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
   }): Promise<SkillsListResult>;
   setEnabled(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
     scope?: "workspace" | "user" | "plugin";
     skillId: string;
@@ -18,20 +16,17 @@ export interface ISkillsService {
   }): Promise<void>;
   buildPromptContext(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
     prompt: string;
   }): Promise<SkillsPromptContext>;
   /** 将指定 skill 复制到通用目录（.zcode/skills），成功后返回新 skill 的路径。 */
   copyToCommon(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     skillId: string;
   }): Promise<{ newPath: string }>;
   /** 从通用目录中移除指定 skill（仅当 skill 位于 .zcode/skills 时有效）。 */
   removeFromCommon(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     skillId: string;
   }): Promise<void>;
   /**
@@ -40,7 +35,6 @@ export interface ISkillsService {
    */
   deleteSkill(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     skillId: string;
   }): Promise<void>;
 }

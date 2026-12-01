@@ -25,7 +25,8 @@ const RUNNING_REPLY_TOKEN = "HIGHSPEED_QUEUE_EDIT_STREAMING";
 const INTERNAL_HIGHSPEED_PROVIDER = "account:bigmodel-highspeed-card";
 
 // Host Mock 场景：hit-queue-edit（按 spec 文件注入，见 helpers/highspeed-mock-env.ts）。
-describe("Highspeed queued prompt edit E2E", () => {
+// 本套用例依赖已退役的第一方账号和 Coding Plan 凭据。
+describe.skip("Highspeed queued prompt edit E2E", () => {
   afterEach(async () => {
     const queued = await getV4QueueItems();
     for (const item of queued) {

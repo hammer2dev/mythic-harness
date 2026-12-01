@@ -1191,14 +1191,12 @@ export interface WorkspaceHookReviewSupersededPayload {
 export interface WorkspaceHookAdmissionUpdatedPayload {
   pendingCount: number;
   bundleDigest: string;
-  workspaceIdentity?: string;
 }
 
 /** MCP 的声明集合摘要仅供提示去重；逐条授权仍使用各自的 declarationDigest。 */
 export interface WorkspaceMcpAdmissionUpdatedPayload {
   pendingCount: number;
   bundleDigest: string;
-  workspaceIdentity?: string;
 }
 
 export type PermissionDecision = "allow" | "deny" | "escalate" | "modify";

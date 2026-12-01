@@ -36,7 +36,7 @@ export interface IProviderSettingsService {
     providerId: ProviderId,
     draft?: ProviderSettingsCreateInput,
   ): Promise<string[]>;
-  refresh(reason: string): Promise<ProviderSettingsView>;
+  refresh(...args: Parameters<ProviderSettingsFacade["refresh"]>): Promise<ProviderSettingsView>;
   previewPersonalProvider(
     input: ProviderSettingsCreateInput,
   ): Promise<ProviderSettingsProviderView>;
@@ -85,14 +85,12 @@ export const IProviderSettingsService = createServiceDescriptor<IProviderSetting
 
 export interface ProviderSettingsConnectivityTestInput {
   readonly workspacePath: string;
-  readonly workspaceIdentity?: string;
   readonly providerId: ProviderId;
   readonly modelId: ModelId;
 }
 
 export interface ProviderSettingsConnectivityRequest {
   readonly workspacePath: string;
-  readonly workspaceIdentity?: string;
   readonly providerId: ProviderId;
   readonly modelId: ModelId;
 }
@@ -136,9 +134,9 @@ export function createProviderSettingsService(
       if (!provider) throw new Error("The provider model directory is unavailable.");
       return readCatalog(provider.effectiveConfig);
     },
-    refresh: async (reason) => {
+    refresh: async (reason, options) => {
       await ensureReady();
-      return facade.refresh(reason);
+      return facade.refresh(reason, options);
     },
     previewPersonalProvider: async (input) => {
       await ensureReady();
@@ -224,8 +222,7 @@ export function createProviderSettingsService(
       }
       return testConnectivity({
         workspacePath: input.workspacePath,
-        ...(input.workspaceIdentity ? { workspaceIdentity: input.workspaceIdentity } : {}),
-        providerId: input.providerId,
+                providerId: input.providerId,
         modelId: input.modelId,
       });
     },

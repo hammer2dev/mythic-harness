@@ -6,8 +6,8 @@ import { WORKSPACE_FILE_SEARCH_DISPLAY_CAP } from "@zcode/shared/workspaceFileSe
 import { getMentionGroupLimitForQuery } from "@/mentions/mentionSearch.js";
 import type { MentionCategoryResult, MentionItem } from "@/mentions/mentionTypes.js";
 
-export function isLocalWorkspaceForFileMentionIndex(workspaceIdentity?: string): boolean {
-  return !workspaceIdentity?.trim();
+export function isLocalWorkspaceForFileMentionIndex(_unused?: string): boolean {
+  return true;
 }
 
 type ProjectFileEntry = WorkspaceFileEntry & {
@@ -68,7 +68,7 @@ function isRevalidation<TScope extends { lifecycle: object }>(
 
 export function useFileMentionProvider(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   query: string,
   enabled: boolean,
   emptyText: string,
@@ -76,7 +76,7 @@ export function useFileMentionProvider(
   defaultPreviewLimit?: number,
   context?: { sessionId?: string | null; projectId?: string | null },
 ): MentionCategoryResult {
-  const { services } = useWorkspaceServicesResolution(workspacePath, undefined, workspaceIdentity);
+  const { services } = useWorkspaceServicesResolution(workspacePath, undefined, undefined);
   const { fileService, projectService } = services;
   const sessionId = context?.sessionId;
   const projectId = context?.projectId;
@@ -92,7 +92,7 @@ export function useFileMentionProvider(
   // 连接实例也属于作用域：相同路径的远程重连不能接纳旧 Host 的查询结果。
   const lifecycle = useMemo(
     () => ({}),
-    [fileService, projectService, workspacePath, workspaceIdentity, enabled, sessionId, projectId],
+    [fileService, projectService, workspacePath, enabled, sessionId, projectId],
   );
   // 项目变更只开启同一生命周期内的一次重新查询（revalidate），不切换作用域。
   const scope = useMemo(
@@ -132,7 +132,6 @@ export function useFileMentionProvider(
           await projectService!.resolveSessionDirectories({
             taskId: sessionId,
             workspacePath,
-            workspaceIdentity,
           })
         ).additionalDirectories;
       if (projectId) {
@@ -152,7 +151,6 @@ export function useFileMentionProvider(
           (
             await fileService.searchWorkspaceFiles({
               rootPath,
-              workspaceIdentity,
               query,
               limit,
               ...(refresh ? { refresh: true } : {}),
@@ -198,7 +196,6 @@ export function useFileMentionProvider(
     fileService,
     projectService,
     workspacePath,
-    workspaceIdentity,
     sessionId,
     projectId,
     query,

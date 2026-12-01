@@ -1,5 +1,6 @@
 import { openStatusCapsule } from "#e2e/helpers/status-capsule";
 import { TID_V4_SUBAGENT_OPEN_SIDE_PANE } from "@zcode/shared/test-ids";
+import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import { waitForUpstreamRequest } from "#e2e/helpers/conversation-session-network";
 import {
@@ -78,6 +79,11 @@ describe("并行 subagent V4 权威投影 manual review", () => {
     );
     await waitForParallelSubagentCounts(CHILD_COUNT, "restored-after-switch");
 
+    const childReplayIds = Array.from(
+      { length: CHILD_COUNT },
+      (_, index) => `subagent-parallel-projection-child-${String(index + 1).padStart(2, "0")}`,
+    );
+    await Promise.all(childReplayIds.map(releaseControlledReplay));
     await waitForUpstreamRequest(
       {
         includes: [

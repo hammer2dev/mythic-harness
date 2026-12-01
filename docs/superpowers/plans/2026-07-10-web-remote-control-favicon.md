@@ -1,5 +1,7 @@
 # Web Remote Control Favicon Implementation Plan
 
+> 历史计划。`/remote` 页面和 `build:web-remote-control:test` 构建命令已退役。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在手机和桌面浏览器的 Web Remote Control 标签页显示与桌面 App 一致的 ZCode 图标。

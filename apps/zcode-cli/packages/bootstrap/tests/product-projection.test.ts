@@ -9801,7 +9801,7 @@ describe("Desktop Hook invocation projection", () => {
       sessionId: "session-1",
       taskId: "session-1",
       runId: "run-1",
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       workspaceLabel: "workspace",
       bundleDigest: "a".repeat(64),
       createdAt: 1_700_000_001_000,
@@ -9863,7 +9863,7 @@ describe("Desktop Hook invocation projection", () => {
       sessionId: "session-1",
       taskId: "session-1",
       runId: "run-1",
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       workspaceLabel: "workspace",
       createdAt: 1_700_000_001_000,
       deadlineAt: 1_700_000_601_000,
@@ -9907,7 +9907,7 @@ describe("Desktop Hook invocation projection", () => {
       sessionId: "session-1",
       taskId: "session-1",
       runId: "run-1",
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       workspaceLabel: "workspace",
       createdAt: 1_700_000_001_000,
       deadlineAt: 1_700_000_601_000,
@@ -9956,7 +9956,7 @@ describe("Desktop Hook invocation projection", () => {
       sessionId: "session-1",
       taskId: "session-1",
       runId: "run-1",
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       workspaceLabel: "workspace",
       createdAt: 1_700_000_001_000,
       deadlineAt: 1_700_000_601_000,
@@ -10000,7 +10000,7 @@ describe("Desktop Hook invocation projection", () => {
       sessionId: "session-1",
       taskId: "session-1",
       runId: "run-1",
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       workspaceLabel: "workspace",
       createdAt: 1_700_000_001_000,
       deadlineAt: 1_700_000_601_000,
@@ -10066,14 +10066,12 @@ describe("软门禁(D2): workspaceHookAdmission snapshot 投影", () => {
     log.push(SessionEventType.WorkspaceHookAdmissionUpdated, {
       pendingCount: 2,
       bundleDigest: "a".repeat(64),
-      workspaceIdentity: "local:/workspace",
     });
 
     const { projection } = runAll(log.events);
     expect(projection.getSnapshot().workspaceHookAdmission).toEqual({
       pendingCount: 2,
       bundleDigest: "a".repeat(64),
-      workspaceIdentity: "local:/workspace",
     });
   });
 
@@ -10101,7 +10099,7 @@ describe("软门禁(D2): workspaceHookAdmission snapshot 投影", () => {
     log.push(SessionEventType.WorkspaceHookAdmissionUpdated, {
       pendingCount: 3,
       bundleDigest: "a".repeat(64),
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
     });
     log.push(SessionEventType.SessionResumed, {});
 
@@ -10109,7 +10107,7 @@ describe("软门禁(D2): workspaceHookAdmission snapshot 投影", () => {
     expect(projection.getSnapshot().workspaceHookAdmission).toBeNull();
   });
 
-  it("workspaceIdentity 可选:缺失时 snapshot 字段不含 workspaceIdentity", () => {
+  it("workspacePath 可选:缺失时 snapshot 字段不含 workspacePath", () => {
     const log = new EventLog();
     log.push(SessionEventType.SessionCreated, { mode: "default" });
     log.push(SessionEventType.WorkspaceHookAdmissionUpdated, {
@@ -10122,7 +10120,7 @@ describe("软门禁(D2): workspaceHookAdmission snapshot 投影", () => {
       pendingCount: 1,
       bundleDigest: "b".repeat(64),
     });
-    expect(projection.getSnapshot().workspaceHookAdmission).not.toHaveProperty("workspaceIdentity");
+    expect(projection.getSnapshot().workspaceHookAdmission).not.toHaveProperty("workspacePath");
   });
 });
 

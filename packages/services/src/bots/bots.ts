@@ -46,7 +46,6 @@ export interface BotListWorkspaceRefsParams {
 
 export interface BotUserConfigOptionsParams {
   workspacePath: string;
-  workspaceIdentity?: string;
   provider: ZCodeProvider;
 }
 
@@ -56,7 +55,6 @@ export interface BotAutomationRunWatchParams {
   target: ZCodeAutomationBotDeliveryTarget;
   taskId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface BotWeixinRegistrationBeginResult {
@@ -170,7 +168,6 @@ export interface IBotsService {
     messageId: string;
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<void>;
   getTopicDetails?(params: {
     botId: string;
@@ -178,7 +175,6 @@ export interface IBotsService {
     threadId?: string;
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<{
     messageCount: number;
     hasGap: boolean;
@@ -213,16 +209,3 @@ export interface IBotsService {
 }
 
 export const IBotsService = createServiceDescriptor<IBotsService>(ServiceChannels.Bots);
-
-/** Host 负责把旧线路身份解析到当前 Source；不允许 services 猜测连接目录。 */
-export interface BotRemoteWorkspaceResolution {
-  workspacePath: string;
-  workspaceIdentity: string;
-  target: import("@zcode/shared").RemoteTarget;
-  /** 只有当前窗口存在在线 logical session 才有值，用于 attachment 换代隔离。 */
-  runtimeKey?: string;
-}
-export type BotRemoteWorkspaceResolver = (
-  workspace: { workspacePath: string; workspaceIdentity: string },
-  purpose: "lookup" | "reconnect",
-) => Promise<BotRemoteWorkspaceResolution | null>;

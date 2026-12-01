@@ -475,10 +475,9 @@ export function resolvePreviewPaneImageFileReference(
   targetWorkspaceKey?: string,
 ): WorkspaceFileDragPayload | undefined {
   const sourceWorkspacePath = source?.workspacePath ?? workspacePath;
-  const workspaceIdentity = source?.workspaceIdentity?.trim();
   if (!source?.path || !sourceWorkspacePath) return undefined;
-  const sourceWorkspaceKey = workspaceIdentity || sourceWorkspacePath;
-  const sourceIsRemote = Boolean(workspaceIdentity || source.workspaceRemoteSessionId);
+  const sourceWorkspaceKey = sourceWorkspacePath;
+  const sourceIsRemote = Boolean(source.workspaceAttachmentSessionId);
   const targetIsRemote = Boolean(
     workspacePath && targetWorkspaceKey && targetWorkspaceKey !== workspacePath,
   );
@@ -488,7 +487,6 @@ export function resolvePreviewPaneImageFileReference(
   return {
     type: "file",
     workspacePath: sourceWorkspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     path: source.path,
     // 预览允许工作区外路径；文件树的相对路径 helper 对外部文件只返回文件名，会误指向同名文件。
     relativePath: isWorkspaceFilePathInside(sourceWorkspacePath, source.path)
@@ -542,8 +540,8 @@ export function PreviewPane({
   );
   const { fileService, fileWatcherService, mediaPreviewService } = useWorkspaceServices(
     sourceWorkspacePath,
-    source?.workspaceRemoteSessionId,
-    source?.workspaceIdentity,
+    source?.workspaceAttachmentSessionId,
+    undefined,
   );
   const sourceFilePath = source?.path;
   const loadImageDownloadSource = useCallback(async () => {
@@ -630,7 +628,6 @@ export function PreviewPane({
       source?.type !== "code-review" && source?.path && sourceWorkspacePath
         ? {
             workspacePath: sourceWorkspacePath,
-            workspaceIdentity: source.workspaceIdentity,
             sourcePath: source.path,
           }
         : null,
@@ -713,7 +710,6 @@ export function PreviewPane({
       dispatchCodeCommentAddToChat({
         id: commentId,
         workspacePath: sourceWorkspacePath,
-        workspaceIdentity: source.workspaceIdentity,
         sourcePath: source.path,
         sourceTitle: source.title,
         startLine: params.range.startLine,
@@ -731,14 +727,12 @@ export function PreviewPane({
         isCodeCommentMarkedRemoved({
           id: commentId,
           workspacePath: sourceWorkspacePath,
-          workspaceIdentity: source.workspaceIdentity,
         })
       ) {
         return;
       }
       addCodeCommentPreview({
         workspacePath: sourceWorkspacePath,
-        workspaceIdentity: source.workspaceIdentity,
         sourcePath: source.path,
         comment: {
           id: commentId,
@@ -761,14 +755,12 @@ export function PreviewPane({
       }
       removeCodeCommentPreview({
         workspacePath: sourceWorkspacePath,
-        workspaceIdentity: source.workspaceIdentity,
         sourcePath: source.path,
         id: commentId,
       });
       dispatchCodeCommentRemoveFromChat({
         id: commentId,
         workspacePath: sourceWorkspacePath,
-        workspaceIdentity: source.workspaceIdentity,
       });
     },
     [removeCodeCommentPreview, source, sourceWorkspacePath],
@@ -1693,11 +1685,8 @@ export function PreviewPane({
               pptxSource && sourceWorkspacePath
                 ? {
                     workspacePath: sourceWorkspacePath,
-                    ...(pptxSource.workspaceIdentity
-                      ? { workspaceIdentity: pptxSource.workspaceIdentity }
-                      : {}),
-                    ...(pptxSource.workspaceRemoteSessionId
-                      ? { remoteSessionId: pptxSource.workspaceRemoteSessionId }
+                    ...(pptxSource.workspaceAttachmentSessionId
+                      ? { attachmentSessionId: pptxSource.workspaceAttachmentSessionId }
                       : {}),
                     sourcePath: pptxSource.path,
                     sourceTitle: pptxSource.title,
@@ -1718,7 +1707,7 @@ export function PreviewPane({
             onOpenBrowserUrl={onOpenBrowserUrl}
             markdownSelectionTarget={
               markdownSelectionTarget &&
-              (source.workspaceIdentity?.trim() || sourceWorkspacePath) ===
+              (sourceWorkspacePath) ===
                 markdownSelectionTarget.workspaceKey
                 ? markdownSelectionTarget
                 : undefined

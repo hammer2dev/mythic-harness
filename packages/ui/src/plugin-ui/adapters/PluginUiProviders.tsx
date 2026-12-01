@@ -32,8 +32,7 @@ export function useOpenPluginUi() {
 /** SessionPane 拥有命令入口；本适配器只绑定作用域与挂载生命周期。 */
 export function PluginUiSessionProvider({
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
   sessionId,
   readOnly,
   sendText,
@@ -48,8 +47,8 @@ export function PluginUiSessionProvider({
   children: ReactNode;
 } & PluginUiSessionCommandPort) {
   const scope = useMemo(
-    () => (sessionId ? { workspacePath, workspaceIdentity, remoteSessionId, sessionId } : null),
-    [workspacePath, workspaceIdentity, remoteSessionId, sessionId],
+    () => (sessionId ? { workspacePath, attachmentSessionId, sessionId } : null),
+    [workspacePath, attachmentSessionId, sessionId],
   );
   const port = useRef({ sendText, uploadAttachment });
   port.current = { sendText, uploadAttachment };
@@ -84,8 +83,7 @@ export function usePluginUiToolBinding(toolCallId: string): PluginUiToolBinding 
                     open({
                       ...request,
                       workspacePath: scope.workspacePath,
-                      workspaceIdentity: scope.workspaceIdentity,
-                      remoteSessionId: scope.remoteSessionId,
+                      attachmentSessionId: scope.attachmentSessionId,
                       parentSessionId: scope.sessionId,
                     }),
                 }

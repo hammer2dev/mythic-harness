@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { posix, win32 } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { buildRemoteWorkspaceIdentity, buildServerRemoteWorkspaceIdentity } from "@zcode/shared";
 import type { ProjectMigrationContext } from "#src/project-storage/contract.js";
 import {
   ensureHost,
@@ -44,50 +43,11 @@ function createProject(
     now,
     now,
   );
-  roots.forEach((root, index) =>
-    db
-      .prepare(
-        "INSERT INTO project_roots(project_id,root_path,position,is_primary) VALUES(?,?,?,?)",
-      )
-      .run(id, root, index, index === 0 ? 1 : 0),
+  const insertRoot = db.prepare(
+    "INSERT INTO project_roots(project_id,root_path,position,is_primary) VALUES(?,?,?,?)",
   );
+  roots.forEach((root, index) => insertRoot.run(id, root, index, index === 0 ? 1 : 0));
   return id;
-}
-
-function migrateConnectionHosts(db: DatabaseSync, settings: ProjectMigrationContext["settings"]) {
-  const aliases = new Map<string, string>();
-  const preferred = new Set(settings?.sourceServers?.map((source) => source.preferredProfileId));
-  const profiles = [...(settings?.connectionProfiles ?? [])]
-    .filter((profile) => profile.lifecycleState !== "retired")
-    .sort((a, b) => Number(preferred.has(b.profileId)) - Number(preferred.has(a.profileId)));
-  const written = new Set<string>();
-  for (const profile of profiles) {
-    const addressIdentity = buildRemoteWorkspaceIdentity("/", profile.target);
-    const addressId = hostForWorkspace(addressIdentity).hostId;
-    const stableId = profile.sourceServerId
-      ? hostForWorkspace(
-          buildServerRemoteWorkspaceIdentity({
-            serverId: profile.sourceServerId,
-            workspacePath: "/",
-          }),
-        ).hostId
-      : addressId;
-    aliases.set(addressId, stableId);
-    aliases.set(stableId, stableId);
-    if (written.has(stableId)) continue;
-    written.add(stableId);
-    ensureHost(db, addressIdentity, stableId);
-    db.prepare(
-      "UPDATE hosts SET kind=?,target_json=?,membership_id=?,last_opened_at=? WHERE host_id=?",
-    ).run(
-      profile.target.kind,
-      JSON.stringify(profile.target),
-      randomUUID(),
-      profile.lastConnectedAt ?? null,
-      stableId,
-    );
-  }
-  return aliases;
 }
 
 export function migrateProjects(db: DatabaseSync, context: ProjectMigrationContext): void {
@@ -96,71 +56,19 @@ export function migrateProjects(db: DatabaseSync, context: ProjectMigrationConte
   ensureHost(db, "local", context.hostId);
   initializeLegacyTaskIdentity(db, false, context.hostId);
   const settings = context.settings;
-  const remoteOwner = (context.hostId ?? "local") !== "local";
-  const hostAliases = remoteOwner
-    ? new Map<string, string>()
-    : migrateConnectionHosts(db, settings);
   const workspaces = new Map<string, { path: string; hostId: string }>();
-  // Bug 原因：历史任务目录不代表用户仍保留该工作区，扫描 tasks 会复活已移除的项目入口。
-  // 首次项目集合与顺序只取旧 settings；其他历史任务保留原目录，按现有规则保持未归类。
-  for (const entry of settings?.lastWorkspaceSession ?? []) {
-    if (entry.kind === "local" && entry.workspacePurpose !== "conversation")
-      workspaces.set(entry.workspacePath, {
-        path: entry.workspacePath,
+  const conversations = new Set<string>();
+  // 项目入口只取旧设置里的活动目录；历史任务目录不代表用户仍保留该工作区。
+  const lastActive = settings?.lastActiveWorkspace;
+  if (lastActive?.workspacePath) {
+    if (lastActive.workspacePurpose === "conversation") {
+      conversations.add(lastActive.workspacePath);
+    } else {
+      workspaces.set(lastActive.workspacePath, {
+        path: lastActive.workspacePath,
         hostId: context.hostId ?? "local",
       });
-    if (entry.kind !== "remote" || (context.hostId ?? "local") !== "local") continue;
-    const identity =
-      entry.workspaceIdentity ?? buildRemoteWorkspaceIdentity(entry.workspacePath, entry.target);
-    const knownHostId = hostAliases.get(hostForWorkspace(identity).hostId);
-    const hostId = ensureHost(db, identity, knownHostId);
-    db.prepare(
-      "UPDATE hosts SET target_json=coalesce(target_json,?),last_connection_status=?,last_connection_error=?,last_opened_at=? WHERE host_id=?",
-    ).run(
-      JSON.stringify(entry.target),
-      entry.lastConnectionStatus,
-      entry.lastConnectionError ?? null,
-      entry.lastOpenedAt,
-      hostId,
-    );
-    db.prepare(`INSERT INTO remote_project_entries(entry_id,host_id,cached_name,cached_roots_json,legacy_workspace_json)
-      VALUES(?,?,?,?,?)`).run(
-      randomUUID(),
-      hostId,
-      rootName(entry.workspacePath),
-      JSON.stringify([{ rootPath: entry.workspacePath, position: 0, isPrimary: true }]),
-      JSON.stringify(entry),
-    );
-  }
-  // Bug 原因：桌面控制的旧版远程工作区清单只存在控制端 setting.json（kind=remote），
-  // 远端 Source Server 自己的 lastWorkspaceSession 为空；只按 settings 建项目会让远端建出 0 个项目，
-  // 旧会话全部定为未归类，而远端未归类会话不进侧栏，升级后选原目录只能新建空项目。
-  // 远端项目只经本机入口进入桌面侧栏，按历史任务目录建项目不会复活已移除入口；
-  // 系统对话目录（含 settings 标为 conversation 的目录）与仅剩已删任务的目录除外。
-  if (remoteOwner && tableExists(db, "tasks")) {
-    const conversations = new Set(
-      (settings?.lastWorkspaceSession ?? []).flatMap((entry) =>
-        entry.workspacePurpose === "conversation" ? [entry.workspacePath] : [],
-      ),
-    );
-    for (const row of db
-      .prepare(
-        `SELECT root_path FROM tasks WHERE host_id=? AND project_id IS NULL AND deleted=0
-          AND replace(root_path, char(92), '/') NOT GLOB '*/.zcode/workspace/*'
-          GROUP BY root_path ORDER BY max(updated_at) DESC, root_path`,
-      )
-      .all(context.hostId!) as { root_path: string }[]) {
-      if (!workspaces.has(row.root_path) && !conversations.has(row.root_path))
-        workspaces.set(row.root_path, { path: row.root_path, hostId: context.hostId! });
     }
-  }
-  for (const row of db
-    .prepare("SELECT host_id FROM hosts WHERE target_json IS NOT NULL AND membership_id IS NULL")
-    .all()) {
-    db.prepare("UPDATE hosts SET membership_id=? WHERE host_id=?").run(
-      randomUUID(),
-      String(row.host_id),
-    );
   }
   for (const [key, workspace] of workspaces) {
     const projectId = createProject(
@@ -205,7 +113,6 @@ export function migrateProjects(db: DatabaseSync, context: ProjectMigrationConte
       workspace_path: string;
     }[]) {
       const hostId = context.hostId ?? hostForWorkspace(row.workspace_key).hostId;
-      // 远端身份 key 与 settings 的真实目录不同；调度定义也按同 Host 的 root 归入已保存项目。
       db.prepare(
         `UPDATE ${table} SET host_id=?,project_id=?,additional_directories='[]' WHERE workspace_key=?`,
       ).run(hostId, uniqueRootProject(db, hostId, row.workspace_path), row.workspace_key);

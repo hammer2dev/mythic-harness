@@ -16,8 +16,8 @@ import type {
 } from "#src/app-control/contract.js";
 import { getAppControlBinding } from "#src/app-control/context.js";
 
-const workspaceKey = (value: { workspacePath: string; workspaceIdentity?: string }) =>
-  value.workspaceIdentity?.trim() || value.workspacePath;
+const workspaceKey = (value: { workspacePath: string; }) =>
+  value.workspacePath;
 const compare = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
 const reasons = new Set([
   "source_offline",

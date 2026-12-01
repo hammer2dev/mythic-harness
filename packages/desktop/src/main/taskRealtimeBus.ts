@@ -46,7 +46,6 @@ interface TaskRunLease {
   key: string;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
   runId: string;
   traceId: string;
@@ -66,7 +65,6 @@ interface PendingStreamBatch {
   ownerClientId?: string;
   ownerDeviceLabel?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   ownerHostId: string;
   nextBatchSeq: number;
   nextOpSeq: number;
@@ -335,7 +333,6 @@ export class TaskRealtimeBus {
       key,
       workspaceKey: request.workspaceKey,
       workspacePath: request.workspacePath,
-      workspaceIdentity: request.workspaceIdentity,
       taskId: request.taskId,
       runId: request.runId,
       traceId: request.traceId,
@@ -435,7 +432,6 @@ export class TaskRealtimeBus {
       batchKey,
       workspaceKey: target.workspaceKey,
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
       taskId: target.taskId,
       runId: target.runId,
       traceId: target.traceId,
@@ -491,7 +487,6 @@ export class TaskRealtimeBus {
       type: "task_stream_mirror_batch",
       eventId: `stream-${batch.workspaceKey}-${batch.taskId}-${batch.runId}-${batch.nextBatchSeq}`,
       workspacePath: batch.workspacePath,
-      workspaceIdentity: batch.workspaceIdentity,
       workspaceKey: batch.workspaceKey,
       traceId: batch.traceId,
       createdAt: Date.now(),
@@ -788,7 +783,6 @@ export class TaskRealtimeBus {
       key: this.getLeaseKey(batch.workspaceKey, batch.taskId),
       workspaceKey: batch.workspaceKey,
       workspacePath: batch.workspacePath,
-      workspaceIdentity: batch.workspaceIdentity,
       taskId: batch.taskId,
       runId: batch.runId,
       traceId: batch.traceId,
@@ -812,7 +806,6 @@ export class TaskRealtimeBus {
         type: "task_snapshot_invalidated",
         eventId: `${reason}-${lease.workspaceKey}-${lease.taskId}-${lease.runId}-${Date.now()}`,
         workspacePath: lease.workspacePath,
-        workspaceIdentity: lease.workspaceIdentity,
         workspaceKey: lease.workspaceKey,
         reason,
         traceId: lease.traceId,

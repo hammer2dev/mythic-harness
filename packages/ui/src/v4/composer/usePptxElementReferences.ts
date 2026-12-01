@@ -14,21 +14,21 @@ const scopedPptxElementReferences = new Map<string, readonly PptxElementReferenc
 
 function pptxScopeKey(
   workspaceKey: string,
-  remoteSessionId: string | undefined,
+  attachmentSessionId: string | undefined,
   scopeId: string | null,
 ) {
-  return `${workspaceKey}\0${remoteSessionId ?? ""}\0${scopeId ?? ""}`;
+  return `${workspaceKey}\0${attachmentSessionId ?? ""}\0${scopeId ?? ""}`;
 }
 
 /** 进入编辑态前为 edit scope 预置待编辑消息的 PPTX 元素引用。 */
 export function seedPptxElementReferencesForScope(
-  options: { workspacePath: string; workspaceIdentity?: string; remoteSessionId?: string },
+  options: { workspacePath: string; attachmentSessionId?: string },
   scopeId: string,
   references: readonly PptxElementReference[],
 ) {
   const key = pptxScopeKey(
-    getPptxElementReferenceWorkspaceKey(options.workspacePath, options.workspaceIdentity),
-    options.remoteSessionId,
+    getPptxElementReferenceWorkspaceKey(options.workspacePath, undefined),
+    options.attachmentSessionId,
     scopeId,
   );
   if (references.length > 0) scopedPptxElementReferences.set(key, [...references]);
@@ -37,21 +37,19 @@ export function seedPptxElementReferencesForScope(
 
 export function usePptxElementReferences(options: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   listenAddToChatEvents?: boolean;
   scopeId?: string | null;
 }) {
   const {
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId,
     listenAddToChatEvents = true,
     scopeId = null,
   } = options;
   const [references, setReferences] = useState<readonly PptxElementReference[]>([]);
-  const workspaceKey = getPptxElementReferenceWorkspaceKey(workspacePath, workspaceIdentity);
-  const scopeKey = pptxScopeKey(workspaceKey, remoteSessionId, scopeId);
+  const workspaceKey = getPptxElementReferenceWorkspaceKey(workspacePath, undefined);
+  const scopeKey = pptxScopeKey(workspaceKey, attachmentSessionId, scopeId);
   const referencesRef = useRef(references);
   referencesRef.current = references;
   const scopeKeyRef = useRef<string | null>(null);
@@ -96,8 +94,7 @@ export function usePptxElementReferences(options: {
       if (
         !isPptxElementReferenceInWorkspaceScope(reference, {
           workspacePath,
-          workspaceIdentity,
-          remoteSessionId,
+          attachmentSessionId,
         })
       ) {
         return;
@@ -107,7 +104,7 @@ export function usePptxElementReferences(options: {
     };
     window.addEventListener(PPTX_ELEMENT_REFERENCE_ADD_TO_CHAT_EVENT, handleAdd);
     return () => window.removeEventListener(PPTX_ELEMENT_REFERENCE_ADD_TO_CHAT_EVENT, handleAdd);
-  }, [listenAddToChatEvents, remoteSessionId, workspaceIdentity, workspaceKey, workspacePath]);
+  }, [listenAddToChatEvents, attachmentSessionId, workspaceKey, workspacePath]);
 
   return useMemo(
     () => ({

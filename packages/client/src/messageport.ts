@@ -25,8 +25,6 @@ export interface MessagePortServiceConnection {
 export function createMessagePortServiceConnection(
   port: MessagePort,
   options: {
-    sourceServerManagementService?: boolean;
-    deviceSyncStateService?: boolean;
     extensionsService?: boolean;
     managedWorktreeService?: boolean;
     accountGroupsService?: boolean;
@@ -65,8 +63,6 @@ export function createMessagePortServiceConnection(
 export function connectViaMessagePort(
   port: MessagePort,
   options: {
-    sourceServerManagementService?: boolean;
-    deviceSyncStateService?: boolean;
     extensionsService?: boolean;
     managedWorktreeService?: boolean;
     accountGroupsService?: boolean;

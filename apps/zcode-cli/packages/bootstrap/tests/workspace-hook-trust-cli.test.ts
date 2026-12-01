@@ -121,7 +121,7 @@ describe("Workspace Hook Trust CLI domain", () => {
     // JSON 合法但结构非法（缺 schemaVersion/必需字段），schema 校验失败同样 corrupt。
     await writeFile(
       join(securityPath, "workspace-hook-trust-v1.json"),
-      JSON.stringify({ schemaVersion: 1, records: [{ workspaceIdentity: "/anywhere" }] }),
+      JSON.stringify({ schemaVersion: 1, records: [{ workspacePath: "/anywhere" }] }),
     );
 
     const status = await inspectWorkspaceHookTrust(target);

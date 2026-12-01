@@ -23,8 +23,7 @@ export function createPluginUiSidePaneTab(
     openedAt: Date.now(),
     workspaceKey: options.workspaceKey,
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+    ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
     parentSessionId: options.parentSessionId,
     ...(scope.kind === "toolCall"
       ? { toolCallId: scope.toolCallId }

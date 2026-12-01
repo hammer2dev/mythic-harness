@@ -30,8 +30,8 @@ async function readBinding(request: ChannelReplyHostRequest, deps: ChannelReplyD
     ([, context]) =>
       context.activeTaskId === request.taskId &&
       context.workspacePath === request.workspacePath &&
-      (context.workspaceIdentity?.trim() || context.workspacePath) ===
-        (request.workspaceIdentity?.trim() || request.workspacePath) &&
+      (context.workspacePath) ===
+        (request.workspacePath) &&
       Boolean(context.group),
   );
   if (matches.length !== 1)
@@ -94,7 +94,7 @@ async function readBinding(request: ChannelReplyHostRequest, deps: ChannelReplyD
   const scope = JSON.stringify([
     key,
     request.taskId,
-    context.workspaceIdentity?.trim() || context.workspacePath,
+    context.workspacePath,
     bot.id,
     bot.provider,
     bot.feishuAppId,

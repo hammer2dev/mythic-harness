@@ -32,7 +32,6 @@ export function hostMismatch(
     branch,
     code,
     taskId: task.taskId,
-    remoteWorkspace: Boolean(task.workspaceIdentity?.trim()),
     rowHostId: fields.rowHostId ?? null,
     ownerHostId: fields.ownerHostId ?? null,
     projectId: fields.projectId ?? null,

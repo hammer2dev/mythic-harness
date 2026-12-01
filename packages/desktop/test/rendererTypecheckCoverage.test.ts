@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
-it("根类型检查覆盖 Renderer 的远程服务接口装配", async () => {
+it("根类型检查覆盖 Renderer 的启动接入口", async () => {
   const root = resolve(import.meta.dirname, "../../..");
   const packageJson = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
   const buildCommand = packageJson.scripts.typecheck
@@ -33,6 +33,6 @@ it("根类型检查覆盖 Renderer 的远程服务接口装配", async () => {
   }
   // 缺少 Renderer 工程时，服务接口已新增方法而远程占位未实现也会被根检查漏过。
   expect(checkedFiles).toContain(
-    resolve(root, "packages/desktop/src/renderer/src/remoteWorkspaceSessionServices.ts"),
+    resolve(root, "packages/desktop/src/renderer/src/databaseStartupAdmission.ts"),
   );
 });

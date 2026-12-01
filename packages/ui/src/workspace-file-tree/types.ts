@@ -1,13 +1,12 @@
-import type { EditorInfo, OpenInEditorRemoteTarget } from "@zcode/shared";
+import type { EditorInfo } from "@zcode/shared";
 import type { IDisposable } from "@zcode/rpc";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { WorkspaceFileGitStatus, WorkspaceFileTreeRow } from "@/workspace-file-tree/model.js";
 
 export interface WorkspaceFileTreeProps {
   workspacePath: string;
+  attachmentSessionId?: string;
   workspaceName?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
   revealPath?: string;
   temporaryExternalDirectory?: boolean;
   canOpenLocalFileManager?: boolean;
@@ -40,11 +39,8 @@ export interface WorkspaceFileTreeContextMenuLabels {
 }
 
 export interface WorkspaceFileTreeEditorState {
-  workspaceRemoteSessionId?: string;
   canOpenLocalFileManager: boolean;
   installedEditors: EditorInfo[];
-  isRemoteWorkspaceFileTree: boolean;
-  remoteTarget?: OpenInEditorRemoteTarget;
   /** 用户偏好：单击本地 .html 文件时进内置浏览器，而不是源码预览 */
   htmlClickOpensBrowser?: boolean;
 }

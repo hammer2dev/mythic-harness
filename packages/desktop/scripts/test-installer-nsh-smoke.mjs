@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -20,7 +27,12 @@ const NSIS_RESOURCES_CHECKSUM =
   "Dqd6g+2buwwvoG1Vyf6BHR1b+25QMmPcwZx40atOT57gH27rkjOei1L0JTldxZu4NFoEmW4kJgZ3DlSWVON3+Q==";
 
 function normalizeWindowsPath(value) {
-  return resolve(value).replaceAll("/", "\\").toLowerCase();
+  // NSIS 输出文件带 UTF-8 BOM 或尾随换行；直接 resolve 会把它们当成路径的一部分。
+  const trimmed = value.replace(/^﻿/u, "").replace(/\0/gu, "").trim();
+  // Windows 临时目录可能以 8.3 短路径出现在一处、以长路径出现在另一处；比较前统一展开。
+  const absolute = resolve(trimmed);
+  const expanded = existsSync(absolute) ? realpathSync.native(absolute) : absolute;
+  return expanded.replaceAll("/", "\\").toLowerCase();
 }
 
 function readInstallerLog(logPath) {
@@ -136,7 +148,9 @@ async function main() {
     getBinFromUrl("nsis-resources-3.4.1", "nsis-resources-3.4.1.7z", NSIS_RESOURCES_CHECKSUM),
   ]);
   const makensisPath = resolve(nsisDir, "makensis.exe");
-  const tempRoot = mkdtempSync(join(tmpdir(), "zcode-installer-nsh-smoke-"));
+  // 临时目录在 Windows 8.3 短路径下会让 NSIS 的 $INSTDIR 与 PowerShell 读出的长路径不等，
+  // 触发不必要的快捷方式修复并丢掉参数；测试从开始就使用原生长路径。
+  const tempRoot = realpathSync.native(mkdtempSync(join(tmpdir(), "zcode-installer-nsh-smoke-")));
 
   try {
     const uninstallerFixturePath = join(tempRoot, "uninstaller-fixture.exe");

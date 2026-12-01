@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,11 +40,14 @@ process.stdout.write(JSON.stringify({value, args:process.argv.slice(2),
   const result = await execFileAsync(electronPath, [artifact.loaderPath, "app-server", "--stdio"], {
     env: runtimeEnv,
   });
-  expect(JSON.parse(result.stdout)).toEqual({
+  const output = JSON.parse(result.stdout) as { directory: string };
+  // 子进程 __dirname 可能保留 Windows 8.3 短路径；比较前统一展开为原生长路径。
+  output.directory = realpathSync.native(output.directory);
+  expect(output).toEqual({
     value: 42,
     args: ["app-server", "--stdio"],
     filename: "zcode.cjs",
-    directory: await realpath(dir),
+    directory: realpathSync.native(dir),
     dynamic: 7,
     hasDynamicSource: true,
   });

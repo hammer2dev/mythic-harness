@@ -3,6 +3,7 @@ import type { ProjectTask, ProjectSidebarProps } from "@/project-sidebar/contrac
 import { TaskList } from "@/TaskList.js";
 import { Button } from "@/components/ui/button.js";
 import { useProjectTaskActions } from "@/project-sidebar/useProjectTaskActions.js";
+import { TaskGroupTaskMenu } from "@/project-sidebar/TaskGroupTaskMenu.js";
 import { ProjectTaskListContext } from "@/project-sidebar/ProjectTaskListContext.js";
 import { compareProjectTaskRows } from "@/project-sidebar/view.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
@@ -26,8 +27,8 @@ export const ProjectTaskRow = memo(function Row({
   renameOnDoubleClick?: boolean;
 }) {
   const presentation = useContext(ProjectTaskListContext);
-  const { remoteSessionId, rename, pin, archive, unread } = useProjectTaskActions(task, refresh);
-  const workspaceKey = task.workspaceIdentity?.trim() || task.workspacePath;
+  const { attachmentSessionId, rename, pin, archive, unread } = useProjectTaskActions(task, refresh);
+  const workspaceKey = task.workspacePath;
   // 原因：每行订阅完整 activeTaskId 会让同工作区所有行随选择更新；只订阅自身选中态。
   const isActive = useZCodeSessionStore(
     (state) => state.workspaces[workspaceKey]?.activeTaskId === task.taskId,
@@ -35,12 +36,12 @@ export const ProjectTaskRow = memo(function Row({
   const rows = useMemo(() => [task], [task]);
   const select = useCallback(
     () =>
-      onSelect(task.workspacePath, task.taskId, task.workspaceIdentity, undefined, task.unreadAt),
+      onSelect(task.workspacePath, task.taskId, undefined, task.unreadAt),
     [onSelect, task],
   );
   const openFiles = useCallback(
-    () => presentation.onOpenTaskFiles?.(task, remoteSessionId ?? undefined),
-    [presentation.onOpenTaskFiles, task, remoteSessionId],
+    () => presentation.onOpenTaskFiles?.(task, attachmentSessionId ?? undefined),
+    [presentation.onOpenTaskFiles, task, attachmentSessionId],
   );
   // 项目身份详情只由项目入口承载；会话行使用任务卡，不复用项目详情。
   return (
@@ -48,18 +49,17 @@ export const ProjectTaskRow = memo(function Row({
     <div className="py-px">
       <TaskList
         workspacePath={task.workspacePath}
-        workspaceIdentity={task.workspaceIdentity}
-        remoteSessionId={remoteSessionId ?? undefined}
+        attachmentSessionId={attachmentSessionId ?? undefined}
+        organizationActions={<TaskGroupTaskMenu task={task} />}
         // pinnedTasks 只负责标识样式；TaskList 的真实渲染集合始终是 tasks。
         tasks={rows}
         pinnedTasks={task.pinned ? rows : EMPTY}
         activeTaskId={isActive ? task.taskId : null}
         isWorkspaceActive={presentation.activeWorkspaceKey === workspaceKey}
-        mobileActiveTaskKey={presentation.mobileActiveTaskKey}
         onOpenFileTree={
           presentation.onOpenTaskFiles &&
           showFiles &&
-          (!task.workspaceIdentity?.trim() || remoteSessionId)
+          (!attachmentSessionId)
             ? openFiles
             : undefined
         }
@@ -68,7 +68,6 @@ export const ProjectTaskRow = memo(function Row({
         showEmptyState={false}
         // 原因：旧接线只传排序，遗漏 timeline 样式，导致目录信息和空闲灰点消失。
         taskRowVariant={variant}
-        hoverEnabled={!presentation.isWebRemoteControl}
         sortBy="updated"
         onSelectTask={select}
         onRenameTask={rename}
@@ -151,7 +150,7 @@ export function ProjectTaskRows({
         <Fragment
           key={JSON.stringify([
             task.hostId,
-            task.workspaceIdentity?.trim() || task.workspacePath,
+            task.workspacePath,
             task.taskId,
           ])}
         >

@@ -83,8 +83,6 @@ before(async () => {
             return "export const useOptionalPlatform=()=>null; export const usePlatform=()=>({}); export const useSelectDirectory=()=>async()=>null;";
           if (id.endsWith("/hooks/useConfirmDialog.ts"))
             return "const confirm=async()=>true; export const useConfirmDialog=()=>confirm;";
-          if (id.endsWith("/hooks/useWebRemoteControlStatus.ts"))
-            return "export const useWebRemoteControlStatus=()=>({mobileConnected:false});";
           if (id.endsWith("/v4/useWorkspaceSessionsIndexItems.ts"))
             return "import {useSyncExternalStore} from 'react'; export const useWorkspaceSessionsIndexItems=()=>useSyncExternalStore(window.__renderFixture.activityStore.subscribe,window.__renderFixture.activityStore.getSnapshot);";
           if (id.endsWith("/settings/CodingPlanUpgradeDialogProvider.tsx"))
@@ -371,12 +369,6 @@ for (const mobile of [false, true])
               "Renamed session",
           );
           if (mobile) {
-            await page.getByTestId("change-header-device").click();
-            await page.waitForFunction(() =>
-              document
-                .querySelector("[data-workspace-device-name]")
-                ?.textContent.includes("updated.example.com"),
-            );
             assert.equal(await page.getByTestId("plugin-store-sidebar-open").count(), 0);
           } else {
             await page.getByTestId("plugin-store-sidebar-open").click();

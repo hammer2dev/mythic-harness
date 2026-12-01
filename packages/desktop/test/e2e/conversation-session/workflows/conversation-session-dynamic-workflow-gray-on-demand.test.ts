@@ -1,3 +1,4 @@
+import { TID_WORKFLOWS_REFRESH } from "@zcode/shared";
 import {
   countUpstreamRequests,
   getLatestUpstreamToolResultByToolCallId,
@@ -10,7 +11,6 @@ import {
   DYNAMIC_WORKFLOW_TOOL_NAMES,
   PLUS_WORKFLOW_OPTION_ID,
   SLASH_WORKFLOW_OPTION_ID,
-  automationsPageTabTestId,
   closePlusMenu,
   closeSlashPanel,
   expectActivatedWorkflowToolSurface,
@@ -21,7 +21,7 @@ import {
   readDynamicWorkflowGrayMockStatus,
   setComposerDraft,
 } from "#e2e/helpers/dynamic-workflow-gray";
-import { clearAppData, pinE2ELocale, waitForTestIdByDom } from "#e2e/helpers/desktop-app";
+import { clearAppData, clickTestIdByWebDriver, pinE2ELocale } from "#e2e/helpers/desktop-app";
 import {
   approveV4Permission,
   getV4PaneSnapshot,
@@ -112,10 +112,12 @@ describe("动态工作流灰度 · onDemand", () => {
     await closePlusMenu();
     await openAutomationsPage();
     expect(await $(AUTOMATIONS_CONTENT_SELECTOR).isDisplayed()).toBe(true);
-    await waitForTestIdByDom(automationsPageTabTestId("workflow"), {
+    await clickTestIdByWebDriver("workspace-primary-workflows", {
       timeout: 30_000,
-      timeoutMsg: "自动化页标题没有「工作流」切换",
+      timeoutMsg: "侧栏没有可点击的「工作流」入口",
     });
+    await $(`[data-testid="${TID_WORKFLOWS_REFRESH}"]`).waitForDisplayed({ timeout: 30_000 });
+    await clickTestIdByWebDriver("workspace-primary-chat");
     await prepareV4ConversationE2E();
 
     // 散文点名工作流不是触发器：激活前模型手里没有 CreateWorkflow。

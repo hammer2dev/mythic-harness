@@ -430,7 +430,6 @@ export const runPrompt = async (
             ? {
                 workspaceHookTrust: {
                   workspacePath: hookTrustDiagnostic.workspacePath,
-                  workspaceIdentity: hookTrustDiagnostic.workspaceIdentity,
                   bundleDigest: hookTrustDiagnostic.bundleDigest,
                   reasonCode: hookTrustDiagnostic.reasonCode,
                   items: hookTrustDiagnostic.items.map((item) => ({
@@ -686,7 +685,7 @@ function writeHeadlessWorkspaceHookTrustDiagnostic(
   ctx.stderr.write(
     [
       `Workspace Hooks skipped: ${status.reasonCode}`,
-      `workspace: ${status.workspaceIdentity}`,
+      `workspace: ${status.workspacePath}`,
       `bundle: ${status.bundleDigest ?? "none"}`,
       ...status.items
         .filter((item) => item.configuredEnabled && item.trustState !== "trusted_persistent")

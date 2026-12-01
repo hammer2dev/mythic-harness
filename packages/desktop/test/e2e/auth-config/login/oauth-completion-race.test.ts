@@ -26,7 +26,8 @@ import {
   waitForHostBoundary,
 } from "#e2e/helpers/subagent-host-window";
 
-describe("OAuth 双路径完成竞态", () => {
+// 第一方账号功能已下线，本套用例保留历史场景。
+describe.skip("OAuth 双路径完成竞态", () => {
   let credentialWatcher: ReturnType<typeof watch> | undefined;
   after(async () => {
     credentialWatcher?.close();
@@ -929,7 +930,8 @@ describe("OAuth 双路径完成竞态", () => {
   });
 });
 
-describe("Global 主体恢复边界", () => {
+// 第一方账号功能已下线，本套用例保留历史场景。
+describe.skip("Global 主体恢复边界", () => {
   it("Global显式恢复只补展示，不把上游sub写成ZCode主ID", async function () {
     this.timeout(90_000);
     const baseUrl = process.env.ZCODE_E2E_OAUTH_RACE_URL!;

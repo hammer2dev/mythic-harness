@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
 import {
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
@@ -19,6 +18,7 @@ import { restartIntoWorkspaceRestoringPreferences } from "#e2e/helpers/model-pro
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
 import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboarding";
 import { sel } from "#e2e/helpers/selectors";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 async function visibleNav(key: string) {
   const selector = sel(testId(TID_MODEL_PROVIDER_NAV_ITEM, key));
@@ -39,6 +39,10 @@ async function visibleNav(key: string) {
 }
 
 describe("套餐导航名称与身份回归", () => {
+  // 官方账号 Provider 随第一方账号功能退役，Start Plan 的 preset/coding-plan 导航节点不再存在。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
   let originalSize: Awaited<ReturnType<typeof setCurrentElectronRendererContentSize>> | undefined;
   afterEach(async () => {
     if (originalSize) await restoreElectronRendererContentSize(originalSize);
@@ -83,7 +87,7 @@ describe("套餐导航名称与身份回归", () => {
           locale === "zh-CN" ? "dark" : "light",
         );
         await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-        await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+        await openModelProviderSettings();
         const id =
           family === "bigmodel"
             ? BUILTIN_MODEL_PROVIDER_IDS.bigmodelStartPlan

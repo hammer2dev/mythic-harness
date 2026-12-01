@@ -12,8 +12,6 @@ import { resolveWorkspaceModelConfigSyncScope } from "@/lib/modelConfigSync.js";
 import { prepareWorkspaceWithZCodeSessionService } from "@/hooks/useWorkspacePrepare.js";
 import { logger } from "@/logger.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
-import { useTabStore } from "@/store/TabStoreProvider.js";
-import { isWorkspaceTab } from "@/store/tabStore.js";
 
 export function useWorkspaceSessionReload({
   intl,
@@ -27,18 +25,6 @@ export function useWorkspaceSessionReload({
   reloadSessionDisabled: boolean;
 }) {
   const [reloadSessionPending, setReloadSessionPending] = useState(false);
-  const workspaceIdentity = useTabStore((state) => {
-    if (!state.activeTabId) {
-      return undefined;
-    }
-
-    const activeTab = state.tabs.find((tab) => tab.id === state.activeTabId);
-    if (!activeTab || !isWorkspaceTab(activeTab) || activeTab.workspacePath !== workspaceAbsPath) {
-      return undefined;
-    }
-
-    return activeTab.workspaceIdentity;
-  });
   const lastReloadSessionTriggeredAtRef = useRef<number | null>(null);
 
   const handleReloadSession = useCallback(
@@ -60,7 +46,7 @@ export function useWorkspaceSessionReload({
       const zcodeSessionStore = useZCodeSessionStore.getState();
       const latestWorkspaceState = zcodeSessionStore.getWorkspaceState(
         workspaceAbsPath,
-        workspaceIdentity,
+        undefined,
       );
       const actionScope = resolveWorkspaceModelConfigSyncScope(latestWorkspaceState);
       const provider: ZCodeProvider = options?.provider ?? actionScope.provider;
@@ -75,20 +61,19 @@ export function useWorkspaceSessionReload({
         workspaceAbsPath,
         "initializing",
         null,
-        workspaceIdentity,
+        undefined,
       );
       if (shouldPrepareWorkspace) {
-        zcodeSessionStore.setConfigOptionsStatus(workspaceAbsPath, "loading", workspaceIdentity);
+        zcodeSessionStore.setConfigOptionsStatus(workspaceAbsPath, "loading", undefined);
         // 草稿态点击 reload 后若不清空旧错误，输入区会继续显示上一轮失败提示，
         // 用户会误判本次重建仍失败。这里在新一轮重建开始时先清空草稿错误。
-        zcodeSessionStore.setDraftError(workspaceAbsPath, null, workspaceIdentity);
-        zcodeSessionStore.setTaskState(workspaceAbsPath, "idle", null, workspaceIdentity);
+        zcodeSessionStore.setDraftError(workspaceAbsPath, null, undefined);
+        zcodeSessionStore.setTaskState(workspaceAbsPath, "idle", null, undefined);
       }
 
       try {
         await services.zcodeTaskService.restartWorkspaceProcess({
           workspacePath: workspaceAbsPath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
           provider,
           resumeTaskId,
         });
@@ -96,43 +81,42 @@ export function useWorkspaceSessionReload({
         if (shouldPrepareWorkspace) {
           const prepareResult = await prepareWorkspaceWithZCodeSessionService({
             workspacePath: workspaceAbsPath,
-            workspaceIdentity,
             provider,
             zcodeSessionService: services.zcodeSessionService,
           });
 
           const latestAfterPrepare = zcodeSessionStore.getWorkspaceState(
             workspaceAbsPath,
-            workspaceIdentity,
+            undefined,
           );
           if (latestAfterPrepare.selectedProvider === provider) {
             const latestAfterResolve = zcodeSessionStore.getWorkspaceState(
               workspaceAbsPath,
-              workspaceIdentity,
+              undefined,
             );
             if (latestAfterResolve.selectedProvider === provider) {
               zcodeSessionStore.setConfigOptions(
                 workspaceAbsPath,
                 prepareResult.configOptions ?? [],
-                workspaceIdentity,
+                undefined,
               );
               zcodeSessionStore.setConfigOptionsStatus(
                 workspaceAbsPath,
                 "ready",
-                workspaceIdentity,
+                undefined,
               );
               zcodeSessionStore.setSlashCommands(
                 workspaceAbsPath,
                 prepareResult.slashCommands ?? [],
-                workspaceIdentity,
+                undefined,
               );
-              zcodeSessionStore.setDraftError(workspaceAbsPath, null, workspaceIdentity);
+              zcodeSessionStore.setDraftError(workspaceAbsPath, null, undefined);
             }
           }
         }
 
-        zcodeSessionStore.setWorkspaceInitAttempts(workspaceAbsPath, 0, workspaceIdentity);
-        zcodeSessionStore.setWorkspaceInitState(workspaceAbsPath, "ready", null, workspaceIdentity);
+        zcodeSessionStore.setWorkspaceInitAttempts(workspaceAbsPath, 0, undefined);
+        zcodeSessionStore.setWorkspaceInitState(workspaceAbsPath, "ready", null, undefined);
 
         logger.info(
           `[App] workspace session 重建完成 workspace=${workspaceAbsPath} provider=${provider} resumeTaskId=${resumeTaskId ?? "<none>"}`,
@@ -155,13 +139,13 @@ export function useWorkspaceSessionReload({
           workspaceAbsPath,
           "failed",
           message,
-          workspaceIdentity,
+          undefined,
         );
         if (shouldPrepareWorkspace) {
-          zcodeSessionStore.setConfigOptionsStatus(workspaceAbsPath, "error", workspaceIdentity);
+          zcodeSessionStore.setConfigOptionsStatus(workspaceAbsPath, "error", undefined);
           // 草稿态下 reload 前会先清空旧错误；如果失败后不回填 draftError，
           // 聊天区只剩 toast，用户看不到可重试的详细报错。这里统一回填标准化错误到输入区。
-          zcodeSessionStore.setDraftError(workspaceAbsPath, reloadDraftError, workspaceIdentity);
+          zcodeSessionStore.setDraftError(workspaceAbsPath, reloadDraftError, undefined);
         }
         toast(intl.formatMessage({ id: "appHeader.reloadSessionFailed" }));
       } finally {
@@ -175,7 +159,6 @@ export function useWorkspaceSessionReload({
       services.zcodeTaskService,
       services.zcodeSessionService,
       workspaceAbsPath,
-      workspaceIdentity,
     ],
   );
 
@@ -189,17 +172,17 @@ export function useWorkspaceSessionReload({
 export function useSessionRuntimeRestart(
   workspacePath: string,
   sessionId: string | null | undefined,
-  remoteSessionId?: string | null,
-  workspaceIdentity?: string,
+  attachmentSessionId?: string | null,
+  _unused?: string,
 ) {
   const services = useWorkspaceServices(
     workspacePath,
-    remoteSessionId ?? undefined,
-    workspaceIdentity,
+    attachmentSessionId ?? undefined,
+    undefined,
   );
   const { intl } = useZCodeIntl();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const key = `${workspaceIdentity || workspacePath}\0${sessionId ?? ""}`;
+  const key = `${workspacePath}\0${sessionId ?? ""}`;
   const flight = useRef<{ key: string; promise: Promise<boolean> } | null>(null);
   const restart = useCallback((): Promise<boolean> => {
     if (!sessionId) return Promise.resolve(false);
@@ -209,7 +192,6 @@ export function useSessionRuntimeRestart(
       .restartSessionRuntime({
         workspacePath,
         sessionId,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
       })
       .then(
         () => true,
@@ -235,6 +217,6 @@ export function useSessionRuntimeRestart(
       });
     flight.current = { key, promise: request };
     return request;
-  }, [key, services.zcodeAgentService, workspacePath, workspaceIdentity, sessionId, intl]);
+  }, [key, services.zcodeAgentService, workspacePath, sessionId, intl]);
   return { restart, pending: pendingKey === key };
 }

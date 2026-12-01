@@ -5,7 +5,6 @@ import { join } from "node:path";
 import {
   TID_LOGIN_TRIGGER,
   TID_TASK_SETTINGS_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_MODEL_PROVIDER_CONNECTION_MODE_TRIGGER,
   TID_MODEL_PROVIDER_CONNECTION_MODE_ITEM,
@@ -28,9 +27,15 @@ import {
   waitForCodingPlanUpgradeMockRequest,
   readCodingPlanUpgradeMockRequests,
 } from "#e2e/helpers/coding-plan-upgrade-webview";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 // 复用已有账号 mock 数据；没有目标名称 Key，由真实 Host resolver 发起创建。
 describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
+  // 官方账号 Provider（zhipu-account）与 Start/Team 套餐 UI 随第一方账号功能退役，环境供应商列表已过滤这些行。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
+
   afterEach(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
@@ -71,13 +76,11 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
           },
           providerFamilyDomain: "zai",
           providerFamilyDomainMigrated: true,
-          lastWorkspaceSession: [
-            {
-              kind: "local",
-              workspacePath: DEFAULT_WORKSPACE,
-              workspacePurpose: "project",
-            },
-          ],
+          lastActiveWorkspace: {
+            kind: "local",
+            workspacePath: DEFAULT_WORKSPACE,
+            workspacePurpose: "project",
+          },
           lastActiveTabIndex: 0,
         });
       },
@@ -130,9 +133,11 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
           providerFamilyDomain: "bigmodel",
           providerFamilyDomainMigrated: true,
           providerFamilyConnectionSelections: { bigmodel: { kind: "individual-coding-plan" } },
-          lastWorkspaceSession: [
-            { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-          ],
+          lastActiveWorkspace: {
+            kind: "local",
+            workspacePath: DEFAULT_WORKSPACE,
+            workspacePurpose: "project",
+          },
           lastActiveTabIndex: 0,
         });
       },
@@ -217,12 +222,9 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
         ];
         while (fiber) {
           const value = fiber.memoizedProps?.value;
-          const services = value?.offPeakTaskService ? value : fiber.memoizedProps?.services;
-          if (services?.offPeakTaskService) {
+          const services = value?.highspeedCardService ? value : fiber.memoizedProps?.services;
+          if (services?.highspeedCardService) {
             (window as any).__linkedAccelerationServices = services;
-            const support = await services.offPeakTaskService.getCodingPlanSupport();
-            if (!support.supported) return { support };
-            const availability = await services.offPeakTaskService.getTakeNumberAvailability();
             const view = await services.modelSelectionService.getView();
             const provider = view.providers.find(
               (item: { providerId: string }) => item.providerId === providerId,
@@ -234,8 +236,6 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
               waitBudgetMs: 10_000,
             });
             return {
-              support,
-              availability,
               kind: result.kind,
               ownerKey: result.card?.ownerKey,
               correctBusinessAuth:
@@ -253,8 +253,6 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
       BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan,
     );
     expect(accelerated).toMatchObject({
-      support: { supported: true, providerFamily: "bigmodel" },
-      availability: { canTakeNumber: true },
       kind: "accelerated",
       correctBusinessAuth: true,
       correctPrimaryAuth: true,
@@ -354,12 +352,6 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
     ).toBeNull();
 
     const accelerationRequests = (await readCodingPlanUpgradeMockRequests()).requests;
-    const offPeakRequest = accelerationRequests.find(
-      (request) => request.path === "/api/v1/off-peak/ticket/availability",
-    );
-    expect(offPeakRequest?.headers.authorization).toBe("Bearer e2e-cn-zcode-jwt");
-    expect(offPeakRequest?.headers["x-coding-plan-api-key"]).toBeTruthy();
-    expect(offPeakRequest?.headers["x-coding-plan-api-key"]).not.toBe("e2e-linked-bigmodel-jwt");
     const drawRequest = accelerationRequests.find(
       (request) => request.path === "/api/v1/highspeed/draw",
     );
@@ -587,9 +579,11 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
       providerFamilyDomain: undefined,
       providerFamilyDomainMigrated: true,
       providerFamilyConnectionSelections: selections,
-      lastWorkspaceSession: [
-        { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-      ],
+      lastActiveWorkspace: {
+        kind: "local",
+        workspacePath: DEFAULT_WORKSPACE,
+        workspacePurpose: "project",
+      },
       lastActiveTabIndex: 0,
     });
     await browser.reloadSession();
@@ -605,7 +599,7 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
     expect((await readSettings()).providerFamilyDomain).toBe("zai");
     expect((await readSettings()).providerFamilyConnectionSelections).toEqual(selections);
     await clickVisibleId(TID_TASK_SETTINGS_BUTTON);
-    await clickVisibleId(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+    await openModelProviderSettings();
     const zaiNav = testId(
       TID_MODEL_PROVIDER_NAV_ITEM,
       `preset:${BUILTIN_MODEL_PROVIDER_IDS.zaiStartPlan}`,
@@ -729,9 +723,11 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
       providerFamilyDomain: "bigmodel",
       providerFamilyDomainMigrated: true,
       providerFamilyConnectionSelections: { bigmodel: { kind: "individual-coding-plan" } },
-      lastWorkspaceSession: [
-        { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-      ],
+      lastActiveWorkspace: {
+        kind: "local",
+        workspacePath: DEFAULT_WORKSPACE,
+        workspacePurpose: "project",
+      },
       lastActiveTabIndex: 0,
     });
     await browser.reloadSession();
@@ -928,9 +924,11 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
     });
     await writeFile(credentialsFile, JSON.stringify(credentials));
     await seedSettings({
-      lastWorkspaceSession: [
-        { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-      ],
+      lastActiveWorkspace: {
+        kind: "local",
+        workspacePath: DEFAULT_WORKSPACE,
+        workspacePurpose: "project",
+      },
       lastActiveTabIndex: 0,
     });
     await browser.reloadSession();
@@ -991,9 +989,11 @@ describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {
       providerFamilyDomain: "bigmodel",
       providerFamilyDomainMigrated: true,
       providerFamilyConnectionSelections: { bigmodel: { kind: "individual-coding-plan" } },
-      lastWorkspaceSession: [
-        { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-      ],
+      lastActiveWorkspace: {
+        kind: "local",
+        workspacePath: DEFAULT_WORKSPACE,
+        workspacePurpose: "project",
+      },
       lastActiveTabIndex: 0,
     });
     await browser.reloadSession();

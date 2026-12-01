@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { Hash, Maximize2, Minimize2 } from "lucide-react";
-import { OFF_PEAK_DEFAULT_GROUP_ID } from "@zcode/shared";
+import { CRON_DEFAULT_GROUP_ID } from "@zcode/shared";
 import { Button } from "@/components/ui/button.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { TaskRenameDialog } from "@/TaskRenameDialog.js";
@@ -56,8 +56,6 @@ import {
 } from "@/project-sidebar/grouped/view.js";
 import { mutateProjectTask, type ProjectTaskMutation } from "@/project-sidebar/task-mutation.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { resolveRemoteWorkspaceSessionIdForTarget } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
-import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import {
   clearV4ComposerDraftTaskGroup,
@@ -75,8 +73,8 @@ export function TaskGroupedView({
   refresh,
   onCreate,
   workspacePath,
-  workspaceIdentity,
   onOpenAutomations,
+  hasPinnedTasks = false,
   toolbarTarget,
   stickyTarget,
   scrollRef,
@@ -86,8 +84,8 @@ export function TaskGroupedView({
   refresh(): Promise<void>;
   onCreate(groupId: string | null): void;
   workspacePath: string;
-  workspaceIdentity?: string;
   onOpenAutomations?: () => void;
+  hasPinnedTasks?: boolean;
   toolbarTarget: HTMLElement | null;
   stickyTarget: HTMLElement | null;
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -97,11 +95,11 @@ export function TaskGroupedView({
   const presentation = useContext(ProjectTaskListContext);
   const { zcodeTaskService: service, windowControllerService: controller } =
     useBaseWorkspaceServices();
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   const composerClientNamespace = useComposerClientNamespace();
   const draftScope = readComposerWorkspaceScope(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     composerClientNamespace,
   );
   const activeTaskId = useZCodeSessionStore(
@@ -116,7 +114,7 @@ export function TaskGroupedView({
   );
   // 查看会话时仅显示尚未提交的文字草稿；首发已移除保存记录，不能复活旧的内存 placement。
   const draftGroupId = activeTaskId
-    ? readV4ComposerDraft(workspacePath, workspaceIdentity, V4_DRAFT_SCOPE_ROOT, draftScope)
+    ? readV4ComposerDraft(workspacePath, undefined, V4_DRAFT_SCOPE_ROOT, draftScope)
         ?.taskGroupId
     : currentDraftGroupId;
   const [collapsed, setCollapsed] = useState(readGroupedTaskCollapsedGroupIds);
@@ -135,25 +133,8 @@ export function TaskGroupedView({
     renameInputRef.current?.focus();
     renameInputRef.current?.select();
   }, [renamingTask]);
-  const remoteState = useRemoteWorkspaceSessionStore(
-    useShallow((state) => ({
-      sessionsById: state.sessionsById,
-      sessionIdByWorkspaceIdentity: state.sessionIdByWorkspaceIdentity,
-      sessionIdByWorkspacePath: state.sessionIdByWorkspacePath,
-    })),
-  );
-  const getTaskRemoteSessionId = useCallback(
-    (task: ProjectTask) => {
-      // 只解析既有 attachment；完整 identity 阻止同路径的另一远端串线。
-      return (
-        resolveRemoteWorkspaceSessionIdForTarget({
-          ...task,
-          state: remoteState,
-        }) ?? undefined
-      );
-    },
-    [remoteState],
-  );
+  // 远程 workspace 已下线；分组视图只使用本地会话。
+  const getTaskAttachmentSessionId = (_task: ProjectTask): string | undefined => undefined;
   const authoritativeView = useMemo(
     () => buildGroupedTaskView(tasks, organization.structure),
     [tasks, organization.structure],
@@ -183,7 +164,7 @@ export function TaskGroupedView({
     nodes.flatMap((node) => (node.type === "group" ? [node.group] : [])),
   );
   const groups = selectGroups(drag.view.nodes);
-  const allExpanded = groups.every((group) => !collapsed.has(group.id));
+  const allExpanded = groups.length > 0 && groups.every((group) => !collapsed.has(group.id));
   const toggleCollapsed = (id: string) =>
     changeCollapsed((current) => {
       const next = new Set(current);
@@ -192,7 +173,7 @@ export function TaskGroupedView({
       return next;
     });
   const createTask = (groupId: string | null) => {
-    if (groupId === OFF_PEAK_DEFAULT_GROUP_ID) {
+    if (groupId === CRON_DEFAULT_GROUP_ID) {
       onOpenAutomations?.();
       return;
     }
@@ -205,8 +186,8 @@ export function TaskGroupedView({
     onCreate(groupId);
   };
   const closeDraft = () => {
-    clearV4ComposerDraftTaskGroup(workspacePath, workspaceIdentity, draftScope);
-    useZCodeSessionStore.getState().clearDraftTaskGroup(workspacePath, workspaceIdentity);
+    clearV4ComposerDraftTaskGroup(workspacePath, undefined, draftScope);
+    useZCodeSessionStore.getState().clearDraftTaskGroup(workspacePath, undefined);
   };
   useEffect(() => {
     if (draftGroupId !== null || !drag.root.current) return;
@@ -221,12 +202,12 @@ export function TaskGroupedView({
       { service, controller },
       task,
       mutation,
-      getTaskRemoteSessionId(task),
+      getTaskAttachmentSessionId(task),
     );
     if (mutation.kind === "archive" && mutation.archived)
       useZCodeSessionStore
         .getState()
-        .removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
+        .removeTaskState(task.workspacePath, task.taskId, undefined);
     await refresh();
     return result;
   };
@@ -252,9 +233,9 @@ export function TaskGroupedView({
     onSelectTask: (path: string, id: string, identity?: string) => {
       const task = findTaskInGroupedView(
         authoritativeView,
-        taskKey({ workspacePath: path, taskId: id, workspaceIdentity: identity }),
+        taskKey({ workspacePath: path, taskId: id}),
       );
-      onSelect(path, id, identity, task ? getTaskRemoteSessionId(task) : undefined, task?.unreadAt);
+      onSelect(path, id, identity, task?.unreadAt);
     },
     onCloseTask: (task: ProjectTask) =>
       action(() => mutate(task, { kind: "archive", archived: true }), "taskList.archiveFailed"),
@@ -262,10 +243,12 @@ export function TaskGroupedView({
       action(() => mutate(task, { kind: "archive", archived: true }), "taskList.archiveFailed"),
     onOpenFileTree: presentation.onOpenTaskFiles
       ? (task: ProjectTask) =>
-          action(() => presentation.onOpenTaskFiles!(task, getTaskRemoteSessionId(task)))
+          action(() => presentation.onOpenTaskFiles!(task, getTaskAttachmentSessionId(task)))
       : undefined,
     onMoveTaskToGroup: (task: ProjectTask, id: string | null) => moveTask(task, id),
     onMoveTaskToTop: (task: ProjectTask) => moveTask(task),
+    onTogglePinTask: (task: ProjectTask) =>
+      action(() => mutate(task, { kind: "pin", pinned: !task.pinned }), "taskList.pinFailed"),
     onStartRenameTask: (task: ProjectTask) => {
       setRenamingTask(task);
       setRenameDraft(task.title ?? "");
@@ -289,6 +272,7 @@ export function TaskGroupedView({
       onMoveTaskToGroup: (task: ProjectTask, id: string | null) =>
         rowActionsRef.current.onMoveTaskToGroup(task, id),
       onMoveTaskToTop: (task: ProjectTask) => rowActionsRef.current.onMoveTaskToTop(task),
+      onTogglePinTask: (task: ProjectTask) => rowActionsRef.current.onTogglePinTask(task),
       onStartRenameTask: (task: ProjectTask) => rowActionsRef.current.onStartRenameTask(task),
       onMarkTaskAsUnread: (task: ProjectTask) => rowActionsRef.current.onMarkTaskAsUnread(task),
     }),
@@ -303,12 +287,11 @@ export function TaskGroupedView({
   // Bug 根因：首发接纳改变全局 activeTaskId，传到每行会连未选中行的外层一起刷新。
   // 在列表装配时派生行自身选中状态，保持整条无关行的 memo 输入不变。
   const rowSelection = (task: ProjectTask) => {
-    const key = buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity);
+    const key = buildTaskWorkspaceKey(task.workspacePath, undefined);
     return {
       isActive:
-        buildTaskWorkspaceKey(workspacePath, workspaceIdentity) === key &&
+        buildTaskWorkspaceKey(workspacePath, undefined) === key &&
         activeTaskId === task.taskId,
-      isMobileActive: presentation.mobileActiveTaskKey === `${key}:${task.taskId}`,
     };
   };
   const [stickyId, setStickyId] = useState<string | null>(null);
@@ -462,11 +445,10 @@ export function TaskGroupedView({
                   <GroupItem
                     {...rowCallbacks}
                     activeWorkspacePath={workspacePath}
-                    activeWorkspaceIdentity={workspaceIdentity}
+                    activeWorkspaceKey={undefined}
                     activeTaskId={activeTaskId}
-                    mobileActiveTaskKey={presentation.mobileActiveTaskKey}
                     node={node}
-                    getTaskRemoteSessionId={getTaskRemoteSessionId}
+                    getTaskAttachmentSessionId={getTaskAttachmentSessionId}
                     getTaskWorkspaceLabel={getWorkspaceLabel}
                     onCreateTask={() => createTask(node.group.id)}
                     hasDraftTask={draftGroupId === node.group.id}
@@ -495,7 +477,7 @@ export function TaskGroupedView({
                   key={taskKey(node.task)}
                   {...rowSelection(node.task)}
                   task={node.task}
-                  remoteSessionId={getTaskRemoteSessionId(node.task)}
+                  attachmentSessionId={getTaskAttachmentSessionId(node.task)}
                   workspaceLabel={getWorkspaceLabel(node.task)}
                   dragId={taskKey(node.task)}
                   dragging={drag.activeTaskKey === taskKey(node.task)}
@@ -503,7 +485,7 @@ export function TaskGroupedView({
               )
             }
           />
-          {drag.view.nodes.length === 0 && draftGroupId === undefined && !loading && (
+          {drag.view.nodes.length === 0 && draftGroupId === undefined && !hasPinnedTasks && !loading && (
             <div className="px-3 py-2 text-ui-base text-foreground-subtle">
               {intl.formatMessage({ id: "taskList.noTasks" })}
             </div>
@@ -525,7 +507,7 @@ export function TaskGroupedView({
                   {...rowCallbacks}
                   {...rowSelection(activeTask)}
                   task={activeTask}
-                  remoteSessionId={getTaskRemoteSessionId(activeTask)}
+                  attachmentSessionId={getTaskAttachmentSessionId(activeTask)}
                   workspaceLabel={getWorkspaceLabel(activeTask)}
                   dragId={drag.activeTaskKey ?? undefined}
                   dragOverlay

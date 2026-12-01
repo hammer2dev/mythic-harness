@@ -1,14 +1,13 @@
 interface ConnectivityWorkspaceTab {
   workspacePath: string;
-  workspaceIdentity?: string | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   remoteTarget?: unknown;
   localWorkspacePath?: string | null;
 }
 
 function isRemoteWorkspaceTab(tab: ConnectivityWorkspaceTab | null | undefined): boolean {
   return Boolean(
-    tab?.workspaceIdentity?.trim() || tab?.remoteSessionId?.trim() || tab?.remoteTarget,
+    tab?.attachmentSessionId?.trim() || tab?.remoteTarget,
   );
 }
 
@@ -19,7 +18,7 @@ function isRemoteWorkspaceTab(tab: ConnectivityWorkspaceTab | null | undefined):
  */
 export function resolveModelProviderConnectivityWorkspacePath(params: {
   activeWorkspacePath?: string | null;
-  activeWorkspaceIdentity?: string | null;
+  activeWorkspaceKey?: string | null;
   activeWorkspaceTab?: ConnectivityWorkspaceTab | null;
   workspaceTabs: readonly ConnectivityWorkspaceTab[];
 }): string {
@@ -28,10 +27,10 @@ export function resolveModelProviderConnectivityWorkspacePath(params: {
     return rememberedLocalPath;
   }
 
-  // 旧 tab 可能只有 remoteSessionId 或 remoteTarget，没有 workspaceIdentity。
+  // 旧 tab 可能只有 attachmentSessionId 或 remoteTarget，没有 workspacePath。
   // 这些 tab 的 workspacePath 仍是远端路径，不能因 identity 缺失而交给 Local Host。
   const activeWorkspaceIsRemote = Boolean(
-    params.activeWorkspaceIdentity?.trim() || isRemoteWorkspaceTab(params.activeWorkspaceTab),
+    params.activeWorkspaceKey?.trim() || isRemoteWorkspaceTab(params.activeWorkspaceTab),
   );
   if (!activeWorkspaceIsRemote) {
     const activeLocalPath = params.activeWorkspaceTab?.workspacePath.trim();

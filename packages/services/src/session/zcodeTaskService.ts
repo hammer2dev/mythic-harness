@@ -196,7 +196,6 @@ export interface IZCodeTaskService {
   /** 释放仅用于预热的空闲 workspace 会话，避免切走 tab 后继续空转 */
   releaseWorkspacePreparation(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
   }): Promise<void>;
 
@@ -210,7 +209,6 @@ export interface IZCodeTaskService {
     projectId?: string | null;
     additionalDirectories?: string[];
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
     mode?: ZCodeTaskMode;
     /** 正式模型选择；产品提交边界固定后不再拆成 model/thoughtLevel。 */
@@ -223,8 +221,6 @@ export interface IZCodeTaskService {
     mcpServers?: ZCodeAgentMcpServer[];
     /** 定时任务派发时标记所属 automation，落 tasks-index 的 cron_automation_id 并归入 cron 分组。 */
     automationId?: string;
-    /** 闲时任务派发时标记所属 off-peak 任务，落 tasks-index 的 off_peak_task_id。 */
-    offPeakTaskId?: string;
     /**
      * 无界面派发会先创建空 session，再立即发送首条 V4 输入。此时使用 deferred，
      * 让输入 admission 在写 session_input 外键账本前先统一持久化 session 主记录。
@@ -238,42 +234,36 @@ export interface IZCodeTaskService {
   readBotTopicSummaries?(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
   }): Promise<Array<{ checkpoint: string; text: string }>>;
 
   invalidateBotTopicInputs?(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
   }): Promise<void>;
   readBotTopicExecution?(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
   }): Promise<{ executionId: string; sourceCommandId?: string } | undefined>;
   stopBotTopicExecution?(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     executionId: string;
   }): Promise<void>;
 
   /** 从 CLI 权威快照读取群任务切换的阻塞原因；空闲时返回 null。 */
   getBotGroupTaskBlockReason?(params: {
     taskId: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<"running" | "queued" | "interaction" | null>;
   cancelBotGroupInput?(params: {
     workspacePath?: string;
-    workspaceIdentity?: string;
     taskId: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     commandId: string;
     sourceCommandId: string;
     actorId: string;
@@ -283,9 +273,8 @@ export interface IZCodeTaskService {
   }): Promise<import("@zcode/shared/zcode-protocol-v4").CommandAck>;
   submitBotGroupInput?(params: {
     workspacePath?: string;
-    workspaceIdentity?: string;
     taskId: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     commandId: string;
     content: string;
     conversationQuotes?: import("@zcode/shared").ConversationSelectionText[];
@@ -300,7 +289,7 @@ export interface IZCodeTaskService {
   sendPrompt(
     params: {
       taskId: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       traceId: TraceId;
       queryId?: string;
       messageId?: string;
@@ -330,7 +319,6 @@ export interface IZCodeTaskService {
   /** 把 task runtime command 提交给 host；返回后代表 owner host 已接收。 */
   enqueueTaskCommand(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     commandId: string;
     traceId: TraceId;
@@ -347,7 +335,6 @@ export interface IZCodeTaskService {
 
   promoteTaskCommand(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     commandId: string;
     ownerRunId: TraceId;
@@ -356,7 +343,6 @@ export interface IZCodeTaskService {
 
   cancelTaskCommand(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     commandId: string;
     ownerRunId?: TraceId;
@@ -367,7 +353,6 @@ export interface IZCodeTaskService {
   stopGeneration(params: {
     taskId: string;
     workspacePath?: string;
-    workspaceIdentity?: string;
     runId?: TraceId;
     /** CLI activeWorks 中观察到的执行身份，防止迟到停止误杀新轮。 */
     expectedForegroundExecutionId?: string;
@@ -377,7 +362,6 @@ export interface IZCodeTaskService {
   compactSession(params: {
     taskId: string;
     workspacePath?: string;
-    workspaceIdentity?: string;
     inputId?: string;
     instructions?: string;
     expectedRevision?: number;
@@ -387,7 +371,6 @@ export interface IZCodeTaskService {
   goalSession(params: {
     taskId: string;
     workspacePath?: string;
-    workspaceIdentity?: string;
     inputId?: string;
     action: ZCodeSessionGoalAction;
     objective?: string;
@@ -398,7 +381,6 @@ export interface IZCodeTaskService {
   respondPermission(params: {
     taskId: string;
     workspacePath?: string;
-    workspaceIdentity?: string;
     runId?: TraceId;
     requestId: string;
     optionId: string;
@@ -409,7 +391,6 @@ export interface IZCodeTaskService {
   respondElicitation(params: {
     taskId: string;
     workspacePath?: string;
-    workspaceIdentity?: string;
     runId?: TraceId;
     requestId: string;
     action: "accept" | "decline" | "cancel";
@@ -421,22 +402,18 @@ export interface IZCodeTaskService {
   resumeTask(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     additionalDirectories?: string[];
     mode?: ZCodeTaskMode;
     model?: string;
     thoughtLevel?: string;
     /** 定时任务派发时恢复已有 targetTaskId，沿用 automation 工具面隔离。 */
     automationId?: string;
-    /** 闲时续跑恢复 pre-会话时补写 off-peak 标记（新会话在 createTask 已盖章）。 */
-    offPeakTaskId?: string;
     mcpServers?: ZCodeAgentMcpServer[];
   }): Promise<ZCodeTaskMeta>;
 
   /** 列出 workspace 下所有已持久化的 task */
   listTasks(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeTaskMeta[]>;
 
   /** 读取全局 pinned task id 列表，真相源为 tasks-index.sqlite */
@@ -445,19 +422,16 @@ export interface IZCodeTaskService {
   /** 按 tasks-index.sqlite 中的 pinned 状态列出当前 workspace 下所有 pinned task */
   listPinnedTasks(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeTaskMeta[]>;
 
   /** 读取 workspace 下已删除 task id；供闲时绑定会话与 Bots tombstone 判断 session 是否已删除 */
   listDeletedTaskIds(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<string[]>;
 
   /** 永久删除的最小凭据；供新 attachment 清理离线期间遗留的客户端内容。 */
   listPermanentlyDeletedTaskIds?(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<string[]>;
 
   /**
@@ -467,7 +441,6 @@ export interface IZCodeTaskService {
    */
   listActiveTaskIds(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<string[]>;
 
   /**
@@ -479,14 +452,12 @@ export interface IZCodeTaskService {
   /** 列出 workspace 下所有已归档 task */
   listArchivedTasks(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeTaskMeta[]>;
 
   /** 读取单个 task 的本地持久化快照，用于历史任务首屏展示 */
   getTaskSnapshot(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     messageLimit?: number;
     byteBudget?: number;
     toolLimit?: number;
@@ -500,7 +471,6 @@ export interface IZCodeTaskService {
   getTaskSnapshotWithEtag(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     messageLimit?: number;
     ifNoneMatch?: string;
     byteBudget?: number;
@@ -515,7 +485,6 @@ export interface IZCodeTaskService {
   getTaskSnapshotBody(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     refId: string;
   }): Promise<ZCodeTaskSnapshotBody | null>;
 
@@ -523,7 +492,6 @@ export interface IZCodeTaskService {
   getTaskSnapshotRef(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     refId: string;
   }): Promise<ZCodeTaskSnapshotRefContent | null>;
 
@@ -531,7 +499,6 @@ export interface IZCodeTaskService {
   getTaskSnapshotToolCallsSlice(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     messageIndex: number;
     startToolIndex: number;
     limit: number;
@@ -541,7 +508,6 @@ export interface IZCodeTaskService {
   getTaskMeta(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeTaskMeta | null>;
 
   /** 读取当前 active task 内存态的配置选项，不做 workspace 预热兜底 */
@@ -554,7 +520,6 @@ export interface IZCodeTaskService {
   setAssistantMessageFeedback(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     turnIndex: number;
     feedback: ZCodeAssistantMessageFeedback | null;
   }): Promise<ZCodeSessionFile>;
@@ -565,7 +530,6 @@ export interface IZCodeTaskService {
    */
   syncTaskSessionBinding(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     provider: ZCodeProvider;
     validate?: boolean;
@@ -577,7 +541,6 @@ export interface IZCodeTaskService {
    */
   switchAgent(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     provider: ZCodeProvider;
   }): Promise<ZCodeSwitchAgentResult>;
@@ -585,7 +548,6 @@ export interface IZCodeTaskService {
   /** 扫描可导入的 Claude 原生 session；可选按 workspace 过滤。 */
   scanImportableClaudeSessions(params: {
     workspacePath?: string;
-    workspaceIdentity?: string;
     modifiedSince?: number;
     limit?: number;
   }): Promise<ZCodeImportableSessionCandidate[]>;
@@ -593,7 +555,6 @@ export interface IZCodeTaskService {
   /** 导入选中的 Claude 原生 session，并反向生成最小 task snapshot；不传 workspacePath 时按原始 workspace 导入。 */
   importClaudeSessions(params: {
     workspacePath?: string;
-    workspaceIdentity?: string;
     sessionIds: string[];
   }): Promise<ZCodeImportSessionsResult>;
 
@@ -627,7 +588,6 @@ export interface IZCodeTaskService {
   /** 获取 workspace + provider 对应的主配置文件路径 */
   getWorkspaceProviderConfigFile(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
   }): Promise<{
     provider: ZCodeProvider;
@@ -639,7 +599,6 @@ export interface IZCodeTaskService {
   getTaskNativeSessionLogFile(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<{
     provider: ZCodeProvider | null;
     path: string | null;
@@ -660,14 +619,12 @@ export interface IZCodeTaskService {
   getTaskTokenUsage(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeTaskTokenUsageResult>;
 
   /** 获取 task 持久化快照文件路径（统一为 {taskId}.json，软删除例外为 .deleted.json） */
   getTaskSessionFilePath(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<{
     path: string;
     exists: boolean;
@@ -680,7 +637,6 @@ export interface IZCodeTaskService {
    */
   restartWorkspaceProcess(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
     resumeTaskId?: string;
     bumpRuntimeEpoch?: boolean;
@@ -689,16 +645,14 @@ export interface IZCodeTaskService {
   previewArchivedTaskDeletion(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<V4SessionDeletionPreview>;
   /** 批量预检，结果按 tasks 顺序；未归档判定与单项 previewArchivedTaskDeletion 一致。 */
   previewArchivedTaskDeletions(params: {
-    tasks: Array<{ taskId: string; workspacePath: string; workspaceIdentity?: string }>;
+    tasks: Array<{ taskId: string; workspacePath: string; }>;
   }): Promise<V4SessionDeletionPreviewBatchResult>;
   permanentlyDeleteArchivedTask(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     revision: string;
     operationId: string;
   }): Promise<V4SessionDeletionResult>;
@@ -707,20 +661,17 @@ export interface IZCodeTaskService {
   deleteTask(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<void>;
 
   /** 仅删除写入时仍归档的任务；已恢复、已删除或不存在时返回 false，不清理 CLI 会话。 */
   deleteArchivedTask(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<boolean>;
 
   /** 逐项执行归档条件删除，批次结束后统一通知列表；不清理 CLI 会话。 */
   deleteArchivedTasks(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskIds: string[];
   }): Promise<ZCodeArchivedTaskDeletionResult>;
 
@@ -728,7 +679,6 @@ export interface IZCodeTaskService {
   renameTask(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     title: string;
   }): Promise<ZCodeTaskMeta>;
 
@@ -736,7 +686,6 @@ export interface IZCodeTaskService {
   setTaskPinned(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     pinned: boolean;
   }): Promise<ZCodeTaskMeta>;
 
@@ -744,7 +693,6 @@ export interface IZCodeTaskService {
   setTaskUnread(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     unread: boolean;
     /** 仅用于已读 compare-and-clear；缺省时保持既有无条件写入语义。 */
     expectedUnreadAt?: number;
@@ -754,20 +702,17 @@ export interface IZCodeTaskService {
   archiveTask(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeTaskMeta>;
 
   /** 取消归档 task，使其重新回到默认任务列表 */
   unarchiveTask(params: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeTaskMeta>;
 
   /** 基于 source task 的会话配置新建一个空白分支，用于重新编辑某条用户输入。 */
   branchTaskFromPrompt(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     sourceTaskId: string;
   }): Promise<ZCodeTaskCreateResult>;
 
@@ -792,7 +737,6 @@ export interface IZCodeTaskService {
   /** 订阅指定 workspace + task 的流式更新，用于避免同 taskId 跨 workspace 串流。 */
   onDynamicTaskEvent(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     clientId?: string;
     deliveryKind?: "continuous" | "bot-channel-continuous" | "replayable" | "mixed";

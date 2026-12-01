@@ -1,9 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
-import { TID_LOGIN_TRIGGER, TID_TASK_SETTINGS_BUTTON } from "@zcode/shared/test-ids";
+import { TID_LOGIN_TRIGGER } from "@zcode/shared/test-ids";
 import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { reloadElectronSessionPreservingBrowserProfile } from "#e2e/helpers/e2e-electron-reload";
 import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboarding";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 interface Status {
   locationRequests: number;
@@ -44,6 +45,11 @@ async function assertLoggedIn(before: Record<string, string>) {
 }
 
 describe("项目位置缓存局部恢复", () => {
+  // 官方账号 Provider（zhipu-account）与 Start/Team 套餐 UI 随第一方账号功能退役，环境供应商列表已过滤这些行。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
+
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
@@ -86,8 +92,7 @@ describe("项目位置缓存局部恢复", () => {
     await assertLoggedIn(healthy);
     const relaunch = await browser.electron.mock("app", "relaunch");
     await relaunch.mockResolvedValue(undefined);
-    await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-    await clickTestIdByDom("settings-section-nav-modelProvider");
+    await openModelProviderSettings();
     const previousTokens = (await status()).tokenRequests;
     await fetch(`${baseUrl}/__e2e/location-available`);
     await browser.waitUntil(
@@ -153,11 +158,7 @@ describe("项目位置缓存局部恢复", () => {
     expect(new Set(result.tokenPaths).size).toBe(1);
     expect(result.keyCreateRequests).toBe(initial.keyCreateRequests);
     expect(result.loginCompletions).toBe(0);
-    const settingsVisible = await browser.execute(() =>
-      Boolean(document.querySelector('[data-testid="settings-section-nav-modelProvider"]')),
-    );
-    if (!settingsVisible) await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-    await clickTestIdByDom("settings-section-nav-modelProvider");
+    await openModelProviderSettings();
     await clickTestIdByDom(
       `model-provider-nav-item-preset:${BUILTIN_MODEL_PROVIDER_IDS.bigmodelStartPlan}`,
     );

@@ -8,7 +8,6 @@ import { scheduleArmsBrowserPerfLoadNudge } from "./armsBrowserPerfLoadNudge.js"
 import { createBrowserWindow } from "./desktopWindowChrome.js";
 import type { HostInitMessage, WindowBootstrapOptions } from "./desktopHostProcess.js";
 import type { StartupWorkspaceWarmupTarget } from "./startupWorkspace.js";
-import type { RemoteAssetDirs } from "./desktopRuntimeEnv.js";
 import { handleDarwinWindowCloseRequest } from "./desktopDarwinCloseBehavior.js";
 import { supportsNativeWindowsRoundedCorners } from "./desktopWindowChromeState.js";
 import {
@@ -48,14 +47,10 @@ export function createWindow(options: {
   syncAutoUpdaterStateToWindow: (win: BrowserWindow) => void;
   syncReadyUpdateToWindow: (win: BrowserWindow) => void;
   syncPostUpdateReleaseNotesToWindow: (win: BrowserWindow) => void;
-  webRemoteControlManager: { disposeWindow(windowId: number): Promise<void> };
-  disposeRemoteWorkspaceSessionsForWindow: (windowId: number, reason: string) => void;
-  reattachRemoteWorkspaceSessionsForWindow: (win: BrowserWindow, reason: string) => void;
   bootstrap?: WindowBootstrapOptions;
   agentWarmupTargets?: readonly StartupWorkspaceWarmupTarget[];
   agentSpawnFallbackCwd: string;
   deviceMid: string;
-  remoteAssets?: RemoteAssetDirs;
   initialDesktopZoomLevel?: number;
   initialWindowSize?: DesktopWindowSize;
   currentApplicationLocale?: () => Locale;
@@ -149,7 +144,7 @@ export function createWindow(options: {
     // 曾经无条件杀掉旧 host 进程再重建——host 连带 CLI agent 一起死，运行中的会话直接消失，
     // 这正是「会话身份易失」病根。host/CLI 的生命周期属于窗口而非
     // renderer 加载周期：reload 只需给存活的 host 补挂一条新 RPC MessagePort
-    // （复用 web 远控的 AttachServicePort 通道），renderer 重新订阅即可恢复投影。
+    // 通过 AttachServicePort 重新订阅，renderer 可以恢复现有投影。
     // 旧端口的 ChannelServer 会随 renderer 上下文销毁触发 close 自行回收。
     if (oldChild && oldChild.pid !== undefined) {
       try {
@@ -173,7 +168,6 @@ export function createWindow(options: {
         options.syncAutoUpdaterStateToWindow(win);
         options.syncReadyUpdateToWindow(win);
         options.syncPostUpdateReleaseNotesToWindow(win);
-        options.reattachRemoteWorkspaceSessionsForWindow(win, `${label}:renderer-reload`);
         return;
       } catch (error) {
         options.logger.warn(
@@ -205,7 +199,6 @@ export function createWindow(options: {
         type: HostMessageTypes.InitLocal,
         deviceMid: options.deviceMid,
         workspacePath: primaryWarmupTarget?.workspacePath,
-        workspaceIdentity: primaryWarmupTarget?.workspaceIdentity,
         ...(options.agentWarmupTargets && options.agentWarmupTargets.length > 0
           ? { agentWarmupTargets: [...options.agentWarmupTargets] }
           : {}),
@@ -213,7 +206,6 @@ export function createWindow(options: {
         // 同一窗口会后台索引所有已恢复 workspace，不只索引启动时的 active workspace。
         // fallback 必须跟随 local Host 生命周期常驻，否则非 active 历史目录被删除后会用失效 cwd 反复 spawn。
         agentSpawnFallbackCwd: options.agentSpawnFallbackCwd,
-        remoteAssets: options.remoteAssets,
         // Host 的 X-Client-Language 以 Main 的实时界面语言为准；与后续变更消息同端口按序到达。
         ...(options.currentApplicationLocale ? { locale: options.currentApplicationLocale() } : {}),
         // 回复语言同理：InitLocal 先于 Host 创建服务与 spawn CLI，CLI 不会读到"尚未加载"。
@@ -224,7 +216,6 @@ export function createWindow(options: {
       options.syncAutoUpdaterStateToWindow(win);
       options.syncReadyUpdateToWindow(win);
       options.syncPostUpdateReleaseNotesToWindow(win);
-      options.reattachRemoteWorkspaceSessionsForWindow(win, `${label}:renderer-ready`);
     };
 
     if (!options.runtimeProcessEnvPatchPromise) {
@@ -285,8 +276,6 @@ export function createWindow(options: {
       options.disposeHostProcess(child, `${label}:window-closed`);
       options.windowHostProcessMap.delete(wcId);
     }
-    void options.webRemoteControlManager.disposeWindow(browserWindowId);
-    options.disposeRemoteWorkspaceSessionsForWindow(wcId, `${label}:window-closed`);
   });
 
   return win;

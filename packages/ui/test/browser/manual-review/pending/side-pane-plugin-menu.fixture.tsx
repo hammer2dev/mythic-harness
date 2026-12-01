@@ -21,8 +21,7 @@ import "@/styles.css";
 const params = new URLSearchParams(location.search);
 document.documentElement.classList.add(`theme-zai-${params.get("theme") ?? "light"}`);
 const workspacePath = "/workspace/example";
-const workspaceIdentity = "fixture-workspace";
-const remoteSessionId = undefined;
+const attachmentSessionId = undefined;
 const noop = () => {};
 const readCatalog = async () => (await fetch("/catalog")).json();
 const mutatePlugin = async (path: string, input: unknown) => {
@@ -77,7 +76,7 @@ function Fixture() {
       params.has("existing")
         ? existingTab
         : stampSidePaneTabsOwnership(activateNewTabSidePane(null), {
-            workspaceKey: workspaceIdentity,
+            workspaceKey: workspacePath,
             ownerTaskId: params.has("draft") ? null : "session-fixture",
           }),
   );
@@ -89,7 +88,7 @@ function Fixture() {
   const open = (next: OpenPluginUiSideTabRequest) => {
     setRequest(next);
     setOpened((current) =>
-      openPluginUiSidePane(current, { ...next, workspaceKey: workspaceIdentity }),
+      openPluginUiSidePane(current, { ...next, workspaceKey: workspacePath }),
     );
   };
   const panel = (
@@ -97,8 +96,6 @@ function Fixture() {
       services={services}
       isVisible={!params.has("hidden")}
       isDesktop={!params.has("mobile")}
-      mobileOverlay={params.has("mobile")}
-      mobileStacked={params.has("stacked")}
       fullView={
         params.has("fullView")
           ? { surface: "side-pane", conversationTitle: "Conversation", onSelectSurface: noop }
@@ -110,7 +107,7 @@ function Fixture() {
               requestId: "fixture-screenshot",
               webContentsId: 1,
               viewport: { width: 1280, height: 720 },
-              workspaceKey: workspaceIdentity,
+              workspaceKey: workspacePath,
               sessionId: "session-fixture",
               tabId: "browser-fixture",
               browserId: "browser-fixture",
@@ -123,8 +120,8 @@ function Fixture() {
       isBrowserOpen={false}
       supportsEmbeddedBrowser={false}
       workspaceAbsPath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
-      workspaceRemoteSessionId={remoteSessionId}
+      workspacePath={workspacePath}
+      workspaceAttachmentSessionId={attachmentSessionId}
       activeTaskId={params.has("draft") ? null : "session-fixture"}
       sidePaneOwnerId={params.has("draft") ? null : "session-fixture"}
       gitState={{} as Parameters<typeof AnimatedSidePanePanel>[0]["gitState"]}
@@ -145,7 +142,7 @@ function Fixture() {
       onOpenNewTab={() =>
         setSidePaneState((current) =>
           stampSidePaneTabsOwnership(activateNewTabSidePane(current), {
-            workspaceKey: workspaceIdentity,
+            workspaceKey: workspacePath,
             ownerTaskId: params.has("draft") ? null : "session-fixture",
           }),
         )
@@ -184,16 +181,12 @@ function Fixture() {
         {JSON.stringify(opened)}
       </output>
       <div data-testid="panel-fixture" className="h-5/6 min-w-0">
-        {params.has("mobile") ? (
-          renderPanel()
-        ) : (
-          <ResizablePanelGroup layoutId="plugin-menu-fixture" orientation="horizontal">
-            <ResizablePanel defaultSize={40}>
-              <div />
-            </ResizablePanel>
-            {renderPanel()}
-          </ResizablePanelGroup>
-        )}
+        <ResizablePanelGroup layoutId="plugin-menu-fixture" orientation="horizontal">
+          <ResizablePanel defaultSize={40}>
+            <div />
+          </ResizablePanel>
+          {renderPanel()}
+        </ResizablePanelGroup>
       </div>
     </main>
   );

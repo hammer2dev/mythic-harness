@@ -108,7 +108,7 @@
 
 ## 视觉细节
 
-- 搜索框聚焦时只使用外层胶囊的 focus 边框和背景，内部输入元素不额外显示矩形 outline；深浅主题与窄屏保持一致。全局不再按弹窗、远程控件或设置导航强制添加 outline，命令中心不保留对应的 `!important` 局部覆盖。`ui-shell/manual-review/pending/command-center-focus.test.ts`（CC-FOCUS-01）独立检查内部 `outline-style: none`、无 box-shadow 且外层边框保留，不依赖任务列表数据。Electron 44 的计算样式在 `outline-style: none` 时仍可返回 `outline-width: 3px`；不能用该数值判断是否绘制边框。
+- 搜索框聚焦时只使用外层胶囊的 focus 边框和背景，内部输入元素不额外显示矩形 outline；深浅主题与窄屏保持一致。全局不再按弹窗、远程控件或设置导航强制添加 outline，命令中心不保留对应的 `!important` 局部覆盖。`ui-shell/navigation/command-center-focus.test.ts`（CC-FOCUS-01）独立检查内部 `outline-style: none`、无 box-shadow 且外层边框保留，不依赖任务列表数据。Electron 44 的计算样式在 `outline-style: none` 时仍可返回 `outline-width: 3px`；不能用该数值判断是否绘制边框。
 - Command Center 与 QuickPick 的列表 item 使用 `rounded-xl`，让键盘选中态和 hover 态更柔和。
 - 底层 `CommandItem` 保持 `rounded-lg` 默认值；Cmd+K/QuickPick 通过共享 item class 覆盖为更大圆角，避免影响其它命令列表。
 - 命令图标优先复用对应既有入口的 Lucide 图标；同一动作在 Header、Sidebar、Side pane 与 Cmd+K 中不能使用不同语义图标。

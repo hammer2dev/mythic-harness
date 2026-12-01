@@ -1,9 +1,9 @@
 import { dirname } from "node:path";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import {
   TID_MODEL_PROVIDER_API_KEY_INPUT,
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
@@ -87,10 +87,7 @@ async function saveUpstreamApiKeyThroughSettings(nextApiKey: string): Promise<vo
     timeoutMsg: "没有找到设置入口按钮",
   });
   await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15_000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15_000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
+  await openModelProviderSettings();
   await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, UPSTREAM_PROVIDER_NAV_KEY), {
     timeout: 30_000,
     timeoutMsg: "设置页没有出现 上游 E2E provider",

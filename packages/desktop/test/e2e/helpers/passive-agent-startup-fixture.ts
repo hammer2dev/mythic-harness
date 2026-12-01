@@ -27,13 +27,32 @@ export function getPassiveAgentStartupWorkspacePaths(
   );
 }
 
-export function seedPassiveAgentStartupWorkspaces(
+export async function seedPassiveAgentStartupWorkspaces(
   e2eHomeDir: string,
   workspaceCount = PASSIVE_AGENT_STARTUP_WORKSPACE_COUNT,
-): string[] {
+  additionalProjectPaths: string[] = [],
+): Promise<string[]> {
   const workspacePaths = getPassiveAgentStartupWorkspacePaths(e2eHomeDir, workspaceCount);
-  for (const workspacePath of workspacePaths) {
+  const projectPaths = [...additionalProjectPaths, ...workspacePaths];
+  for (const workspacePath of projectPaths) {
     mkdirSync(workspacePath, { recursive: true });
+  }
+
+  // recentProjects 不再创建项目。用当前仓库写入已保存的项目，启动时仍只预热活跃目录。
+  const { TaskIndexRepo } = await import("../../../../services/src/session/taskIndexRepo.js");
+  const repo = new TaskIndexRepo(
+    undefined,
+    undefined,
+    resolve(e2eHomeDir, ".zcode", "v2", "tasks-index.sqlite"),
+  );
+  try {
+    const projectRepo = await repo.getProjectRepository();
+    // saveProject 把项目放到列表顶端，逆序保存以保留 fixture 的排列顺序。
+    for (const root of projectPaths.toReversed()) {
+      projectRepo.saveProject({ roots: [root], primaryRoot: root });
+    }
+  } finally {
+    repo.close({ throwOnError: true });
   }
   return workspacePaths;
 }

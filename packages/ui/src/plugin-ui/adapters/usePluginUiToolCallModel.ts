@@ -71,7 +71,6 @@ export function usePluginUiToolCallModel(
   );
   const surfaceTarget = {
     workspacePath: scope?.workspacePath ?? context.workspacePath,
-    workspaceIdentity: scope?.workspaceIdentity,
     sessionId,
     pluginId: presentation?.pluginId ?? "",
     serverName: presentation?.serverName,
@@ -180,8 +179,7 @@ export function usePluginUiToolCallModel(
     presentation: presentation ?? { serverName: "", pluginId: "", resourceUri: "" },
     scope: {
       workspacePath: scope?.workspacePath ?? context.workspacePath,
-      remoteSessionId: scope?.remoteSessionId ?? undefined,
-      ...(scope?.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
+      attachmentSessionId: scope?.attachmentSessionId ?? undefined,
       sessionId,
       scope: toolScope,
     },
@@ -234,7 +232,6 @@ export function usePluginUiToolCallModel(
       : null;
   const sidePaneMemoryKey = buildTaskSidePaneMemoryKey({
     workspacePath: surfaceTarget.workspacePath,
-    workspaceIdentity: surfaceTarget.workspaceIdentity,
     taskId: sessionId,
   });
   useEffect(() => {

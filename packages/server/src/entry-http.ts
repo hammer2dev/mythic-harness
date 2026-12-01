@@ -20,18 +20,13 @@ async function main(): Promise<void> {
   const authToken = process.env["ZCODE_SERVER_AUTH_TOKEN"]?.trim() || undefined;
   const topicResourcePeers = createTopicResourcePeers();
   const serverId = resolveHttpServerId();
-  const { services, workspaceIdentityMapper, migrationFailedPathCount } =
-    await createServerHostServices({
-      topicResourceRelayChannel: (request) => topicResourcePeers.getChannel(request),
-      sourceServerId: serverId,
-      zcodeBuiltinProviderConfigFilePath,
-      providerProvisioningTargetEnabled: Boolean(authToken),
-    });
+  const { services } = await createServerHostServices({
+    topicResourceRelayChannel: (request) => topicResourcePeers.getChannel(request),
+    zcodeBuiltinProviderConfigFilePath,
+  });
 
   createHttpServer(services, port, {
     serverId,
-    workspaceIdentityMapper,
-    migrationFailedPathCount,
     virtualProjects: true,
     topicResourcePeers,
     ...(host ? { host } : {}),

@@ -13,11 +13,10 @@ export interface TopicResourceRequest {
   messageId: string;
   authorizationId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   resourceIndex?: number;
   signal?: AbortSignal;
   trace?: ZCodeProtocolTrace;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface TopicResourceMessage {
@@ -93,8 +92,8 @@ export async function authorizeTopicResource(
       context.activeTaskId === request.taskId &&
       input?.taskId === request.taskId &&
       input.admission === "accepted" &&
-      (context.workspaceIdentity?.trim() || context.workspacePath) ===
-        (request.workspaceIdentity?.trim() || request.workspacePath)
+      (context.workspacePath) ===
+        (request.workspacePath)
     );
   });
   if (matches.length !== 1) throw new Error("Topic resource task scope unavailable");

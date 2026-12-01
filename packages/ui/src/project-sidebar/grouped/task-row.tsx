@@ -1,11 +1,11 @@
 import { TID_TASK_ITEM, TID_TASK_ROW_WORKTREE_ICON, testId } from "@zcode/shared/test-ids";
 import type { ProjectTask as ZCodeTaskMeta } from "@/project-sidebar/contract.js";
-import { memo, useContext, useState } from "react";
+import { memo, useState } from "react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { UniqueIdentifier } from "@dnd-kit/core";
-import { isCronTask, isOffPeakTask } from "@zcode/shared";
-import { ArrowUpToLine, Clock, GitBranch, ListTree, LoaderCircle, Moon, X } from "lucide-react";
+import { isCronTask } from "@zcode/shared";
+import { ArrowUpToLine, Clock, GitBranch, ListTree, LoaderCircle, X } from "lucide-react";
 import { formatWorktreeLabel } from "@/managed-worktrees/index.js";
 import { cn } from "@/components/lib/utils.js";
 import { Badge } from "@/components/ui/badge.js";
@@ -27,7 +27,6 @@ import {
   isTaskListRowRunning,
 } from "@/v4/taskListRowActivity.js";
 import { GroupedTaskContextMenuContent } from "@/project-sidebar/grouped/task-context-menu-content.js";
-import { ProjectTaskListContext } from "@/project-sidebar/ProjectTaskListContext.js";
 import { TaskRowActionButton } from "@/workspace-grouped-tasks/task-row-action-button.js";
 import { TaskInteractionBadge } from "@/TaskInteractionBadge.js";
 import { TaskRowIdentityHoverCard } from "@/task-row-hover/index.js";
@@ -46,15 +45,15 @@ function GroupedTaskRowComponent({
   task,
   currentGroupId,
   groups,
-  remoteSessionId,
+  attachmentSessionId,
   isActive,
-  isMobileActive,
   workspaceLabel,
   onSelectTask,
   onCloseTask,
   onOpenFileTree,
   onMoveTaskToGroup,
   onMoveTaskToTop,
+  onTogglePinTask,
   onStartRenameTask,
   onArchiveTask,
   onMarkTaskAsUnread,
@@ -66,15 +65,15 @@ function GroupedTaskRowComponent({
   task: ZCodeTaskMeta;
   currentGroupId?: string;
   groups: TaskGroupMenuItem[];
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   isActive: boolean;
-  isMobileActive: boolean;
   workspaceLabel: string;
-  onSelectTask: (workspacePath: string, taskId: string, workspaceIdentity?: string) => void;
+  onSelectTask: (workspacePath: string, taskId: string, _unused?: string) => void;
   onCloseTask: (task: ZCodeTaskMeta) => void;
   onOpenFileTree?: (task: ZCodeTaskMeta) => void;
   onMoveTaskToGroup: (task: ZCodeTaskMeta, groupId: string | null) => void;
   onMoveTaskToTop: (task: ZCodeTaskMeta) => void;
+  onTogglePinTask: (task: ZCodeTaskMeta) => void;
   onStartRenameTask: (task: ZCodeTaskMeta) => void;
   onArchiveTask: (task: ZCodeTaskMeta) => void;
   onMarkTaskAsUnread: (task: ZCodeTaskMeta) => void;
@@ -84,29 +83,27 @@ function GroupedTaskRowComponent({
   tooltipsDisabled?: boolean;
 }) {
   const { intl } = useZCodeIntl();
-  const presentation = useContext(ProjectTaskListContext);
   const workspaceActionsDisabled = useOptionalTabStore((state) =>
-    isWorkspaceReadOnly(state, task.workspacePath, task.workspaceIdentity),
+    isWorkspaceReadOnly(state, task.workspacePath, undefined),
   );
   const workspaceActionsDisabledReason = workspaceActionsDisabled
     ? intl.formatMessage({ id: "workspaceSidebar.unavailableLocalDirectory" })
     : undefined;
   const snoozeInteractionAutoResolution = useTaskInteractionAutoResolutionSnooze({
     workspacePath: task.workspacePath,
-    ...(task.workspaceIdentity ? { workspaceIdentity: task.workspaceIdentity } : {}),
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
     sessionId: task.taskId,
   });
-  const workspaceKey = buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity);
+  const workspaceKey = buildTaskWorkspaceKey(task.workspacePath, undefined);
   const taskActivity = getTaskListRowActivity(task);
   const taskAttention = getTaskListAttention(task);
   // 交互胶囊是当前最高优先级的右侧状态；无论来自 sessions-index 摘要还是
   // activity attention，都不应再并排显示相对时间并挤压任务标题。
   const hasPendingInteraction = Boolean(task.pendingInteraction) || taskAttention !== null;
   // Bugfix：远端 session 未就绪时打开文件树必然会被 resolver 拒绝，因此不要暴露
-  // 无效 action；本地 task 不需要 remoteSessionId，仍保持入口可用。
+  // 无效 action；本地 task 不需要 attachmentSessionId，仍保持入口可用。
   const canOpenFileTree =
-    Boolean(onOpenFileTree) && (!task.workspaceIdentity?.trim() || Boolean(remoteSessionId));
+    Boolean(onOpenFileTree) && (!Boolean(attachmentSessionId));
   const taskAttentionLabel = taskAttention
     ? intl.formatMessage({
         id: taskAttention.kind === "userInput" ? "taskList.userInputTag" : "taskList.permissionTag",
@@ -127,9 +124,6 @@ function GroupedTaskRowComponent({
     });
   const taskTimeLabel = formatTaskRelativeTime(task.updatedAt, intl);
   const isTaskCron = isCronTask(task);
-  // 月亮身份改为持久 meta 标记判断；off-peak store 反查在任务被删除后会丢失
-  // 会话溯源，且让每一行多背一个全局 store 订阅。
-  const isTaskOffPeak = isOffPeakTask(task);
   // worktree 标识只读任务的 worktree 根目录（tasks-index worktree_root，docs/git/worktree.md §3.7）。
   const worktreeLabel = formatWorktreeLabel(intl, task.worktreeRoot);
   const statusDotClassName =
@@ -150,7 +144,6 @@ function GroupedTaskRowComponent({
         intl={intl}
         session={{
           workspacePath: task.workspacePath,
-          ...(task.workspaceIdentity ? { workspaceIdentity: task.workspaceIdentity } : {}),
           sessionId: task.taskId,
         }}
       />
@@ -160,7 +153,6 @@ function GroupedTaskRowComponent({
     <div
       role={dragOverlay ? undefined : "button"}
       tabIndex={dragOverlay ? undefined : 0}
-      data-mobile-active-task={!dragOverlay && isMobileActive ? "true" : undefined}
       className={cn(
         "group/task-row",
         TASK_GROUP_ROW_CLASS,
@@ -217,12 +209,6 @@ function GroupedTaskRowComponent({
                 aria-label={intl.formatMessage({ id: "taskList.cronTaskLabel" })}
                 className="size-3.5 shrink-0"
               />
-            ) : !hasPendingInteraction && isTaskOffPeak ? (
-              <Moon
-                data-off-peak-task-icon="true"
-                aria-label={intl.formatMessage({ id: "taskList.offPeakTaskLabel" })}
-                className="size-3.5 shrink-0"
-              />
             ) : null}
             {!hasPendingInteraction ? <span className="mr-1">{taskTimeLabel}</span> : null}
           </span>
@@ -254,8 +240,7 @@ function GroupedTaskRowComponent({
     handleOpenProviderConfig,
   } = useTaskListItemContextActions({
     workspacePath: task.workspacePath,
-    remoteSessionId,
-    workspaceIdentity: task.workspaceIdentity,
+    attachmentSessionId,
     taskId: task.taskId,
     provider: task.provider,
     intl,
@@ -263,7 +248,7 @@ function GroupedTaskRowComponent({
     loadProviderConfig: contextMenuOpen,
   });
   const handleSelect = () => {
-    onSelectTask(task.workspacePath, task.taskId, task.workspaceIdentity);
+    onSelectTask(task.workspacePath, task.taskId, undefined);
   };
   const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
     // 双击的第二击交给 onDoubleClick 的重命名，避免重复打开任务或重复建立远端连接。
@@ -358,11 +343,11 @@ function GroupedTaskRowComponent({
   const groupedTaskDomKey = typeof dragId === "string" ? encodeURIComponent(dragId) : undefined;
   // Bug 原因：CSS hidden → flex 会让 action trigger 在 pointer 到达时才获得布局尺寸，
   // Tooltip Portal 可能先以未定位坐标绘制。改为交互状态决定 action 是否挂载，
-  // 同时保留键盘、触摸设备和手机远控 active task 的入口。
+  // 同时保留键盘和触摸设备的入口。
   const shouldMountHoverActions =
     !task.pendingInteraction &&
-    (taskRowHovered || taskRowFocusWithin || isHoverNone || isMobileActive);
-  // 触屏端 isHoverNone 只负责常驻 action；时间、状态点和 cron/off-peak 元信息
+    (taskRowHovered || taskRowFocusWithin || isHoverNone);
+  // 触屏端 isHoverNone 只负责常驻操作；时间、状态点和定时任务标记
   // 仍应保留，仅在真实 hover / focus 交互时让位，避免手机端永久丢失任务状态。
   const shouldSuppressTaskMetadata = taskRowHovered || taskRowFocusWithin;
 
@@ -387,7 +372,6 @@ function GroupedTaskRowComponent({
       data-grouped-task-key={groupedTaskDomKey}
       data-testid={testId(TID_TASK_ITEM, task.taskId)}
       data-task-item-key={groupedTaskDomKey}
-      data-mobile-active-task={isMobileActive ? "true" : undefined}
       className={cn(
         "group/task-row",
         TASK_GROUP_ROW_CLASS,
@@ -431,12 +415,6 @@ function GroupedTaskRowComponent({
                 <Clock
                   data-cron-task-icon="true"
                   aria-label={intl.formatMessage({ id: "taskList.cronTaskLabel" })}
-                  className="size-3.5 shrink-0"
-                />
-              ) : !hasPendingInteraction && isTaskOffPeak ? (
-                <Moon
-                  data-off-peak-task-icon="true"
-                  aria-label={intl.formatMessage({ id: "taskList.offPeakTaskLabel" })}
                   className="size-3.5 shrink-0"
                 />
               ) : null}
@@ -496,8 +474,6 @@ function GroupedTaskRowComponent({
         <TaskRowIdentityHoverCard
           task={task}
           workspaceLabel={workspaceLabel}
-          remoteSessionId={remoteSessionId}
-          disabled={presentation.isWebRemoteControl}
         >
           <ContextMenuTrigger asChild>{interactiveTaskRow}</ContextMenuTrigger>
         </TaskRowIdentityHoverCard>
@@ -515,6 +491,7 @@ function GroupedTaskRowComponent({
           providerConfigFile={providerConfigFile}
           onMoveTaskToGroup={onMoveTaskToGroup}
           onMoveTaskToTop={onMoveTaskToTop}
+          onTogglePinTask={onTogglePinTask}
           onStartRenameTask={onStartRenameTask}
           onArchiveTask={onArchiveTask}
           onMarkTaskAsUnread={onMarkTaskAsUnread}

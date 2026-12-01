@@ -8,8 +8,7 @@ export function buildChangeSummaryDiffViewerSource({
   snapshot,
   relativePath,
   workspacePath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
 }: {
   patch?: string;
   path?: string;
@@ -18,8 +17,7 @@ export function buildChangeSummaryDiffViewerSource({
 } & CodeViewerWorkspaceScope): CodeViewerSource | undefined {
   const workspaceScope = {
     ...(workspacePath ? { workspacePath } : {}),
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(workspaceRemoteSessionId ? { workspaceRemoteSessionId } : {}),
+    ...(workspaceAttachmentSessionId ? { workspaceAttachmentSessionId } : {}),
   };
   if (patch) {
     return {
@@ -50,14 +48,13 @@ export function buildChangeSummaryFilePreviewSource(input: {
   relativePath: string;
   workspacePath: string;
 } & CodeViewerWorkspaceScope): CodeViewerSource {
-  const { path, relativePath, workspacePath, workspaceIdentity, workspaceRemoteSessionId } = input;
+  const { path, relativePath, workspacePath, workspaceAttachmentSessionId } = input;
   return {
     type: "file",
     title: relativePath,
     path,
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(workspaceRemoteSessionId ? { workspaceRemoteSessionId } : {}),
+    ...(workspaceAttachmentSessionId ? { workspaceAttachmentSessionId } : {}),
   };
 }
 

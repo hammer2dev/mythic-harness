@@ -16,39 +16,32 @@ interface WhiteboardStoreState {
   workspaces: Record<string, WhiteboardWorkspaceState>;
   createBoard: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     defaultNamePrefix: string;
   }) => WhiteboardDocument;
   renameBoard: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     boardId: string;
     name: string;
   }) => void;
   addStroke: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     boardId: string;
     stroke: WhiteboardStroke;
   }) => void;
   undoStroke: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     boardId: string;
   }) => void;
   redoStroke: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     boardId: string;
   }) => void;
   clearBoard: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     boardId: string;
   }) => void;
   getBoard: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     boardId: string;
   }) => WhiteboardDocument | null;
 }
@@ -64,7 +57,6 @@ function updateBoard(
   state: WhiteboardStoreState,
   params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     boardId: string;
     updater: (board: WhiteboardDocument) => WhiteboardDocument;
   },

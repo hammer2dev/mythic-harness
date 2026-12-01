@@ -14,7 +14,6 @@ export interface ICommandsService {
   list(params: {
     agentSource?: CommandAgentSource;
     workspacePath?: string;
-    workspaceIdentity?: string;
   }): Promise<CommandsListResult>;
   writeCommandFile(params: CommandCreateParams): Promise<{ command: UserCommand }>;
   updateCommandFile(params: CommandUpdateParams): Promise<{ command: UserCommand }>;

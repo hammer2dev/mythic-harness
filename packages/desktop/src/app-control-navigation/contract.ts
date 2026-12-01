@@ -5,7 +5,6 @@ export const APP_NAVIGATION_IPC = "zcode:app-control-navigation";
 const identifier = z.string().min(1).max(4096);
 const targetSchema = z.strictObject({
   workspacePath: identifier,
-  workspaceIdentity: identifier.optional(),
   taskId: identifier,
 });
 const resultSchema = z.strictObject({

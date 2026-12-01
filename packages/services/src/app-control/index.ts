@@ -42,8 +42,8 @@ import {
   type BoundAppContext,
 } from "#src/app-control/context.js";
 export { createAppControlReverseRpc } from "#src/app-control/reverseRpc.js";
-const workspaceKey = (value: { workspacePath: string; workspaceIdentity?: string }) =>
-  value.workspaceIdentity?.trim() || value.workspacePath;
+const workspaceKey = (value: { workspacePath: string; }) =>
+  value.workspacePath;
 
 /**
  * 把 owner 侧已知的协议错误映射成稳定的 SessionControlError。
@@ -69,8 +69,7 @@ export function createAppControlService(deps: AppControlServiceDependencies): Ap
     kind: "app",
     sourceServerId: task.hostId,
     workspacePath: task.workspacePath,
-    ...(task.workspaceIdentity ? { workspaceIdentity: task.workspaceIdentity } : {}),
-    sessionId: task.taskId,
+        sessionId: task.taskId,
     ...(task.projectId
       ? { project: { kind: "app", projectId: task.projectId, sourceServerId: task.hostId } }
       : {}),
@@ -199,7 +198,6 @@ export function createAppControlService(deps: AppControlServiceDependencies): Ap
         const messages = await readOwnerMessages(() =>
           deps.agent.readSessionMessages({
             workspacePath: task.workspacePath,
-            workspaceIdentity: task.workspaceIdentity,
             sessionId: task.taskId,
             afterMessageId: input.cursor,
             limit: limit + 1,
@@ -231,7 +229,6 @@ export function createAppControlService(deps: AppControlServiceDependencies): Ap
         const task = await requireTarget(context, input.session, grant);
         const target = {
           workspacePath: task.workspacePath,
-          workspaceIdentity: task.workspaceIdentity,
           taskId: task.taskId,
         };
         if (deps.controller)
@@ -247,7 +244,6 @@ export function createAppControlService(deps: AppControlServiceDependencies): Ap
         const task = await requireTarget(context, input.session, grant);
         const target = {
           workspacePath: task.workspacePath,
-          workspaceIdentity: task.workspaceIdentity,
           taskId: task.taskId,
         };
         if (deps.controller)
@@ -312,7 +308,6 @@ export function createAppControlService(deps: AppControlServiceDependencies): Ap
         kind: "app",
         sourceServerId: binding.sourceServerId,
         workspacePath: binding.workspacePath,
-        workspaceIdentity: binding.workspaceIdentity,
         sessionId: binding.callerSessionId,
       });
       binding.assertCurrent();

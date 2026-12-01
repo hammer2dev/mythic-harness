@@ -93,7 +93,7 @@ export function createWindowsCuaOperationIndicator(
   }
 
   function keyFor(event: HostCuaOperationStateResponse): string {
-    const workspaceKey = event.workspaceIdentity?.trim() || event.workspacePath;
+    const workspaceKey = event.workspacePath;
     return `${workspaceKey}\0${event.sessionId}\0${event.turnId}`;
   }
 

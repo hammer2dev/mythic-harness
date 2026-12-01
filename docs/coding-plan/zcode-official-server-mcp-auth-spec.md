@@ -1,5 +1,9 @@
 # ZCode Official Server MCP 鉴权与额度状态规格
 
+> 当前 Desktop 已退役依赖 `zcode_official` 的产品入口。本文中的桌面凭证注入、设置页鉴权探测和手机转发是历史实现。独立 CLI 的协议与授权隔离测试仍保留。
+> `scripts/dev-official-mcp-server.mjs` 保留为独立 CLI 协议调用方的环回调试服务。自动复验见 OMCP-SETTINGS-02/03。
+> 单独运行该待审用例时设置 `ZCODE_E2E_MANUAL_REVIEW=1`，并让 `E2E_PROVIDER_REPLAY_FIXTURE_PATH` 指向 `packages/desktop/test/e2e/fixtures/upstream/settings/mcp-official-auth-routing.json`。用例只走本地环回与 CLI 协议，不请求模型供应商。
+
 > 状态：当前实现事实（2026-08-22）
 >
 > 本文是官方 Server MCP 客户端鉴权、HTTP/stdio 投递与额度状态的当前事实入口。
@@ -98,7 +102,7 @@ ZAI Team 的 wire 行为与 Off-Peak 保持一致：不发送 `Bigmodel-Target-T
 | OMCP-CALL-004 | 连接后登录或升级       | 不重连；下一次调用重新解析身份并成功                                  |
 | OMCP-STDIO-01 | 官方 stdio 已登录      | initialize、tools/list 与 tools/call 的 `_meta` 都携带当前身份载荷    |
 
-设置探测回归（OMCP-SETTINGS，候选 E2E，不自动转正）：无聊天 runtime / 已有聊天 runtime
-均可取得当前身份；A→B→A 与重叠请求保持目标归属、迟到结果不覆盖当前页面；未登记工作区、
-同路径不同 identity、非法参数、其他 consumer 与旧聊天 client 仍被拒绝；探测进程重建后
-重新登记；退出登录后刷新不复用旧凭证；手机 `/remote` 使用同一 Host，凭证不进入手机或 relay。
+独立 CLI 协议回归（OMCP-SETTINGS-02/03，待审 E2E）验证有无聊天 runtime 时的 A/B 状态探测。
+Host 以已登记的 `workspacePath` 确定授权目标，反向请求携带另一工作区的 `workspaceKey` 时仍使用登记路径。
+未登记路径、非法参数、其他 consumer 和非信任 origin 会被拒绝。用例还验证探测进程重建后重新登记，
+以及凭据撤回后刷新不会沿用旧凭据。

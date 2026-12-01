@@ -1,15 +1,10 @@
 import { TaskGroupRepository } from "#src/task-groups/index.js";
 import { pauseAutomationsForArchivedTask } from "#src/session/automationRepo.js";
-import {
-  isTasksStorageMigrated,
-  isTasksStoragePrepared,
-} from "#src/session/tasksDatabase/prepared.js";
 /* eslint-disable max-lines -- task 索引仓库集中维护 sqlite schema、查询和状态写入，迁移稳定后再按读写职责拆分。 */
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import {
-  isRemoteWorkspaceIdentity,
   normalizeAgentProviderToZCodeAgent,
   zcodeTaskMetaSchema,
   resolveWorkspaceKey,
@@ -54,7 +49,6 @@ interface TaskIndexRow {
 
   workspace_key: string;
   workspace_path: string;
-  workspace_identity: string | null;
   task_id: string;
   title: string;
   task_status: string | null;
@@ -107,23 +101,8 @@ const TASK_SEARCH_SNIPPET_MAX_CHARS = 140;
 const TASK_SEARCH_SNIPPET_LIMIT = 4;
 const logger = createServiceLogger("task-index-repo");
 
-function workspaceKey(params: { workspacePath: string; workspaceIdentity?: string }): string {
+function workspaceKey(params: { workspacePath: string; }): string {
   return resolveWorkspaceKey(params);
-}
-
-function resolveTaskIndexRowWorkspaceIdentity(row: TaskIndexRow): string | undefined {
-  const columnIdentity = row.workspace_identity?.trim();
-  if (columnIdentity === row.workspace_key) {
-    return columnIdentity;
-  }
-  // workspace_key 是 SQLite 查询与主键隔离的真实依据；只要它是统一格式的远端 identity，
-  // 返回值就必须与它一致，不能让残留的 workspace_identity 列把实体投影到另一个远端。
-  if (isRemoteWorkspaceIdentity(row.workspace_key)) {
-    return row.workspace_key;
-  }
-  // identity 投影与主键不一致时不能采用，也不能把远端实体退回 workspacePath，
-  // 否则相同路径的不同远端会在侧栏 activity join 时串行。
-  return undefined;
 }
 
 /** worktree 任务的 cwd 与根目录只来自列（唯一数据源），不写进 meta_json。 */
@@ -151,7 +130,6 @@ function rowToMeta(row: TaskIndexRow): ZCodeTaskMeta {
 }
 
 function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
-  const workspaceIdentity = resolveTaskIndexRowWorkspaceIdentity(row);
   try {
     const parsed = zcodeTaskMetaSchema.safeParse(JSON.parse(row.meta_json));
     if (parsed.success) {
@@ -162,7 +140,6 @@ function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
         // 按 workspaceKey + taskId 附加 running activity。
         taskId: row.task_id,
         workspacePath: row.workspace_path,
-        workspaceIdentity,
         // unread 是 tasks-index 产品壳状态；标量列必须覆盖可能来自其他 Host 的旧 meta_json。
         unreadAt: row.unread_at ?? undefined,
         // cron 身份以 meta_json 为准；cron_automation_id 列是索引投影，仅作兜底：
@@ -188,7 +165,6 @@ function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
     title: "",
     titleOverridden: row.title_overridden === 1,
     workspacePath: row.workspace_path,
-    workspaceIdentity,
     createdAt: 0,
     updatedAt: 0,
     mode: row.mode as ZCodeTaskMeta["mode"],
@@ -219,7 +195,7 @@ function normalizeLimit(limit: number | undefined): number | null {
 }
 
 function normalizeWorkspaceKeys(
-  scopes: Array<{ workspacePath: string; workspaceIdentity?: string }>,
+  scopes: Array<{ workspacePath: string; }>,
 ): string[] {
   return [
     ...new Set(scopes.map((scope) => workspaceKey(scope)).filter((key) => key.trim().length > 0)),
@@ -294,7 +270,6 @@ function migrateLegacyTaskMetaJson(
   fallback: {
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
     title: string;
     createdAt: number;
     updatedAt: number;
@@ -322,7 +297,6 @@ function migrateLegacyTaskMetaJson(
         : `zcode-${fallback.taskId}`,
     title: fallback.title,
     workspacePath: fallback.workspacePath,
-    workspaceIdentity: fallback.workspaceIdentity,
     createdAt: typeof parsed.createdAt === "number" ? parsed.createdAt : fallback.createdAt,
     updatedAt: fallback.updatedAt,
     mode: typeof parsed.mode === "string" ? parsed.mode : fallback.mode,
@@ -353,7 +327,6 @@ export class TaskIndexRepo {
   private admitTaskGroup(meta: ZCodeTaskMeta, archived: boolean, deleted: boolean) {
     if (this.storageHostId && this.storageHostId !== "local") return;
     // 本机只登记本机事实；远程成员由控制端服务验证远端投影后写入。
-    if (meta.workspaceIdentity?.trim()) return;
     new TaskGroupRepository(this.getDatabase()).admit([
       { ...meta, hostId: "local", archived, deleted },
     ]);
@@ -418,7 +391,6 @@ export class TaskIndexRepo {
       warn: (message, details) => createServiceLogger("project-migration").warn(message, details),
     });
     this.migrationBackupSkipped = taskMigration.backupSkipped || migration.backupSkipped;
-    this.backfillOffPeakTaskMarkers();
     // Bugfix: z-code-2 早期列表 task_id 是 wrapper id，真实 ZCode session id 在旧列
     // acp_session_id。直接运行时映射会让 read/send/subscribe 到处变成双 ID 兜底；
     // 初始化时把索引行迁到真实 session id，后续统一走新协议正常路径。
@@ -432,35 +404,6 @@ export class TaskIndexRepo {
     return columns.some((item) => item.name === column);
   }
 
-  /**
-   * 存量回填（幂等，每次 bootstrap 自愈）：打点上线前产生的 off-peak 会话行没有
-   * offPeakTaskId。off_peak_tasks 与 tasks 同库（tasks-index.sqlite），按 session 绑定
-   * join 只补投影列——rowToMeta 以列兜底即可生效，下次展示更新会回填 meta_json。
-   * 全新安装时 off_peak_tasks 可能尚未由 OffPeakTaskRepo 建表，需 guard。
-   */
-  private backfillOffPeakTaskMarkers(): void {
-    const database = this.getDatabase();
-    const hasOffPeakTable = database
-      .prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'off_peak_tasks'`)
-      .get();
-    if (!hasOffPeakTable) {
-      return;
-    }
-    database
-      .prepare(
-        `UPDATE tasks SET off_peak_task_id = (
-          SELECT o.off_peak_task_id FROM off_peak_tasks o
-          WHERE o.session_id = tasks.task_id AND o.workspace_key = tasks.workspace_key
-        )
-        WHERE off_peak_task_id IS NULL
-          AND EXISTS (
-            SELECT 1 FROM off_peak_tasks o
-            WHERE o.session_id = tasks.task_id AND o.workspace_key = tasks.workspace_key
-          )`,
-      )
-      .run();
-  }
-
   private migrateLegacyAcpTaskIds(): void {
     if (!this.hasColumn("tasks", "acp_session_id")) {
       return;
@@ -472,7 +415,6 @@ export class TaskIndexRepo {
         `SELECT
           workspace_key,
           workspace_path,
-          workspace_identity,
           task_id,
           title,
           task_status,
@@ -508,7 +450,6 @@ export class TaskIndexRepo {
       `SELECT
         workspace_key,
         workspace_path,
-        workspace_identity,
         task_id,
         title,
         task_status,
@@ -612,7 +553,6 @@ export class TaskIndexRepo {
     const sourceMeta = migrateLegacyTaskMetaJson(source.meta_json, {
       taskId,
       workspacePath: source.workspace_path,
-      workspaceIdentity: source.workspace_identity ?? undefined,
       title: source.title,
       createdAt: source.created_at,
       updatedAt: source.updated_at,
@@ -649,7 +589,6 @@ export class TaskIndexRepo {
       ...sourceMeta,
       taskId,
       workspacePath: target.workspace_path,
-      workspaceIdentity: target.workspace_identity ?? undefined,
       title: target.title || source.title,
       createdAt: Math.min(target.created_at, source.created_at),
       updatedAt: Math.max(target.updated_at, source.updated_at),
@@ -706,14 +645,13 @@ export class TaskIndexRepo {
 
   private writeKey(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): string {
     return `${workspaceKey(params)}\u0000${params.taskId}`;
   }
 
   private enqueueWrite<T>(
-    params: { workspacePath: string; workspaceIdentity?: string; taskId: string },
+    params: { workspacePath: string; taskId: string },
     operation: () => Promise<T> | T,
   ): Promise<T> {
     const key = this.writeKey(params);
@@ -734,7 +672,6 @@ export class TaskIndexRepo {
 
   private getTaskRow(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): TaskIndexRow | null {
     const row = this.getDatabase()
@@ -742,7 +679,6 @@ export class TaskIndexRepo {
         `SELECT
           workspace_key,
           workspace_path,
-          workspace_identity,
           task_id,
           title,
           task_status,
@@ -779,7 +715,6 @@ export class TaskIndexRepo {
       // 读一次现有行，ON CONFLICT 时原样保留 searchable_text / unread_at。
       const existing = this.getTaskRow({
         workspacePath: record.meta.workspacePath,
-        workspaceIdentity: record.meta.workspaceIdentity,
         taskId: record.meta.taskId,
       });
       const searchableText = existing?.searchable_text ?? "";
@@ -788,7 +723,6 @@ export class TaskIndexRepo {
           `INSERT INTO tasks (
           workspace_key,
           workspace_path,
-          workspace_identity,
           task_id,
           title,
           task_status,
@@ -812,7 +746,6 @@ export class TaskIndexRepo {
         ) VALUES (
           @workspace_key,
           @workspace_path,
-          @workspace_identity,
           @task_id,
           @title,
           @task_status,
@@ -836,7 +769,6 @@ export class TaskIndexRepo {
         )
         ON CONFLICT(workspace_key, task_id) DO UPDATE SET
           workspace_path = excluded.workspace_path,
-          workspace_identity = excluded.workspace_identity,
           title = excluded.title,
           task_status = excluded.task_status,
           provider = excluded.provider,
@@ -860,7 +792,6 @@ export class TaskIndexRepo {
         .run({
           workspace_key: workspaceKey(record.meta),
           workspace_path: record.meta.workspacePath,
-          workspace_identity: record.meta.workspaceIdentity ?? null,
           task_id: record.meta.taskId,
           title: record.meta.title,
           task_status: record.meta.status ?? null,
@@ -907,7 +838,6 @@ export class TaskIndexRepo {
 
   async listReconciliationRows(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<Array<{ meta: ZCodeTaskMeta; handoffPending: number }>> {
     await this.ensureReady();
     const rows = this.getDatabase()
@@ -919,7 +849,6 @@ export class TaskIndexRepo {
   /** CLI 确认 child 后移除旧版本误建的派生行，不修改会话正文或 CLI deleted。 */
   async removeSubagentIndexRow(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<void> {
     await this.ensureReady();
@@ -932,7 +861,6 @@ export class TaskIndexRepo {
 
   async markCliOrphan(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<void> {
     await this.ensureReady();
@@ -948,7 +876,6 @@ export class TaskIndexRepo {
   /** 仅 syncer 消费 CLI 明确删除，不以列表缺席推断删除。 */
   async applyCliDeletion(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<void> {
     await this.ensureReady();
@@ -995,9 +922,12 @@ export class TaskIndexRepo {
             titleOverridden: existing?.title_overridden === 1,
           });
         const source = params.titleSource ?? "default";
+        // 根因：workspace 重新挂载时 CLI projection 先以 `{title:"", titleSource:"default"}`
+        // 初始化，首帧会把已生成的标题降级成空串，任务头随即一直空白。与 sessions-index
+        // 归约的 prev 守卫一致：非 custom 的空标题不得覆盖已有 CLI 标题。
         db.prepare(`UPDATE tasks SET
-          cli_title=CASE WHEN cli_title_source='custom' AND ?<>'custom' THEN cli_title ELSE ? END,
-          cli_title_source=CASE WHEN cli_title_source='custom' AND ?<>'custom' THEN cli_title_source ELSE ? END,
+          cli_title=CASE WHEN cli_title_source='custom' AND ?<>'custom' THEN cli_title WHEN coalesce(?,'')='' AND coalesce(cli_title,'')<>'' THEN cli_title ELSE ? END,
+          cli_title_source=CASE WHEN cli_title_source='custom' AND ?<>'custom' THEN cli_title_source WHEN coalesce(?,'')='' AND coalesce(cli_title,'')<>'' THEN cli_title_source ELSE ? END,
           cli_created_at=?,cli_updated_at=max(coalesce(cli_updated_at,0),?),
           cli_last_outcome=coalesce(?,cli_last_outcome),cli_deleted=max(coalesce(cli_deleted,0),?),
           title=CASE WHEN (handoff_pending & 2)<>0 THEN title WHEN cli_title_source='custom' AND ?<>'custom' THEN cli_title ELSE ? END,
@@ -1007,7 +937,9 @@ export class TaskIndexRepo {
           WHERE workspace_key=? AND task_id=?`).run(
           source,
           params.meta.title,
+          params.meta.title,
           source,
+          params.meta.title,
           source,
           params.meta.createdAt,
           params.meta.updatedAt,
@@ -1047,7 +979,6 @@ export class TaskIndexRepo {
 
   async clearTaskUnreadIfMatches(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     expectedUnreadAt: number;
   }): Promise<{ meta: ZCodeTaskMeta; cleared: boolean }> {
@@ -1076,7 +1007,6 @@ export class TaskIndexRepo {
 
   async deleteArchivedTask(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<ZCodeTaskMeta | null> {
     await this.ensureReady();
@@ -1115,7 +1045,6 @@ export class TaskIndexRepo {
 
   async updateTaskState(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     patch: TaskIndexStatePatch;
   }): Promise<ZCodeTaskMeta> {
@@ -1161,7 +1090,6 @@ export class TaskIndexRepo {
   /** 展示缓存不接受 title/time/status/deleted；CLI 事实由独立端口写入。 */
   async updateTaskPresentation(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     presentation: Partial<
       Pick<
@@ -1217,7 +1145,6 @@ export class TaskIndexRepo {
 
   async listTaskMetas(params: {
     workspacePath?: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
     pinned?: boolean;
     archived?: boolean;
@@ -1229,7 +1156,6 @@ export class TaskIndexRepo {
     const targetWorkspaceKey = params.workspacePath
       ? workspaceKey({
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
         })
       : null;
     const rows = this.getDatabase()
@@ -1237,7 +1163,6 @@ export class TaskIndexRepo {
         `SELECT
           workspace_key,
           workspace_path,
-          workspace_identity,
           task_id,
           title,
           task_status,
@@ -1285,13 +1210,11 @@ export class TaskIndexRepo {
    */
   async listDeletedTaskIds(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
   }): Promise<string[]> {
     await this.ensureReady();
     const workspaceKeyValue = workspaceKey({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
     });
     const rows = this.getDatabase()
       .prepare(
@@ -1380,7 +1303,6 @@ export class TaskIndexRepo {
         `SELECT
           workspace_key,
           workspace_path,
-          workspace_identity,
           task_id,
           title,
           task_status,
@@ -1424,7 +1346,6 @@ export class TaskIndexRepo {
 
   async isTaskArchived(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<boolean> {
     await this.ensureReady();
@@ -1434,7 +1355,6 @@ export class TaskIndexRepo {
 
   async listPermanentlyDeletedTaskIds(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<string[]> {
     await this.ensureReady();
     const rows = this.getDatabase()
@@ -1446,7 +1366,6 @@ export class TaskIndexRepo {
   /** 组织态准入在同一事务内检查归档；跨窗口取消归档不能越过已确认的删除。 */
   async reservePermanentDeletion(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<boolean> {
     await this.ensureReady();
@@ -1478,7 +1397,6 @@ export class TaskIndexRepo {
 
   async releasePermanentDeletion(target: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<void> {
     await this.ensureReady();
@@ -1488,7 +1406,7 @@ export class TaskIndexRepo {
   }
 
   async completePermanentDeletion(
-    target: { workspacePath: string; workspaceIdentity?: string; taskId: string },
+    target: { workspacePath: string; taskId: string },
     sessionIds: string[],
   ): Promise<void> {
     await this.ensureReady();
@@ -1513,7 +1431,6 @@ export class TaskIndexRepo {
 
   async getTaskMeta(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }): Promise<ZCodeTaskMeta | null> {
     await this.ensureReady();

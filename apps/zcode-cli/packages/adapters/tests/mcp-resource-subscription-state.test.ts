@@ -134,7 +134,7 @@ it("releases a session's subscriptions when its lease releases the server", asyn
   });
   cleanups.push(() => pool.close());
   const config = { ...server.config, isolation: "workspace" as const };
-  const scope = { workspaceIdentity: "shared" };
+  const scope = { workspaceAnchor: "shared" };
   const first = pool.acquireLease({ sessionId: "A" });
   const second = pool.acquireLease({ sessionId: "B" });
   await first.connectServer("remote", config, scope);
@@ -155,7 +155,7 @@ it("keeps another lease's subscription when a lease of the same session releases
   });
   cleanups.push(() => pool.close());
   const config = { ...server.config, isolation: "workspace" as const };
-  const scope = { workspaceIdentity: "shared" };
+  const scope = { workspaceAnchor: "shared" };
   // 同一会话重开：新租约已登记订阅，旧租约稍后才释放。
   const previous = pool.acquireLease({ sessionId: "A" });
   const reopened = pool.acquireLease({ sessionId: "A" });

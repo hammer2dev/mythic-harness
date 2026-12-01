@@ -4,7 +4,7 @@
  */
 export const projectCatalogModule = {
   id: "project-catalog",
-  requires: ["project", "remote-projects"],
+  requires: ["project"],
   provides: ["project-catalog"],
   publicEntrypoints: ["index.ts", "contract.ts"],
 } as const;

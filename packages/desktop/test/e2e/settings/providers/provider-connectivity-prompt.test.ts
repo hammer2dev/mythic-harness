@@ -3,13 +3,16 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import {
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
 import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
 import { prepareV4ConversationE2E, getV4DraftThoughtState } from "#e2e/helpers/v4-conversation";
+import {
+  openModelProviderSettings,
+  leaveModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 
 describe("C91-04 connectivity whitelist prompt", () => {
   after(async () => {
@@ -83,7 +86,7 @@ describe("C91-04 connectivity whitelist prompt", () => {
       const beforeConnection = await connection();
       const beforeSelection = await getV4DraftThoughtState(paths.workspace);
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+      await openModelProviderSettings();
       await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
       const probe = () =>
         $(`[data-model-provider-model-id="${modelId}"] button:has(svg.lucide-unplug)`);
@@ -120,7 +123,15 @@ describe("C91-04 connectivity whitelist prompt", () => {
       }
       expect(await readFile(paths.configFile, "utf8")).toBe(beforeConfig);
       expect(await connection()).toEqual(beforeConnection);
-      expect(await getV4DraftThoughtState(paths.workspace)).toEqual(beforeSelection);
+      // 设置页（环境主视图）会卸载会话面板；回到工作区后再比较草稿选择，
+      // 仍然验证探测与保存没有改写已持久化的模型/推理档位。
+      await leaveModelProviderSettings();
+      await browser.waitUntil(
+        async () =>
+          JSON.stringify(await getV4DraftThoughtState(paths.workspace)) ===
+          JSON.stringify(beforeSelection),
+        { timeout: 15_000, timeoutMsg: "返回工作区后草稿模型选择没有保持" },
+      );
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve, rejectClose) =>

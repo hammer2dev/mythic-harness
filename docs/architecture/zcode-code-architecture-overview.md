@@ -4,34 +4,29 @@
 
 ## 一句话模型
 
-Z Code 可以运行多个 workspace window；每个窗口有且只有一个 Window Host，每个 workspaceKey 最多一个聊天 CLI。Renderer 只通过 service/protocol 边界访问能力；CLI 持有 conversation 的权威状态。远程 workspace 的连接和 scoped services 也由该窗口的同一个 Host 管理。
+Desktop 可以运行多个工作区窗口，每个窗口有一个本地 Window Host。Host 按 `workspaceKey` 管理 CLI 进程，Renderer 通过服务接口访问能力，CLI 维护权威 conversation 状态。
 
 ```text
 Electron App
-├─ Main Process（调度/原生能力/attachment 中转）
+├─ Main Process（平台调度与本地端口绑定）
 └─ Workspace Window（每个窗口独立一组）
    ├─ Renderer
    └─ Window Host（唯一 PID）
       ├─ LocalSource
       │  ├─ workspaceKey A ── stdio ── zcode-cli A
       │  └─ workspaceKey B ── stdio ── zcode-cli B
-      ├─ RemoteConnectionRegistry
-      │  ├─ SSH / WSL pooled connection
-      │  ├─ Docker / Server dedicated connection
-      │  └─ remoteSessionId -> workspaceKey scoped services
       ├─ ControllerProjection（workspace/task 列表事实）
       └─ AttachmentRegistry
-         ├─ desktop-continuous
-         └─ web-remote-replayable
+         └─ desktop-continuous 本地 MessagePort
 ```
 
-窗口、Host、connection 和 workspace 不是同一层级：窗口 Host 按 workspaceKey 隔离本地 CLI，并在进程内维护远端 connection 与 logical session。SSH 在同一窗口、同一标准化 target 下共享一条连接和一个远端 `zcode-server`；WSL 按 normalized distro/user 共享连接并保留既有 60 秒 idle TTL/running-task protection；Docker、Server 保持 dedicated connection。所有 transport 仍保留独立 `remoteSessionId`、attachment 和 workspaceKey，连接复用不等于 workspace 身份合并。
+独立 Web 的浏览器通过同源 `/ws` 连接 Web 服务端。服务端装配自己的服务并启动对应工作区的 CLI，浏览器连接使用 `web-remote-replayable`。
 
 ## 进程职责
 
 ### Main Process
 
-只做平台调度：窗口生命周期、native dialog、external URL、OAuth callback、唯一窗口 Host Process 的监督、远端连接控制请求与 MessagePort/broadcast/远控 attachment 薄转发、日志接收。Main 不拥有连接池、logical session lifecycle、task projection、row、stream、queue、snapshot、goal 或 interaction 状态；`remoteSessionId` 由 Window Host 分配。
+Main 负责窗口生命周期、原生对话框、外链、OAuth 回调、Window Host 监督、本地 MessagePort 绑定、广播转发和日志接收。对话状态由 CLI 投影提供。
 
 ### Renderer
 
@@ -39,11 +34,11 @@ Electron App
 
 ### Host Process
 
-由 `createLocalServices({ parentPort })` 初始化窗口本地服务，并在同一进程中维护 `RemoteConnectionRegistry`、`ControllerProjection` 与 `AttachmentRegistry`。Host 按 workspaceKey 选择或启动本地 CLI，或把 scoped facade 路由到远端权威 service；列表 membership、在线/运行/等待事实与列表写路由由 Controller 持有，但 Host 不替 CLI reducer 拼 conversation rows、stream、permission 或 runtime snapshot。
+Host 通过 `createLocalServices` 初始化窗口本地服务，维护本地 Controller 投影和端口 attachment，并按 `workspaceKey` 选择或启动 CLI。Controller 处理工作区和任务列表，CLI 提供 conversation rows、stream、permission 和 runtime snapshot。
 
-一个窗口只注册一个 realtime `hostId`。每个 attachment 独立持有可信 `clientMode`、订阅、seq、背压和 dispose；关闭一个 attachment 不销毁仍有其他 owner 的 connection。远端断连保留最后可信 task 投影并标记 offline，所有 IO/mutation fail-closed，禁止回落本地；重连后由新 source snapshot 原子替换。
+一个窗口注册一个 realtime `hostId`。Renderer reload 时，Main 通过 `AttachServicePort` 为已有 Host 绑定新的本地端口，Renderer 重新订阅以恢复投影。
 
-真实窗口关闭、app quit 和 update install 只等待该窗口唯一 Host；Host 内部对 attachment、远端 registry 和本地 services 做有界释放。手机 attachment 断开只释放 attachment，不进入 Host shutdown 屏障。
+窗口关闭、应用退出或安装更新时，对应的 Host 负责释放本地端口和服务。
 
 ### zcode-cli
 
@@ -52,14 +47,11 @@ Electron App
 ## Workspace Identity
 
 ```text
-workspaceKey = workspaceIdentity?.trim() || workspacePath
+workspaceKey = workspacePath
 ```
 
-- 身份/隔离使用 workspaceKey：CLI 映射、session 绑定、缓存、队列、持久化与跨进程关联。
-- 文件执行使用 workspacePath：cwd、文件读写、Git 和路径展示。
-- SSH/WSL/Docker 必须传递 `workspaceIdentity`；远控同时贯穿 `remoteSessionId`。
-
-不得用相同远端路径推导相同 workspace 身份，也不得在业务代码手写 remote identity 格式。
+- `workspaceKey` 用于 CLI 映射、会话绑定和工作区隔离。
+- 会话的执行目录和文件操作遵循其工作区及 worktree 绑定。
 
 ## Monorepo 分层
 
@@ -95,19 +87,18 @@ UI command
   -> UI rows/status/composer
 ```
 
-desktop 和 mobile 共享这条事实链。差别只在 delivery profile：桌面是 continuous；手机是 replayable，并在 gap 时 snapshot 恢复。relay/Main 不能下沉业务状态。
+Desktop 与独立 Web 使用同一套 CLI 投影规则。Desktop 使用 `desktop-continuous`，独立 Web 使用 `web-remote-replayable` 并按对应的订阅与 snapshot 规则恢复。
 
 ## 平台抽象与 UI 规则
 
 - UI 通过 `IPlatformService` 访问目录选择、外链等平台能力。
 - 组件通过 `useServices()`、`usePlatform()` 等 hooks 获取依赖，不直接使用 `window.zcode` 或 service 单例。
-- Desktop/Web/Mobile 差异通过装配和依赖注入处理，不在共享组件里硬编码平台分支。
+- Desktop 和独立 Web 通过装配和依赖注入各自的平台服务。
 
 ## 当前事实入口
 
 - [通信协议分层](./communication-protocol-layers.md)
 - [ZCode Protocol](../zcode-protocol.md)
 - [Message Flow](./message-flow.md)
-- [Web Remote Control Architecture](../web-remote-control/web-remote-control-architecture.md)
-- [Task Realtime Sync](../web-remote-control/task-realtime-sync.md)
+- [进程、工作区与实时链路边界](../agents/runtime-boundaries.md)
 - [Chat Message Queue](../ui/chat-message-queue.md)

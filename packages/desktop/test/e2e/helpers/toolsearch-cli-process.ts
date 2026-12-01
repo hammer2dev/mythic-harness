@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer, type ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -20,19 +20,42 @@ export interface CliWireRequest {
   headers: Record<string, string | string[] | undefined>;
   fixtureId?: string;
 }
+
+interface ToolSearchCliRun {
+  args: string[];
+  code: number | null;
+  signal: NodeJS.Signals | null;
+  killed: boolean;
+  elapsedMs: number;
+  processError: string | null;
+  stdout: string;
+  stderr: string;
+}
+
+export function assertToolSearchCliExit(run: ToolSearchCliRun, expectedCode = 0): void {
+  const { args, code, signal, killed, elapsedMs, processError, stderr } = run;
+  if (code !== expectedCode || signal !== null || killed || processError !== null) {
+    throw new Error(
+      `Expected ToolSearch CLI exit ${expectedCode}. ${JSON.stringify({ args, code, signal, killed, elapsedMs, processError, stderr })}`,
+    );
+  }
+}
+
 export async function createToolSearchCliFixture(
   caseName: string,
   options: { modelIo?: boolean } = {},
 ) {
   const responses = await loadToolSearchResponses(caseName);
   const repoRoot = resolve(process.cwd(), "../..");
-  const root = await mkdtemp(join(tmpdir(), "zcode-toolsearch-process-"));
+  // Windows 的 TEMP 可以是 8.3 短路径，CLI 监听该路径下的目录改动时 libuv 会崩溃。
+  const tempRoot = await realpath(tmpdir());
+  const root = await mkdtemp(join(tempRoot, "zcode-toolsearch-process-"));
   const workspace = join(root, "workspace");
   const configPath = join(root, ".zcode", "cli", "config.json");
   const personalPath = join(root, "provider.json");
   const requests: CliWireRequest[] = [];
   const active = new Set<ReturnType<typeof spawn>>();
-  const runs: { args: string[]; code: number | null; stdout: string; stderr: string }[] = [];
+  const runs: ToolSearchCliRun[] = [];
   function reply(
     body: ToolSearchRequest,
     response: ServerResponse,
@@ -87,20 +110,11 @@ export async function createToolSearchCliFixture(
   // 修复原因：fixture 的 HOME/storage 是全新目录，CLI 首次启动要同步播种约 1100 个官方插件文件，Windows 上 30s+，
   // 而 wdio 的 Mocha 单 case 上限固定 120s（用例内 this.timeout 不生效），TUI/多轮 CLI 用例会被其截断。
   // 复用 wdio onPrepare 已预热的官方插件缓存模板（与桌面 E2E 的 HOME 预热同源），CLI 的 seed marker 命中后不再重写。
-  const pluginCacheTemplate = join(
-    resolve(
-      process.cwd(),
-      ".e2e-cache",
-      process.env.ZCODE_E2E_RUN_ID ?? "",
-      "official-plugin-cache-home",
-    ),
-    ".zcode",
-    "cli",
-    "plugins",
-    "cache",
-    "zcode-plugins-official",
-  );
-  if (process.env.ZCODE_E2E_RUN_ID && existsSync(pluginCacheTemplate)) {
+  const templateHome = process.env.ZCODE_E2E_OFFICIAL_PLUGIN_CACHE_TEMPLATE_HOME;
+  const pluginCacheTemplate = templateHome
+    ? join(templateHome, ".zcode", "cli", "plugins", "cache", "zcode-plugins-official")
+    : undefined;
+  if (pluginCacheTemplate && existsSync(pluginCacheTemplate)) {
     await cp(
       pluginCacheTemplate,
       join(root, "storage", "cli", "plugins", "cache", "zcode-plugins-official"),
@@ -114,8 +128,8 @@ export async function createToolSearchCliFixture(
     PATH: process.env.PATH,
     SystemRoot: process.env.SystemRoot,
     COMSPEC: process.env.COMSPEC,
-    TEMP: process.env.TEMP,
-    TMP: process.env.TMP,
+    TEMP: tempRoot,
+    TMP: tempRoot,
     HOME: root,
     USERPROFILE: root,
     TMPDIR: process.env.TMPDIR,
@@ -142,6 +156,7 @@ export async function createToolSearchCliFixture(
     },
     start(args: string[], outputFormat = "json") {
       // 全部用户路径指向隔离目录；仅继承执行工具所需 PATH，不复用用户 provider/凭据/代理。
+      const startedAt = Date.now();
       const child = spawn(
         process.execPath,
         [
@@ -162,20 +177,34 @@ export async function createToolSearchCliFixture(
       active.add(child);
       let stdout = "";
       let stderr = "";
+      let processError: string | null = null;
+      child.on("error", (error) => {
+        processError = error.message;
+      });
       child.stdout.on("data", (chunk: Buffer) => {
         stdout += chunk.toString();
       });
       child.stderr.on("data", (chunk: Buffer) => {
         stderr += chunk.toString();
       });
-      const done = (async () => {
-        // close 在 stdout/stderr 排空后触发，避免 exit 先到导致 JSON 尾部丢失。
-        const [code] = (await once(child, "close")) as [number | null];
-        active.delete(child);
-        const result = { args, code, stdout, stderr };
-        runs.push(result);
-        return result;
-      })();
+      const done = new Promise<ToolSearchCliRun>((resolveRun) => {
+        // close 在 stdout/stderr 排空后触发，也会在 spawn 失败后触发。
+        child.once("close", (code, signal) => {
+          active.delete(child);
+          const result = {
+            args,
+            code,
+            signal,
+            killed: child.killed,
+            elapsedMs: Date.now() - startedAt,
+            processError,
+            stdout,
+            stderr,
+          };
+          runs.push(result);
+          resolveRun(result);
+        });
+      });
       return { child, done, output: () => stdout };
     },
     async close() {

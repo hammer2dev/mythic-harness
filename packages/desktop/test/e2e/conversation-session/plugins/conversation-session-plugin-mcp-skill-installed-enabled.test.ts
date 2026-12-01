@@ -11,15 +11,12 @@ import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   E2E_REPLY_TOKEN,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import { waitForToolCallBlockByToolName } from "#e2e/helpers/conversation-session-tool";
-import { waitForUpstreamRequestContaining } from "#e2e/helpers/conversation-session-network";
 import { ensureToolCrossProductFullAccessMode } from "#e2e/helpers/conversation-session-tool-cross-product";
 import {
   PLUGIN_MCP_TOOL_NAME,
@@ -47,12 +44,11 @@ describe("会话区 插件 MCP Skill 生命周期 E2E / 已安装并启用", () 
     const marker = `E2E_PLUGIN_MCP_PING_INSTALLED_ENABLED_${runId}`;
     const prompt = `${marker}: Call the ${PLUGIN_MCP_TOOL_NAME} tool exactly once with message "${marker}", then reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "已安装并启用 首发后输入框没有清空");
-    await waitForV4UserMessageContaining(prompt);
-    await waitForUpstreamRequestContaining(marker, 60000);
-
-    const requestRecord = await findUpstreamRequestContaining(marker, 60000);
+    await sendV4PromptAndWaitAccepted(prompt, prompt, "已启用插件时首发未被接受");
+    // 冷首发可以先于 MCP 连接完成，等待带实际工具定义的同一轮模型请求。
+    const requestRecord = await findUpstreamRequestContaining(marker, 60000, {
+      advertisedToolName: PLUGIN_MCP_TOOL_NAME,
+    });
     expect(requestRecord).not.toBeNull();
     if (!requestRecord) return;
     // 强证据：模型请求的 tools 数组里必须有 plugin MCP 工具。
@@ -60,16 +56,16 @@ describe("会话区 插件 MCP Skill 生命周期 E2E / 已安装并启用", () 
       true,
     );
 
-    // 快速完成后工具卡片会折叠，复用会展开工作记录的等待器。
-    const block = await waitForToolCallBlockByToolName(PLUGIN_MCP_TOOL_NAME, 60000);
-    expect(block.exists).toBe(true);
-    expect(block.toolName).toBe(PLUGIN_MCP_TOOL_NAME);
-
     await waitForV4AssistantMessageContaining(E2E_REPLY_TOKEN);
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "idle" && snapshot.queueCount === 0,
       "已安装并启用 完成后会话没有回到 idle",
       90000,
     );
+    // 快速完成后工具卡片会折叠，复用会展开工作记录的等待器。
+    const block = await waitForToolCallBlockByToolName(PLUGIN_MCP_TOOL_NAME, 60000);
+    expect(block.exists).toBe(true);
+    expect(block.toolName).toBe(PLUGIN_MCP_TOOL_NAME);
+    expect(block.status).toBe("completed");
   });
 });

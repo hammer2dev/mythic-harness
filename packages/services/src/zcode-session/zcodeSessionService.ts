@@ -58,7 +58,6 @@ export function createZCodeSessionService({
     }
     taskIndexSyncer.ensureSessionSubscription({
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
       sessionId: target.sessionId,
     });
   }
@@ -196,7 +195,6 @@ export function createZCodeSessionService({
       if (result.available && taskIndexSyncer) {
         taskIndexSyncer.ensureWorkspaceSubscription({
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
         });
       }
       return result;
@@ -216,7 +214,6 @@ export function createZCodeSessionService({
       const agentParams = await withResolvedMcpServers({ ...params, sessionTraceId });
       logger.info(sessionTraceId, "[zcode-session-service] createSession 分配 session trace", {
         persistence: agentParams.persistence,
-        workspaceIdentity: agentParams.workspaceIdentity,
         workspacePath: agentParams.workspacePath,
       });
       const snapshot = await agentService.createSession(agentParams);
@@ -226,7 +223,6 @@ export function createZCodeSessionService({
         persistence: agentParams.persistence,
         snapshotTraceId: snapshot.session.traceId ?? null,
         sessionId: snapshot.session.sessionId,
-        workspaceIdentity: agentParams.workspaceIdentity,
         workspacePath: agentParams.workspacePath,
       });
       if (agentParams.persistence === "deferred") {
@@ -240,8 +236,8 @@ export function createZCodeSessionService({
       // syncer 的 shadow 订阅刷新。createSession 成功后立刻 ensure，保证后续 runtime
       // 事件首条到达前订阅已就位。
       notifySyncer({
-        workspacePath: snapshot.session.workspace.workspacePath,
-        workspaceIdentity: snapshot.session.workspace.workspaceIdentity,
+        workspacePath:
+          snapshot.session.workspace.workspaceKey || snapshot.session.workspace.workspacePath,
         sessionId: snapshot.session.sessionId,
       });
       // 立刻把初始 snapshot 也同步到 sqlite + 广播，让 UI 列表第一时间看到新会话行。
@@ -258,7 +254,6 @@ export function createZCodeSessionService({
         broadcastDurationMs: Date.now() - broadcastStartedAt,
         durationMs: Date.now() - startedAt,
         sessionId: snapshot.session.sessionId,
-        workspaceIdentity: params.workspaceIdentity,
         workspacePath: params.workspacePath,
       });
       return snapshotWithRuntime;
@@ -298,7 +293,6 @@ export function createZCodeSessionService({
               requestedThoughtLevel: requestedThoughtLevelOverride,
               sessionId: agentParams.sessionId,
               snapshotThoughtLevel: snapshot.settings.thoughtLevel.current ?? null,
-              workspaceIdentity: agentParams.workspaceIdentity ?? null,
               workspacePath: agentParams.workspacePath,
             },
           );
@@ -309,7 +303,6 @@ export function createZCodeSessionService({
           requestedThoughtLevel: thoughtLevelOverride,
           sessionId: agentParams.sessionId,
           snapshotThoughtLevel: snapshot.settings.thoughtLevel.current ?? null,
-          workspaceIdentity: agentParams.workspaceIdentity ?? null,
           workspacePath: agentParams.workspacePath,
         });
         // 打开历史 task 时，resume 返回的 snapshot 可能仍带同 workspace 草稿态的最新思考强度。
@@ -319,7 +312,6 @@ export function createZCodeSessionService({
           withApiRetryRuntime(
             await agentService.setThoughtLevel({
               workspacePath: agentParams.workspacePath,
-              workspaceIdentity: agentParams.workspaceIdentity,
               sessionId: agentParams.sessionId,
               thoughtLevel: thoughtLevelOverride,
             }),
@@ -351,7 +343,6 @@ export function createZCodeSessionService({
         await taskIndexSyncer.syncTaskModel(
           {
             workspacePath: agentParams.workspacePath,
-            workspaceIdentity: agentParams.workspaceIdentity,
             sessionId: agentParams.sessionId,
           },
           modelOverride,
@@ -365,7 +356,6 @@ export function createZCodeSessionService({
         mcpServerCount: agentParams.mcpServers?.length ?? 0,
         sessionId: agentParams.sessionId,
         snapshot: getSessionSnapshotDiagnostics(snapshot),
-        workspaceIdentity: agentParams.workspaceIdentity ?? null,
         workspacePath: agentParams.workspacePath,
       });
       return snapshot;
@@ -387,7 +377,6 @@ export function createZCodeSessionService({
         messageLimit: params.messageLimit ?? null,
         sessionId: params.sessionId,
         snapshot: getSessionSnapshotDiagnostics(snapshot),
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
       return snapshot;
@@ -412,7 +401,6 @@ export function createZCodeSessionService({
       notifySyncer(params);
       logger.info(undefined, "[zcode-session-service] deferred draft session 已提升为 task", {
         sessionId: params.sessionId,
-        workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
       });
       return Promise.resolve();
@@ -442,7 +430,6 @@ export function createZCodeSessionService({
           {
             error: error instanceof Error ? error.message : String(error),
             sessionId: params.sessionId,
-            workspaceIdentity: params.workspaceIdentity ?? null,
             workspacePath: params.workspacePath,
           },
         );

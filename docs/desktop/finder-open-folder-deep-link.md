@@ -18,7 +18,9 @@
                          projectId → 激活目录 → 项目草稿
 ```
 
-回归用例：OFP01 冷启动创建；OFP02 运行中创建与重复打开复用；OFP03 已有项目复用并覆盖旧草稿归属；OFP04 重复打开去重、已删/跨 Host 排除和失败/迟到导航。Electron 候选位于 `packages/desktop/test/e2e/conversation-session/projects/manual-review/pending/conversation-session-system-open-folder-project.test.ts`；存储与 hook 单测补充边界。系统右键入口不适用于手机，手机初始化保留原回归。
+OFP01 验证冷启动创建项目。OFP02 和 OFP03 验证运行中打开目录、重复打开复用，以及已有项目和根目录保持原值。正式 Electron 用例位于 `packages/desktop/test/e2e/conversation-session/projects/conversation-session-system-open-folder-project.test.ts`。OFP04 的去重、已删项目排除和迟到导航由存储与 hook 单测覆盖。
+
+主进程在渲染器准备前暂存目录路径。渲染器注册本机目标监听后通知主进程就绪，主进程再投递路径。
 
 ## 范围
 

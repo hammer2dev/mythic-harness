@@ -87,9 +87,8 @@ export function SavedWorkflowProjectGroup({
   const requestConfirmation = useConfirmDialog();
   const resolution = useWorkspaceServicesResolution(
     project.workspacePath,
-    project.remoteSessionId ?? null,
-    project.workspaceIdentity,
-    project.remoteTarget,
+    project.attachmentSessionId ?? null,
+    undefined,
   );
   const { services, rpcReady } = resolution;
   const agentService = services.zcodeAgentService;
@@ -99,14 +98,13 @@ export function SavedWorkflowProjectGroup({
     () =>
       resolveWorkspaceKey({
         workspacePath: project.workspacePath,
-        ...(project.workspaceIdentity ? { workspaceIdentity: project.workspaceIdentity } : {}),
       }),
-    [project.workspacePath, project.workspaceIdentity],
+    [project.workspacePath],
   );
 
   const { target, projectTarget, launchTarget } = useSavedWorkflowProjectTargets(
     project,
-    resolution.remoteSessionId,
+    resolution.attachmentSessionId,
   );
 
   const state = useSavedWorkflowStore((store) => selectSavedWorkflowState(store, target));
@@ -263,7 +261,7 @@ export function SavedWorkflowProjectGroup({
   // 「提升为全局」：不搬文件——在本项目开新会话、
   // 自动发送概括提示，模型经 SaveWorkflow 另存全局档，源文件不动。远程项目不提供（远端
   // home 不进中枢，提升出来的东西看不见）。
-  const isLocalProject = !project.remoteSessionId;
+  const isLocalProject = !project.attachmentSessionId;
   const promoter = useSavedWorkflowPromote({ agentService, onNavigate: onNavigateToLaunchedRun });
   const handlePromote = useCallback(
     async (entry: ZCodeSavedWorkflowEntry) => {

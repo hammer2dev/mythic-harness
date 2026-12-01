@@ -37,12 +37,12 @@ export interface CachedTaskListResult {
   descriptor: TaskListCacheDescriptor;
 }
 
-export function buildTaskWorkspaceKey(workspacePath: string, workspaceIdentity?: string): string {
-  return resolveWorkspaceStateKey(workspacePath, workspaceIdentity);
+export function buildTaskWorkspaceKey(workspacePath: string, _unused?: string): string {
+  return resolveWorkspaceStateKey(workspacePath, undefined);
 }
 
-export function buildTaskEntityKey(task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">): TaskEntityKey {
-  return `${buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity)}::${task.taskId}`;
+export function buildTaskEntityKey(task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">): TaskEntityKey {
+  return `${buildTaskWorkspaceKey(task.workspacePath, undefined)}::${task.taskId}`;
 }
 
 export function normalizeTaskListWorkspaceScopes(
@@ -51,7 +51,7 @@ export function normalizeTaskListWorkspaceScopes(
   const uniqueScopes = new Map<string, ZCodeTaskListWorkspaceScope>();
 
   for (const scope of scopes) {
-    const workspaceKey = buildTaskWorkspaceKey(scope.workspacePath, scope.workspaceIdentity);
+    const workspaceKey = buildTaskWorkspaceKey(scope.workspacePath, undefined);
     if (!workspaceKey.trim()) {
       continue;
     }
@@ -77,7 +77,7 @@ export function buildTaskListCacheDescriptor(params: {
 }): TaskListCacheDescriptor {
   const normalizedScopes = normalizeTaskListWorkspaceScopes(params.workspaceScopes);
   const workspaceKeys = normalizedScopes.map((scope) =>
-    buildTaskWorkspaceKey(scope.workspacePath, scope.workspaceIdentity),
+    buildTaskWorkspaceKey(scope.workspacePath, undefined),
   );
 
   return {

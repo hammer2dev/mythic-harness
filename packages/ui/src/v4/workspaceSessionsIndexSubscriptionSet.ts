@@ -31,7 +31,6 @@ function isSameBinding(
     current.agentService === next.agentService &&
     current.scope.workspaceKey === next.scope.workspaceKey &&
     current.scope.workspacePath === next.scope.workspacePath &&
-    current.scope.workspaceIdentity === next.scope.workspaceIdentity &&
     current.scope.endpointKey === next.scope.endpointKey
   );
 }

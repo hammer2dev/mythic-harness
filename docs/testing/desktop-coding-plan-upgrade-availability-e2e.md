@@ -2,7 +2,9 @@
 
 日期：2026-07-03
 
-## 覆盖目标
+当前状态：桌面第一方账号入口和账号 Provider 已退役，售罄与系统繁忙两个账号购买用例均显式跳过。以下保留历史测试流程。
+
+## 历史测试目标
 
 模拟 BigModel 账号已登录但没有个人 Coding Plan 权益时，用户从设置页或 sidebar 头像菜单的升级入口进入
 `Upgrade Coding Plan` 购买页。个人套餐数据来自本地 E2E fixture server，
@@ -11,22 +13,13 @@
 账号夹具提供可解析的个人项目和项目凭据；订阅列表为空，权益接口明确返回无套餐。
 不能以空项目列表模拟无权益，否则账号状态会变成查询失败，而不是已登录、未开通。
 
-混合 suite 可复用构建前确定的 mock origin，但每个 worker 必须显式重置场景与营销开关。
-仅 `marketing-touch-*` worker 启用营销 fixture；购买用例返回空投放，不能继承前一用例的
-Popup、Banner 或挂起领取。重新启用营销时使用新的 fixture 状态。
-
-```text
-worker spec -> reset(scenario, marketingTouch) -> 同一 mock origin
-  购买用例：空投放                营销用例：全新投放状态
-```
-
 ## Case: BigModel 个人套餐全部售罄
 
 | 字段 | 内容 |
 | --- | --- |
 | Spec | `packages/desktop/test/e2e/coding-plan/upgrade/coding-plan-upgrade-personal-sold-out.test.ts` |
 | 数据源 | `BigModel Coding Plan E2E mock server` |
-| 状态 | verified |
+| 状态 | retired / skipped |
 
 ### Setup
 
@@ -58,7 +51,7 @@ worker spec -> reset(scenario, marketingTouch) -> 同一 mock origin
 | --- | --- |
 | Spec | `packages/desktop/test/e2e/coding-plan/upgrade/coding-plan-upgrade-personal-system-busy.test.ts` |
 | 数据源 | `BigModel Coding Plan E2E mock server` |
-| 状态 | verified |
+| 状态 | retired / skipped |
 
 ### Setup
 
@@ -75,23 +68,11 @@ worker spec -> reset(scenario, marketingTouch) -> 同一 mock origin
 
 ### Assert
 
-- 页面仍显示静态个人套餐卡，而不是空白或无限 loading。
-- Lite / Pro / Max 个人套餐按钮使用按钮专属文案：中文“订阅繁忙”，英文“System busy”。
-- 这些按钮处于 disabled 状态，不能进入周期选择页。
+- 旧用例等待 webview 可见，并检查页面正文中的「订阅繁忙」或 `System busy`。
+- fixture 根据场景直接输出该文案。这个断言无法证明 `pay/batch-preview` 被调用、错误被映射或套餐按钮已禁用。
 
 ## 非覆盖项
 
 - 不覆盖真实支付、二维码、Stripe / PayPal 或团队套餐下单。
 - 不覆盖手机 `/remote` replayable 链路；该 case 只验证桌面本地 sidebar 升级入口与购买页 UI。
 - 不验证真实线上库存或真实 BigModel 账号权益，避免固定回归受线上状态影响。
-
-## 验证命令
-
-升级页的本地 mock origin 写入 renderer 构建产物。新建 run 时需正常构建，不能复用
-上一次 run 的 `ZCODE_E2E_SKIP_BUILD=1` 产物，否则 webview 会访问已关闭的旧端口。
-
-- `pnpm --filter @zcode/desktop typecheck:e2e`
-- `pnpm typecheck`
-- `pnpm lint`
-- `pnpm test:e2e -- --spec ./test/e2e/coding-plan/upgrade/coding-plan-upgrade-personal-sold-out.test.ts`
-- `pnpm test:e2e -- --spec ./test/e2e/coding-plan/upgrade/coding-plan-upgrade-personal-system-busy.test.ts`

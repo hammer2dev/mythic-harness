@@ -10,7 +10,6 @@ import {
 } from "@zcode/shared/test-ids";
 import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { resolveE2ERuntimePath } from "#e2e/helpers/e2e-runtime-paths";
-import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboarding";
 import {
   getV4ModelConfig,
   clickV4Stop,
@@ -48,8 +47,6 @@ describe("Guarded dangerous command once approval", () => {
   let originalRules = "";
   before(async () => {
     await mkdir(ROOT, { recursive: true });
-    // 新隔离 profile 先完成 staging 的职业引导，再进入原审批测试。
-    await skipOccupationOnboardingIfPresent();
   });
   beforeEach(async () => {
     originalRules = await readProjectRules();

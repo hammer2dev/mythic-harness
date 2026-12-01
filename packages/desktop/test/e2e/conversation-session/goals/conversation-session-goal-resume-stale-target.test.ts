@@ -71,13 +71,19 @@ describe("会话区 Goal 恢复 stale target 复现", () => {
       30000,
     );
     await startNewV4Draft();
+    await installHandoffRpcProbe();
+    const readIndexedTask = async () => {
+      const tree = await callHandoffHost<ProjectTree>(ServiceChannels.Project, "readTree");
+      return tree.tasks.find((task) => task.taskId === taskId);
+    };
+    // Stop 的投影先到达，等待项目索引也记录 paused 再注入旧状态。
+    await browser.waitUntil(async () => (await readIndexedTask())?.target?.status === "paused", {
+      timeout: 30_000,
+      timeoutMsg: `项目目录没有记录会话 ${taskId} 的 paused Goal`,
+    });
     // 故障只污染 App 的旧列表元数据；Agent 的 target 与 queue 保留真实 Stop 结果。
     writeStaleTaskTarget(taskId);
-    await installHandoffRpcProbe();
-    const stale = (
-      await callHandoffHost<ProjectTree>(ServiceChannels.Project, "readTree")
-    ).tasks.find((task) => task.taskId === taskId);
-    expect(stale?.target?.status).toBe("active");
+    expect((await readIndexedTask())?.target?.status).toBe("active");
     await selectV4TaskById(taskId);
     await waitForV4ConversationState(
       (snapshot) =>
@@ -109,17 +115,14 @@ describe("会话区 Goal 恢复 stale target 复现", () => {
 function writeStaleTaskTarget(taskId: string) {
   const db = new DatabaseSync(join(homedir(), ".zcode", "v2", "tasks-index.sqlite"));
   try {
-    const row = db.prepare("SELECT meta_json FROM tasks WHERE task_id = ?").get(taskId) as
-      | { meta_json: string }
-      | undefined;
-    if (!row) throw new Error(`缺少真实 tasks-index 行: ${taskId}`);
-    const meta = JSON.parse(row.meta_json);
-    if (!meta.target) throw new Error("Stop 后真实 task meta 未携带 Goal target");
-    meta.target.status = "active";
-    db.prepare("UPDATE tasks SET meta_json = ? WHERE task_id = ?").run(
-      JSON.stringify(meta),
-      taskId,
-    );
+    const result = db
+      .prepare(`
+        UPDATE tasks
+        SET meta_json = json_set(meta_json, '$.target.status', 'active')
+        WHERE task_id = ? AND json_extract(meta_json, '$.target.status') = 'paused'
+      `)
+      .run(taskId);
+    expect(Number(result.changes)).toBe(1);
   } finally {
     db.close();
   }

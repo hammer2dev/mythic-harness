@@ -1,6 +1,6 @@
 # OAuth 多提供方最终改造方案（Final）
 
-文档状态：已按 2026-07-16 OAuth callback 收敛决策更新。当前 Desktop OAuth 只支持统一回调 `zcode://oauth/callback`，不再支持 provider-specific callback host。
+历史方案。2026-07-16 的 Desktop 内置账号 OAuth 使用统一回调 `zcode://oauth/callback`。该登录功能现已退役。
 
 关联文档：
 

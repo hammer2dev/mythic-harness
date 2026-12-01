@@ -7,8 +7,7 @@ import { ConversationTelemetrySupervisor } from "@/v4/telemetry/conversationTele
 
 interface ConversationTelemetryAttachmentScope {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 interface ConversationTelemetryAttachmentValue {
@@ -46,15 +45,15 @@ function serviceGenerationId(service: object): number {
 }
 
 function attachmentScopeKey(scope: ConversationTelemetryAttachmentScope, service: object): string {
-  const workspaceKey = scope.workspaceIdentity?.trim() || scope.workspacePath;
-  return [scope.remoteSessionId ?? "__base__", workspaceKey, serviceGenerationId(service)].join(
+  const workspaceKey = scope.workspacePath;
+  return [scope.attachmentSessionId ?? "__base__", workspaceKey, serviceGenerationId(service)].join(
     "\u0000",
   );
 }
 
 function logicalAttachmentScopeKey(scope: ConversationTelemetryAttachmentScope): string {
-  const workspaceKey = scope.workspaceIdentity?.trim() || scope.workspacePath;
-  return [scope.remoteSessionId ?? "__base__", workspaceKey].join("\u0000");
+  const workspaceKey = scope.workspacePath;
+  return [scope.attachmentSessionId ?? "__base__", workspaceKey].join("\u0000");
 }
 
 function sameScope(
@@ -62,9 +61,9 @@ function sameScope(
   right: ConversationTelemetryAttachmentScope,
 ): boolean {
   return (
-    (left.remoteSessionId ?? "__base__") === (right.remoteSessionId ?? "__base__") &&
-    (left.workspaceIdentity?.trim() || left.workspacePath) ===
-      (right.workspaceIdentity?.trim() || right.workspacePath)
+    (left.attachmentSessionId ?? "__base__") === (right.attachmentSessionId ?? "__base__") &&
+    (left.workspacePath) ===
+      (right.workspacePath)
   );
 }
 
@@ -163,7 +162,6 @@ function ensureSupervisorSubscription(
   const telemetryService = createConversationTelemetryService(services.zcodeAgentService);
   const factEvent = telemetryService.onFact({
     workspacePath: scope.workspacePath,
-    ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
   });
   entry.subscription = factEvent((fact: ConversationTelemetryInput) =>
     entry.supervisor.handleFact(fact),
@@ -182,8 +180,7 @@ export function ConversationTelemetryWorkspaceAttachment({
   foregroundEnabled = true,
   services,
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
   children,
 }: ConversationTelemetryAttachmentScope & {
   enabled: boolean;
@@ -195,10 +192,9 @@ export function ConversationTelemetryWorkspaceAttachment({
   const scope = useMemo<ConversationTelemetryAttachmentScope>(
     () => ({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
-      ...(remoteSessionId ? { remoteSessionId } : {}),
+      ...(attachmentSessionId ? { attachmentSessionId } : {}),
     }),
-    [remoteSessionId, workspaceIdentity, workspacePath],
+    [attachmentSessionId, workspacePath],
   );
   const lease = useMemo(() => {
     const agentService = services.zcodeAgentService as object | null | undefined;
@@ -245,8 +241,7 @@ export function ConversationTelemetryPaneAttachment({
       foregroundEnabled={parentAttachment?.foregroundEnabled ?? false}
       services={services}
       workspacePath={scope.workspacePath}
-      workspaceIdentity={scope.workspaceIdentity}
-      remoteSessionId={scope.remoteSessionId}
+      attachmentSessionId={scope.attachmentSessionId}
     >
       {children}
     </ConversationTelemetryWorkspaceAttachment>

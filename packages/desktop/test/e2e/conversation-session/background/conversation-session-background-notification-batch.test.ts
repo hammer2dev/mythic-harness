@@ -150,9 +150,10 @@ describe("会话区 Background Notification Batch E2E", () => {
         "assistant",
         "background-notification-batch-consumed-ok",
       );
-      await waitForBackgroundResultTitle(
-        "BG36 second background Agent · BG36 third background Agent",
-      );
+      await waitForBackgroundResultTitles([
+        "BG36 second background Agent",
+        "BG36 third background Agent",
+      ]);
       await waitForV4Pane(
         (snapshot) =>
           snapshot.sessionId !== null && snapshot.sessionId !== "draft" && !snapshot.canStop,
@@ -396,14 +397,16 @@ function findToolUse(
   return null;
 }
 
-async function waitForBackgroundResultTitle(expectedTitle: string): Promise<void> {
+async function waitForBackgroundResultTitles(expectedTitles: readonly string[]): Promise<void> {
+  // The merged header follows completion order, which can vary between workers.
+  const expectedTitle = [...expectedTitles].sort().join(" · ");
   await browser.waitUntil(
     () =>
       browser.execute(
         (titleTestId, title) =>
           Array.from(
             document.querySelectorAll<HTMLElement>(`[data-testid^="${titleTestId}-"]`),
-          ).some((node) => node.textContent?.trim() === title),
+          ).some((node) => node.textContent?.trim().split(" · ").sort().join(" · ") === title),
         TID_CHAT_BACKGROUND_RESULT_TITLE,
         expectedTitle,
       ),

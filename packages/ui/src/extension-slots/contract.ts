@@ -33,7 +33,6 @@ export interface ExtensionPermissionsSectionProps {
 /** composer.mention（§16.6）的输入：输入框当前的作用域与 `@` 后的查询。 */
 export interface ComposerMentionSlotProps {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 有效会话：正式会话，或草稿的预热会话。tool 条目要会话，没有时不显示。 */
   sessionId: string | null;
   query: string;
@@ -60,7 +59,6 @@ export interface ComposerMentionGroup {
 
 export interface ComposerStatusSlotProps {
   workspacePath: string | null | undefined;
-  workspaceIdentity?: string | null;
   /** 草稿为预热会话 id；没有会话时只显示 App 与工作区作用域的值。 */
   sessionId: string | null | undefined;
 }
@@ -131,7 +129,6 @@ export interface ExtensionLauncherViewItem {
 export interface ExtensionLauncherSectionProps {
   /** 当前工作区：sidePane.launcher 的动态值按工作区作用域合并。 */
   workspacePath?: string | null;
-  workspaceIdentity?: string | null;
 }
 
 /**
@@ -161,7 +158,6 @@ export interface ExtensionViewSidePaneTab {
 /** 侧栏当前目标：焦点窗格的会话（草稿为预热会话），视图实例的作用域由它决定。 */
 export interface ExtensionViewTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string | null;
 }
 
@@ -171,7 +167,6 @@ export interface WorkbenchPaneReport {
   /** 有效会话：正式会话 id，或草稿的预热会话 id；还没有时不报告。 */
   sessionId: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
   isDraft: boolean;
   focused: boolean;
   /** 草稿的所选模型（只在 Renderer），正式会话不带。 */
@@ -209,8 +204,7 @@ export interface NavPrimarySlotHost {
 
 export interface NavPrimarySlotProps extends NavPrimarySlotHost {
   workspacePath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
 }
 
 /** 一个导航条目：静态声明 ⊕ App 作用域的动态值。 */

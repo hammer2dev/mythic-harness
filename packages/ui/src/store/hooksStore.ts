@@ -3,9 +3,12 @@ import type { Hook, HookConfig } from "@zcode/shared";
 import type { IHooksService } from "@zcode/services";
 import { getWorkspaceKey } from "@/lib/workspaceKey.js";
 
+export type HooksCatalogScope = "user" | "project";
+
 interface HooksStoreState {
   workspacePath: string | null;
-  workspaceIdentity: string | null;
+  /** 用户作用域与项目作用域读的是两份不同列表，缓存键必须区分，不能共用 in-flight 去重。 */
+  scope: HooksCatalogScope;
   authorityKey: string | null;
   loadedWorkspaceKey: string | null;
   hooks: Hook[];
@@ -14,22 +17,22 @@ interface HooksStoreState {
   operatingHookId: string | null;
   initialize: (
     workspacePath: string | undefined,
-    workspaceIdentity: string | undefined,
     hooksService: IHooksService,
     authorityKey?: string,
+    scope?: HooksCatalogScope,
   ) => Promise<void>;
   /**
-   * refresh 必须显式传入发起时的 target（path/identity/service 三元组）。
+   * refresh 必须显式传入发起时的 target（path/authority/scope/service）。
    * 旧签名只传 service，load 时才从 store 读 workspace——Trust 等待期间用户从
-   * workspace A 切到 B 会形成「A 的 service + B 的 path/identity」，把 B 的列表
-   * 污染成 A 的数据。现在三元组在调用点原子捕获，store 状态只用于漂移守卫。
+   * workspace A 切到 B 会形成「A 的 service + B 的 path」，把 B 的列表
+   * 污染成 A 的数据。现在 target 在调用点原子捕获，store 状态只用于漂移守卫。
    */
   refresh: (
     hooksService: IHooksService,
     target: {
       workspacePath?: string | null;
-      workspaceIdentity?: string | null;
       authorityKey?: string | null;
+      scope?: HooksCatalogScope;
     },
   ) => Promise<void>;
   addHook: (config: HookConfig, hooksService: IHooksService) => Promise<void>;
@@ -46,23 +49,24 @@ const inflightLoads = new Map<string, Promise<void>>();
 
 export function getHooksCacheKey(
   workspacePath: string,
-  workspaceIdentity?: string | null,
   authorityKey?: string | null,
+  scope: HooksCatalogScope = "project",
 ): string {
-  const workspaceKey = getWorkspaceKey(workspacePath, workspaceIdentity);
+  const workspaceKey = getWorkspaceKey(workspacePath);
   // 受管 worktree 审核时 identity 是项目 key、发现路径是 worktree（D23）。只用 key 会让
   // 项目与 worktree 两份投影共用缓存和 in-flight 去重，切换后读到另一份；路径不同就并入 key。
   const targetKey =
     workspaceKey === workspacePath ? workspaceKey : `${workspaceKey}\0${workspacePath}`;
-  return authorityKey?.trim() ? `${authorityKey.trim()}\0${targetKey}` : targetKey;
+  const baseKey = authorityKey?.trim() ? `${authorityKey.trim()}\0${targetKey}` : targetKey;
+  return scope === "user" ? `user\0${baseKey}` : baseKey;
 }
 
 // Bugfix：store 是单例，切换 workspace 后先发起的加载可能后到。任何异步结果写回 store 之前
 // 都要比对发起时的 target key，否则旧 workspace 的 hooks 会覆盖当前投影，并被后续写操作落盘
 // 到当前 workspace。
 function currentWorkspaceKey(get: StoreGet): string | null {
-  const { workspacePath, workspaceIdentity, authorityKey } = get();
-  return workspacePath ? getHooksCacheKey(workspacePath, workspaceIdentity, authorityKey) : null;
+  const { workspacePath, authorityKey, scope } = get();
+  return workspacePath ? getHooksCacheKey(workspacePath, authorityKey, scope) : null;
 }
 
 function errorMessage(error: unknown): string {
@@ -126,13 +130,22 @@ function updateHookFromConfig(hook: Hook, config: HookConfig): Hook {
   };
 }
 
-async function loadCurrentHooks(get: StoreGet, set: StoreSet, hooksService: IHooksService) {
-  const { workspacePath, workspaceIdentity, authorityKey } = get();
-  if (!workspacePath) return;
-  const key = getHooksCacheKey(workspacePath, workspaceIdentity, authorityKey);
+interface HooksTarget {
+  authorityKey: string | null;
+  scope: HooksCatalogScope;
+  workspacePath: string;
+}
+
+async function loadCurrentHooks(
+  get: StoreGet,
+  set: StoreSet,
+  hooksService: IHooksService,
+  target: HooksTarget,
+) {
+  const { workspacePath, authorityKey, scope } = target;
+  const key = getHooksCacheKey(workspacePath, authorityKey, scope);
   const result = await hooksService.loadHooks({
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
   });
   if (currentWorkspaceKey(get) !== key) return;
   set({
@@ -146,15 +159,13 @@ async function persistHooks(
   get: StoreGet,
   set: StoreSet,
   hooksService: IHooksService,
+  target: HooksTarget,
 ): Promise<void> {
-  const { workspacePath, workspaceIdentity } = get();
-  if (!workspacePath) throw new Error("No workspace path set");
   await hooksService.saveHooks({
-    workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+    workspacePath: target.workspacePath,
     hooks,
   });
-  await loadCurrentHooks(get, set, hooksService);
+  await loadCurrentHooks(get, set, hooksService, target);
 }
 
 // 五个写操作共享同一条乐观更新 → 持久化 → 回滚流程，收敛到一处以便 stale 守卫只写一遍。
@@ -165,6 +176,11 @@ async function applyHookMutation(
   updatedHooks: Hook[],
   operatingHookId?: string,
 ): Promise<void> {
+  const { workspacePath, authorityKey, scope } = get();
+  if (!workspacePath) throw new Error("No workspace path set");
+  // 保存期间的 scope/authority 切换必须让回读按发起时的 key 判定过期，否则旧范围
+  // 的服务结果会被写进新范围的缓存键。
+  const target: HooksTarget = { workspacePath, authorityKey, scope };
   const previousHooks = get().hooks;
   const key = currentWorkspaceKey(get);
   set({
@@ -173,7 +189,7 @@ async function applyHookMutation(
     ...(operatingHookId ? { operatingHookId } : {}),
   });
   try {
-    await persistHooks(updatedHooks, get, set, hooksService);
+    await persistHooks(updatedHooks, get, set, hooksService, target);
     set({ operatingHookId: null });
   } catch (error) {
     // 保存失败时若已切换 workspace，把捕获的旧 hooks 回滚进 store 会污染当前 workspace。
@@ -188,7 +204,7 @@ async function applyHookMutation(
 
 export const useHooksStore = create<HooksStoreState>((set, get) => ({
   workspacePath: null,
-  workspaceIdentity: null,
+  scope: "project",
   authorityKey: null,
   loadedWorkspaceKey: null,
   hooks: [],
@@ -196,19 +212,18 @@ export const useHooksStore = create<HooksStoreState>((set, get) => ({
   error: null,
   operatingHookId: null,
 
-  initialize: async (workspacePath, workspaceIdentity, hooksService, authorityKey) => {
-    const normalizedIdentity = workspaceIdentity?.trim() || null;
+  initialize: async (workspacePath, hooksService, authorityKey, scope = "project") => {
     const normalizedAuthorityKey = authorityKey?.trim() || null;
     set({
       workspacePath: workspacePath ?? null,
-      workspaceIdentity: normalizedIdentity,
+      scope,
       authorityKey: normalizedAuthorityKey,
     });
     if (!workspacePath) {
       set({ hooks: [], loading: false, loadedWorkspaceKey: null });
       return;
     }
-    const key = getHooksCacheKey(workspacePath, normalizedIdentity, normalizedAuthorityKey);
+    const key = getHooksCacheKey(workspacePath, normalizedAuthorityKey, scope);
     // Bugfix：切到另一个 workspace 时立即丢弃上一份投影，避免新数据到达前展示并操作别人的 hooks。
     if (get().loadedWorkspaceKey !== key) {
       set({ hooks: [], loadedWorkspaceKey: null });
@@ -223,7 +238,6 @@ export const useHooksStore = create<HooksStoreState>((set, get) => ({
       try {
         const result = await hooksService.loadHooks({
           workspacePath,
-          ...(normalizedIdentity ? { workspaceIdentity: normalizedIdentity } : {}),
         });
         if (currentWorkspaceKey(get) !== key) return;
         set({ hooks: result.hooks, loadedWorkspaceKey: key, loading: false });
@@ -239,12 +253,12 @@ export const useHooksStore = create<HooksStoreState>((set, get) => ({
   },
 
   refresh: async (hooksService, target) => {
-    // 三元组在调用点原子捕获：service 与 path/identity 必须来自同一时刻的同一 target。
+    // 三元组在调用点原子捕获：service 与 path/authority 必须来自同一时刻的同一 target。
     const targetPath = target.workspacePath ?? null;
-    const targetIdentity = target.workspaceIdentity?.trim() || null;
+    const targetScope = target.scope ?? get().scope;
     const targetAuthorityKey = target.authorityKey?.trim() || null;
     if (!targetPath) return;
-    const key = getHooksCacheKey(targetPath, targetIdentity, targetAuthorityKey);
+    const key = getHooksCacheKey(targetPath, targetAuthorityKey, targetScope);
     // Bugfix：发起前 target 已不是当前 workspace（Trust 等待期间用户已切走）时必须直接
     // 放弃——loading/error 是全局单一字段，若仍 set({loading:true}) 会在结果因 key 不匹配
     // 被丢弃后，把当前 workspace 永久留在 loading=true。
@@ -253,7 +267,6 @@ export const useHooksStore = create<HooksStoreState>((set, get) => ({
     try {
       const result = await hooksService.loadHooks({
         workspacePath: targetPath,
-        ...(targetIdentity ? { workspaceIdentity: targetIdentity } : {}),
       });
       // 等待期间 store 已切到别的 workspace → 本次结果对当前投影无效，静默丢弃；
       // loading 生命周期归新 workspace 自己的 initialize 所有，这里不得触碰。

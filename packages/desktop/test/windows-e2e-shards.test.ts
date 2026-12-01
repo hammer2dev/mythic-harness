@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { EventEmitter } from "node:events";
-import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   createWindowsE2EShardPlan,
@@ -75,9 +76,10 @@ describe("Windows E2E shard runner", () => {
     expect(plan.shardTotal).toBe(1);
     expect(plan.children).toHaveLength(1);
     expect(plan.children[0]?.args.some((arg) => arg.startsWith("--shard"))).toBe(false);
-    expect(plan.children[0]?.env.ZCODE_E2E_HOME_DIR).toBe(
-      join(desktopDir, ".e2e-home-default-single"),
-    );
+    const home = plan.children[0]!.env.ZCODE_E2E_HOME_DIR;
+    expect(dirname(home)).toBe(realpathSync.native(tmpdir()));
+    expect(basename(home)).toMatch(/^\.e2e-home-[0-9a-f]{12}$/u);
+    expect(plan.children[0]?.env.ZCODE_E2E_RUN_ID).toBe("default-single");
   });
 
   it("lists the default formal specs without manual-review or live provider cases", () => {
@@ -89,30 +91,7 @@ describe("Windows E2E shard runner", () => {
     expect(specs).not.toContain("./test/e2e/infrastructure/smoke/upstream-provider.test.ts");
     expect(specs.some((spec) => spec.includes("/manual-review/"))).toBe(false);
     expect(specs.some((spec) => spec.includes("conversation-session-ssh-remote"))).toBe(false);
-
-    const sshSpecs = listDefaultFormalE2ESpecs(resolve(process.cwd(), "packages/desktop"), {
-      ZCODE_E2E_SSH_HOST: "ssh.example.test",
-      ZCODE_E2E_SSH_USERNAME: "root",
-      ZCODE_E2E_SSH_PASSWORD: "secret-from-test-env",
-    });
-    // 只有 SSH 凭据、没有 harness 容器时，远程队列用例不能进入共享主机的分片。
-    expect(sshSpecs.some((spec) => spec.includes("conversation-session-ssh-remote"))).toBe(false);
-    expect(sshSpecs).not.toContain(
-      "./test/e2e/conversation-session/remote/configuration/conversation-session-r3-model-switch.test.ts",
-    );
-
-    const harnessSpecs = listDefaultFormalE2ESpecs(resolve(process.cwd(), "packages/desktop"), {
-      ZCODE_E2E_SSH_HOST: "ssh.example.test",
-      ZCODE_E2E_SSH_USERNAME: "root",
-      ZCODE_E2E_SSH_PASSWORD: "secret-from-test-env",
-      ZCODE_E2E_SSH_CONTAINER: "zcode-r3-server-example",
-    });
-    expect(harnessSpecs).toContain(
-      "./test/e2e/conversation-session/remote/connection/conversation-session-ssh-remote-connection-p0.test.ts",
-    );
-    expect(harnessSpecs).toContain(
-      "./test/e2e/conversation-session/remote/configuration/conversation-session-r3-model-switch.test.ts",
-    );
+    expect(specs.some((spec) => spec.includes("/conversation-session/remote/"))).toBe(false);
   });
 
   it("uses deterministic LPT weights and a fallback for new specs", () => {
@@ -176,7 +155,7 @@ describe("Windows E2E shard runner", () => {
     }
   });
 
-  it("keeps every default HOME disjoint across concurrent runner run IDs", () => {
+  it("keeps short default HOME paths disjoint across runs, shards, and checkouts", () => {
     const firstPlan = createPlan({
       // 修复原因：覆盖 env 会同时移除 createPlan 默认的 shard 数，需保留显式分片前提。
       env: {
@@ -190,12 +169,23 @@ describe("Windows E2E shard runner", () => {
         ZCODE_E2E_SHARD_TOTAL: "2",
       },
     });
-    const firstHomes = new Set(firstPlan.children.map((child) => child.env.ZCODE_E2E_HOME_DIR));
-    const secondHomes = new Set(secondPlan.children.map((child) => child.env.ZCODE_E2E_HOME_DIR));
-
-    expect([...firstHomes].filter((home) => secondHomes.has(home))).toEqual([]);
-    expect([...firstHomes].every((home) => home.includes("concurrent-run-a"))).toBe(true);
-    expect([...secondHomes].every((home) => home.includes("concurrent-run-b"))).toBe(true);
+    const otherRepoRoot = resolve(repoRoot, "../other-checkout");
+    const otherCheckoutPlan = createPlan({
+      desktopDir: join(otherRepoRoot, "packages/desktop"),
+      repoRoot: otherRepoRoot,
+      env: {
+        ZCODE_E2E_RUN_ID: "concurrent-run-a",
+        ZCODE_E2E_SHARD_TOTAL: "2",
+      },
+    });
+    const homes = [firstPlan, secondPlan, otherCheckoutPlan].flatMap((plan) =>
+      plan.children.map((child) => child.env.ZCODE_E2E_HOME_DIR),
+    );
+    expect(new Set(homes).size).toBe(6);
+    for (const home of homes) {
+      expect(dirname(home)).toBe(realpathSync.native(tmpdir()));
+      expect(basename(home)).toMatch(/^\.e2e-home-[0-9a-f]{12}$/u);
+    }
   });
 
   it("preserves an explicit HOME for a single-child run", () => {
@@ -284,6 +274,7 @@ describe("Windows E2E shard runner", () => {
     expect(windows.buildSteps.map((step) => step.id)).toEqual(["prepare-windows-entry-shim"]);
     const mac = createPlan({ platform: "darwin", env: { ZCODE_E2E_RUN_ID: "single" } });
     expect(mac.buildSteps).toEqual([]);
+    expect(mac.children[0]?.env.ZCODE_E2E_HOME_DIR).toBe(join(desktopDir, ".e2e-home-single"));
   });
 
   it.each([

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { drainMemoryExtractions } from "../src/runtime/helpers/project-memory-extraction.js";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -569,7 +570,7 @@ describe("AgentRuntime background Memory extraction", () => {
       cliStorageRoot: CLI_STORAGE_ROOT,
       workspacePath: WORKSPACE_PATH,
     });
-    const memoryPath = `${memoryRoot}/fact.md`;
+    const memoryPath = join(memoryRoot, "fact.md");
     const fileSystemPort = new MemoryFileSystem({ [memoryPath]: "old fact" });
     const toolRegistry = createToolRegistry();
     let extractionTurn = 0;
@@ -623,7 +624,7 @@ describe("AgentRuntime background Memory extraction", () => {
   ])(
     "delivers the Read partial-view notice to the next Extraction request ($label)",
     async ({ midConversationSystem, noticeRole }) => {
-      const longPath = `${WORKSPACE_PATH}/long-notes.md`;
+      const longPath = join(WORKSPACE_PATH, "long-notes.md");
       const fileSystemPort = new MemoryFileSystem({
         [longPath]: Array.from(
           { length: 1_800 },
@@ -676,7 +677,7 @@ describe("AgentRuntime background Memory extraction", () => {
       cliStorageRoot: CLI_STORAGE_ROOT,
       workspacePath: WORKSPACE_PATH,
     });
-    const memoryPath = `${memoryRoot}/fact.md`;
+    const memoryPath = join(memoryRoot, "fact.md");
     const fileSystemPort = new MemoryFileSystem({ [memoryPath]: "first" });
     let extractionTurn = 0;
     let followupRequestText = "";

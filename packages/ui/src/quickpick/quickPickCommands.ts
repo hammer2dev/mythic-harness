@@ -2,8 +2,6 @@ export type QuickPickCommandIcon =
   | "browser"
   | "diff"
   | "folder"
-  | "login"
-  | "logout"
   | "message"
   | "mcp"
   | "reload"
@@ -51,8 +49,6 @@ interface QuickPickCommandHandlers {
   openSkillsSettings: () => void;
   openMcpSettings: () => void;
   switchTheme: () => void;
-  login?: () => void | Promise<void>;
-  logout?: () => void | Promise<void>;
   toggleSidebar: () => void;
   toggleTerminal: () => void;
   togglePreview: () => void;
@@ -68,7 +64,6 @@ interface QuickPickCommandHandlers {
 interface CreateQuickPickCommandsOptions {
   allowOpenWorkspace: boolean;
   isSidebarVisible: boolean;
-  isLoggedIn: boolean;
   supportsEmbeddedBrowser?: boolean;
   supportsTerminal?: boolean;
   supportsReview?: boolean;
@@ -85,7 +80,6 @@ interface CreateQuickPickCommandsOptions {
 export function createQuickPickCommands({
   allowOpenWorkspace,
   isSidebarVisible,
-  isLoggedIn,
   supportsEmbeddedBrowser = true,
   supportsTerminal = true,
   supportsReview = true,
@@ -246,27 +240,6 @@ export function createQuickPickCommands({
       icon: "logs",
       keywords: ["extension", "extensions", "logs", "console", "plugin", "扩展", "日志", "插件"],
       run: handlers.openExtensionLogs,
-    });
-  }
-
-  if (isLoggedIn && handlers.logout) {
-    commands.push({
-      id: "logout",
-      sectionId: "app",
-      titleId: "quickPick.command.logout",
-      icon: "logout",
-      keywords: ["disconnect", "logout", "sign out", "断开连接", "登出"],
-      run: handlers.logout,
-    });
-  } else if (!isLoggedIn && handlers.login) {
-    commands.push({
-      id: "login",
-      sectionId: "app",
-      titleId: "quickPick.command.login",
-      icon: "login",
-      // 命令面板的账号动作对用户表达为“连接/断开连接”，搜索词也要同步。
-      keywords: ["connect", "login", "sign in", "连接", "登录"],
-      run: handlers.login,
     });
   }
 

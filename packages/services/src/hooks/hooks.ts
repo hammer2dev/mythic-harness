@@ -8,7 +8,6 @@ export interface IHooksService {
    * 加载 workspace 的 hooks 配置
    */
   loadHooks(params: {
-    workspaceIdentity?: string;
     workspacePath: string;
     /** Source Settings 的 user scope 只读取用户目录，禁止把锚点路径当成项目。 */
     scope?: "all" | "user";
@@ -24,7 +23,6 @@ export interface IHooksService {
    * 保存 hooks 配置
    */
   saveHooks(params: {
-    workspaceIdentity?: string;
     workspacePath: string;
     scope?: "all" | "user";
     hooks: Hook[];
@@ -35,7 +33,6 @@ export interface IHooksService {
    * 实现必须转发到 Agent authority 重新发现 canonical snapshot，禁止 service/UI 直接写 store。
    */
   grantWorkspaceHookTrust?(params: {
-    workspaceIdentity?: string;
     workspacePath: string;
     bundleDigest: string;
     hookDeclarationDigest: string;

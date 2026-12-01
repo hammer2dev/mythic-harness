@@ -93,6 +93,7 @@ describe("会话内 CronUpdate 更新既有定时任务 E2E", () => {
 
     // 普通 desktop-continuous 会话先查询真实 ID，再对同一条记录执行 patch 更新。
     // CronList 按 workspace 查询；全局草稿不属于刚才创建 Automation 的项目。
+    await clickTestIdByWebDriver("workspace-primary-chat");
     await openWorkspaceDraftFromSidebar(DEFAULT_WORKSPACE);
     await sendV4Prompt(`${MARKER} 请先查询并更新已有的定时任务`);
     await waitForV4TimelineContaining(MARKER);

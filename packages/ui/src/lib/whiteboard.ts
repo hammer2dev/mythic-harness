@@ -28,7 +28,6 @@ export interface WhiteboardDocument {
 
 export interface WhiteboardAddToChatPayload {
   workspacePath: string;
-  workspaceIdentity?: string;
   boardId: string;
 }
 
@@ -40,12 +39,10 @@ const WHITEBOARD_BACKGROUND_COLOR = "#ffffff";
 
 export function buildWhiteboardWorkspaceKey({
   workspacePath,
-  workspaceIdentity,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
 }): string {
-  return workspaceIdentity?.trim() || workspacePath;
+  return workspacePath;
 }
 
 export function createWhiteboardDocument(params: {
@@ -220,7 +217,6 @@ function isWhiteboardAddToChatPayload(value: unknown): value is WhiteboardAddToC
     typeof payload.workspacePath === "string" &&
     payload.workspacePath.length > 0 &&
     typeof payload.boardId === "string" &&
-    payload.boardId.length > 0 &&
-    (payload.workspaceIdentity === undefined || typeof payload.workspaceIdentity === "string")
+    payload.boardId.length > 0
   );
 }

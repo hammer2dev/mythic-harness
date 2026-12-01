@@ -438,7 +438,7 @@ export interface OfficialMcpAuthHeadersRequestContext {
   mcpKey: string;
   pluginId: string;
   targetOrigin: string;
-  workspace: { workspaceIdentity?: string; workspaceKey: string; workspacePath: string };
+  workspace: { workspaceKey: string; workspacePath: string };
 }
 
 export type OfficialMcpAuthHeadersOutcome =

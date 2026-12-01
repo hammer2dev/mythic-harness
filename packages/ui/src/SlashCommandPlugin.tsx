@@ -151,7 +151,6 @@ function useSlashTriggerListener(
 
 export function SlashCommandPlugin({
   workspacePath,
-  workspaceIdentity,
   sessionId,
   provider,
   container,
@@ -162,21 +161,20 @@ export function SlashCommandPlugin({
   const [editor] = useLexicalComposerContext();
   const { intl, locale } = useZCodeIntl();
   const [activeTrigger, setActiveTrigger] = useState<ActivePromptInputTrigger | null>(null);
-  // 远程 workspace 的 slashCommands 写在 workspaceIdentity 桶。
+  // 远程 workspace 的 slashCommands 写在 workspacePath 桶。
   // 这里只按 workspacePath 读取会落到 path 桶，表现为 ZCode Agent 已收到 available_commands_update 但 / 面板为空。
-  const commands = useSlashCommands(workspacePath, workspaceIdentity);
+  const commands = useSlashCommands(workspacePath, undefined);
   const {
     agents,
     loading: subagentsLoading,
     error: subagentsError,
-  } = useSubagents(workspacePath, provider, workspaceIdentity);
+  } = useSubagents(workspacePath, provider);
   const {
     skills,
     loading: skillsLoading,
     error: skillsError,
   } = useSkills({
     workspacePath,
-    workspaceIdentity,
     sessionId: sessionId ?? null,
     enabled: !disabled && activeTrigger?.trigger === "/",
   });

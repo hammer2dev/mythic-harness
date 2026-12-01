@@ -6,12 +6,8 @@ export interface DraftSuggestedPromptLocalizedText {
 }
 
 export const DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS = "NAVIGATE:AUTOMATIONS" as const;
-export const DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK =
-  "NAVIGATE:AUTOMATIONS:OFFPEAK" as const;
 
-export type DraftSuggestedPromptAction =
-  | typeof DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS
-  | typeof DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK;
+export type DraftSuggestedPromptAction = typeof DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS;
 
 export interface DraftSuggestedPromptItem {
   id: string;
@@ -33,26 +29,11 @@ export interface DraftSuggestedPromptItem {
 export function parseDraftSuggestedPromptActions(
   onFinish: string | null | undefined,
 ): DraftSuggestedPromptAction[] {
-  if (!onFinish) return [];
-
-  const actions: DraftSuggestedPromptAction[] = [];
-  for (const token of onFinish.split(",")) {
-    switch (token.trim()) {
-      case DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS:
-        if (!actions.includes(DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS)) {
-          actions.push(DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS);
-        }
-        break;
-      case DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK:
-        if (!actions.includes(DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK)) {
-          actions.push(DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK);
-        }
-        break;
-      default:
-        break;
-    }
-  }
-  return actions;
+  return onFinish
+    ?.split(",")
+    .some((token) => token.trim() === DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS)
+    ? [DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS]
+    : [];
 }
 
 function findDefaultItem(
@@ -77,7 +58,11 @@ export function mapClientScenesToDraftSuggestedPromptItems(
   const promptItems = scene?.options.prompts?.items;
   if (!scene || !promptItems) return [];
 
-  return promptItems.map((item) => {
+  const activeItems = promptItems.filter(
+    (item) =>
+      !item.on_finish?.split(",").some((token) => token.trim() === "NAVIGATE:AUTOMATIONS:OFFPEAK"),
+  );
+  return activeItems.map((item) => {
     const defaultItem = findDefaultItem(scene, item);
     const actions = parseDraftSuggestedPromptActions(item.on_finish);
     const stableId = defaultItem?.contents.en?.trim() || defaultItem?.contents.cn?.trim();

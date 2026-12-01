@@ -7,7 +7,6 @@ import {
 import type {
   IPlatformService,
   TelemetryEventPayload,
-  RemoteWorkspaceIdentityKind,
   ZCodeContextCompactionTimelineMeta,
   ZCodeStreamEvent,
   ZCodeUsage,
@@ -322,8 +321,8 @@ interface DeferredTerminal {
 }
 
 export interface ConversationTelemetryWorkspaceDetail {
-  workspace_kind: "local" | "remote";
-  remote_kind: RemoteWorkspaceIdentityKind | "";
+  workspace_kind: "local";
+  remote_kind?: "";
 }
 
 class BoundedKeySet {

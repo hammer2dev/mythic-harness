@@ -21,6 +21,7 @@ import {
   prepareV4ConversationE2E,
   selectV4TaskById,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
   waitForV4ComposerText,
@@ -363,9 +364,7 @@ async function sendAndWaitForReply(prompt: string, reply: string) {
 }
 
 async function sendAndWaitForIdle(prompt: string) {
-  await sendV4Prompt(prompt);
-  await waitForV4ComposerText("", `${prompt} 发送后输入框没有清空`);
-  await waitForV4TimelineContaining(prompt, 30_000);
+  await sendV4PromptAndWaitAccepted(prompt, prompt, `${prompt} 未被接受`);
   // Bug 根因：极快 fixture 可能让 canStop=true 的 running 窗口短到 E2E 观察不到；
   // 先以真实 provider attempt 完成为屏障，再判断 idle，避免把发送前 idle 误当成完成。
   await waitForCompletedRequests(prompt, 1);

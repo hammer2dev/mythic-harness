@@ -17,7 +17,7 @@
   SE-03 在真实窗口删除成员后核对触发器、下拉、禁用保存及文件字节不变。
 - 下文旧“Custom编辑仍显示原模型名”由本节替代；历史 metadata/catalog 对账说明不作为本轮接线依据。
 
-Settings 允许用户为内置 `general-purpose`、`Explore`、custom subagent 以及插件自带 subagent 配置持久模型与 reasoning effort。本地集成 session 在新父上下文开始时读取 Host 配置并固定本轮定义，`Agent` 和 terminal `SendMessage` 使用该定义。独立 CLI 与远程 workspace 保持启动配置来源。详见 [配置刷新合同](./subagent-runtime-refresh.md)。
+Settings 允许用户为内置 `general-purpose`、`Explore`、custom subagent 以及插件自带 subagent 配置持久模型与 reasoning effort。本地集成 session 在新父上下文开始时读取 Host 配置并固定本轮定义，`Agent` 和 terminal `SendMessage` 使用该定义。独立 CLI 保持自己的启动配置来源。详见 [配置刷新合同](./subagent-runtime-refresh.md)。
 
 ## 非目标
 
@@ -113,7 +113,7 @@ Builtin subagent 在现有 state 文件中保存完整的结构化 Model Selecti
 
 键不存在表示没有对应覆盖。Builtin 的 model 与 reasoning level 必须通过一次 service 调用组合写入；清除 model 时删除整条 Selection。已发布旧双 map 只在共享 Node 迁移入口导入并落盘，正式 reader 只读新 map；新 map 为空或损坏不得回读旧 map。
 
-state 文件按设备存放：远端设备读取远端存储根下的 `v2/agents-state.json`，与本机互不影响。本机的 Builtin 覆盖可以用数据同步推送到远端（只推送有覆盖的项，不清除远端覆盖），规则见 [数据同步](remote/data-sync.md)「子智能体」。插件 subagent 的覆盖不同步。
+Builtin 与插件子智能体的覆盖存入当前 Host 的本地 `v2/agents-state.json`。
 
 ### Todo97：用户 Markdown 原地迁移
 
@@ -180,21 +180,20 @@ Settings 的 Subagents 列表中：
 Subagent Settings
                                       |
                                       v
-目标 Environment ModelSelectionService.getView()
+当前 Host ModelSelectionService.getView()
                                       |
        +--> provider/model candidates
        `--> reasoning option specs
 ```
 
-Subagent 设置页只读取目标 Environment 的 Model Selection View。远端 Workspace 直接读取远端 View，
-本地 Workspace 读取本地 View；页面不比较 App snapshot 与 workspace catalog，也不触发 Registry 下发。
+Subagent 设置页读取当前 Host 的 Model Selection View。用户和项目 Scope 决定配置保存位置，共享当前 Host 的模型目录。
 
 - 内置 agent 与插件 agent 显示模型控件；两者共用同一控件与即改即存语义。插件 agent 的默认项文案同样表达“继承默认”，含义是回落到插件 md 声明的模型，md 未声明时继承父会话主模型。
 - 内置和 custom agent 的显式模型支持 reasoning 时，在模型控件右侧复用主输入框的 `ThoughtLevelCycleControl`。
-- effort 的加载门禁与 Draft 对齐：Selection View 中目标模型的 Option Spec 是唯一能力来源；页面不读取 Session `configOptionsStatus`，也不从另一个 Environment 的 metadata 补齐。
+- effort 的加载门禁与 Draft 对齐：Selection View 中目标模型的 Option Spec 是唯一能力来源；页面不读取 Session `configOptionsStatus`，也不通过其他模型目录补齐。
 - Provider/Model 身份使用 `providerId + modelId`；展示态 variant 不创建第二份模型身份。
-- 目标 Environment 尚未 ready 时显示 loading；读取失败显示错误并允许显式重试，不使用旧 Registry Snapshot 或本地 View 为远端兜底。
-- effort 控件只在目录仍会到达时显示 loading（首读中、等待远端连接）。读取失败或目标没有模型目录（远端设备「用户」）时，目录不会自行变成 ready：显示「推理档位暂不可用」，不转圈；已存的 model / `thoughtLevel` 保持原值，不判为非法，也不阻止保存。
+- 当前 Host 的模型目录尚未就绪时显示加载状态。读取失败后显示错误并允许显式重试。
+- effort 控件只在目录仍会到达时显示 loading（首读中、等待 Host 连接）。读取失败或缺少模型目录时，目录不会自行变成 ready：显示「推理档位暂不可用」，不转圈；已存的 model / `thoughtLevel` 保持原值，不判为非法，也不阻止保存。
 - reasoning Option Spec 缺失或空档位表示当前模型没有可选 reasoning 档位；非空档位是该模型的合法集合。
 - 用户选择不同模型时同步清空内存中的 explicit `thoughtLevel`；重复选择同一模型是 no-op。
 - 具体模型尚未配置 explicit `thoughtLevel` 时，控件可以展示 catalog 默认档位，但展示值不等于已经持久化的覆盖。Select 的真实选中值始终是当前 effective 档位，保证键盘焦点与可访问选中态一致；explicit 状态独立维护。用户未操作 effort 控件就保存时继续保留 `thoughtLevel: undefined`；用户再次确认当前 effective 档位或选择其他合法档位时，都必须把选择写入草稿并持久化。

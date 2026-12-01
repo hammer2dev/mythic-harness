@@ -1,12 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright-core";
 import { ServiceChannels } from "@zcode/shared";
 import type { ProjectTask, ProjectTree } from "@zcode/services";
 import {
   TID_TASK_ARCHIVE,
   TID_TASK_ITEM,
-  TID_V4_SESSION_PANE,
   testId,
 } from "@zcode/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
@@ -14,7 +12,6 @@ import {
   buildReadonlyToolPrompt,
   ensureReadonlyToolFixtureFile,
 } from "#e2e/helpers/conversation-session-readonly-tool";
-import { openMobilePairingPage } from "#e2e/helpers/mobile-pairing";
 import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
 import {
   callHandoffHost,
@@ -27,12 +24,6 @@ import {
   readAppControlToolResult,
   type AppControlToolEvidence,
 } from "#e2e/helpers/app-control-evidence";
-import {
-  obtainUnreadPairingUrl,
-  readMobileTaskView,
-  waitMobileTaskView,
-} from "#e2e/helpers/web-remote-unread";
-import { WEB_REMOTE_CONTROL_FIXTURE_CREDENTIALS } from "#e2e/helpers/web-remote-control-session-events-fixture";
 import {
   prepareV4ConversationE2E,
   getV4PaneSnapshot,
@@ -54,7 +45,6 @@ type SessionRef = {
   kind: "app";
   sourceServerId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string;
   project?: { kind: "app"; sourceServerId: string; projectId: string };
 };
@@ -64,7 +54,6 @@ type SearchScope = {
     kind: "app";
     scope: "host" | "project" | "workspace";
     sourceServerId: string;
-    workspacePath?: string;
   }>;
   unavailableSources: unknown[];
 };
@@ -96,21 +85,17 @@ async function completedTask(marker: string) {
 // SCT07 accepted，候选保持 pending。同 Host 跨项目搜索结果可读取正文，并可显式打开。
 // 读取保持双端焦点及未读；只有显式 open 导航桌面，手机仍持有自己的查看事实。
 describe(`${CASE}: cross-project App search, read and explicit open`, () => {
-  let mobile: Browser | undefined;
-  let page: Page | undefined;
   after(async () => {
     if (artifacts) {
       await mkdir(artifacts, { recursive: true });
       await writeFile(join(artifacts, "SCT07-search.json"), JSON.stringify(evidence, null, 2));
       await browser.saveScreenshot(join(artifacts, "SCT07-desktop.png"));
-      await page?.screenshot({ path: join(artifacts, "SCT07-mobile.png") });
     }
-    await mobile?.close();
     await restoreHandoffProbes();
     await clearAppData();
   });
 
-  it("global caller searches unarchived history, reads across projects and explicitly opens only desktop", async function () {
+  it("global caller searches unarchived history, reads across projects and opens the target only on explicit request", async function () {
     this.timeout(300_000);
     await ensureReadonlyToolFixtureFile();
     await prepareV4ConversationE2E();
@@ -132,8 +117,6 @@ describe(`${CASE}: cross-project App search, read and explicit open`, () => {
       await archive.click();
     await archivedRow.waitForExist({ reverse: true, timeout: 30_000 });
 
-    await startDraftFromProject(DEFAULT_WORKSPACE);
-    const mobileId = await completedTask(`${CASE}_MOBILE`);
     // 通用新任务会继承当前项目；此入口才建立真正无项目归属的全局 caller。
     await $('[data-testid="virtual-project-new-task"]').click();
     await waitForV4Pane((value) => value.sessionId === "draft", "SCT07 global draft not ready");
@@ -146,44 +129,13 @@ describe(`${CASE}: cross-project App search, read and explicit open`, () => {
     const setup = await readTree();
     const target = taskIn(setup, targetId);
     const caller = taskIn(setup, callerId);
-    const mobileTask = taskIn(setup, mobileId);
     expect(target.projectId).toBeTruthy();
     expect(caller.projectId).toBeNull();
     expect(caller.workspacePath).not.toBe(target.workspacePath);
     const archived = taskIn(setup, archivedId);
     expect(archived.archived).toBe(true);
     expect(archived.projectId).toBe(target.projectId);
-    evidence.setup = { target, caller, mobileTask, archived };
-
-    const pairUrl = await obtainUnreadPairingUrl();
-    mobile = await chromium.launch({
-      ...(process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE
-        ? { executablePath: process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE }
-        : { channel: "chrome" }),
-      headless: true,
-    });
-    const context = await mobile.newContext({
-      viewport: { width: 390, height: 844 },
-      isMobile: true,
-      hasTouch: true,
-    });
-    await context.addInitScript((credentials) => {
-      for (const [key, value] of Object.entries(credentials)) localStorage.setItem(key, value);
-    }, WEB_REMOTE_CONTROL_FIXTURE_CREDENTIALS);
-    page = await context.newPage();
-    await openMobilePairingPage(page, pairUrl, {
-      artifactDir: artifacts,
-      caseMarker: CASE,
-      phase: "search",
-      readySelector: '[data-testid="sidebar"]',
-    });
-    await page.getByTestId(testId(TID_TASK_ITEM, mobileId)).click();
-    const mobileAddress = { workspacePath: mobileTask.workspacePath, taskId: mobileId };
-    await waitMobileTaskView(mobileAddress);
-    const mobilePane = page.locator(
-      `[data-testid^="${TID_V4_SESSION_PANE}-"][data-session-id="${mobileId}"]`,
-    );
-    await mobilePane.waitFor();
+    evidence.setup = { target, caller, archived };
 
     const targetRow = $(`[data-testid="${testId(TID_TASK_ITEM, targetId)}"]`);
     await targetRow.click({ button: "right" });
@@ -202,25 +154,19 @@ describe(`${CASE}: cross-project App search, read and explicit open`, () => {
     const before = await readTree();
     const targetBefore = taskIn(before, targetId);
     expect((await getV4PaneSnapshot()).sessionId).toBe(callerId);
-    expect(await mobilePane.isVisible()).toBe(true);
     evidence.before = {
       target: targetBefore,
       desktop: callerId,
-      mobile: await readMobileTaskView(),
     };
 
     const assertUnchanged = async (phase: string) => {
       const tree = await readTree();
       const desktop = await getV4PaneSnapshot();
-      const mobileView = await readMobileTaskView();
       evidence[phase] = {
         target: taskIn(tree, targetId),
         desktop: desktop.sessionId,
-        mobile: mobileView,
       };
       expect(desktop.sessionId).toBe(callerId);
-      expect(mobileView.view?.taskId).toBe(mobileId);
-      expect(await mobilePane.isVisible()).toBe(true);
       expect(taskIn(tree, targetId)).toEqual(targetBefore);
       expect(tree.tasks.map((task) => task.taskId).sort()).toEqual(
         before.tasks.map((task) => task.taskId).sort(),
@@ -289,11 +235,6 @@ describe(`${CASE}: cross-project App search, read and explicit open`, () => {
     expect(filtered.searchScope.scopes).toContainEqual(
       expect.objectContaining({ kind: "app", sourceServerId: found.session.sourceServerId }),
     );
-    expect(
-      filtered.searchScope.scopes.some(
-        (scope) => scope.scope === "workspace" && scope.workspacePath === caller.workspacePath,
-      ),
-    ).toBe(false);
     expect(filtered.searchScope.unavailableSources).toEqual([]);
     evidence.filtered = filtered;
     await assertUnchanged("afterFilteredSearch");
@@ -348,8 +289,6 @@ describe(`${CASE}: cross-project App search, read and explicit open`, () => {
       (value) => value.sessionId === targetId,
       "SCT07 explicit open did not navigate desktop",
     );
-    await waitMobileTaskView(mobileAddress);
-    expect(await mobilePane.isVisible()).toBe(true);
     expect((await getV4PaneSnapshot()).timelineText).toContain(`${CASE}_TARGET`);
     const afterOpen = await readTree();
     expect(afterOpen.tasks.map((task) => task.taskId).sort()).toEqual(
@@ -357,10 +296,8 @@ describe(`${CASE}: cross-project App search, read and explicit open`, () => {
     );
     evidence.afterOpen = {
       desktop: (await getV4PaneSnapshot()).sessionId,
-      mobile: await readMobileTaskView(),
     };
     await browser.saveScreenshot(join(artifacts, "SCT07-open-desktop.png"));
-    await page.screenshot({ path: join(artifacts, "SCT07-open-mobile.png") });
     await selectV4TaskById(callerId);
     await waitForV4AssistantMessageContaining("SCT07_OPEN_RETURNED opened", 90_000);
     evidence.assertions = {
@@ -369,7 +306,7 @@ describe(`${CASE}: cross-project App search, read and explicit open`, () => {
       explicitProjectFilter: true,
       readMessages: true,
       backgroundFocusAndUnreadUnchanged: true,
-      openNavigatesDesktopOnly: true,
+      explicitOpenNavigates: true,
     };
   });
 });

@@ -70,10 +70,9 @@ Workspace 直接 MCP 行提供「信任 / 撤销信任」，与启用开关独�
 
 候选验收 WMT-01：Desktop 设置 → MCP → 当前工作区，首次刷新不启动 fixture；逐条信任
 持久化但不连接；手动刷新后握手成功；撤销后显示待信任。用例位于
-`packages/desktop/test/e2e/conversation-session/plugins/manual-review/pending/conversation-session-workspace-mcp-trust.test.ts`，尚未转正。
+`packages/desktop/test/e2e/conversation-session/plugins/conversation-session-workspace-mcp-trust.test.ts`。
 
-WMT-02：通过隔离本机 relay 配对的 390px 手机 Web 对同一 Host/workspace 声明信任与撤销；
-直接检查同一用户域记录，并保存手机界面证据。使用测试账号与本机服务，不访问真实账号。
+WMT-02 的手机配对场景已退役。以往 390px 下的同 Host 信任、撤销和录像属于历史验证。
 
 工作区 MCP 行只显示传输类型；命令、参数与连接地址在 Host 脱敏后的审核摘要中展示，
 避免在审核前由列表直接输出 URL query 或命令参数中的凭据。

@@ -12,21 +12,6 @@
 @plugin "@tailwindcss/typography";
 @plugin "../lucide-colors.mjs";
 
-/* Hero 可为任意图片/视频/iframe，不能用 App 主题推断关闭图标对比度。 */
-.cloud-content-dialog {
-  --media-close-surface: rgb(0 0 0 / 50%);
-  --media-close-surface-hover: rgb(0 0 0 / 65%);
-  --media-close-foreground: #fff;
-}
-.cloud-content-dialog [data-slot="dialog-close"] {
-  background-color: var(--media-close-surface);
-  color: var(--media-close-foreground);
-  border: 0;
-}
-.cloud-content-dialog [data-slot="dialog-close"]:hover {
-  background-color: var(--media-close-surface-hover);
-}
-
 /* Bugfix: KaTeX 会同时输出 MathML 辅助层和 HTML 视觉层；缺少 katex CSS 时两层都会显示，
  * 行内公式和块级公式就会看起来“渲染一遍又普通文本一遍”。 */
 
@@ -286,10 +271,6 @@ body {
   --color-resize-handle: var(--color-sky-500);
   /* 未读提醒不能复用 brand：Zai 的黑白品牌色会丢失 Sky 提醒色。 */
   --color-workspace-admission-unread: var(--color-sky-500);
-  /* Composer 语音输入录音胶囊：按设计稿取 sky 色系十六进制值（浅色底色 Sky 100、波形 Sky 600）。
-     不引用 var(--color-sky-*)：Tailwind 4 的 sky 色板是 oklch，渲染值与设计稿有偏差（如 sky-600 为 #0084d1）。 */
-  --color-voice-input-surface: #e0f2fe;
-  --color-voice-input-wave: #0284c7;
   --color-icon-blue: var(--color-terminal-bright-blue);
   --color-icon-purple: var(--color-terminal-bright-magenta);
   --color-trajectory-user: #2563eb;
@@ -468,9 +449,6 @@ body {
   --color-brand: var(--color-sky-500);
   --color-resize-handle: var(--color-sky-400);
   --color-workspace-admission-unread: var(--color-sky-400);
-  /* 深色主题：设计稿底色 Sky 950、波形 Sky 300 */
-  --color-voice-input-surface: #082f49;
-  --color-voice-input-wave: #7dd3fc;
   --color-trajectory-user: #60a5fa;
   --color-trajectory-assistant: #2dd4bf;
   --color-trajectory-reasoning: #a78bfa;

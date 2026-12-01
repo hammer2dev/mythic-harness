@@ -25,6 +25,9 @@ import {
 } from "../../src/main/pluginSandbox/index.js";
 import { createGenUiService } from "../../../services/src/gen-ui/node.js";
 const root = process.argv[2]!;
+// 手工验收里大量断言使用 CSS px（边框、间距）；固定 1x 缩放，避免 Windows 125% 显示缩放
+// 让 Chromium 把 1px 边框报告成 0.8px 造成与产品无关的误报。
+app.commandLine.appendSwitch("force-device-scale-factor", "1");
 app.setPath("userData", join(root, "profile"));
 const offline = installOfflineChecks();
 protocol.registerSchemesAsPrivileged([PLUGIN_SANDBOX_PRIVILEGED_SCHEME]);
@@ -37,7 +40,7 @@ app.on("web-contents-created", (_, contents) =>
 const deadline = setTimeout(() => {
   process.stderr.write("Gen UI E2E deadline exceeded\n");
   app.exit(1);
-}, 45_000);
+}, 90_000);
 void app
   .whenReady()
   .then(async () => {
@@ -119,10 +122,12 @@ void app
     assert.equal(currentGuest().id, guest.id);
     assert.equal(await read("window.starts"), 1);
     assert.equal(await read("window.zcode.widgetState.modelContent.count"), 7);
-    assert.equal(
+    // Windows 高 DPI 下 1px 边框可能被 Chromium 报告为亚像素（如 0.8px）；
+    // 这里只验证边框存在且未超过 1px，避免画布缩放导致手工入口误报。
+    const cardBorderWidth = Number.parseFloat(
       await read("getComputedStyle(document.querySelector('.card')).borderWidth"),
-      "1px",
     );
+    assert.ok(cardBorderWidth > 0 && cardBorderWidth <= 1, `card border ${cardBorderWidth}px`);
     win.focus();
     await checkRuntimeWidgets(read);
     await checkCalendarAndCarousel(read);

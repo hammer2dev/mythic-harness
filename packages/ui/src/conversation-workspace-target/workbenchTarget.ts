@@ -8,24 +8,22 @@ import { selectWorkbenchGroupPaneBinding, type WorkbenchGroup } from "@/v4/workb
 
 export interface WorkbenchNewTaskTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 function targetFromScope(scope: PaneWorkspaceScope): WorkbenchNewTaskTarget {
   return {
     workspacePath: scope.workspacePath,
-    ...(scope.workspaceIdentity?.trim() ? { workspaceIdentity: scope.workspaceIdentity } : {}),
   };
 }
 
 export function resolveWorkbenchNewTaskTarget({
   activeWorkspacePath,
-  activeWorkspaceIdentity,
+  activeWorkspaceKey,
   activeGroup,
   paneLayout,
 }: {
   activeWorkspacePath: string | null;
-  activeWorkspaceIdentity?: string | null;
+  activeWorkspaceKey?: string | null;
   activeGroup: WorkbenchGroup | null;
   paneLayout: PaneLayoutSnapshot;
 }): WorkbenchNewTaskTarget | null {
@@ -47,7 +45,6 @@ export function resolveWorkbenchNewTaskTarget({
   return activeWorkspacePath
     ? {
         workspacePath: activeWorkspacePath,
-        ...(activeWorkspaceIdentity?.trim() ? { workspaceIdentity: activeWorkspaceIdentity } : {}),
       }
     : null;
 }

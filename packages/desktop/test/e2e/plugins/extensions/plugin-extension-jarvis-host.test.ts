@@ -64,6 +64,7 @@ import {
 } from "#e2e/helpers/v4-conversation";
 import {
   capturePluginManualReview,
+  leavePluginManagementSettings,
   openInstalledPluginSettingsDetail,
   openPluginManagementSettings,
   requirePluginManualReview,
@@ -329,10 +330,19 @@ async function openSettingsSection(section: string): Promise<void> {
 }
 
 async function closeSettings(): Promise<void> {
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "the settings back button should be visible",
-  });
+  // 设置页与插件商店主视图共用这个收尾：商店没有 settings-back-button。
+  if (
+    await $(`[data-testid="${TID_SETTINGS_PAGE}"]`)
+      .isDisplayed()
+      .catch(() => false)
+  ) {
+    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
+      timeout: 15000,
+      timeoutMsg: "the settings back button should be visible",
+    });
+    return;
+  }
+  await leavePluginManagementSettings();
 }
 
 /** 设置页「任务通知」一行的开关（全局的系统通知开关）：设成 checked。 */
@@ -505,12 +515,11 @@ describe("PLM-EXT-JARVISHOST Jarvis 要的宿主能力", () => {
           __zcodeTabStoreE2E?: {
             getState(): {
               activeWorkspacePath: string | null;
-              activeWorkspaceIdentity: string | null;
             };
           };
         }
       ).__zcodeTabStoreE2E!.getState();
-      return { path: tabs.activeWorkspacePath!, identity: tabs.activeWorkspaceIdentity };
+      return { path: tabs.activeWorkspacePath!, identity: tabs.activeWorkspacePath };
     });
     const created = await callHandoffHost<{ session: { sessionId: string } }>(
       ServiceChannels.ZCodeAgent,
@@ -518,7 +527,7 @@ describe("PLM-EXT-JARVISHOST Jarvis 要的宿主能力", () => {
       [
         {
           workspacePath: workspace.path,
-          ...(workspace.identity ? { workspaceIdentity: workspace.identity } : {}),
+          ...(workspace.identity ? { workspacePath: workspace.identity } : {}),
           persistence: "immediate",
           importedHistory: {
             source: "claudeCode",

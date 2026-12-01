@@ -19,7 +19,11 @@ import {
   resolveInside,
   rethrowPluginMaterialInterrupt,
 } from "./helpers.js";
-import { buildOfficialProvenance, parseZCodeOfficialAuth } from "./mcp-official-auth.js";
+import {
+  buildOfficialProvenance,
+  isRetiredDesktopAccountMcp,
+  parseZCodeOfficialAuth,
+} from "./mcp-official-auth.js";
 
 const SUPPORTED_MCP_TYPES = new Set(["stdio", "http", "sse"]);
 const TEMPLATE_PATTERN = /\$\{([^}]+)\}/g;
@@ -54,10 +58,13 @@ export function resolvePluginMcpServers(input: {
 
   for (const [name, server] of Object.entries(merged)) {
     try {
-      result[toNamespacedServerName(input.loaded, name)] = resolveMcpServerConfig(server, context, {
+      const config = resolveMcpServerConfig(server, context, {
         mcpKey: name,
         pluginId: input.loaded.id,
       });
+      if (!isRetiredDesktopAccountMcp(config, input.env)) {
+        result[toNamespacedServerName(input.loaded, name)] = config;
+      }
     } catch (error) {
       input.diagnostics.push({
         code:

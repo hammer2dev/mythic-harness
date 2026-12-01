@@ -3,10 +3,9 @@ import { ServiceChannels } from "@zcode/shared";
 import type { McpToolUiCsp, PluginSandboxHandle } from "@zcode/shared/mcp-apps";
 import { createServiceDescriptor } from "../descriptors.js";
 
-/** 与 zcodeAgentService 其余方法一致的 workspace 定位；身份用 workspaceIdentity，路径用 workspacePath。 */
+/** 与 zcodeAgentService 其余方法一致的 workspace 定位；身份用 workspacePath，路径用 workspacePath。 */
 export interface PluginUiWorkspaceTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 /** UI 发起的插件 MCP 请求共用的归属范围：同一 session、同一插件、同一 namespaced server。 */

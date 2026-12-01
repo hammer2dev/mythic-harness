@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { TID_V4_SUBAGENT_OPEN_SIDE_PANE } from "@zcode/shared/test-ids";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import { waitForToolCallBlockByToolName } from "#e2e/helpers/conversation-session-tool";
 import {
@@ -7,6 +6,7 @@ import {
   waitForUpstreamRequest,
 } from "#e2e/helpers/conversation-session-network";
 import type { E2ENetworkCaptureArtifact } from "#e2e/helpers/network-capture-proxy";
+import { readChildSessionIds } from "#e2e/helpers/subagent-refresh-capture";
 import { ensureToolCrossProductFullAccessMode } from "#e2e/helpers/conversation-session-tool-cross-product";
 import {
   getV4ComposerBackgroundWorkCounts,
@@ -57,8 +57,9 @@ describe("SendMessage resume Stop", () => {
     );
     await waitForToolCallBlockByToolName("Agent", 90000);
     await waitForV4AssistantMessageContaining(FOREGROUND_PARENT_IDLE, 90000);
-    await waitForV4ConversationState(
-      (snapshot) => snapshot.state !== "streaming" && !snapshot.stopRequested,
+    const foreground = await waitForV4ConversationState(
+      (snapshot) =>
+        Boolean(snapshot.taskId) && snapshot.state !== "streaming" && !snapshot.stopRequested,
       "foreground Agent 完成后父 turn 没有回到 idle",
       90000,
     );
@@ -75,7 +76,9 @@ describe("SendMessage resume Stop", () => {
     // 测试修复原因：resume 会原地更新同一 subagent projection；若等 resume 后再读
     // identity，新建 child 也可能让 row/work 自洽通过。必须在第二个 turn 前固化原身份。
     const foregroundAgentId = await readForegroundAgentId(parentRunMarker);
-    const foregroundChildSessionId = await waitForSingleSubagentSummaryChildSessionId(30000);
+    const foregroundChildren = readChildSessionIds(foreground.taskId!);
+    expect(foregroundChildren).toHaveLength(1);
+    const foregroundChildSessionId = foregroundChildren[0]!;
 
     const resumeRunMarker = `${RESUME_MARKER}_${runId}`;
     await sendV4PromptAndWaitAccepted(
@@ -173,27 +176,6 @@ async function waitForSingleRunningSubagent(timeout: number): Promise<RunningSub
     },
   );
   return running[0]!;
-}
-
-async function waitForSingleSubagentSummaryChildSessionId(timeout: number): Promise<string> {
-  let childSessionIds: string[] = [];
-  await browser.waitUntil(
-    async () => {
-      childSessionIds = await browser.execute(
-        (prefix) =>
-          Array.from(document.querySelectorAll<HTMLElement>(`[data-testid^="${prefix}-"]`)).map(
-            (element) => (element.getAttribute("data-testid") ?? "").slice(prefix.length + 1),
-          ),
-        TID_V4_SUBAGENT_OPEN_SIDE_PANE,
-      );
-      return childSessionIds.length === 1 && Boolean(childSessionIds[0]);
-    },
-    {
-      timeout,
-      timeoutMsg: "没有等到唯一的 foreground subagent child identity",
-    },
-  );
-  return childSessionIds[0]!;
 }
 
 async function waitForResumedSubagentStopped(

@@ -1,6 +1,8 @@
+import { resolve } from "node:path";
 import { expect, it, vi } from "vitest";
 // 大型工厂模块在准备阶段加载，避免转换开销占用端口行为用例的超时预算。
 import { createWorkspaceZCodeApp } from "../src/zcode-protocol/workspace-model-runtime.js";
+import { buildWorkspaceRef } from "../src/zcode-protocol/workspace.js";
 import {
   ProtocolRequestError,
   type ZCodeProtocolAgentServerContext,
@@ -8,11 +10,7 @@ import {
 import type { ZCodeAppOptions } from "../src/app/types.js";
 import { ZCODE_REPLY_LANGUAGE_REQUEST_TIMEOUT_MS, zcodeProtocolMethods } from "@zcode/shared";
 
-const workspace = {
-  workspacePath: "/work",
-  workspaceIdentity: "local:/work",
-  workspaceKey: "local:/work",
-};
+const workspace = buildWorkspaceRef({ workspacePath: resolve(import.meta.dirname, "..") });
 const input = { sessionId: "session", traceContext: { traceId: "test-trace" } };
 
 async function readerWith(requestClient: ReturnType<typeof vi.fn>) {

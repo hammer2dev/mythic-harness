@@ -30,12 +30,11 @@ export function resolveQuickPickConversationNavigation(params: {
 
 export function selectQuickPickConversationTaskIds(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   resultsByQueryKey: Record<string, CachedTaskListResult>;
   taskMetaByEntityKey: Record<TaskEntityKey, ZCodeTaskMeta>;
   fallbackTaskIds: readonly string[];
 }): string[] {
-  const workspaceKey = buildTaskWorkspaceKey(params.workspacePath, params.workspaceIdentity);
+  const workspaceKey = buildTaskWorkspaceKey(params.workspacePath, undefined);
   const candidates = Object.values(params.resultsByQueryKey)
     .filter((result) => {
       const descriptor = result.descriptor;
@@ -64,7 +63,7 @@ export function selectQuickPickConversationTaskIds(params: {
         continue;
       }
 
-      if (buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity) !== workspaceKey) {
+      if (buildTaskWorkspaceKey(task.workspacePath, undefined) !== workspaceKey) {
         continue;
       }
 

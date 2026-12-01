@@ -41,7 +41,7 @@ uiMemoryDiagnosticsRegistry.register("taskSnapshotCache", () => ({
 export function buildSnapshotDedupeKey(params: GetTaskSnapshotParams): string {
   return [
     params.workspacePath,
-    params.workspaceIdentity ?? "",
+    "",
     params.taskId,
     typeof params.messageLimit === "number" ? String(params.messageLimit) : "",
     typeof params.byteBudget === "number" ? String(params.byteBudget) : "",
@@ -302,12 +302,12 @@ function createZCodeTaskServiceProxy(service: IZCodeTaskService): IZCodeTaskServ
 /** 获取 ZCode task wrapper 服务实例 */
 export function useZCodeTaskService(
   workspacePath?: string,
-  preferredRemoteSessionId?: string | null,
-  workspaceIdentity?: string | null,
+  preferredAttachmentSessionId?: string | null,
+  _unused?: string | null,
 ): IZCodeTaskService {
   // ZCode task 服务按 workspace 身份解析，保证所有 task RPC 都落到对应的 host。
   const services = workspacePath
-    ? useWorkspaceServices(workspacePath, preferredRemoteSessionId, workspaceIdentity)
+    ? useWorkspaceServices(workspacePath, preferredAttachmentSessionId, undefined)
     : useServices();
   const rawService = services.zcodeTaskService;
   if (!rawService || typeof rawService !== "object") {

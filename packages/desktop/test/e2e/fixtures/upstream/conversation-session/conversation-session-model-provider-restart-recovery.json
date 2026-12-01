@@ -103,7 +103,7 @@
     },
     {
       "id": "model-provider-restart-r02",
-      "description": "I26 重启保留 Plan Highspeed。",
+      "description": "I26 重启保留 API Key 供应商的非首个模型。",
       "metadata": {
         "kind": "main",
         "timingPolicy": "fast-text",
@@ -123,37 +123,12 @@
         "headers": {
           "content-type": "text/event-stream; charset=utf-8"
         },
-        "body": "data: {\"id\":\"model-provider-restart-r02\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.2-highspeed-e2e\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"upstream-e2e-ok\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"model-provider-restart-r02\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"glm-5.2-highspeed-e2e\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
-      }
-    },
-    {
-      "id": "model-provider-restart-r03",
-      "description": "I27 的旧 Start Plan 选择失效后回退 Configured Default。",
-      "metadata": {
-        "kind": "main",
-        "timingPolicy": "fast-text",
-        "source": "synthetic",
-        "syntheticReason": "核心断言是失效 Recent 回退后的真实请求模型，响应仅用于稳定收口。"
-      },
-      "maxMatches": 1,
-      "match": {
-        "method": "POST",
-        "pathIncludes": "/chat/completions",
-        "lastUserMessageIncludes": ["E2E_MODEL_PROVIDER_RESTART_R03"],
-        "bodyExcludes": ["Generate a concise title"]
-      },
-      "response": {
-        "statusCode": 200,
-        "statusMessage": "OK",
-        "headers": {
-          "content-type": "text/event-stream; charset=utf-8"
-        },
-        "body": "data: {\"id\":\"model-provider-restart-r03\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-flash\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"upstream-e2e-ok\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"model-provider-restart-r03\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-flash\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        "body": "data: {\"id\":\"model-provider-restart-r02\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"upstream-e2e-ok\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"model-provider-restart-r02\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"deepseek-v4-pro\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
       }
     },
     {
       "id": "model-provider-restart-r04",
-      "description": "I28 的已删除模型选择失效后回退 Configured Default。",
+      "description": "I28 发现已删除模型后由用户手动选择可用模型。",
       "metadata": {
         "kind": "main",
         "timingPolicy": "fast-text",

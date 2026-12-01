@@ -12,8 +12,6 @@ export function WorkspaceHeaderActionSection({
   variant = "task",
   readOnlyReason,
   workspaceAbsPath,
-  workspaceIdentity,
-  remoteTarget,
   isDesktop,
   isTerminalOpen,
   isSidePaneOpen,
@@ -21,7 +19,6 @@ export function WorkspaceHeaderActionSection({
   onToggleSidePane,
   toggleSidePaneShortcutLabel,
   onSelectedEditorChange,
-  simplifyForNarrowRemote = false,
   hideHelpMenu = false,
   showWindowControls = false,
   useWindowsCaptionSpacing = false,
@@ -39,24 +36,16 @@ export function WorkspaceHeaderActionSection({
         <WorkspaceEditorButtonGroup
           disabledReason={readOnlyReason}
           workspaceAbsPath={workspaceAbsPath}
-          workspaceIdentity={workspaceIdentity}
-          remoteTarget={remoteTarget}
           onSelectedEditorChange={onSelectedEditorChange}
         />
       ) : null}
-      {!simplifyForNarrowRemote ? (
-        <>
-          {isDesktop && !hideHelpMenu ? <WorkspaceHelpMenuButton /> : null}
-          {/* Bugfix: 远程控制移动端头部空间过窄，终端入口在这里会和核心操作争抢宽度。 */}
-          <WorkspaceTerminalToggleButton
-            isTerminalOpen={isTerminalOpen}
-            onToggleTerminal={onToggleTerminal}
-            disabledReason={readOnlyReason}
-            useWindowsCaptionSpacing={useWindowsCaptionSpacing}
-          />
-        </>
-      ) : null}
-      {/* 远程控制移动端只保留图标，避免 diff 数字把按钮撑宽导致标题拥挤。 */}
+      {isDesktop && !hideHelpMenu ? <WorkspaceHelpMenuButton /> : null}
+      <WorkspaceTerminalToggleButton
+        isTerminalOpen={isTerminalOpen}
+        onToggleTerminal={onToggleTerminal}
+        disabledReason={readOnlyReason}
+        useWindowsCaptionSpacing={useWindowsCaptionSpacing}
+      />
       {!isSidePaneOpen ? (
         <WorkspaceSidePaneToggleButton
           isSidePaneOpen={isSidePaneOpen}

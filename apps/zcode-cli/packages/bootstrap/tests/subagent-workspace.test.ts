@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import type { SessionId, WorkspaceId } from "@zcode/contracts";
+import type { SessionId } from "@zcode/contracts";
 import { createSqliteSessionStore } from "@zcode/adapters/storage";
 import { createNodeExecutionAdapter } from "../../adapters/src/exec/node-execution-adapter.js";
 import { createTestAgentRuntime } from "../../core/tests/test-agent-runtime.js";
@@ -11,16 +11,11 @@ import { createTestSessionEventStore } from "../../core/tests/test-event-store.j
 import { listSessions } from "../src/zcode-protocol/server-operations.js";
 import type { ZCodeProtocolAgentServerContext } from "../src/zcode-protocol/server-types.js";
 
-it.each([false, true])(
-  "Bash cd before Agent preserves durable workspace (remote=%s)",
-  async (remote) => {
+it("Bash cd before Agent preserves durable workspace", async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), "subagent-workspace-")));
     const workspacePath = join(root, "project");
     const cwd = join(workspacePath, "src");
     await mkdir(cwd, { recursive: true });
-    const workspaceIdentity = remote
-      ? (`remote:server:test:${workspacePath}` as WorkspaceId)
-      : undefined;
     const dbPath = join(root, "sessions.sqlite");
     let store = await createSqliteSessionStore({ dbPath });
     const parentId = "parent-after-cd" as SessionId;
@@ -34,7 +29,6 @@ it.each([false, true])(
         mode: "yolo",
         workingDirectory: workspacePath,
         workspacePath,
-        workspaceIdentity,
         compact: { enabled: false },
         titleGeneration: { enabled: false },
         modelStreaming: false,
@@ -95,7 +89,6 @@ it.each([false, true])(
         path: workspacePath,
         directory: workspacePath,
       });
-      expect((await store.getSession(child!.id))?.workspaceID).toBe(workspaceIdentity);
       expect(
         (await store.messages({ sessionID: child!.id })).some((message) =>
           message.parts.some(
@@ -105,8 +98,7 @@ it.each([false, true])(
       ).toBe(true);
       const workspace = {
         workspacePath,
-        workspaceIdentity,
-        workspaceKey: workspaceIdentity ?? workspacePath,
+        workspaceKey: workspacePath,
       };
       const result = await listSessions(
         {

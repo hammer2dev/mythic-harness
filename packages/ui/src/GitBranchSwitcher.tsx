@@ -50,7 +50,6 @@ interface GitBranchSwitcherProps {
   popoverClassName?: string;
   branchListClassName?: string;
   markAsWorkspaceHeaderBranch?: boolean;
-  compactForRemoteControl?: boolean;
   popoverSide?: "top" | "bottom" | "left" | "right";
   avoidPopoverCollisions?: boolean;
   showFooterActions?: boolean;
@@ -146,7 +145,6 @@ function GitBranchSwitcherView({
   popoverClassName,
   branchListClassName,
   markAsWorkspaceHeaderBranch = false,
-  compactForRemoteControl = false,
   popoverSide = "top",
   avoidPopoverCollisions = true,
   showFooterActions = true,
@@ -277,9 +275,7 @@ function GitBranchSwitcherView({
                   id: "git.branchSwitcher.trigger.ariaLabel",
                 })}
                 className={cn(
-                  "min-w-0 rounded-full text-ui-base/relaxed",
-                  // Bugfix: 手机远控聊天页底部空间很窄，分支名会挤压输入工具栏；远控模式只保留图标入口。
-                  compactForRemoteControl ? "size-8 px-0" : "max-w-full pl-3 pr-2",
+                  "min-w-0 max-w-full rounded-full pl-3 pr-2 text-ui-base/relaxed",
                   triggerClassName,
                 )}
               >
@@ -287,26 +283,22 @@ function GitBranchSwitcherView({
                   data-branch-switcher-primary-icon="true"
                   className="size-4 text-foreground-subtle"
                 />
-                {!compactForRemoteControl ? (
-                  <>
-                    {renderTriggerLabel ? (
-                      renderTriggerLabel(triggerLabel)
-                    ) : (
-                      <span className="min-w-0 max-w-25 truncate text-left">{triggerLabel}</span>
-                    )}
-                    {loadingBranches || mutationPending ? (
-                      <LoaderCircle
-                        data-branch-switcher-trailing-icon="true"
-                        className="size-3.5 animate-spin text-foreground-subtle"
-                      />
-                    ) : (
-                      <ChevronDownIcon
-                        data-branch-switcher-trailing-icon="true"
-                        className="size-3.5 text-foreground-subtle"
-                      />
-                    )}
-                  </>
-                ) : null}
+                {renderTriggerLabel ? (
+                  renderTriggerLabel(triggerLabel)
+                ) : (
+                  <span className="min-w-0 max-w-25 truncate text-left">{triggerLabel}</span>
+                )}
+                {loadingBranches || mutationPending ? (
+                  <LoaderCircle
+                    data-branch-switcher-trailing-icon="true"
+                    className="size-3.5 animate-spin text-foreground-subtle"
+                  />
+                ) : (
+                  <ChevronDownIcon
+                    data-branch-switcher-trailing-icon="true"
+                    className="size-3.5 text-foreground-subtle"
+                  />
+                )}
               </Button>
             </PopoverTrigger>
             <PopoverContent

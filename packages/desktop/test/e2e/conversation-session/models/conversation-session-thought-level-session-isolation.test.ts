@@ -1,20 +1,25 @@
-import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
-import { clearAppData, setInputValueByTestIdDom } from "#e2e/helpers/desktop-app";
+import { getV4ComposerDraftScopeSnapshot } from "#e2e/helpers/conversation-session-store";
+import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
   assertUpstreamRequestCapture,
   assertUpstreamThoughtLevelCapture,
   waitForUpstreamNetworkCapture,
 } from "#e2e/helpers/upstream-capture";
-import { UPSTREAM_MODEL, UPSTREAM_PROVIDER_ID } from "#e2e/helpers/upstream-provider";
+import {
+  selectUpstreamThoughtLevelValue,
+  UPSTREAM_MODEL,
+  UPSTREAM_PROVIDER_ID,
+} from "#e2e/helpers/upstream-provider";
 import {
   getV4ModelConfig,
-  getV4ComposerText,
   prepareV4ConversationE2E,
   selectV4TaskById,
   sendV4Prompt,
+  setV4ComposerText,
   startNewV4Draft,
   switchV4Model,
   waitForV4ComposerSelectionReady,
+  waitForV4ComposerText,
   waitForV4Pane,
 } from "#e2e/helpers/v4-conversation";
 import { isV4TurnCompleted } from "#e2e/helpers/v4-turn-completion";
@@ -73,8 +78,15 @@ describe("会话区思考深度 session 隔离 E2E", () => {
     await assertSelectedSharedModelAndThought(INITIAL_THOUGHT_LEVEL);
     // 空白 Composer 不持久化改选；隔离场景需保留非空草稿，才能验证 A 的选择恢复。
     const promptAFollow = buildPrompt(`E2E_THOUGHT_LEVEL_SESSION_ISOLATION_A_FOLLOW_${runId}`);
-    await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, promptAFollow);
-    await selectSharedModelAndThought(SESSION_A_THOUGHT_LEVEL);
+    await setV4ComposerText(promptAFollow);
+    await selectUpstreamThoughtLevelValue(SESSION_A_THOUGHT_LEVEL);
+    await assertSelectedSharedModelAndThought(SESSION_A_THOUGHT_LEVEL);
+    const { workspace } = getE2EAppDataPaths();
+    await browser.waitUntil(
+      async () =>
+        (await getV4ComposerDraftScopeSnapshot(workspace, sessionA)).text === promptAFollow,
+      { timeout: 10000, timeoutMsg: "A 的续发草稿未保存到该会话" },
+    );
 
     await selectV4TaskById(sessionB);
     await assertSelectedSharedModelAndThought(INITIAL_THOUGHT_LEVEL);
@@ -88,7 +100,7 @@ describe("会话区思考深度 session 隔离 E2E", () => {
 
     await selectV4TaskById(sessionA);
     await assertSelectedSharedModelAndThought(SESSION_A_THOUGHT_LEVEL);
-    expect(await getV4ComposerText()).toBe(promptAFollow);
+    await waitForV4ComposerText(promptAFollow, "切回 A 后未恢复续发草稿");
     await sendPromptAndAssertThought(
       promptAFollow,
       SESSION_A_THOUGHT_LEVEL,

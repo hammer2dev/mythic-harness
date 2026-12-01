@@ -59,9 +59,6 @@ export function createAppControlNavigationBridge(deps: {
             uiTarget: input.uiTarget ?? input.binding.uiTarget,
             target: {
               workspacePath: input.session.workspacePath,
-              ...(input.session.workspaceIdentity
-                ? { workspaceIdentity: input.session.workspaceIdentity }
-                : {}),
               taskId: input.session.sessionId,
             },
           });

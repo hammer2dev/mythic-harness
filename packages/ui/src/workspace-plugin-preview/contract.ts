@@ -5,6 +5,5 @@ export interface WorkspacePluginPreviewProps {
   onOpen: () => void;
   onSelectPlugin: (mention: ComposerMentionPrefill) => void;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }

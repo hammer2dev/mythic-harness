@@ -1,12 +1,16 @@
-# Share 落地页 Jenkins 静态发布
+# Share 落地页静态部署
 
 ## 目标
 
-Share 落地页单独构建并发布为 nginx 静态镜像，不和手机远控 `/remote` 镜像或
-Deployment 共用。Jenkins Job 通过 `ZCODE_ENV=test|production` 选择构建时注入的
-ZCode API/OAuth endpoint；页面入口为 `/cn/share`（中文）或 `/share`（英文）。
+运行 `pnpm build:web-share` 生成 `packages/web-share/dist`。构建使用
+`ZCODE_ENV=test|production` 选择匿名预览 API 地址。页面入口为 `/cn/share`（中文）
+和 `/share`（英文），静态服务要为两组分享路径及其子路径返回相同的 SPA 入口，
+并提供 `/cn/share/assets/` 下的构建资源。
 
-## 发布链路
+## 历史 Jenkins 部署
+
+以下是早期部署记录。当前仓库没有 `Jenkinsfile.web-share`、`Dockerfile.web-share`
+或 `scripts/test-web-share-build.sh`，生产发布配置由部署方维护。
 
 ```text
 Jenkins checkout z-code
@@ -50,12 +54,11 @@ kubectl rollout status deployment/<DEPLOYMENT_NAME> -n zcode --context openwebui
 
 ## 验收路径
 
-镜像启动后必须满足：
+静态站点部署后检查以下行为：
 
-- `/cn/share`、`/cn/share/callback`、`/share`、`/share/callback` 返回 200；
-- `/cn/share/` 重定向到 `/cn/share`，`/share/` 重定向到 `/share`；
-- 两个入口都能访问 SPA、mock fixture 和资源；构建产物默认使用 `/cn/share/assets/` 前缀；
-- `/remote/v4` 不由 share 镜像提供。
+- 中英文公开分享路径由同一个 SPA 处理，按路径选择语言；
+- 旧管理与回调地址显示账号功能停用提示；
+- 两个入口都能访问 SPA 和资源，构建产物默认使用 `/cn/share/assets/` 前缀；
+- 匿名预览通过 Preview API 加载，失效链接显示对应提示。
 
-本地构建和 nginx 路由的完整 smoke test 仍可使用 `scripts/test-web-share-build.sh`；它只需要
-Docker，不需要 CUA Git 凭据。
+本地可运行 `pnpm dev:web-share:mock` 检查中英文路由和预览状态。

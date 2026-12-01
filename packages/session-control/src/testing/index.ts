@@ -176,7 +176,6 @@ export function createTestPorts(
     const scope = {
       kind: "cli" as const,
       workspacePath: root.workspacePath,
-      workspaceIdentity: root.workspaceIdentity,
     };
     const context: CliTrustedContext = {
       callerId: "test-caller",
@@ -270,8 +269,7 @@ export function createTestPorts(
         kind: "app",
         scope: "workspace",
         workspacePath: root.workspacePath,
-        workspaceIdentity: root.workspaceIdentity,
-        sourceServerId: root.sourceServerId,
+          sourceServerId: root.sourceServerId,
       },
     ],
   };

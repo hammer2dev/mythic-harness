@@ -58,27 +58,6 @@
       "syntheticReason": "子代理保持真实在飞请求，父 turn 已结束时由用户重启取消。"
     },
     {
-      "id": "owned-restart-mobile-launch",
-      "kind": "main",
-      "source": "synthetic",
-      "timingPolicy": "fast-tool-use",
-      "syntheticReason": "通过真实后台 Agent 和受控流验证父 session 重启会关闭所属工作。"
-    },
-    {
-      "id": "owned-restart-mobile-ack",
-      "kind": "main",
-      "source": "synthetic",
-      "timingPolicy": "fast-text",
-      "syntheticReason": "通过真实后台 Agent 和受控流验证父 session 重启会关闭所属工作。"
-    },
-    {
-      "id": "owned-restart-mobile-child",
-      "kind": "subagent",
-      "source": "synthetic",
-      "timingPolicy": "controlled-stream",
-      "syntheticReason": "子代理保持真实在飞请求，父 turn 已结束时由用户重启取消。"
-    },
-    {
       "id": "browser-restart-desktop-tool",
       "kind": "main",
       "source": "synthetic",
@@ -87,20 +66,6 @@
     },
     {
       "id": "browser-restart-desktop-ack",
-      "kind": "main",
-      "source": "synthetic",
-      "timingPolicy": "fast-text",
-      "syntheticReason": "真实 BrowserControl 与 Electron 网页跨桌面/手机重启保留，固定模型输出验证同页续用。"
-    },
-    {
-      "id": "browser-restart-mobile-tool",
-      "kind": "main",
-      "source": "synthetic",
-      "timingPolicy": "fast-tool-use",
-      "syntheticReason": "真实 BrowserControl 与 Electron 网页跨桌面/手机重启保留，固定模型输出验证同页续用。"
-    },
-    {
-      "id": "browser-restart-mobile-ack",
       "kind": "main",
       "source": "synthetic",
       "timingPolicy": "fast-text",

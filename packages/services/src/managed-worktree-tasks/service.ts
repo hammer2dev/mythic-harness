@@ -54,7 +54,6 @@ interface CreationState {
   envelope: CommandEnvelope;
   /** worktree 的检出源目录：新建任务为项目主目录，fork 为父任务 cwd。 */
   sourcePath: string;
-  workspaceIdentity?: string;
   /** worktree 建好后保存，重试会话创建时复用。 */
   created: Extract<CreateManagedWorktreeResult, { ok: true }> | null;
   /** 预分配的会话 ID（新建任务）或子会话 ID（fork），重试时不变。 */
@@ -225,8 +224,7 @@ export function createManagedWorktreeService(
     const release = (await ports.repository()).releaseReservedTask({
       task: {
         workspacePath: state.record.workspacePath,
-        ...(state.workspaceIdentity ? { workspaceIdentity: state.workspaceIdentity } : {}),
-        taskId: state.sessionId,
+                taskId: state.sessionId,
       },
     });
     // 修复原因：曾忽略返回值并强制删除目录；会话已由 CLI 创建时，这会删掉真实任务的 cwd 和改动。
@@ -275,8 +273,7 @@ export function createManagedWorktreeService(
     if (!sent) return false;
     const result = await queryPreviousCommand({
       workspacePath: state.record.workspacePath,
-      ...(state.workspaceIdentity ? { workspaceIdentity: state.workspaceIdentity } : {}),
-      key: sent.key,
+            key: sent.key,
     });
     if (result !== "unknown" && isAccepted(result)) {
       settleStarted(state, startedSessionId(result, sent.sessionId));
@@ -292,8 +289,7 @@ export function createManagedWorktreeService(
     const release = (await ports.repository()).releaseReservedTask({
       task: {
         workspacePath: state.record.workspacePath,
-        ...(state.workspaceIdentity ? { workspaceIdentity: state.workspaceIdentity } : {}),
-        taskId: state.sessionId,
+                taskId: state.sessionId,
       },
     });
     if (release === "kept") {
@@ -394,8 +390,7 @@ export function createManagedWorktreeService(
     repository.reserveCreatedTask({
       task: {
         workspacePath: state.record.workspacePath,
-        ...(state.workspaceIdentity ? { workspaceIdentity: state.workspaceIdentity } : {}),
-        taskId: state.sessionId,
+                taskId: state.sessionId,
       },
       projectId: state.record.projectId,
       cwd: created.cwd,
@@ -431,8 +426,7 @@ export function createManagedWorktreeService(
     };
     const ack = await ports.agent.sendCommand({
       workspacePath: state.record.workspacePath,
-      ...(state.workspaceIdentity ? { workspaceIdentity: state.workspaceIdentity } : {}),
-      ...(state.record.kind === "new-task" ? { projectId: state.record.projectId } : {}),
+            ...(state.record.kind === "new-task" ? { projectId: state.record.projectId } : {}),
       envelope,
     });
     if (!isAccepted(ack)) {
@@ -476,7 +470,7 @@ export function createManagedWorktreeService(
   }
 
   async function supports(target: ManagedWorktreeWorkspace): Promise<boolean> {
-    if (!ports.isLocalHost || target.workspaceIdentity?.trim()) return false;
+    if (!ports.isLocalHost) return false;
     return await ports.agent.supportsWorktreeCwd(target);
   }
 
@@ -507,7 +501,6 @@ export function createManagedWorktreeService(
   async function startNewTaskNow(
     params: Parameters<IManagedWorktreeService["startNewTask"]>[0],
   ): Promise<StartManagedWorktreeCreationResult> {
-    if (params.workspaceIdentity?.trim()) return { ok: false, error: errorOf("local-only") };
     const { envelope } = params;
     const payload = envelope.payload as { firstInput?: { text?: unknown } } | null;
     if (envelope.type !== "createSession" || !payload?.firstInput)
@@ -547,7 +540,7 @@ export function createManagedWorktreeService(
   async function forkToWorktreeNow(
     params: Parameters<IManagedWorktreeService["forkToWorktree"]>[0],
   ): Promise<StartManagedWorktreeCreationResult> {
-    if (!ports.isLocalHost || params.workspaceIdentity?.trim())
+    if (!ports.isLocalHost)
       return { ok: false, error: errorOf("local-only") };
     const { envelope } = params;
     if (envelope.type !== "forkAssistant" || !envelope.sessionId)
@@ -699,11 +692,10 @@ export function createManagedWorktreeService(
             creating: owned.some((path) => isSamePath(path, worktree.path)),
             tasks: repository
               .listTasksByWorktree({ worktreeRoot: worktree.path })
-              .map(({ taskId, workspacePath, workspaceIdentity, title, archived }) => ({
+              .map(({ taskId, workspacePath, title, archived }) => ({
                 taskId,
                 workspacePath,
-                ...(workspaceIdentity ? { workspaceIdentity } : {}),
-                title,
+                                title,
                 archived,
               })),
           })),

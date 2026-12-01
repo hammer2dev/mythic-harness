@@ -407,7 +407,7 @@ export function ManagedWorktreesDialog({
     });
 
   const openTask = (task: ManagedWorktreeTask) => {
-    void onOpenTask(task.workspacePath, task.taskId, task.workspaceIdentity);
+    void onOpenTask(task.workspacePath, task.taskId, undefined);
     onClose();
   };
 

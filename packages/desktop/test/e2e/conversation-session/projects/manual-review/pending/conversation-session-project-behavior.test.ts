@@ -5,7 +5,6 @@ import { isE2EHomeDirName } from "#e2e/helpers/e2e-runtime-paths";
 import { mkdir, writeFile } from "node:fs/promises";
 import { waitForWorkspaceApp, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart-runtime";
-import { loginWithApiKey } from "#e2e/helpers/v4-conversation";
 import { TID_AUTOMATIONS_OPEN } from "@zcode/shared/test-ids";
 import { ServiceChannels } from "@zcode/shared";
 import {
@@ -1091,7 +1090,7 @@ async function readNavigation() {
   return browser.execute(() => {
     const bridge = window as Window & {
       __zcodeTabStoreE2E?: {
-        getState(): { activeWorkspacePath: string | null; activeWorkspaceIdentity?: string | null };
+        getState(): { activeWorkspacePath: string | null };
       };
       __zcodeSessionStoreE2E?: {
         getState(): {
@@ -1112,11 +1111,11 @@ async function readNavigation() {
       throw new Error("missing E2E navigation bridge");
     const state = sessions.getWorkspaceState(
       tabs.activeWorkspacePath,
-      tabs.activeWorkspaceIdentity ?? undefined,
+      tabs.activeWorkspacePath ?? undefined,
     );
     return {
       path: tabs.activeWorkspacePath,
-      identity: tabs.activeWorkspaceIdentity,
+      identity: tabs.activeWorkspacePath,
       task: state.activeTaskId,
       project: state.draftProjectId,
       focus: state.draftFocusVersion,
@@ -1344,15 +1343,6 @@ async function invokeNewTaskMenuShortcut() {
 async function refreshProjectSidebar(expectedSelector = '[data-testid="project-section"]') {
   await browser.refresh();
   // API key 夹具的 renderer 登录态可能随刷新清空；先恢复登录，再验证原项目与排序。
-  const login = $('[data-testid="login-use-api-key-button"]');
   // 时间线视图不渲染项目分区；等待调用方原视图，不能把正确恢复误判成加载失败。
-  const projects = $(expectedSelector);
-  await browser.waitUntil(
-    async () => (await login.isDisplayed()) || (await projects.isDisplayed()),
-    {
-      timeout: 45_000,
-    },
-  );
-  if (await login.isDisplayed()) await loginWithApiKey();
-  await projects.waitForDisplayed({ timeout: 30_000 });
+  await $(expectedSelector).waitForDisplayed({ timeout: 45_000 });
 }

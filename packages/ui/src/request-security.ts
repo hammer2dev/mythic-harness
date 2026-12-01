@@ -1,6 +1,5 @@
 export interface RequestSecurityWorkspaceTab {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   remoteTarget?: unknown;
 }

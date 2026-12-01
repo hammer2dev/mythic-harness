@@ -29,7 +29,6 @@ function sortTasksByUpdatedAt(tasks: readonly ZCodeTaskMeta[]): ZCodeTaskMeta[] 
 
 export function syncTaskMetaToTaskCaches(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   task: ZCodeTaskMeta;
   membership?: TaskListMembershipState;
   forceInsertMembership?: boolean;
@@ -38,14 +37,13 @@ export function syncTaskMetaToTaskCaches(params: {
   applyQueryCacheMutation?: boolean;
 }): void {
   const store = useZCodeSessionStore.getState();
-  const workspaceState = store.getWorkspaceState(params.workspacePath, params.workspaceIdentity);
+  const workspaceState = store.getWorkspaceState(params.workspacePath, undefined);
   const previousTask = getTaskMeta(workspaceState, params.task.taskId);
   const queryTask =
     useTaskQueryCacheStore.getState().taskMetaByEntityKey[
       buildTaskEntityKey({
         taskId: params.task.taskId,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity ?? params.task.workspaceIdentity,
       })
     ];
   // Bugfix: session/readSession 快照的 updatedAt 可能落后于首发 prompt 写入的前端乐观时间。
@@ -75,12 +73,12 @@ export function syncTaskMetaToTaskCaches(params: {
       hasCachedTask ||
       !shouldExistInWorkspaceTaskCache)
   ) {
-    store.setTaskListCache(params.workspacePath, nextCachedTasks, params.workspaceIdentity);
+    store.setTaskListCache(params.workspacePath, nextCachedTasks, undefined);
   }
 
   // Bugfix: Header / 当前会话信息会优先拿 optimistic meta 覆盖旧缓存。
   // 如果这里只改 query cache，不补 optimistic 池，当前激活 task 仍可能继续显示旧标题/旧摘要。
-  store.upsertOptimisticTaskListItem(params.workspacePath, task, params.workspaceIdentity);
+  store.upsertOptimisticTaskListItem(params.workspacePath, task, undefined);
   upsertTaskQueryCacheTaskMeta(task);
 
   if (params.preserveListMembership) {
@@ -104,7 +102,6 @@ export function syncTaskMetaToTaskCaches(params: {
 
 export function insertTaskIntoTaskCaches(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   task: ZCodeTaskMeta;
   membership: TaskListMembershipState;
 }): void {
@@ -113,7 +110,6 @@ export function insertTaskIntoTaskCaches(params: {
   // 这里不能再二次 apply mutation，否则 total 会被重复加一。
   syncTaskMetaToTaskCaches({
     workspacePath: params.workspacePath,
-    workspaceIdentity: params.workspaceIdentity,
     task: params.task,
     membership: params.membership,
     forceInsertMembership: true,

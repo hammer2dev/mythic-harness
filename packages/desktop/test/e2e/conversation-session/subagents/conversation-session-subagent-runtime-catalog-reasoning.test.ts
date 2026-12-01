@@ -674,7 +674,7 @@ async function assertCustomFormLayoutAcrossThemes() {
 }
 
 async function assertCustomFormControlsFit() {
-  const result = await browser.execute(
+  const { widths, ...result } = await browser.execute(
     (formSelector, modelTrigger, thoughtTrigger) => {
       const form = document.querySelector<HTMLElement>(formSelector);
       const model = form?.querySelector<HTMLElement>(`[data-testid="${modelTrigger}"]`);
@@ -682,6 +682,12 @@ async function assertCustomFormControlsFit() {
       const modelRect = model?.getBoundingClientRect();
       const thoughtRect = thought?.getBoundingClientRect();
       return {
+        widths: {
+          viewport: window.innerWidth,
+          formClient: form?.clientWidth,
+          formScroll: form?.scrollWidth,
+          colorPalette: form?.querySelector('[role="radiogroup"]')?.getBoundingClientRect().width,
+        },
         hasModel: Boolean(modelRect),
         hasThought: Boolean(thoughtRect),
         horizontalOverflow: Boolean(form && form.scrollWidth > form.clientWidth + 1),
@@ -699,12 +705,18 @@ async function assertCustomFormControlsFit() {
     TID_CHAT_MODEL_SELECT_TRIGGER,
     TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER,
   );
-  expect(result).toEqual({
-    hasModel: true,
-    hasThought: true,
-    horizontalOverflow: false,
-    overlaps: false,
-  });
+  try {
+    expect(result).toEqual({
+      hasModel: true,
+      hasThought: true,
+      horizontalOverflow: false,
+      overlaps: false,
+    });
+  } catch (error) {
+    throw new Error(`I68 自定义子智能体表单布局异常: ${JSON.stringify({ widths, ...result })}`, {
+      cause: error,
+    });
+  }
 }
 
 async function setSettingsTheme(theme: "zai-light" | "zai-dark") {

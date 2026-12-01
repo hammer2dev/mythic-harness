@@ -163,8 +163,7 @@ function requestContext(meta: Readonly<NodeReplRequestMeta>): Record<string, unk
   const sessionId = stringMeta("session_id");
   if (!sessionId) throw new Error("node_repl CUA request is missing session_id metadata");
   const workspacePath = stringMeta("workspace_path");
-  const workspaceIdentity = stringMeta("workspace_identity");
-  const workspaceKey = stringMeta("workspace_key") ?? workspaceIdentity ?? workspacePath;
+  const workspaceKey = stringMeta("workspace_key") ?? workspacePath;
   if (!workspaceKey) throw new Error("node_repl CUA request is missing workspaceKey metadata");
   const clientMode = stringMeta("client_mode") ?? "desktop-continuous";
   const deliveryKind = stringMeta("delivery_kind") ?? clientMode;
@@ -176,10 +175,9 @@ function requestContext(meta: Readonly<NodeReplRequestMeta>): Record<string, unk
     sessionId,
     ...(actionTitle ? { actionTitle } : {}),
     ...(workspacePath ? { workspacePath } : {}),
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     workspaceKey,
-    ...(stringMeta("remote_session_id")
-      ? { remoteSessionId: stringMeta("remote_session_id") }
+    ...(stringMeta("attachment_session_id")
+      ? { attachmentSessionId: stringMeta("attachment_session_id") }
       : {}),
     ...(stringMeta("turn_id") ? { turnId: stringMeta("turn_id") } : {}),
     clientMode,
@@ -205,20 +203,15 @@ function parseContext(value: unknown): ComputerUseRuntimeContext {
     throw new Error("Computer Use request context is missing sessionId");
   }
   const workspacePath = typeof context.workspacePath === "string" ? context.workspacePath.trim() : "";
-  const workspaceIdentity =
-    typeof context.workspaceIdentity === "string" ? context.workspaceIdentity.trim() : "";
   const workspaceKey =
-    (typeof context.workspaceKey === "string" ? context.workspaceKey.trim() : "") ||
-    workspaceIdentity ||
-    workspacePath;
+    (typeof context.workspaceKey === "string" ? context.workspaceKey.trim() : "") || workspacePath;
   if (!workspaceKey) throw new Error("Computer Use request context is missing workspaceKey");
   return {
     sessionId: context.sessionId,
     runtimeScope: context.runtimeScope === "subagent" ? "subagent" : "main",
     workspaceKey,
     ...(workspacePath ? { workspacePath } : {}),
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(typeof context.remoteSessionId === "string" ? { remoteSessionId: context.remoteSessionId } : {}),
+    ...(typeof context.attachmentSessionId === "string" ? { attachmentSessionId: context.attachmentSessionId } : {}),
     ...(typeof context.turnId === "string" ? { turnId: context.turnId } : {}),
     // badge 文字（spec §4.8）：node_repl cell title。白名单重组此前把它丢掉，
     // 导致 actionTitle 断在 cua-broker socket 这一跳——badge 从未出现（2026-10-25 真机）。

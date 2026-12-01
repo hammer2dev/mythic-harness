@@ -24,7 +24,6 @@ export function TaskActionMenuContent({
   disablePinTaskAction = false,
   disabledReason,
   archiveDisabledReason,
-  hideMobileUnsupportedActions = false,
   Item,
   Separator,
   onTogglePinTask,
@@ -62,7 +61,6 @@ export function TaskActionMenuContent({
   disabledReason?: string;
   /** 归档专属的禁用原因（运行中任务）；其余操作不受影响。 */
   archiveDisabledReason?: string;
-  hideMobileUnsupportedActions?: boolean;
   Item: React.ComponentType<TaskActionMenuItemProps>;
   Separator: React.ComponentType<TaskActionMenuSeparatorProps>;
   onTogglePinTask: () => void;
@@ -141,19 +139,17 @@ export function TaskActionMenuContent({
         </Item>
       ) : null}
       <Separator />
-      {!hideMobileUnsupportedActions ? (
-        <Item
-          disabled={disableTaskActions}
-          title={disableTaskActions ? disabledReason : undefined}
-          onSelect={() => {
-            if (!disableTaskActions) {
-              onOpenTaskPathInFileManager();
-            }
-          }}
-        >
-          {fileManagerLabel}
-        </Item>
-      ) : null}
+      <Item
+        disabled={disableTaskActions}
+        title={disableTaskActions ? disabledReason : undefined}
+        onSelect={() => {
+          if (!disableTaskActions) {
+            onOpenTaskPathInFileManager();
+          }
+        }}
+      >
+        {fileManagerLabel}
+      </Item>
       <Item
         disabled={disableTaskActions}
         title={disableTaskActions ? disabledReason : undefined}
@@ -190,23 +186,19 @@ export function TaskActionMenuContent({
           {intl.formatMessage({ id: "appHeader.copySessionId" })}
         </Item>
       ) : null}
-      {!hideMobileUnsupportedActions ? (
-        /* Bugfix: 手机远控运行在浏览器里，无法可靠打开桌面端 provider 配置文件。
-           这里只在远控移动端隐藏入口，桌面端仍沿用“路径已知即可前往配置”的能力。 */
-        <Item
-          disabled={disableTaskActions || providerConfigFile.loading || !providerConfigFile.path}
-          title={disableTaskActions ? disabledReason : undefined}
-          onSelect={() => {
-            if (!disableTaskActions) {
-              onOpenProviderConfig();
-            }
-          }}
-        >
-          <span className="truncate">
-            {intl.formatMessage({ id: "appHeader.goToProviderConfig" })}
-          </span>
-        </Item>
-      ) : null}
+      <Item
+        disabled={disableTaskActions || providerConfigFile.loading || !providerConfigFile.path}
+        title={disableTaskActions ? disabledReason : undefined}
+        onSelect={() => {
+          if (!disableTaskActions) {
+            onOpenProviderConfig();
+          }
+        }}
+      >
+        <span className="truncate">
+          {intl.formatMessage({ id: "appHeader.goToProviderConfig" })}
+        </span>
+      </Item>
       {onViewModelTrajectory ? (
         <>
           <Separator />

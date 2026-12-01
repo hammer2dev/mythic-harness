@@ -1,3 +1,4 @@
+import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   E2E_REPLY_TOKEN,
@@ -6,6 +7,7 @@ import {
   getV4ConversationState,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4ConversationState,
   waitForV4ComposerText,
@@ -16,6 +18,9 @@ import {
   expectNoUpstreamRequestForTextWithin,
 } from "#e2e/helpers/conversation-session-network";
 import { waitForQueueContaining, waitForQueueCount } from "#e2e/helpers/conversation-session-queue";
+
+const SET_GOAL_CONTINUATION_FIXTURE = "upstream-goal-set-continuation-slow";
+const UPDATE_GOAL_CONTINUATION_FIXTURE = "upstream-goal-update-continuation-slow";
 
 describe("会话区 Goal E2E", () => {
   after(async () => {
@@ -31,27 +36,30 @@ describe("会话区 Goal E2E", () => {
     const runId = Date.now();
     const firstGoalObjective = `E2E_GOAL_SET_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
     const firstGoal = `/goal ${firstGoalObjective}`;
-    await sendV4Prompt(firstGoal);
-    await waitForV4ComposerText("", "首个 /goal 发送后输入框没有清空");
-    await waitForV4UserMessageContaining(firstGoalObjective);
-    await waitForV4ConversationState(
-      (snapshot) =>
-        snapshot.queueCount === 0 &&
-        snapshot.targetStatus === "active" &&
-        snapshot.targetObjective?.includes(`E2E_GOAL_SET_${runId}`) === true,
-      "首个 /goal 没有设置 active target",
-      90000,
-    );
-    const firstGoalStreaming = await waitForV4ConversationState(
-      (snapshot) => snapshot.state === "streaming",
-      "首个 /goal 设置后没有进入目标验证/继续运行",
-      30000,
-    );
-    expect(firstGoalStreaming.targetStatus).toBe("active");
-    expect(firstGoalStreaming.targetStatus).not.toBe("validating");
-    await expectNoGoalValidatingLockForWindow(firstGoalStreaming);
-    await assertVisibleV4UserMessagesNotContaining("goal-continuation");
-    await assertVisibleV4UserMessagesNotContaining("Current session goal state");
+    await sendV4PromptAndWaitAccepted(firstGoal, firstGoalObjective, "首个 /goal 未被接受");
+    await waitForControlledReplay(SET_GOAL_CONTINUATION_FIXTURE);
+    try {
+      await waitForV4ConversationState(
+        (snapshot) =>
+          snapshot.queueCount === 0 &&
+          snapshot.targetStatus === "active" &&
+          snapshot.targetObjective?.includes(`E2E_GOAL_SET_${runId}`) === true,
+        "首个 /goal 没有设置 active target",
+        90000,
+      );
+      const firstGoalStreaming = await waitForV4ConversationState(
+        (snapshot) => snapshot.state === "streaming",
+        "首个 /goal 设置后没有进入目标验证/继续运行",
+        30000,
+      );
+      expect(firstGoalStreaming.targetStatus).toBe("active");
+      expect(firstGoalStreaming.targetStatus).not.toBe("validating");
+      await expectNoGoalValidatingLockForWindow(firstGoalStreaming);
+      await assertVisibleV4UserMessagesNotContaining("goal-continuation");
+      await assertVisibleV4UserMessagesNotContaining("Current session goal state");
+    } finally {
+      await releaseControlledReplay(SET_GOAL_CONTINUATION_FIXTURE);
+    }
     const firstGoalCompletedSnapshot = await waitForV4ConversationState(
       (snapshot) =>
         snapshot.state !== "streaming" &&
@@ -76,22 +84,27 @@ describe("会话区 Goal E2E", () => {
     await sendV4Prompt(updatedGoal);
     await waitForV4ComposerText("", "更新 /goal 发送后输入框没有清空");
     await waitForV4UserMessageContaining(updatedGoalObjective);
-    await waitForV4ConversationState(
-      (snapshot) =>
-        snapshot.queueCount === 0 &&
-        snapshot.targetStatus === "active" &&
-        snapshot.targetObjective?.includes(`E2E_GOAL_UPDATE_${runId}`) === true,
-      "更新 /goal 没有替换 active target",
-      90000,
-    );
-    const updatedGoalStreaming = await waitForV4ConversationState(
-      (snapshot) => snapshot.state === "streaming",
-      "更新 /goal 后没有进入目标验证/继续运行",
-      30000,
-    );
-    expect(updatedGoalStreaming.targetStatus).toBe("active");
-    expect(updatedGoalStreaming.targetStatus).not.toBe("validating");
-    await expectNoGoalValidatingLockForWindow(updatedGoalStreaming);
+    await waitForControlledReplay(UPDATE_GOAL_CONTINUATION_FIXTURE);
+    try {
+      await waitForV4ConversationState(
+        (snapshot) =>
+          snapshot.queueCount === 0 &&
+          snapshot.targetStatus === "active" &&
+          snapshot.targetObjective?.includes(`E2E_GOAL_UPDATE_${runId}`) === true,
+        "更新 /goal 没有替换 active target",
+        90000,
+      );
+      const updatedGoalStreaming = await waitForV4ConversationState(
+        (snapshot) => snapshot.state === "streaming",
+        "更新 /goal 后没有进入目标验证/继续运行",
+        30000,
+      );
+      expect(updatedGoalStreaming.targetStatus).toBe("active");
+      expect(updatedGoalStreaming.targetStatus).not.toBe("validating");
+      await expectNoGoalValidatingLockForWindow(updatedGoalStreaming);
+    } finally {
+      await releaseControlledReplay(UPDATE_GOAL_CONTINUATION_FIXTURE);
+    }
     await waitForV4ConversationState(
       (snapshot) =>
         snapshot.state !== "streaming" &&
@@ -110,9 +123,10 @@ describe("会话区 Goal E2E", () => {
       15000,
     );
 
-    const slowPrompt = `E2E_SLOW_STREAM E2E_GOAL_RUNNING_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-    await sendV4Prompt(slowPrompt);
-    await waitForV4ComposerText("", "goal 已设置后普通消息发送没有清空输入框");
+    const slowMarker = `E2E_GOAL_RUNNING_${runId}`;
+    const slowPrompt = `E2E_SLOW_STREAM ${slowMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
+    // 新草稿的预热和首轮接纳完成后，才断言运行中 /goal 的排队行为。
+    await sendV4PromptAndWaitAccepted(slowPrompt, slowMarker, "goal 普通消息未被接纳");
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "goal 已设置后普通消息没有进入 streaming",

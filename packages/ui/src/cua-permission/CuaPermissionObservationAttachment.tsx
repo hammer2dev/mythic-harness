@@ -56,7 +56,7 @@ async function runWithOneRetry<T>(
 export function cuaPermissionObservationKey(
   observation: ZCodeAgentCuaPermissionObservation,
 ): string {
-  const workspaceKey = observation.workspaceIdentity?.trim() || observation.workspacePath;
+  const workspaceKey = observation.workspacePath;
   const missing = requiredCuaPermissionsForRequestAccessStatus(observation.permissionStatus);
   return [
     workspaceKey,
@@ -146,7 +146,6 @@ export function CuaPermissionObservationAttachment() {
               getStatus: () =>
                 permissionService.getStatus(
                   observation.workspacePath,
-                  observation.workspaceIdentity,
                   { includeFunctionalProbes: false },
                 ),
               confirm: () =>
@@ -174,14 +173,12 @@ export function CuaPermissionObservationAttachment() {
               restartHelper: (options) =>
                 permissionService.restartHelper(
                   observation.workspacePath,
-                  observation.workspaceIdentity,
                   options,
                 ),
               refresh: () =>
                 fetchCuaPermissionStatus({
                   service: permissionService,
                   workspacePath: observation.workspacePath,
-                  workspaceIdentity: observation.workspaceIdentity,
                   options: { includeFunctionalProbes: false },
                 }),
               isDisposed: () => disposed,

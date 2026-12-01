@@ -22,7 +22,6 @@ export interface HookConfiguredState {
 
 export interface WorkspaceHookDiscoveryState extends HookConfiguredState {
   reviewItemId: string;
-  workspaceIdentity: string;
   bundleDigest: string;
   hookDeclarationDigest: string;
   sourceFileIndex: number;

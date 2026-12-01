@@ -58,6 +58,7 @@ export function ProviderModelMetadataDialog({
   onCommit,
   modelConfigResolutionPending = false,
   modelIdReadOnly = false,
+  editTriggerDisabled = false,
   saving = false,
   modelDefaultsLoaded = false,
   onModelIdBlur,
@@ -76,6 +77,7 @@ export function ProviderModelMetadataDialog({
   onCommit: () => boolean | Promise<boolean>;
   modelConfigResolutionPending?: boolean;
   modelIdReadOnly?: boolean;
+  editTriggerDisabled?: boolean;
   saving?: boolean;
   modelDefaultsLoaded?: boolean;
   onModelIdBlur?: () => void;
@@ -134,6 +136,7 @@ export function ProviderModelMetadataDialog({
             variant="ghost"
             size="icon-sm"
             className="shrink-0 p-0"
+            disabled={editTriggerDisabled}
             aria-label={editModelLabel}
             title={editModelLabel}
           >

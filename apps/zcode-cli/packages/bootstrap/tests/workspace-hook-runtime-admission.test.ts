@@ -279,10 +279,9 @@ describe("createZCodeApp workspace Hook admission", () => {
       // 用户点击「去审核」→ 开 review flow
       const admissionSnapshot = admissionEvent.payload as {
         bundleDigest: string;
-        workspaceIdentity?: string;
       };
       await app.requestWorkspaceHookReview({
-        workspaceIdentity: admissionSnapshot.workspaceIdentity!,
+        workspacePath: admissionSnapshot.workspacePath!,
         bundleDigest: admissionSnapshot.bundleDigest,
       });
 
@@ -299,8 +298,8 @@ describe("createZCodeApp workspace Hook admission", () => {
           sessionId: app.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId ? { remoteSessionId: request.remoteSessionId } : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          ...(request.attachmentSessionId ? { attachmentSessionId: request.attachmentSessionId } : {}),
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -496,10 +495,9 @@ describe("createZCodeApp workspace Hook admission", () => {
       );
       const admissionSnapshot = admissionEvent.payload as {
         bundleDigest: string;
-        workspaceIdentity?: string;
       };
       await app.requestWorkspaceHookReview({
-        workspaceIdentity: admissionSnapshot.workspaceIdentity!,
+        workspacePath: admissionSnapshot.workspacePath!,
         bundleDigest: admissionSnapshot.bundleDigest,
       });
       const requestEvent = await waitForEvent(
@@ -513,8 +511,8 @@ describe("createZCodeApp workspace Hook admission", () => {
           sessionId: app.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId ? { remoteSessionId: request.remoteSessionId } : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          ...(request.attachmentSessionId ? { attachmentSessionId: request.attachmentSessionId } : {}),
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,

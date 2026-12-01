@@ -1,5 +1,7 @@
 # Coding Plan Webview Upgrade E2E Cases
 
+当前状态：`coding-plan-upgrade-webview-refresh-provider.test.ts` 中的 CPUW-01、CPUW-CN 和 CPUW-03 均依赖已退役的桌面账号头像入口与 OAuth 会话，现已显式跳过。下面是历史用例和 fixture 契约。
+
 本文记录 Coding Plan 升级入口迁到官网 embedded webview 后，桌面端需要覆盖的 E2E case。范围限定在 desktop local workspace，接口使用 WDIO case-local mock server，不访问真实 BigModel / Z.AI 套餐接口。
 
 ## 覆盖原则
@@ -11,13 +13,13 @@
 - 本组 case 不发送模型请求，不生成 DeepSeek provider replay fixture。
 - CPUW-01 初始即有 Personal/Start 权益，须通过真实 Account 控制面解析：初始 customerInfo 提供组织/项目，受控 mock profile 保留查询 Start 的 JWT，不用旧 Personal apiKey 伪造账号连接。库存 loading/error 文案同时覆盖中英文启动语言。
 
-## Accepted Cases
+## Historical Cases
 
 当前鉴权以 [PAT 规格](../model-provider-project-access-token.md) 为准：账号初始化查询/创建专用 Key ID 后签发 PAT，已删除 Copy Secret。CPUW-01 核对 PAT 请求和 Copy=0、入口完整库存与 WebView 同一 funnel、刷新/重载不重复上报；CPUW-01/03 还断言账号凭据不泄漏到 Personal Config。购买完成之前冻结 request ledger 位置，只检查其后的权益刷新，不能用启动请求冒充购买回调证据；有效 PAT 允许复用，不要求购买后重新签发。
 
 本例 mock PAT 有效期为 10 分钟，购买后订阅查询沿用本例已签发的 PAT；企业目录继续使用当前 family 的 OAuth。两类请求分开核对，不输出凭据内容。
 
-当前回归：2026-10-14 macOS Electron，`desktop-e2e-tests-only-20261014c` 中 CPUW-01/03 均通过（2 passed，0 failed）。证据为同名本地 artifact 目录的 `summary.json`；不代表全部桌面 E2E 或 Windows/Linux 已验证。
+历史回归：2026-10-14 macOS Electron，`desktop-e2e-tests-only-20261014c` 中 CPUW-01/03 均通过（2 passed，0 failed）。证据为同名本地 artifact 目录的 `summary.json`；不代表全部桌面 E2E 或 Windows/Linux 已验证。
 
 | Case    | 场景                                                                             | Setup                                                                                     | Action                                       | Assertions                                                                                       |
 | ------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -49,6 +51,4 @@
 - Coding Plan webview origin 是 Vite 构建期常量。定向运行和默认全量 glob 都必须在
   desktop build 前启动同一个 shard-owned mock origin；不能等到 worker `beforeSession`
   才注入 origin。
-- 同一全量 shard 可能依次运行 sold-out、system-busy 和 refresh-provider。mock origin
-  在 shard 生命周期内保持不变，每个 upgrade worker 在启动 Electron 前通过测试控制端点
-  重置 `scenario`、购买状态与 request ledger；其它 worker 不得关闭 launcher-owned server。
+- 正式 worker 已取消已退役账号用例的场景映射。工程测试可以直接启动或切换场景，手动 `highspeed-owner-ui-race` 仍保留原映射。

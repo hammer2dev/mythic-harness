@@ -55,7 +55,7 @@ function Fixture() {
           />
           <MentionPlugin
             workspacePath={params.get("workspace")!}
-            workspaceIdentity="ssh:test-host"
+            workspacePath="ssh:test-host"
             provider="zcode"
             container={container}
           />

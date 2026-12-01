@@ -26,8 +26,7 @@ import {
 
 export interface WorkspaceSessionsIndexScope {
   workspacePath: string;
-  workspaceIdentity?: string;
-  /** endpoint 维度（remote shard 的 remoteSessionId）；缺省 = 本机 __base__。 */
+  /** endpoint 维度（remote shard 的 attachmentSessionId）；缺省 = 本机 __base__。 */
   endpointKey?: string;
   /** scope 所属 endpoint 的 agent service（resolveWorkspaceServices 产物）；缺省 = base services。 */
   agentService?: SessionsIndexAgentService;
@@ -42,7 +41,7 @@ export interface WorkspaceSessionsIndexItemsResult {
    */
   sourceRevisionByScopeKey: Readonly<Record<string, string>>;
   /**
-   * 已订阅但尚未收到首个 snapshot 的 endpoint（"__base__" 或 remoteSessionId）。
+   * 已订阅但尚未收到首个 snapshot 的 endpoint（"__base__" 或 attachmentSessionId）。
    * 消费者用它维持 loading/syncing 提示，避免远端首帧未到时把列表当成空。
    */
   hydratingEndpointKeys: string[];
@@ -50,7 +49,7 @@ export interface WorkspaceSessionsIndexItemsResult {
 
 /** workspace 复用键 = services resolveWorkspaceKey 口径（identity ?? path）。 */
 function workspaceKeyOf(scope: WorkspaceSessionsIndexScope): string {
-  return scope.workspaceIdentity?.trim() || scope.workspacePath;
+  return scope.workspacePath;
 }
 
 function entryKeyOf(scope: WorkspaceSessionsIndexScope): string {
@@ -61,7 +60,7 @@ function entryKeyOf(scope: WorkspaceSessionsIndexScope): string {
 }
 
 export function buildWorkspaceSessionsIndexSourceKey(
-  scope: Pick<WorkspaceSessionsIndexScope, "workspacePath" | "workspaceIdentity" | "endpointKey">,
+  scope: Pick<WorkspaceSessionsIndexScope, "workspacePath" | "endpointKey">,
 ): string {
   return entryKeyOf(scope);
 }
@@ -70,7 +69,6 @@ function toRegistryScope(scope: WorkspaceSessionsIndexScope): SessionsIndexScope
   return {
     workspaceKey: workspaceKeyOf(scope),
     workspacePath: scope.workspacePath,
-    ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
     ...(scope.endpointKey ? { endpointKey: scope.endpointKey } : {}),
   };
 }
@@ -184,7 +182,6 @@ export function useWorkspaceSessionsIndexItems(
         metas.push(
           mapSessionSummaryToTaskMeta(summary, {
             workspacePath: scope.workspacePath,
-            ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
             previous: previousByKey.get(buildSummaryIdentityKey(scope, summary.sessionId)),
           }),
         );
@@ -214,5 +211,5 @@ export function useWorkspaceSessionsIndexItems(
 }
 
 function buildSummaryIdentityKey(scope: WorkspaceSessionsIndexScope, sessionId: string): string {
-  return `${scope.workspaceIdentity?.trim() || scope.workspacePath}::${sessionId}`;
+  return `${scope.workspacePath}::${sessionId}`;
 }

@@ -2,10 +2,10 @@ import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
 import { manualModelConfigSchema } from "@zcode/provider";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { ServiceChannels } from "@zcode/shared";
 import {
   TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
@@ -13,10 +13,66 @@ import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers
 import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
 import { seedPersonalProviderConfig } from "#e2e/helpers/model-provider-restart-config";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 
+declare global {
+  interface Window {
+    __sc90EnableGate?: { requestCount: number; release(): void };
+  }
+}
+
+async function holdModelEnabledRequest(providerId: string, modelId: string) {
+  await browser.execute(
+    (channel, provider, model) => {
+      const original = MessagePort.prototype.postMessage;
+      const held: Array<() => void> = [];
+      window.__sc90EnableGate = {
+        get requestCount() {
+          return held.length;
+        },
+        release() {
+          MessagePort.prototype.postMessage = original;
+          delete window.__sc90EnableGate;
+          for (const forward of held) forward();
+        },
+      };
+      MessagePort.prototype.postMessage = function (
+        this: MessagePort,
+        ...args: [unknown, (Transferable[] | StructuredSerializeOptions)?]
+      ) {
+        const forward = () => Reflect.apply(original, this, args);
+        const data = args[0];
+        const bytes =
+          data instanceof ArrayBuffer
+            ? new Uint8Array(data)
+            : ArrayBuffer.isView(data)
+              ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+              : null;
+        const wire = bytes ? new TextDecoder().decode(bytes) : "";
+        if (
+          wire.includes(channel) &&
+          wire.includes("setPersonalModelEnabled") &&
+          wire.includes(provider) &&
+          wire.includes(model)
+        ) {
+          held.push(forward);
+          return;
+        }
+        forward();
+      };
+    },
+    ServiceChannels.ProviderSettings,
+    providerId,
+    modelId,
+  );
+}
+
+const MODEL_EDIT_BUTTON = "button:has(svg.lucide-pencil)";
 const footer = () => $('[data-model-settings-footer="true"]');
 const mode = () => $('[data-model-recommended-config="true"] [role="switch"]');
-const idInput = () => $('[data-model-identity-row="true"] input');
 const context = () => $('[data-model-settings-group="tokens"] input');
 const expandAdvanced = async () => {
   await $("[data-model-advanced-trigger]").click();
@@ -73,13 +129,35 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
           }),
       });
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+      await openModelProviderSettings();
       await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
-      const before = (await repository.read()).models.toJSON();
+      const beforeAdd = await readFile(getE2EAppDataPaths().configFile, "utf8");
+      // 新流程：添加模型走 catalog 手动输入；取消不应落盘。
+      const catalogDialog = () => $('[data-testid="model-catalog-add-dialog"]');
       await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
+      await catalogDialog().waitForDisplayed({ timeout: 15000 });
+      await catalogDialog().$("input").setValue("cancelled-model");
+      await browser.execute(() => {
+        const dialog = document.querySelector('[data-testid="model-catalog-add-dialog"]');
+        const button = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
+          (candidate) => /^(取消|Cancel)$/u.test(candidate.innerText.trim()),
+        );
+        button?.click();
+      });
+      await catalogDialog().waitForExist({ reverse: true });
+      expect(await readFile(getE2EAppDataPaths().configFile, "utf8")).toBe(beforeAdd);
+
+      await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
+      await catalogDialog().waitForDisplayed({ timeout: 15000 });
+      await catalogDialog().$("input").setValue(modelId);
+      await catalogDialog().$('button[type="submit"]').click();
+      await catalogDialog().waitForExist({ reverse: true, timeout: 15000 });
+      const row = (id = modelId) => $(`[data-model-provider-model-id="${id}"]`);
+      await row().waitForDisplayed({ timeout: 15000 });
+      await row().$("button:has(svg.lucide-pencil)").click();
+
       expect(await mode().getAttribute("aria-checked")).toBe("true");
       expect(await mode().isEnabled()).toBe(true);
-      await idInput().setValue("gpt-5.6-sol");
       await browser.waitUntil(async () => Boolean(await context().getAttribute("placeholder")), {
         timeout: 15000,
       });
@@ -88,28 +166,14 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
       await mode().click();
       expect(await mode().getAttribute("aria-checked")).toBe("false");
       expect(await context().getValue()).not.toBe("");
-      const filled = await context().getValue();
-      await idInput().setValue(modelId);
-      expect(await context().getValue()).toBe(filled);
-      await finish(false);
-      await footer().waitForExist({ reverse: true });
-      expect((await repository.read()).models.toJSON()).toEqual(before);
-
-      await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
-      await idInput().setValue("gpt-5.6-sol");
-      await browser.waitUntil(async () => Boolean(await context().getAttribute("placeholder")), {
-        timeout: 15000,
-      });
-      await mode().click();
-      await idInput().setValue(modelId);
       // WebDriver clear 不保证触发 React input；实际键盘删除，确保测到空草稿而非仅 DOM 空值。
+      const beforeInvalidSave = await readFile(getE2EAppDataPaths().configFile, "utf8");
       await context().click();
       await browser.keys("Backspace");
       expect(await context().getValue()).toBe("");
       await finish(true);
       expect(await footer().isExisting()).toBe(true);
-      expect(await idInput().getValue()).toBe(modelId);
-      expect((await repository.read()).models.getExact(providerId, modelId)).toBeUndefined();
+      expect(await readFile(getE2EAppDataPaths().configFile, "utf8")).toBe(beforeInvalidSave);
       await context().setValue("123456");
       const formats = [
         ["image", "supportsImage"],
@@ -158,14 +222,41 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
       expect(fixed?.config.optionSpecs?.reasoningLevel?.toJSON()).not.toHaveProperty("type");
       expect(fixed?.config.optionSpecs?.maxOutputTokens?.toJSON()).not.toHaveProperty("type");
       expect(manualModelConfigSchema.safeParse(fixed?.config.toJSON()).success).toBe(true);
-      const row = () => $(`[data-model-provider-model-id="${modelId}"]`);
-      await row().$('[role="switch"]').click();
+      // 暂缓真实启停请求，验证写入完成前不能打开同一行的编辑弹窗。
+      await holdModelEnabledRequest(providerId, modelId);
+      try {
+        await row().$('[role="switch"]').click();
+        const heldCount = () => browser.execute(() => window.__sc90EnableGate?.requestCount ?? 0);
+        await browser.waitUntil(async () => (await heldCount()) > 0, {
+          timeout: 15000,
+          timeoutMsg: "未捕获当前模型的真实启停请求",
+        });
+        expect(await heldCount()).toBe(1);
+        expect(await row().$(MODEL_EDIT_BUTTON).isEnabled()).toBe(false);
+        expect(await row("existing-model").$(MODEL_EDIT_BUTTON).isEnabled()).toBe(true);
+        await browser.execute(
+          (id, selector) => {
+            document
+              .querySelector<HTMLButtonElement>(
+                `[data-model-provider-model-id="${id}"] ${selector}`,
+              )
+              ?.click();
+          },
+          modelId,
+          MODEL_EDIT_BUTTON,
+        );
+        expect(await footer().isExisting()).toBe(false);
+      } finally {
+        await browser.execute(() => window.__sc90EnableGate?.release());
+      }
       await browser.waitUntil(
         async () =>
-          (await repository.read()).models.getExact(providerId, modelId)?.enabled === false,
-        { timeout: 15000 },
+          (await repository.read()).models.getExact(providerId, modelId)?.enabled === false &&
+          (await row().$('[role="switch"]').getAttribute("aria-checked")) === "false" &&
+          (await row().$(MODEL_EDIT_BUTTON).isEnabled()),
+        { timeout: 15000, timeoutMsg: "当前模型启停未落盘并更新到列表" },
       );
-      await row().$("button:has(svg.lucide-pencil)").click();
+      await row().$(MODEL_EDIT_BUTTON).click();
       expect(await mode().getAttribute("aria-checked")).toBe("false");
       expect(await context().getValue()).toBe("123456");
       await expandAdvanced();
@@ -208,6 +299,8 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
       const restored = (await repository.read()).models.getExact(providerId, modelId);
       expect(restored?.properties?.contextWindow).toBe(345678);
       expect(restored?.enabled).toBe(false);
+      // 供应商弹窗与设置视图会遮挡下一个用例的新建草稿；回到工作区再结束。
+      await leaveModelProviderSettings();
     } finally {
       repository.dispose();
     }
@@ -215,7 +308,6 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
 
   it("F98-03：继承 Map 多行展示，个人 Map 不重排，添加/编辑取消不落盘", async function () {
     this.timeout(150_000);
-    await prepareV4ConversationE2E({ skipProvider: true });
     const providerId = "todo98-format";
     const modelId = "GLM-5-Turbo";
     const file = getE2EAppDataPaths().configFile;
@@ -231,6 +323,7 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
           models: [{ id: modelId, reasoningLevel: { values: ["disabled", "enabled"] } }],
         }),
     });
+    await prepareV4ConversationE2E({ skipProvider: true });
     const repository = new NodePersonalProviderConfigRepository({
       filePath: file,
       pollingIntervalMs: false,
@@ -256,7 +349,7 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
       });
     try {
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+      await openModelProviderSettings();
       await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
       const before = await readFile(file, "utf8");
       await edit();
@@ -314,13 +407,17 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
 
       const beforeAdd = await readFile(file, "utf8");
       await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
-      await idInput().setValue("GLM-5.1");
-      await browser.waitUntil(
-        async () => (await editor().getAttribute("placeholder")) === expected,
-      );
-      expect(await editor().getValue()).toBe("");
-      await finish(false);
-      await footer().waitForExist({ reverse: true });
+      const catalogDialog = $('[data-testid="model-catalog-add-dialog"]');
+      await catalogDialog.waitForDisplayed({ timeout: 15000 });
+      await catalogDialog.$("input").setValue("GLM-5.1");
+      await browser.execute(() => {
+        const dialog = document.querySelector('[data-testid="model-catalog-add-dialog"]');
+        const button = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
+          (candidate) => /^(取消|Cancel)$/u.test(candidate.innerText.trim()),
+        );
+        button?.click();
+      });
+      await catalogDialog.waitForExist({ reverse: true });
       expect(await readFile(file, "utf8")).toBe(beforeAdd);
     } finally {
       repository.dispose();

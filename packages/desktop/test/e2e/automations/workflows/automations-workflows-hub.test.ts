@@ -368,34 +368,27 @@ describe("全局工作流中枢 E2E", () => {
     });
 
     // 5) 卡片现在落在项目组里，且「全局」组仍在项目组之上（比较 DOM 顺序）。
-    const projectGroupTestId = await browser.waitUntil(
-      async () => {
-        const tid = await browser.execute((prefix: string) => {
-          const group = Array.from(document.querySelectorAll<HTMLElement>("[data-testid]")).find(
-            (item) => item.dataset.testid?.startsWith(prefix),
-          );
-          return group?.dataset.testid ?? null;
-        }, TID_WORKFLOW_PROJECT_GROUP);
-        return tid ?? false;
-      },
-      { timeout: 15000, timeoutMsg: "移到项目后没有出现项目组" },
-    );
-    const order = await browser.execute(
-      (globalTid: string, projectTid: string) => {
-        const globalEl = document.querySelector<HTMLElement>(`[data-testid="${globalTid}"]`);
-        const projectEl = document.querySelector<HTMLElement>(`[data-testid="${projectTid}"]`);
-        if (!globalEl || !projectEl) return null;
-        // Node.DOCUMENT_POSITION_FOLLOWING = 4：project 在 global 之后。
-        return (globalEl.compareDocumentPosition(projectEl) & 4) !== 0
-          ? "global-first"
-          : "project-first";
-      },
-      TID_WORKFLOW_GLOBAL_GROUP,
-      projectGroupTestId as string,
+    const order = await browser.waitUntil(
+      () =>
+        browser.execute(
+          (globalTid, projectPrefix, cardTid) => {
+            const globalEl = document.querySelector(`[data-testid="${globalTid}"]`);
+            // 项目组 test id 含 Windows 路径，按固定前缀找组，并确认移入的卡片属于该组。
+            const projectEl = Array.from(
+              document.querySelectorAll(`[data-testid^="${projectPrefix}"]`),
+            ).find((group) => group.querySelector(`[data-testid="${cardTid}"]`));
+            if (!globalEl || !projectEl) return false;
+            const followsGlobal =
+              globalEl.compareDocumentPosition(projectEl) & Node.DOCUMENT_POSITION_FOLLOWING;
+            return followsGlobal !== 0 ? "global-first" : "project-first";
+          },
+          TID_WORKFLOW_GLOBAL_GROUP,
+          testId(TID_WORKFLOW_PROJECT_GROUP, ""),
+          globalCardTestId,
+        ),
+      { timeout: 15000, timeoutMsg: "移到项目后卡片没有出现在项目组" },
     );
     expect(order).toBe("global-first");
-    // 卡片仍可见（此刻在项目组里）。
-    await waitForTestIdByDom(globalCardTestId, { timeoutMsg: "移到项目后卡片消失了" });
 
     // 6) 项目卡片 ⋯ →「提升为全局」（2026-09-04 追记）：不搬文件，而是在本项目开新会话、自动发送
     //    概括提示（createSession.firstInput）。断言：切到新会话，首条用户消息含工作流名、路径与
@@ -444,17 +437,15 @@ const LAUNCH_OK_SEED = [
 ].join("\n");
 
 // 在跑一段时间的常量工作流（composer 徽标直达 E2E，docs/dynamic-workflow/presentation.md）：
-// 零 agent、零 provider，靠 `world.run("sleep", …)` 停留在 running——这是沙箱里唯一不需要模型
-// 又能让 run 停住的手段（沙箱 realm 只有 ES intrinsics，没有 setTimeout）。cmd 是编译期字面量，
-// 直接启动把它编进 declaredRunCommands，不需要确认窗。无实参的项目档点「运行」即跑、不弹实参窗。
-// 注：`sleep` 依赖 POSIX 环境；桌面 e2e 只在 macOS / Linux 容器里跑。
+// 沙箱没有 setTimeout，借 Node 子进程让零 agent 的 run 停留在 running。Windows 无原生 sleep 命令。
+// 命令是编译期字面量，直接启动会将它编进 declaredRunCommands，项目档无实参时点「运行」即跑。
 const LAUNCH_SLEEP_NAME = "direct-launch-sleeping";
 const LAUNCH_SLEEP_FILE = join(WORKFLOWS_DIR, `${LAUNCH_SLEEP_NAME}.dwf.ts`);
 const LAUNCH_SLEEP_SEED = [
   "/* zcode-workflow",
   "description: 停留 running 的常量工作流（composer 徽标直达 E2E）",
   "*/",
-  'await world.run("sleep", ["40"]);',
+  'await world.run("node", ["-e", "setTimeout(() => {}, 40000)"]);',
   "return { ok: true };",
   "",
 ].join("\n");
@@ -956,33 +947,37 @@ describe("直接启动 E2E", () => {
       timeoutMsg: "常量工作流卡片没有「运行」按钮",
     });
 
-    // 2) 新会话顶部长出 run 卡，run 进入 running（world.run 的 sleep 让它停在这里）。
+    // 2) 新会话顶部长出当前工作流的 run 卡，等它进入 running 并取出 run id。
     const launchCardPrefix = testId(TID_CHAT_WORKFLOW_RUN_DIGEST, "");
-    await browser.waitUntil(async () => Boolean(await readTestIdPrefixText(launchCardPrefix)), {
-      timeout: 60000,
-      timeoutMsg: "新会话顶部没有出现 run 卡",
-    });
+    const runId = await browser.waitUntil(
+      () =>
+        browser.execute(
+          (prefix, workflowName) => {
+            const cards = document.querySelectorAll<HTMLElement>(
+              `[data-testid^="${prefix}"][data-workflow-run-status="running"]`,
+            );
+            const card = Array.from(cards).find((item) => item.textContent?.includes(workflowName));
+            return card?.dataset.workflowRunId ?? false;
+          },
+          launchCardPrefix,
+          LAUNCH_SLEEP_NAME,
+        ),
+      { timeout: 60000, timeoutMsg: "新会话里的工作流没有进入 running" },
+    );
 
     // 2b) 侧栏运行行（docs/dynamic-workflow/presentation.md「The sidebar run line」）：发起它的会话行在标题下
-    //     长出一条 running 的运行行；sleep 脚本没有 phase() 标记，所以轨道是一个隐含站点。
+    //     露出一条 running 的运行行；脚本没有 phase() 标记，轨道只有一个隐式站点。
     await browser.waitUntil(
-      async () =>
+      () =>
         browser.execute(
-          (prefix) => {
-            const rows = Array.from(
-              document.querySelectorAll<HTMLElement>(`[data-testid^="${prefix}"]`),
+          (prefix, currentRunId) => {
+            const line = document.querySelector(
+              `[data-testid^="${prefix}"] [data-workflow-run-line][data-run-id="${CSS.escape(currentRunId)}"][data-run-status="running"]`,
             );
-            return rows.some((row) => {
-              const line = row.querySelector<HTMLElement>(
-                '[data-workflow-run-line][data-run-status="running"]',
-              );
-              return (
-                line !== null &&
-                line.querySelector('[data-workflow-run-rail][data-implicit="true"]') !== null
-              );
-            });
+            return Boolean(line?.querySelector('[data-workflow-run-rail][data-implicit="true"]'));
           },
           testId(TID_TASK_ITEM, ""),
+          runId,
         ),
       { timeout: 60000, timeoutMsg: "侧栏里发起工作流的会话行没有长出 running 的运行行" },
     );
@@ -993,8 +988,10 @@ describe("直接启动 E2E", () => {
     // 2d) 胶囊不盖住启动卡（docs/dynamic-workflow/presentation.md「The run card」，转写顶部 inset）：
     //     启动轮是会话首轮且没有气泡，卡头部的配置 / 停止 / ⤢ 曾落在胶囊下面。clickTestIdByDom 走 DOM
     //     click 不做命中测试，所以这里按按钮中心点 elementFromPoint，命中的必须是按钮自己。
-    const coveredHeaderButtons = await browser.execute(() => {
-      const header = document.querySelector<HTMLElement>('[data-testid="workflow-card-header"]');
+    const coveredHeaderButtons = await browser.execute((currentRunId) => {
+      const header = document.querySelector<HTMLElement>(
+        `[data-workflow-run-digest][data-workflow-run-id="${CSS.escape(currentRunId)}"] [data-testid="workflow-card-header"]`,
+      );
       const buttons = Array.from(header?.querySelectorAll<HTMLElement>("button") ?? []);
       if (buttons.length === 0) return ["<no header buttons>"];
       return buttons
@@ -1007,7 +1004,7 @@ describe("直接启动 E2E", () => {
           return !button.contains(hit);
         })
         .map((button) => button.getAttribute("aria-label") ?? button.outerHTML.slice(0, 80));
-    });
+    }, runId);
     expect(coveredHeaderButtons).toEqual([]);
 
     // 3) Activity 计数：恰好一条 workflow、没有终端与独立子代理。
@@ -1024,11 +1021,11 @@ describe("直接启动 E2E", () => {
       { timeout: 60000, timeoutMsg: "Activity 没有显示唯一在跑的工作流" },
     );
     // 点 Activity 打开浮层，再点工作流行进入详情；不再从胶囊直接跳转。
+    const rowSelector = `li[data-background-task-kind="workflow"][data-workflow-run-id="${runId}"]`;
     await openStatusCapsule("activity");
-    await $('[data-workflow-run-details-trigger="true"]').click();
+    await $(`${rowSelector} [data-workflow-run-details-trigger="true"]`).click();
     await $('[data-side-pane-tab-id^="workflow-run:"]').waitForDisplayed({ timeout: 30000 });
     await openStatusCapsule("activity");
-    const rowSelector = 'li[data-background-task-kind="workflow"]';
     await browser.waitUntil(
       async () =>
         browser.execute((selector) => {
@@ -1069,7 +1066,7 @@ describe("直接启动 E2E", () => {
 
     await prepareHubCase();
 
-    // 1) 跑那条停留 running 的常量工作流（world.run sleep 40s），打开它的 run 侧板。
+    // 1) 启动能停留 running 40s 的常量工作流，打开 run 侧板。
     await openSavedWorkflows();
     await waitForTestIdByDom(testId(TID_WORKFLOW_CARD, LAUNCH_SLEEP_NAME), {
       timeout: 20000,
@@ -1127,7 +1124,7 @@ describe("直接启动 E2E", () => {
       { timeout: 30000, timeoutMsg: "就地调小界后 run 侧板没有出现「最大并发数 N」芯片" },
     );
 
-    // 5) run 跑完（sleep 结束）：Configure 与芯片一起离开。
+    // 5) run 跑完后，Configure 与芯片一起离开。
     await browser.waitUntil(async () => (await readLaunchCardStatus()) === "completed", {
       timeout: 90000,
       timeoutMsg: "run 卡的状态没有跑到 completed",

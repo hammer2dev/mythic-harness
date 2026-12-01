@@ -9,7 +9,6 @@ import {
 
 export interface UsePluginUiSurfacesInput {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** false 时不拉取（无会话 / 平台不支持），返回空数组。 */
   enabled?: boolean;
 }
@@ -29,7 +28,6 @@ export function usePluginUiSurfaces(input: UsePluginUiSurfacesInput): PluginUiSu
         isPluginManagementChangeRelevant(
           {
             workspacePath: input.workspacePath,
-            workspaceIdentity: input.workspaceIdentity?.trim() || null,
             authorityKey: null,
             configScope: null,
           },
@@ -38,7 +36,7 @@ export function usePluginUiSurfaces(input: UsePluginUiSurfacesInput): PluginUiSu
       )
         refresh();
     });
-  }, [enabled, input.workspacePath, input.workspaceIdentity]);
+  }, [enabled, input.workspacePath]);
   const [surfaces, setSurfaces] = useState<PluginUiSurfaceEntry[]>([]);
 
   useEffect(() => {
@@ -50,7 +48,6 @@ export function usePluginUiSurfaces(input: UsePluginUiSurfacesInput): PluginUiSu
     void bridge
       .listSurfaces({
         workspacePath: input.workspacePath,
-        ...(input.workspaceIdentity ? { workspaceIdentity: input.workspaceIdentity } : {}),
       })
       .then((next) => {
         if (!cancelled) setSurfaces(next);
@@ -65,7 +62,7 @@ export function usePluginUiSurfaces(input: UsePluginUiSurfacesInput): PluginUiSu
     return () => {
       cancelled = true;
     };
-  }, [bridge, enabled, input.workspaceIdentity, input.workspacePath, pluginRevision]);
+  }, [bridge, enabled, input.workspacePath, pluginRevision]);
 
   return surfaces;
 }

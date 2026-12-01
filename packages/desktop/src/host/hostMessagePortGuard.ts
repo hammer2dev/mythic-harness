@@ -30,7 +30,7 @@ export function parseHostIncomingMessageEvent(
   return result;
 }
 
-/** AttachServicePort 早于 activeServices 就绪时拒绝并关闭，避免远端 RPC 永久 pending。 */
+/** 附件服务无法建立时关闭转移的端口，让 renderer 的 RPC 连接及时结束。 */
 export function rejectUnavailableAttachedServicePort(
   port: CloseableTransferredPort,
   servicesReady: boolean,

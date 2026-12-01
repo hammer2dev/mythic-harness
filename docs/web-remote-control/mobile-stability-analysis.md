@@ -1,8 +1,6 @@
 # Web 远程控制移动端稳定性分析
 
-> 状态：稳定性背景分析，部分“当前风险”已被后续实现修复。
->
-> 当前有效架构是 shared-host attachment + 桌面 `continuous` / 手机 `replayable`
+> 历史记录。手机远控已退役。本分析记录当时 shared-host attachment + 桌面 `continuous` / 手机 `replayable`
 > 消息流。具体消息恢复语义以 `docs/web-remote-control/task-realtime-sync.md`
 > 和 `docs/web-remote-control/web-remote-control-architecture.md` 为准。
 

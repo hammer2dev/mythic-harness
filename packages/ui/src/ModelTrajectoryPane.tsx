@@ -40,13 +40,11 @@ export function ModelTrajectoryPane({
   taskId,
   title,
   workspacePath,
-  workspaceIdentity,
   onClose,
 }: {
   taskId: string;
   title?: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
   onClose?: () => void;
 }) {
   const { intl } = useZCodeIntl();
@@ -54,7 +52,7 @@ export function ModelTrajectoryPane({
   const { loading, data, error, refresh } = useModelTrajectory(
     workspacePath,
     taskId,
-    workspaceIdentity,
+    undefined,
   );
 
   const records = data?.records ?? [];

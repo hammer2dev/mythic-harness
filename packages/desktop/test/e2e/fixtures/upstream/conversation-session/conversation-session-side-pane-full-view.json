@@ -54,7 +54,7 @@
         "kind": "main",
         "timingPolicy": "controlled-stream",
         "source": "synthetic",
-        "syntheticReason": "稳定制造问答等待态并延迟 4s 返回，保证请求在浮窗最小化之后到达，验证自动恢复并显示卡片。"
+        "syntheticReason": "先开始真实模型流，等浮窗确实最小化后再释放问答 tool_use，验证自动恢复并显示卡片。"
       },
       "maxMatches": 1,
       "match": {
@@ -66,29 +66,37 @@
       },
       "response": {
         "statusCode": 200,
-        "toolUse": {
-          "id": "toolu_e2e_spfv_ask_user_question",
-          "name": "AskUserQuestion",
-          "input": {
-            "questions": [
-              {
-                "question": "E2E_SPFV_ASK_QUESTION: choose an answer?",
-                "header": "E2E",
-                "options": [
-                  {
-                    "label": "Use default",
-                    "description": "Continue with the default answer."
-                  },
-                  {
-                    "label": "Use fallback",
-                    "description": "Continue with the fallback answer."
-                  }
-                ]
-              }
-            ]
-          }
+        "headers": {
+          "cache-control": "no-cache",
+          "content-type": "text/event-stream; charset=utf-8"
         },
-        "delayMs": 4000
+        "releaseAfterChunks": 1,
+        "chunks": [
+          {
+            "text": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_askuserquestion\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"deepseek-v4-flash\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":128,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":0,\"service_tier\":\"standard\"}}}\n\n",
+            "delayMs": 0
+          },
+          {
+            "text": "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_e2e_spfv_ask_user_question\",\"name\":\"AskUserQuestion\",\"input\":{}}}\n\n",
+            "delayMs": 0
+          },
+          {
+            "text": "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"questions\\\":[{\\\"question\\\":\\\"E2E_SPFV_ASK_QUESTION: choose an answer?\\\",\\\"header\\\":\\\"E2E\\\",\\\"options\\\":[{\\\"label\\\":\\\"Use default\\\",\\\"description\\\":\\\"Continue with the default answer.\\\"},{\\\"label\\\":\\\"Use fallback\\\",\\\"description\\\":\\\"Continue with the fallback answer.\\\"}]}]}\"}}\n\n",
+            "delayMs": 0
+          },
+          {
+            "text": "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n",
+            "delayMs": 0
+          },
+          {
+            "text": "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"input_tokens\":128,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":16,\"service_tier\":\"standard\"}}\n\n",
+            "delayMs": 0
+          },
+          {
+            "text": "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+            "delayMs": 0
+          }
+        ]
       }
     },
     {

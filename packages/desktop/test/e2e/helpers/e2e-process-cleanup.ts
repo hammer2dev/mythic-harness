@@ -3,6 +3,10 @@ import { execFile, execFileSync } from "node:child_process";
 const E2E_RUN_ID_ARG_NAME = "--zcode-e2e-run-id";
 const E2E_HOME_ARG_NAME = "--zcode-e2e-home";
 const E2E_PROCESS_SCAN_MAX_BUFFER_BYTES = 20 * 1024 * 1024;
+// CIM/WMI 在大量 Electron 进程退出时会连续数秒不可用（HRESULT 0x80041032）；
+// 6 次重试在 4-5 个 worker 并发退出时仍会被击穿，这里放宽到约 6 秒窗口。
+const E2E_PROCESS_SCAN_ATTEMPTS = 12;
+const E2E_PROCESS_SCAN_RETRY_DELAY_MS = 500;
 
 export interface E2EProcessInfo {
   command: string;
@@ -25,12 +29,20 @@ export interface E2EProcessCleanupIdentity {
 
 export interface E2EProcessScanOptions {
   platform?: NodeJS.Platform;
+  /** 退出屏障轮询里只做一次快速扫描，避免 6 次重试把 100ms 轮询拖成长阻塞。 */
+  maxAttempts?: number;
   runCommand?: (command: string, args: string[]) => string;
 }
 
 export interface E2EAsyncProcessScanOptions {
   platform?: NodeJS.Platform;
   runCommand?: (command: string, args: string[]) => Promise<string>;
+}
+
+/** 只有 WMI/CIM 自身不可用才允许调用方降级；配置/实现错误必须继续冒泡。 */
+export function isWindowsProcessScanUnavailableError(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /0x80041032|Get-CimInstance|Get-WmiObject|CimException|WMI|CIM/iu.test(text);
 }
 
 export function buildE2ERunIdArg(runId: string) {
@@ -60,7 +72,10 @@ export function listE2EProcessTreePids(
   const platform = options.platform ?? process.platform;
   const runCommand = options.runCommand ?? runProcessScanCommand;
   if (platform === "win32") {
-    return collectWindowsE2EProcessTreePids(runWindowsProcessScan(runCommand), identity);
+    return collectWindowsE2EProcessTreePids(
+      runWindowsProcessScan(runCommand, options.maxAttempts),
+      identity,
+    );
   }
   return collectE2EProcessTreePids(
     parsePosixProcessRows(runCommand("ps", ["-axo", "pid=,ppid=,command="])),
@@ -254,40 +269,67 @@ function parsePosixProcessRows(output: string): E2EProcessInfo[] {
     .filter((item) => Number.isInteger(item.pid) && Number.isInteger(item.ppid));
 }
 
-function runWindowsProcessScan(runCommand: (command: string, args: string[]) => string) {
-  const script = [
-    "Get-CimInstance Win32_Process |",
-    "Select-Object ProcessId,ParentProcessId,CommandLine |",
-    "ConvertTo-Json -Compress",
-  ].join(" ");
+function sleepSync(ms: number) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function windowsProcessScanCommands(): Array<[string, string[]]> {
+  const query = (cmdlet: string) =>
+    [
+      `${cmdlet} Win32_Process -ErrorAction Stop |`,
+      "Select-Object ProcessId,ParentProcessId,CommandLine |",
+      "ConvertTo-Json -Compress",
+    ].join(" ");
+  return [
+    ["powershell.exe", ["-NoProfile", "-Command", query("Get-CimInstance")]],
+    ["pwsh", ["-NoProfile", "-Command", query("Get-CimInstance")]],
+    // Get-CimInstance 在大量进程同时退出时偶发 0x80041032；旧 WMI 客户端通常仍能返回同一投影。
+    ["powershell.exe", ["-NoProfile", "-Command", query("Get-WmiObject")]],
+  ];
+}
+
+function runWindowsProcessScan(
+  runCommand: (command: string, args: string[]) => string,
+  maxAttempts = E2E_PROCESS_SCAN_ATTEMPTS,
+) {
+  let primaryError: unknown = null;
   let latestError: unknown = null;
-  for (const powershell of ["powershell.exe", "pwsh"]) {
-    try {
-      return runCommand(powershell, ["-NoProfile", "-Command", script]);
-    } catch (error) {
-      latestError = error;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    for (const [index, [command, args]] of windowsProcessScanCommands().entries()) {
+      try {
+        return runCommand(command, args);
+      } catch (error) {
+        // 主命令（Get-CimInstance）的错误更能说明 WMI 状态，避免被后续回退命令的 ENOENT 覆盖。
+        if (index === 0 && !primaryError) primaryError = error;
+        latestError = error;
+      }
     }
+    if (attempt < maxAttempts - 1) sleepSync(E2E_PROCESS_SCAN_RETRY_DELAY_MS * (attempt + 1));
   }
-  throw latestError;
+  throw primaryError ?? latestError;
 }
 
 async function runWindowsProcessScanAsync(
   runCommand: (command: string, args: string[]) => Promise<string>,
 ) {
-  const script = [
-    "Get-CimInstance Win32_Process |",
-    "Select-Object ProcessId,ParentProcessId,CommandLine |",
-    "ConvertTo-Json -Compress",
-  ].join(" ");
+  let primaryError: unknown = null;
   let latestError: unknown = null;
-  for (const powershell of ["powershell.exe", "pwsh"]) {
-    try {
-      return await runCommand(powershell, ["-NoProfile", "-Command", script]);
-    } catch (error) {
-      latestError = error;
+  for (let attempt = 0; attempt < E2E_PROCESS_SCAN_ATTEMPTS; attempt += 1) {
+    for (const [index, [command, args]] of windowsProcessScanCommands().entries()) {
+      try {
+        return await runCommand(command, args);
+      } catch (error) {
+        if (index === 0 && !primaryError) primaryError = error;
+        latestError = error;
+      }
+    }
+    if (attempt < E2E_PROCESS_SCAN_ATTEMPTS - 1) {
+      await new Promise<void>((resolveDelay) =>
+        setTimeout(resolveDelay, E2E_PROCESS_SCAN_RETRY_DELAY_MS * (attempt + 1)),
+      );
     }
   }
-  throw latestError;
+  throw primaryError ?? latestError;
 }
 
 function runProcessScanCommand(command: string, args: string[]) {

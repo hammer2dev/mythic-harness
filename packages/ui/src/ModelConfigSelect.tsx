@@ -200,7 +200,6 @@ interface ModelConfigSelectProps {
   /** false 时把第一个 group 作为无 provider 层的扁平模型列表展示。 */
   showProviderLevel?: boolean;
   /** 覆盖 provider 二级模型菜单样式；缺省按内容扩展并保留最小宽度。 */
-  providerSubmenuClassName?: string;
   footerActions?: readonly ModelSelectFooterAction[];
   manageModelsLabel?: string;
   onManageModels?: () => void;
@@ -248,7 +247,6 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
   triggerTestId = TID_CHAT_MODEL_SELECT_TRIGGER,
   formatTriggerLabel,
   showProviderLevel,
-  providerSubmenuClassName,
   footerActions = EMPTY_MODEL_SELECT_FOOTER_ACTIONS,
   manageModelsLabel,
   onManageModels,
@@ -291,8 +289,7 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
     : undefined;
   const lastOpenRequestKeyRef = useRef(openRequestKey);
   const hasSelectableModel = modelGroups.length > 0;
-  // 闲时任务白名单只有一层模型值；只要存在 group 就强制展示 provider 层的话，
-  // 下方已有的扁平模型分支永远不可达，也无法复用 New Task 模型选择器。
+  // 单一模型组可以直接展示模型，显式配置优先。
   const shouldShowProviderLevel = showProviderLevel ?? shouldShowModelProviderLevel(modelGroups);
   // 模型名和上游占位值可能大小写敏感，强制大写会把 `<synthetic>` 改成 `<SYNTHETIC>` 这类非原始值。
   const triggerDisplayLabel = triggerLabel;
@@ -889,8 +886,7 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
                       className={cn(
                         "max-h-72 overflow-y-auto",
                         // 固定宽度会提前截断模型名；按内容扩展，并让可用空间优先于最小宽度。
-                        providerSubmenuClassName ??
-                          "w-max min-w-[min(12rem,var(--radix-dropdown-menu-content-available-width))] max-w-(--radix-dropdown-menu-content-available-width)",
+                        "w-max min-w-[min(12rem,var(--radix-dropdown-menu-content-available-width))] max-w-(--radix-dropdown-menu-content-available-width)",
                       )}
                     >
                       {renderModelItems(group.items)}

@@ -11,10 +11,7 @@ export interface ProjectMigrationContext {
   /** 可信持库 Server 身份；不受客户端请求或旧 canonical route 影响。 */
   hostId?: string;
   backupDirectories: readonly string[];
-  settings?: Pick<
-    AppSettings,
-    "lastWorkspaceSession" | "recentProjects" | "sourceServers" | "connectionProfiles"
-  >;
+  settings?: Pick<AppSettings, "lastActiveWorkspace" | "recentProjects">;
   now?: () => number;
   warn?: (message: string, details?: Record<string, unknown>) => void;
 }

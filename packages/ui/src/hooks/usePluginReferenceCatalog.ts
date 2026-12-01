@@ -31,7 +31,7 @@ const EMPTY_SCOPED_STATE: ScopedPluginReferenceCatalogState = {
 };
 
 export interface PluginReferenceCatalogOptions {
-  preferredRemoteSessionId?: string;
+  preferredAttachmentSessionId?: string;
   /** 显式重试代次；菜单重开时重新查询，关闭菜单不清空已加载的目录。 */
   refreshRevision?: number;
   /** 仅合并当前 runtime 内尚未完成的同一 Session 请求；settle 后立即释放。 */
@@ -83,27 +83,27 @@ function releaseSessionCatalogRequestWhenSettled(
  */
 export function usePluginReferenceCatalog(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   sessionId: string | null,
   enabled: boolean,
   options?: PluginReferenceCatalogOptions,
 ): PluginReferenceCatalogState {
   const resolution = useWorkspaceServicesResolution(
     workspacePath,
-    options?.preferredRemoteSessionId,
-    workspaceIdentity,
+    options?.preferredAttachmentSessionId,
+    undefined,
   );
   const [scopedState, setScopedState] =
     useState<ScopedPluginReferenceCatalogState>(EMPTY_SCOPED_STATE);
   const [runtimeRevision, setRuntimeRevision] = useState(0);
   const requestSeqRef = useRef(0);
-  // 身份/隔离语义统一 workspaceKey = workspaceIdentity?.trim() || workspacePath。
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
-  const remoteSessionId =
-    resolution.remoteSessionId ?? options?.preferredRemoteSessionId ?? undefined;
+  // 身份/隔离语义统一 workspaceKey = workspacePath。
+  const workspaceKey = workspacePath;
+  const attachmentSessionId =
+    resolution.attachmentSessionId ?? options?.preferredAttachmentSessionId ?? undefined;
   // remote attachment 也是 authority 边界。同一 workspace/session 切换远端 runtime 时
   // 不得复用旧进程冻结的 catalog Promise。
-  const requestKey = `${workspaceKey}|${remoteSessionId ?? "local"}|${sessionId ?? "draft"}|runtime:${runtimeRevision}|refresh:${options?.refreshRevision ?? 0}`;
+  const requestKey = `${workspaceKey}|${attachmentSessionId ?? "local"}|${sessionId ?? "draft"}|runtime:${runtimeRevision}|refresh:${options?.refreshRevision ?? 0}`;
   const services = resolution.services;
   const rpcReady = resolution.rpcReady;
 
@@ -122,7 +122,7 @@ export function usePluginReferenceCatalog(
   // 发出新请求的首帧也不会短暂泄露上一 authority 的 catalog。
   const requestScope = useMemo(
     () => ({}),
-    [enabled, remoteSessionId, requestKey, rpcReady, services, workspacePath],
+    [enabled, attachmentSessionId, requestKey, rpcReady, services, workspacePath],
   );
 
   useEffect(() => {
@@ -137,8 +137,7 @@ export function usePluginReferenceCatalog(
     });
     const params = {
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
-      ...(remoteSessionId ? { remoteSessionId } : {}),
+      ...(attachmentSessionId ? { attachmentSessionId } : {}),
       ...(sessionId ? { sessionId } : {}),
     };
     let request: Promise<ZCodePluginsReferenceCatalogResult>;
@@ -203,13 +202,12 @@ export function usePluginReferenceCatalog(
     enabled,
     options?.dedupeSessionRequest,
     options?.suppressErrorLog,
-    remoteSessionId,
+    attachmentSessionId,
     requestKey,
     requestScope,
     rpcReady,
     services,
     sessionId,
-    workspaceIdentity,
     workspacePath,
   ]);
 

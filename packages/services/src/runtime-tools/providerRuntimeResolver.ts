@@ -11,7 +11,6 @@ const ZCODE_AGENT_WORKDIR_ENV = "ZCODE_AGENT_WORKDIR";
 export function resolveProviderConfigDir(
   _legacyProvider: string,
   _workspacePath: string,
-  _workspaceIdentity?: string,
 ): string {
   return getProviderWorkspaceConfigDir();
 }

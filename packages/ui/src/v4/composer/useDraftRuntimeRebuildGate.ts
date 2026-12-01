@@ -70,7 +70,6 @@ export function useDraftRuntimeRebuildGate(params: {
   /** 仅草稿态（sessionId === null）启用。 */
   enabled: boolean;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 当前预热会话 id；出现新的非空值即视为重建完成。 */
   prewarmSessionId: string | null;
   onRuntimeRestart?: (listener: () => void) => () => void;
@@ -84,7 +83,6 @@ export function useDraftRuntimeRebuildGate(params: {
     onRuntimeRestart,
     prewarmSessionId,
     timeoutMs = DRAFT_RUNTIME_REBUILD_TIMEOUT_MS,
-    workspaceIdentity,
     workspacePath,
   } = params;
   const [state, dispatch] = useReducer(
@@ -103,8 +101,8 @@ export function useDraftRuntimeRebuildGate(params: {
   const handleRuntimeRestart = useCallback(() => {
     if (!enabledRef.current) return;
     dispatch({ prewarmSessionId: prewarmSessionIdRef.current, type: "runtimeRestart" });
-    useZCodeSessionStore.getState().invalidateDraftRuntime(workspacePath, workspaceIdentity);
-  }, [workspaceIdentity, workspacePath]);
+    useZCodeSessionStore.getState().invalidateDraftRuntime(workspacePath, undefined);
+  }, [workspacePath]);
 
   useEffect(() => {
     // 二选一订阅：两条通道都订会让同一次换代被处理两次，白建一个预热会话、附件多传一遍。

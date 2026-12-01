@@ -48,8 +48,8 @@ export class WorkspaceHookReviewController {
   private readonly store: Promise<WorkspaceHookTrustStoreMutationPort>;
   private readonly now: () => number;
   private readonly createId: () => string;
-  private readonly resolveTargetTrustIdentity: (workspaceIdentity: string) => Promise<string>;
-  private readonly workspaceKey?: string;
+  private readonly resolveTargetTrustIdentity: (_unused: string) => Promise<string>;
+  private readonly workspaceKey: string;
   private readonly registry = new WorkspaceHookReviewFlowRegistry();
   /** flow → 监管 promise。WeakMap 使 flow 被回收后自动移除，不额外持有引用。 */
   private readonly supervisedFlows = new WeakMap<
@@ -74,18 +74,18 @@ export class WorkspaceHookReviewController {
     this.store = options.store;
     this.now = options.now ?? Date.now;
     this.createId = options.createId ?? (() => crypto.randomUUID());
-    // 修复原因（D23）：snapshot.workspaceIdentity 是 Trust identity，受管 worktree 中已归一为源仓库
+    // 修复原因（D23）：snapshot.workspaceAnchor 是 Trust identity，受管 worktree 中已归一为源仓库
     // 路径；而 Settings/Banner 发来的 target 带的是 workspaceKey（worktree 路径），直接比较会把
     // worktree 中每次 requestReview/revoke 判成 snapshot_mismatch。target 先经同一 resolver 解析。
     // 调用点都在读取 snapshot 之前 await，读 snapshot 与比较之间不留出替换窗口。
     this.resolveTargetTrustIdentity =
-      options.resolveTargetTrustIdentity ?? ((workspaceIdentity) => Promise.resolve(workspaceIdentity));
-    this.workspaceKey = options.workspaceKey;
+      options.resolveTargetTrustIdentity ?? ((identity) => Promise.resolve(identity));
+    this.workspaceKey = options.workspaceKey ?? "";
   }
 
   /** 对外字段使用的 workspace 标识：会话 workspaceKey，不是 Trust identity（D23）。 */
-  private externalWorkspaceIdentity(snapshot: WorkspaceHookBundleSnapshot): string {
-    return this.workspaceKey ?? snapshot.workspaceIdentity;
+  private externalWorkspaceAnchor(snapshot: WorkspaceHookBundleSnapshot): string {
+    return this.workspaceKey;
   }
 
   /**
@@ -119,13 +119,15 @@ export class WorkspaceHookReviewController {
    * 必须经 superviseFlow 监管——否则 flow 超时后会静默死亡、面板永久失效。
    */
   async requestReview(target: {
-    workspaceIdentity: string;
+    workspacePath?: string;
     bundleDigest: string;
   }): Promise<WorkspaceHookReviewCommandResult> {
-    const targetIdentity = await this.resolveTargetTrustIdentity(target.workspaceIdentity);
     const snapshot = this.admission.getCurrentSnapshot();
+    const targetIdentity = await this.resolveTargetTrustIdentity(
+      target.workspacePath ?? this.workspaceKey ?? snapshot.workspacePath,
+    );
     if (
-      targetIdentity !== snapshot.workspaceIdentity ||
+      targetIdentity !== snapshot.workspacePath ||
       target.bundleDigest !== snapshot.bundleDigest
     ) {
       return {
@@ -179,15 +181,17 @@ export class WorkspaceHookReviewController {
           reasonCode: "workspace_hooks_review_superseded" as const,
         };
       }
-      const targetIdentity = await this.resolveTargetTrustIdentity(target.workspaceIdentity);
       const snapshot = this.admission.getCurrentSnapshot();
+      const targetIdentity = await this.resolveTargetTrustIdentity(
+        target.workspacePath ?? this.workspaceKey ?? snapshot.workspacePath,
+      );
       // request 绑定打开时的 immutable snapshot bundle。今天
       // replaceSnapshot 只有 toggle 一个合法调用方（经 refreshPendingFlow supersede 旧
       // flow），等价校验靠这一隐式不变量；配置热监听 watcher 一旦成为第二
       // 个调用方且绕过 refreshPendingFlow，tombstone 缺失会让授权落到新 bundle 上。
       // 与 revokeCurrent 对齐显式校验，消除隐式依赖。
       if (
-        targetIdentity !== snapshot.workspaceIdentity ||
+        targetIdentity !== snapshot.workspacePath ||
         target.bundleDigest !== snapshot.bundleDigest
       ) {
         this.telemetry.responseRejected(
@@ -204,7 +208,7 @@ export class WorkspaceHookReviewController {
       // 会被一律报成 trust_store_corrupt（“信任存储损坏”），企业策略收紧时
       // 用户看到的是错误诊断；与 revoke 路径对齐：前置检查 + 精确 reasonCode。
       if (
-        !this.coordinator.canMutatePersistentTrust(snapshot.workspaceIdentity)
+        !this.coordinator.canMutatePersistentTrust(snapshot.workspacePath)
       ) {
         this.telemetry.responseRejected(
           target,
@@ -240,7 +244,7 @@ export class WorkspaceHookReviewController {
         // errorMessage 透传进 telemetry 供回溯。
         //
         // 脱敏：WorkspaceHookMutationError 的 message 已在上游脱敏
-        // （见 workspace-hook-review-mutation.ts 使用 workspaceIdentitySummary / digestSummary）。
+        // （见 workspace-hook-review-mutation.ts 使用 workspaceAnchorSummary / digestSummary）。
         // 对任意 Error 仅取 error.message——上游抛错点必须保证消息不含绝对路径/完整 digest
         // （禁止上报完整 workspace path / source path）。
         this.telemetry.trustStoreFailure(
@@ -420,12 +424,14 @@ export class WorkspaceHookReviewController {
     target: WorkspaceHookTrustRevokeTarget,
   ): Promise<WorkspaceHookReviewCommandResult> {
     return this.enqueueMutation(async () => {
-      const targetIdentity = await this.resolveTargetTrustIdentity(target.workspaceIdentity);
       const snapshot = this.admission.getCurrentSnapshot();
+      const targetIdentity = await this.resolveTargetTrustIdentity(
+        this.workspaceKey || snapshot.workspacePath,
+      );
       if (
         target.sessionId !== this.sessionId ||
-        target.remoteSessionId !== this.host.remoteSessionId ||
-        targetIdentity !== snapshot.workspaceIdentity ||
+        target.attachmentSessionId !== this.host.attachmentSessionId ||
+        targetIdentity !== snapshot.workspacePath ||
         target.bundleDigest !== snapshot.bundleDigest
       ) {
         return {
@@ -574,7 +580,7 @@ export class WorkspaceHookReviewController {
     return buildWorkspaceHookReviewRequest({
       snapshot,
       evaluation,
-      workspaceKey: this.externalWorkspaceIdentity(snapshot),
+      workspaceKey: this.externalWorkspaceAnchor(snapshot),
       ...flow,
       sessionId: this.sessionId,
       host: this.host,
@@ -588,7 +594,7 @@ export class WorkspaceHookReviewController {
   ): Promise<{ grantedRecordCount?: number }> {
     const snapshot = this.admission.getCurrentSnapshot();
     this.coordinator.assertPersistentTrustMutationAllowed(
-      snapshot.workspaceIdentity,
+      snapshot.workspacePath,
     );
     const records = createWorkspaceHookTrustRecords({
       snapshot,
@@ -631,7 +637,6 @@ export class WorkspaceHookReviewController {
       payload: {
         pendingCount,
         bundleDigest: snapshot.bundleDigest,
-        workspaceIdentity: this.externalWorkspaceIdentity(snapshot),
       },
     });
   }

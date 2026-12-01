@@ -1,9 +1,5 @@
-import type { RemoteConversationTelemetryEvent } from "./contract.js";
-export const remoteCompletionExample: RemoteConversationTelemetryEvent = {
-  elementName: "message_completion",
-  eventRegion: "app",
-  eventType: "agent_trace",
-  talkId: "talk",
-  messageId: "message",
-  eventExtraDetail: { client_kind: "mobile", message_source: "chat" },
-};
+import type { ConversationTelemetryWorkspaceDetail } from "./contract.js";
+
+export const localWorkspaceTelemetryExample = {
+  workspace_kind: "local",
+} satisfies ConversationTelemetryWorkspaceDetail;

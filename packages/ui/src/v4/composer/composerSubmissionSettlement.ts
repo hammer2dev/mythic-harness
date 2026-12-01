@@ -1,5 +1,5 @@
 // Bug 根因（R3A-B-07）：ACK 丢失时远端 ChannelClient dispose 会先 reject 在途 sendText，
-// ConversationComposer 把提交正文恢复回草稿；同一时刻 tab 失去 remoteSessionId，
+// ConversationComposer 把提交正文恢复回草稿；同一时刻 tab 失去 attachmentSessionId，
 // V4PaneConversationProvider 返回 null，整棵 SessionPane 连同 composer 一起卸载。
 // 原实现里"命令被权威接管后清空 composer"的订阅只活在组件闭包里，卸载即丢失；
 // 重连后新 composer 从草稿回填原文，权威 projection 到达时已无人监听，正文残留，

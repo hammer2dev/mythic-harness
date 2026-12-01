@@ -70,11 +70,10 @@ export function usePluginUiSidePaneModel({
   const feedScope = useMemo<PluginUiSessionScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      remoteSessionId: tab.remoteSessionId,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
+      attachmentSessionId: tab.attachmentSessionId,
       sessionId: tab.parentSessionId,
     }),
-    [tab.parentSessionId, tab.workspaceIdentity, tab.workspacePath],
+    [tab.parentSessionId, tab.workspacePath],
   );
   usePluginUiResourceDeltaFeed(lease?.store, feedScope);
 
@@ -160,8 +159,7 @@ export function usePluginUiSidePaneModel({
     () =>
       createPluginUiInteractions({
         workspacePath: tab.workspacePath,
-        remoteSessionId: tab.remoteSessionId,
-        workspaceIdentity: tab.workspaceIdentity,
+        attachmentSessionId: tab.attachmentSessionId,
         sessionId: tab.parentSessionId,
         pluginId: tab.pluginId,
         scope: scopeRef,
@@ -171,8 +169,7 @@ export function usePluginUiSidePaneModel({
       tab.parentSessionId,
       tab.pluginId,
       tab.workspacePath,
-      tab.workspaceIdentity,
-      tab.remoteSessionId,
+      tab.attachmentSessionId,
     ],
   );
   // widgetState 初值由 usePluginUiHost 按同一 surfaceKey 从宿主内存 store 读取（4a-0），面板不另取。
@@ -184,8 +181,7 @@ export function usePluginUiSidePaneModel({
     },
     scope: {
       workspacePath: tab.workspacePath,
-      remoteSessionId: tab.remoteSessionId ?? undefined,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
+      attachmentSessionId: tab.attachmentSessionId ?? undefined,
       sessionId: tab.parentSessionId,
       scope: scopeRef,
     },
@@ -246,10 +242,9 @@ export function PluginUiConversationScope({
   const scope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-      ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+      ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     }),
-    [tab.workspacePath, tab.workspaceIdentity, tab.remoteSessionId],
+    [tab.workspacePath, tab.attachmentSessionId],
   );
   return <V4PaneConversationProvider scope={scope}>{children}</V4PaneConversationProvider>;
 }

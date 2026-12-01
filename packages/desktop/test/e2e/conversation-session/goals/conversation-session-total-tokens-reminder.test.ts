@@ -12,6 +12,7 @@ import {
 } from "#e2e/helpers/desktop-app";
 import { getUpstreamRequestEvidence } from "#e2e/helpers/conversation-session-network";
 import { ensureReadonlyToolFixtureFile } from "#e2e/helpers/conversation-session-readonly-tool";
+import { expandAssistantHistoriesWithContent } from "#e2e/helpers/conversation-session-tool";
 import { refreshSeededOpenAIProvidersThroughSettings } from "#e2e/helpers/custom-openai-provider";
 import { seedCustomOpenAIChatCompletionsProvider } from "#e2e/helpers/custom-openai-provider-store";
 import { prepareIncomingMessageCapability } from "#e2e/helpers/incoming-message-capability";
@@ -75,6 +76,8 @@ describe("TT token 预算提醒默认关闭", () => {
 
     // 第二个请求的 usage 超过 MCS 模型 1000000 窗口的自动压缩阈值。
     await runTurn("E2E_TT_C1 Read the readonly fixture three times.", "TT_C1_DONE");
+    // 本轮中的 auto compact 标记在已完成的助手历史里，展开后才会挂载。
+    await expandAssistantHistoriesWithContent();
     await waitForV4CompactMarker({ origin: "auto", status: "success" }, 90_000);
     await idleSessionId("C 第一轮没有完成");
     await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, "/compact", {

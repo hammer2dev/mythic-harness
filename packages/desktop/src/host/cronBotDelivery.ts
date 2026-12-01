@@ -13,7 +13,6 @@ interface CronBotDeliveryService {
     runId?: string;
     taskId: string;
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<void>;
 }
 
@@ -25,7 +24,6 @@ export async function watchCronRunBotDelivery(params: {
   runId?: string;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
   repo: CronBotDeliveryRepo;
   botsService: CronBotDeliveryService;
@@ -37,7 +35,6 @@ export async function watchCronRunBotDelivery(params: {
     ...(params.runId ? { runId: params.runId } : {}),
     taskId: params.taskId,
     workspacePath: params.workspacePath,
-    ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
   });
   return true;
 }

@@ -34,15 +34,12 @@ export async function grantWorkspaceHookTrustForProtocol(
   const grant = dependencies.grant ?? grantWorkspaceHookTrust;
   // 企业 policy 按 Trust identity 评估（D23）：受管 worktree 与源仓库共用同一 policy 判定，
   // 与随后 grant 写入的 record 键一致。
-  const workspaceIdentity = await resolveWorkspaceHookTrustIdentityForWorkspace({
+  const workspaceAnchor = await resolveWorkspaceHookTrustIdentityForWorkspace({
     workspacePath: resolve(params.workspace.workspacePath),
-    ...(params.workspace.workspaceIdentity?.trim()
-      ? { workspaceIdentity: params.workspace.workspaceIdentity.trim() }
-      : {}),
   });
   const policyRejection = getPolicyRejectionReason(
     dependencies.policyProvider,
-    workspaceIdentity,
+    workspaceAnchor,
   );
   if (policyRejection) {
     return zcodeWorkspaceHookTrustGrantResultSchema.parse({
@@ -53,9 +50,6 @@ export async function grantWorkspaceHookTrustForProtocol(
   try {
     const status = await grant({
       workspacePath: params.workspace.workspacePath,
-      ...(params.workspace.workspaceIdentity
-        ? { workspaceIdentity: params.workspace.workspaceIdentity }
-        : {}),
       bundleDigest: params.bundleDigest,
       hookDeclarationDigests: [params.hookDeclarationDigest],
       ...(dependencies.appVersion ? { appVersion: dependencies.appVersion } : {}),
@@ -75,11 +69,11 @@ export async function grantWorkspaceHookTrustForProtocol(
 
 function getPolicyRejectionReason(
   policyProvider: WorkspaceHookPolicyProvider,
-  workspaceIdentity: string,
+  _unused: string,
 ): ZCodeWorkspaceHookTrustGrantReasonCode | undefined {
   try {
     const policy = workspaceHookPolicySchema.parse(
-      policyProvider.getPolicy(workspaceIdentity),
+      policyProvider.getPolicy(_unused),
     );
     if (policy.mode === "user_decides") return undefined;
     return policy.mode === "allow_trusted_only"

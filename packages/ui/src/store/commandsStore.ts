@@ -11,11 +11,9 @@ import type { ICommandsService } from "@zcode/services";
 
 interface CommandsStoreState {
   workspacePath: string | null;
-  workspaceIdentity: string | null;
   /** 远端「用户」的 cacheAuthorityKey（`source-settings:<id>`）；项目与本机为 null。 */
   authorityKey: string | null;
   loadedWorkspacePath: string | null;
-  loadedWorkspaceIdentity: string | null;
   loadedAuthorityKey: string | null;
   commands: ZCodeCommand[];
   userCommands: UserCommand[];
@@ -27,7 +25,7 @@ interface CommandsStoreState {
   initialize: (
     workspacePath: string | undefined,
     commandsService: ICommandsService,
-    workspaceIdentity?: string,
+    _unused?: string,
     authorityKey?: string,
   ) => Promise<void>;
   refresh: (commandsService: ICommandsService) => Promise<void>;
@@ -58,26 +56,23 @@ type StoreGet = () => CommandsStoreState;
 // 修法：authority 进入请求键、迟到判定和 loaded 投影，Scope 目标整组参与比对。
 function listKey(
   workspacePath: string | undefined,
-  workspaceIdentity?: string,
   authorityKey?: string | null,
 ): string {
-  return `${authorityKey?.trim() || "workspace"}\0${workspaceIdentity?.trim() || workspacePath || "__no_workspace__"}`;
+  return `${authorityKey?.trim() || "workspace"}\0${workspacePath || "__no_workspace__"}`;
 }
 
 // store 是单例，Scope 菜单可在同一页面切换 target。任何异步结果写回之前都要比对
 // 发起时的 target key，否则慢 target 的列表会覆盖当前投影，随后 delete/toggle 会拿着旧 host
 // 的 filePath 在当前 target 的 host 上执行。
 function currentListKey(get: StoreGet): string {
-  const { workspacePath, workspaceIdentity, authorityKey } = get();
-  return listKey(workspacePath ?? undefined, workspaceIdentity ?? undefined, authorityKey);
+  const { workspacePath, authorityKey } = get();
+  return listKey(workspacePath ?? undefined, authorityKey);
 }
 
 export const useCommandsStore = create<CommandsStoreState>((set, get) => ({
   workspacePath: null,
-  workspaceIdentity: null,
   authorityKey: null,
   loadedWorkspacePath: null,
-  loadedWorkspaceIdentity: null,
   loadedAuthorityKey: null,
   commands: [],
   userCommands: [],
@@ -87,19 +82,13 @@ export const useCommandsStore = create<CommandsStoreState>((set, get) => ({
   error: null,
   operatingCommandId: null,
 
-  initialize: async (workspacePath, commandsService, workspaceIdentity, authorityKey) => {
-    const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || null;
+  initialize: async (workspacePath, commandsService, _unused, authorityKey) => {
     const normalizedAuthorityKey = authorityKey?.trim() || null;
     set({
       workspacePath: workspacePath ?? null,
-      workspaceIdentity: normalizedWorkspaceIdentity,
       authorityKey: normalizedAuthorityKey,
     });
-    const key = listKey(
-      workspacePath,
-      normalizedWorkspaceIdentity ?? undefined,
-      normalizedAuthorityKey,
-    );
+    const key = listKey(workspacePath ?? "", normalizedAuthorityKey);
     const existing = inflightLists.get(key);
     if (existing) {
       await existing;
@@ -110,9 +99,6 @@ export const useCommandsStore = create<CommandsStoreState>((set, get) => ({
       try {
         const result = await commandsService.list({
           workspacePath,
-          ...(normalizedWorkspaceIdentity
-            ? { workspaceIdentity: normalizedWorkspaceIdentity }
-            : {}),
         });
         if (currentListKey(get) !== key) return;
         set({
@@ -121,7 +107,6 @@ export const useCommandsStore = create<CommandsStoreState>((set, get) => ({
           pluginCommands: result.pluginCommands,
           capability: result.capability,
           loadedWorkspacePath: workspacePath ?? null,
-          loadedWorkspaceIdentity: normalizedWorkspaceIdentity,
           loadedAuthorityKey: normalizedAuthorityKey,
           loading: false,
         });
@@ -138,13 +123,12 @@ export const useCommandsStore = create<CommandsStoreState>((set, get) => ({
   },
 
   refresh: async (commandsService) => {
-    const { workspacePath, workspaceIdentity, authorityKey } = get();
+    const { workspacePath, authorityKey } = get();
     const key = currentListKey(get);
     set({ loading: true, error: null });
     try {
       const result = await commandsService.list({
         workspacePath: workspacePath ?? undefined,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
       });
       if (currentListKey(get) !== key) return;
       set({
@@ -153,7 +137,6 @@ export const useCommandsStore = create<CommandsStoreState>((set, get) => ({
         pluginCommands: result.pluginCommands,
         capability: result.capability,
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: workspaceIdentity,
         loadedAuthorityKey: authorityKey,
         loading: false,
       });

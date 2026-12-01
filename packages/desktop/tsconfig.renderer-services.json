@@ -6,6 +6,6 @@
     "lib": ["es2025", "dom", "dom.iterable"],
     "noEmit": true
   },
-  "include": ["src/renderer/src/remoteWorkspaceSessionServices.ts"],
+  "include": ["src/renderer/src/databaseStartupAdmission.ts"],
   "references": [{ "path": "../shared" }, { "path": "../services" }]
 }

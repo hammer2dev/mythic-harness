@@ -50,6 +50,14 @@ interface WdioTestResultLike {
   status?: string;
 }
 
+interface WdioHookContextLike {
+  currentTest?: {
+    file?: string;
+    title: string;
+    fullTitle?: () => string;
+  };
+}
+
 /**
  * afterTest 结果的统一状态。
  *
@@ -325,6 +333,14 @@ export function createE2EReporter(options: E2EReporterOptions) {
     }
   };
 
+  function recordLifecycleEvent(event: E2ELifecycleEvent) {
+    ensureDirs();
+    appendJsonLine(lifecycleEventsPath, {
+      ...event,
+      specs: normalizeSpecs(event.specs),
+    } satisfies E2ELifecycleEvent);
+  }
+
   return {
     artifactDir,
     perfDir,
@@ -471,12 +487,36 @@ export function createE2EReporter(options: E2EReporterOptions) {
       } satisfies TestResultLine);
     },
 
-    recordLifecycleEvent(event: E2ELifecycleEvent) {
-      ensureDirs();
-      appendJsonLine(lifecycleEventsPath, {
-        ...event,
-        specs: normalizeSpecs(event.specs),
-      } satisfies E2ELifecycleEvent);
+    recordLifecycleEvent,
+
+    recordHookFailure(
+      hook: Pick<WdioTestLike, "file" | "title">,
+      context: WdioHookContextLike | undefined,
+      result: WdioTestResultLike,
+      hookName: string,
+      workerSpecs: string[],
+    ) {
+      // WDIO 不为被 beforeEach 阻止的用例调用 afterTest。单独记录 hook，
+      // 避免丢失失败，也避免把 afterEach 的失败和已执行的用例重复计数。
+      if (result.passed || isSkippedWdioStatus(resolveWdioTestStatus(result))) return;
+      const completedAt = new Date();
+      const currentTest = context?.currentTest;
+      const file = currentTest?.file ?? hook.file;
+      recordLifecycleEvent({
+        cid: process.env.ZCODE_E2E_WORKER_ID,
+        startedAt: new Date(completedAt.getTime() - result.duration).toISOString(),
+        completedAt: completedAt.toISOString(),
+        durationMs: result.duration,
+        error:
+          result.error instanceof Error
+            ? result.error.message
+            : String(result.error ?? "WDIO hook failed"),
+        hookName,
+        testTitle: currentTest?.fullTitle?.() ?? currentTest?.title ?? hook.title,
+        phase: "test-hook",
+        specs: file ? [file] : workerSpecs,
+        status: "failed",
+      });
     },
 
     writeSummary(exitCode: number) {

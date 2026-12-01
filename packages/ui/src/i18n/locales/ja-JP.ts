@@ -154,7 +154,6 @@ const jaJP: Record<string, string> = {
   "taskGroup.ungroup": "グループを解除",
   "taskGroup.empty": "このグループにタスクをドラッグしてください",
   "taskGroup.cron": "スケジュールタスク",
-  "taskGroup.offPeak": "オフピークタスク",
   "taskGroup.color.gray": "グレー",
   "taskGroup.color.red": "レッド",
   "taskGroup.color.orange": "オレンジ",
@@ -165,6 +164,7 @@ const jaJP: Record<string, string> = {
   "project.viewByProject": "プロジェクト別",
   "project.viewRecentlyUpdated": "最近更新",
   "project.viewUnread": "未読",
+  "project.viewGrouped": "グループ別",
   "project.archived": "アーカイブ",
   "project.sort": "プロジェクトを並べ替え",
   "project.manual": "プロジェクトの順序",
@@ -210,175 +210,12 @@ const jaJP: Record<string, string> = {
   "settings.source.clearUnfinished": "すべてクリア",
   "settings.source.clearUnfinishedDescription":
     "未完了の接続記録をすべて削除します。接続済みのデバイスは保持されます。",
-  "remote.chooseLater": "後で選択",
-  "remote.conversation.unavailable": "作業を続けるには再接続してください。",
-  "remote.conversation.tasksContinue": "デバイス上で既に実行中のタスクは継続されます。",
-  "remote.conversation.reconnect": "再接続",
-  "remote.conversation.placeholder":
-    "デバイスの接続が切れました。この会話を続けるには再接続してください。",
-  "remote.conversation.sendUnavailable": "デバイスの接続が切れました。送信できません。",
-  "remote.conversation.draft": "未送信の下書き",
-  "remote.status.online": "接続済み",
-  "remote.status.connecting": "接続中",
-  "remote.status.offline": "未接続",
-  "remote.status.pending": "対応が必要",
-  "remote.status.failed": "接続に失敗しました",
-  "remote.status.updating": "更新中",
-  "remote.status.needsInstall": "インストールが必要",
-  "remote.status.needsUpdate": "更新が必要",
-  "remote.status.needsIdentity": "新しいデバイスを確認",
-  "remote.status.needsCredentials": "パスワードが必要",
-  "remote.action.connect": "接続",
-  "remote.action.disconnect": "切断",
-  "remote.action.cancel": "接続をキャンセル",
-  "remote.action.update-server": "リモートデバイスを更新",
-  "remote.action.update-desktop": "デスクトップアプリを更新",
-  "remote.action.downgrade-server": "リモートを {version}に切り替え",
-  "remote.downgradeConfirmTitle": "リモートを {version}に切り替えますか？",
-  "remote.downgradeConfirmDescription":
-    "リモートの ZCode サービスを {current}から、このデスクトップアプリと同じ {version}に切り替えます。新しいデスクトップアプリを使っているデバイスは、接続時に再度リモートを更新する必要があります。新しいバージョンで書き込まれた内容は、古いバージョンでは完全に表示されない場合があります。",
-  "remote.downgradeConfirm": "切り替え",
-  "remote.downgradedHint":
-    "古いデスクトップアプリによって、このリモートは {from}から現在のバージョンに切り替えられました。リモートは確認後にのみ更新されます。",
-  "remote.action.install": "インストールして接続",
-  "remote.action.confirm-identity": "新しいデバイスとして使用",
-  "remote.reusedConnection":
-    "このデバイスは既に {connection} 経由で接続されています。既存の接続を使用しています。",
-  "remote.connectionCancelled": "キャンセルしました",
-  "remote.cancelConnection": "接続をキャンセル",
-  "remote.action.credentials": "パスワードを入力",
-  "remote.action.edit-auth": "パスワードまたは鍵を編集",
-  "remote.action.edit-host": "ホストを編集",
-  "remote.action.security": "セキュリティ情報を表示",
-  "remote.action.details": "詳細を表示",
-  "remote.action.retry": "再試行",
-  "remote.action.none": "",
-  "remote.error.authentication": "SSH 認証に失敗しました",
-  "remote.error.authenticationUnsupported": "サーバーが追加の認証を要求しています",
-  "remote.error.details": "詳細",
-  "remote.error.hostUnreachable.reason":
-    "デバイスのアドレスとポートを確認し、デバイスが起動していて到達可能であることを確認してください。",
-  "remote.error.connectionTimeout.reason":
-    "デバイスが時間内に応答しませんでした。接続を確認して再試行してください。",
-  "remote.error.hostNotFound.reason": "ホスト名を確認するか、IP アドレスを試してください。",
-  "remote.error.hostKeyChanged.reason":
-    "デバイスの ID が保存済みの記録と異なります。known hosts を更新する前に、管理者に確認してください。",
-  "remote.error.downloadFailed.reason":
-    "インストールパッケージをダウンロードできませんでした。接続を確認して再試行してください。",
-  "remote.error.uploadFailed.reason":
-    "インストールパッケージをデバイスに送信できませんでした。接続を確認して再試行してください。",
-  "remote.error.preflightFailed.reason":
-    "デバイスがインストール要件を満たしていません。詳細を確認してください。",
-  "remote.error.installFailed.reason":
-    "インストールが完了しませんでした。詳細を確認して再試行してください。",
-  "remote.error.spaceInsufficient.reason": "デバイスのディスク容量を空けてから再試行してください。",
-  "remote.error.permissionDenied.reason":
-    "現在のユーザーはインストールディレクトリに書き込めません。権限を確認してください。",
-  "remote.error.platformUnsupported.reason":
-    "リモート接続は x64 および arm64 の Linux と macOS に対応しています。Windows の場合は WSL 経由で接続するか、Linux デバイスを使用してください。",
-  "remote.error.connectionCanceled.reason": "接続はキャンセルされました。いつでも再接続できます。",
-  "remote.error.credentialsRequired.reason":
-    "この接続のパスワードまたは鍵のパスフレーズを入力してください。",
-  "remote.error.authentication.reason":
-    "SSH のユーザー名、パスワード、または秘密鍵を確認して再試行してください。",
-  "remote.error.authenticationUnsupported.reason":
-    "このサーバーはパスワードの後に追加の認証（ワンタイムコードなど）を要求しています。対応しているのはパスワード、秘密鍵、SSH agent によるサインインのみです。代わりに秘密鍵を使用してください。",
-  "remote.error.unknown.reason": "接続できません。再試行するか、詳細を確認してください。",
-  "remote.error.hostUnreachable.wsl": "WSL ディストリビューションにアクセスできません",
-  "remote.error.hostUnreachable.wsl.reason":
-    "ディストリビューションがインストールされ、起動できることを確認してください。",
-  "remote.error.hostUnreachable.docker": "コンテナーにアクセスできません",
-  "remote.error.hostUnreachable.docker.reason":
-    "コンテナーが存在し、実行中であることを確認してください。",
-  "remote.error.connectionTimeout.wsl": "WSL 接続がタイムアウトしました",
-  "remote.error.connectionTimeout.wsl.reason":
-    "ディストリビューションがインストールされ、起動できることを確認してください。",
-  "remote.error.connectionTimeout.docker": "コンテナーへの接続がタイムアウトしました",
-  "remote.error.connectionTimeout.docker.reason":
-    "コンテナーが存在し、実行中であることを確認してください。",
-  "remote.error.hostNotFound.wsl": "ディストリビューションが見つかりません",
-  "remote.error.hostNotFound.wsl.reason":
-    "ディストリビューションがインストールされ、起動できることを確認してください。",
-  "remote.error.hostNotFound.docker": "コンテナーが見つかりません",
-  "remote.error.hostNotFound.docker.reason":
-    "コンテナーが存在し、実行中であることを確認してください。",
-  "remote.error.preflightFailed.wsl": "ディストリビューションの環境チェックに失敗しました",
-  "remote.error.preflightFailed.wsl.reason":
-    "ディストリビューションがインストールされ、起動できることを確認してください。",
-  "remote.error.preflightFailed.docker": "コンテナーの環境チェックに失敗しました",
-  "remote.error.preflightFailed.docker.reason":
-    "コンテナーが存在し、実行中であることを確認してください。",
-  "remote.error.installFailed.wsl": "ディストリビューションへのインストールに失敗しました",
-  "remote.error.installFailed.wsl.reason":
-    "ディストリビューションがインストールされ、起動できることを確認してください。",
-  "remote.error.installFailed.docker": "コンテナーへのインストールに失敗しました",
-  "remote.error.installFailed.docker.reason":
-    "コンテナーが存在し、実行中であることを確認してください。",
-  "remote.error.spaceInsufficient.wsl": "ディストリビューションの空き容量が不足しています",
-  "remote.error.spaceInsufficient.wsl.reason":
-    "ディストリビューションがインストールされ、起動できることを確認してください。",
-  "remote.error.spaceInsufficient.docker": "コンテナーの空き容量が不足しています",
-  "remote.error.spaceInsufficient.docker.reason":
-    "コンテナーが存在し、実行中であることを確認してください。",
-  "remote.error.permissionDenied.wsl": "ディストリビューション内に書き込み権限がありません",
-  "remote.error.permissionDenied.wsl.reason":
-    "ディストリビューションがインストールされ、起動できることを確認してください。",
-  "remote.error.permissionDenied.docker": "コンテナー内に書き込み権限がありません",
-  "remote.error.permissionDenied.docker.reason":
-    "コンテナーが存在し、実行中であることを確認してください。",
-  "remote.error.sourceServerInstallRequired.reason":
-    "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.sourceServerIdentityChangePending.reason":
-    "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.sourceServerUpgradeRequired.reason":
-    "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.sourceServerRunningTasks.reason": "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.sourceServerDowngradeUnconfirmed.reason":
-    "再接続して、リモートデバイスの最新バージョンを読み込んでください。",
-  "remote.error.workspaceTaskIdentityConflict.reason":
-    "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.workspaceConfigConflict.reason": "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.bindCanceled.reason": "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.bindSessionMissing.reason": "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.workspaceDirectoryUnavailable.reason":
-    "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.workspaceDirectoryUnresponsive.reason":
-    "リモートデバイスが Mac の場合は、Mac にフォルダへのアクセス確認が表示されていないか確認してください。フォルダがネットワークドライブや外付けドライブにある場合は、ドライブが利用可能であることを確認してください。その後、再試行してください。",
-  "remote.error.recoveryBudgetExhausted.reason": "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.sourceServerStopFailed.reason":
-    "リモートサービスが正常に終了しませんでした。後でもう一度試すか、デバイスにサインインして確認してください。",
-  "remote.error.sourceServerControlUnresponsive.reason":
-    "リモートサービスがリクエストに応答しませんでした。デバイスにサインインして確認してから、もう一度お試しください。",
-  "remote.error.workspaceMigrationPlanDiverged.reason":
-    "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.workspaceSessionGenerationChanged.reason":
-    "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.retryableHint.reason": "詳細を確認し、指示に従って再試行してください。",
-  "remote.error.connectionClosed.reason": "詳細を確認し、指示に従って再試行してください。",
   "settings.source.error.source-server-remove-callback-missing.reason":
     "詳細を確認し、指示に従って再試行してください。",
   "settings.source.error.source-server-remove-callback-failed.reason":
     "詳細を確認し、指示に従って再試行してください。",
   "settings.source.error.source-server-remove-persist-failed.reason":
     "詳細を確認し、指示に従って再試行してください。",
-  "remote.continueInBackground": "バックグラウンドで続行",
-  "remote.copyLog": "ログをコピー",
-  "remote.phaseSub.downloading": "インストールパッケージをダウンロード中",
-  "remote.renameSaved": "保存しました",
-  "remote.renameFailed": "保存できませんでした。もう一度お試しください。",
-  "remote.boundaryHint": "このコンピューターがオフラインでも、リモートタスクは実行を続けます。",
-  "remote.dismissBoundaryHint": "ヒントを閉じる",
-  "remote.recentDirectories": "最近",
-  "remote.status.connected": "接続済み",
-  "remote.infoUnavailable": "利用できません",
-  "remote.installSize": "インストールパッケージのサイズ",
-  "remote.runningTasksUnavailable":
-    "デバイスからタスク一覧が提供されませんでした。強制的に更新すると、実行中のタスクは中断されます。",
-  "remote.transferTimeUnknown": "残り時間を計算中",
-  "remote.transferTimeRemaining": "残り約 {seconds} 秒",
-  "remote.phase.channel.ssh": "SSH ホストに接続中",
-  "remote.phase.channel.wsl": "ディストリビューションを起動して接続中",
-  "remote.phase.channel.docker": "コンテナーに接続中",
   "startPlan.recommendation.subagentDescription":
     "Start Plan に {model}のクォータがあります。このサブエージェントのモデルを Start Plan に切り替えますか？",
   "startPlan.recommendation.preferenceSaveFailed":
@@ -512,11 +349,6 @@ const jaJP: Record<string, string> = {
   "startup.database.elapsed": "経過時間: {minutes} 分 {seconds} 秒",
   "startup.database.longRunning":
     "履歴が多い場合は時間がかかることがあります。アプリはデータベースの処理完了を待っています。",
-  "rewards.title": "特典",
-  "rewards.menuTitle": "友達を紹介",
-  "rewards.menuBadge": "特典",
-  "rewards.loadFailed": "このページを読み込めません。再試行してください。",
-  "rewards.openWebsite": "Web サイトを開く",
   "bashOutput.open": "{title}の出力を表示",
   "bashOutput.fullFile": "出力ファイル全体",
   "bashOutput.retry": "再試行",
@@ -549,10 +381,6 @@ const jaJP: Record<string, string> = {
   "chat.composer.attachment": "添付ファイル",
   "chat.permission.feedback.ariaLabel": "拒否時にモデルへ伝えるフィードバック（任意）",
   "chat.permission.feedback.placeholder": "代わりに何をすべきかモデルに伝えてください...",
-  "offPeak.chatCreated.defaultTitle": "アイドル時間タスク",
-  "offPeak.chatCreated.queued": "アイドル時間の計算リソースを待機中",
-  "offPeak.chatCreated.queuedAt": "待ち順 #{position}",
-  "offPeak.chatCreated.open": "アイドル時間タスクへ移動",
   "settings.computerUse.disabledToast":
     "Computer Use を無効にしました。既存の会話に反映するには ZCode の再起動が必要です。",
   "settings.modelProvider.connectionUnavailableNotice": "現在のプランは利用できません。",
@@ -565,14 +393,6 @@ const jaJP: Record<string, string> = {
     "選択した接続は利用できません。別の接続を選択してください。",
   "settings.modelProvider.navigationUnavailable":
     "指定されたプロバイダーは利用できません。別のプロバイダーを選択してください。",
-  "marketingTouch.idle": "準備完了",
-  "marketingTouch.verifying": "確認中…",
-  "marketingTouch.submitting": "処理中…",
-  "marketingTouch.preparing": "成功しました。結果を準備中…",
-  "marketingTouch.failed": "操作に失敗しました。しばらくしてからもう一度お試しください。",
-  "marketingTouch.uncertain":
-    "結果を確認できませんでした。後で特典をご確認ください。重複送信を避けるため、このセッションではこの操作を再試行しません。",
-  "marketingTouch.succeeded": "操作に成功しました",
   "workspace.context.lastActivity": "最終アクティブ {time}",
   "bots.privateDelivery.retry": "返信を再送",
   "bots.privateDelivery.retryHint":
@@ -694,15 +514,6 @@ const jaJP: Record<string, string> = {
   "common.saveChanges": "変更を保存",
   "common.saving": "保存中...",
   "common.delete": "削除",
-  "conversationShare.popover.title": "会話を共有",
-  "conversationShare.range.label": "共有する内容",
-  "conversationShare.range.all": "完了したすべてのターン · {count}",
-  "conversationShare.range.selected": "{count} 件選択中",
-  "conversationShare.range.exceeded": "上限を {count} 行超えています",
-  "conversationShare.range.locate": "会話を表示",
-  "conversationShare.range.adjust": "調整",
-  "conversationShare.range.confirm": "確定",
-  "conversationShare.trigger": "共有",
   "conversationShare.artifact.notIncluded": "この成果物は含まれていません",
   "conversationShare.artifact.sourceUnavailable": "ソースを利用できません",
   "conversationShare.artifact.unsupported": "この共有では対応していません",
@@ -719,281 +530,11 @@ const jaJP: Record<string, string> = {
   "conversationShare.workflowPartial":
     "このスナップショットでは一部のワークフローデータを利用できません",
   "conversationShare.capturedSnapshot": "共有時点のスナップショット",
-  "conversationShare.readonly.computerUse": "Computer Use",
-  "conversationShare.readonly.explore": "探索",
-  "conversationShare.readonly.execute": "実行",
-  "conversationShare.readonly.changes": "変更",
   "conversationShare.readonly.artifactPreview": "ファイルをダウンロード",
   "conversation.row.unreadable": "この内容の表示には新しいバージョンの ZCode が必要です",
   "conversationShare.readonly.unsupportedRows": "一部の内容は新しいバージョンの ZCode が必要です",
   "conversationShare.workflowSnapshot":
     "ツール実行時点のスナップショット。リアルタイムには更新されません",
-  "conversationShare.shareTitle": "共有タイトル",
-  "conversationShare.permissionLabel": "アクセス権",
-  "conversationShare.permission.private": "自分のみ",
-  "conversationShare.permission.linkViewer": "リンク: 閲覧のみ",
-  "conversationShare.permission.linkViewerSummary": "リンク: 閲覧のみ",
-  "conversationShare.permission.linkEditor": "リンク: インポートして続行",
-  "conversationShare.permission.linkEditorSummary": "リンク: インポートして続行",
-  "conversationShare.permission.privateSummary": "自分のみ",
-  "conversationShare.openLink": "共有ページを開く",
-  "conversationShare.result.title": "共有を作成しました",
-  "conversationShare.result.openInBrowser": "ブラウザで表示",
-  "conversationShare.result.dismiss": "共有結果を閉じる",
-  "conversationShare.generatingLink": "共有リンクを生成中",
-  "conversationShare.copyLink": "リンクをコピー",
-  "conversationShare.copySucceeded": "共有リンクをコピーしました",
-  "conversationShare.publishSucceeded": "共有リンクを作成しました",
-  "conversationShare.publishSucceededWithSkips":
-    "共有リンクを作成しました。{count} 個のファイルはスキップされました",
-  "conversationShare.copyFailed": "共有リンクをコピーできませんでした",
-  "conversationShare.error.serviceUnavailable":
-    "共有サービスは一時的に利用できません。しばらくしてからもう一度お試しください。",
-  "conversationShare.error.safetyCheckRejected":
-    "内容が安全性チェックを通過しませんでした。選択した会話やファイルを調整してください。",
-  "conversationShare.error.safetyCheckUnavailable":
-    "安全性チェックサービスを利用できません。しばらくしてからもう一度お試しください。",
-  "conversationShare.error.preparationNotFound":
-    "共有の準備データは利用できなくなりました。新しいリンクを生成してください。",
-  "conversationShare.error.preparationExpired":
-    "共有の準備データの有効期限が切れました。新しいリンクを生成してください。",
-  "conversationShare.import.notAllowed":
-    "この共有は閲覧専用です。インポートを有効にするよう作成者に依頼してください。",
-  "conversationShare.import.unsupportedVersion":
-    "この共有形式には対応していません。ZCode をアップデートしてください。",
-  "conversationShare.issue.ruleLabel": "検証ルール",
-  "conversationShare.issue.pathLabel": "フィールドパス",
-  "conversationShare.issue.fieldLabel": "フィールド",
-  "conversationShare.issue.rowLabel": "内容の行（1 から）",
-  "conversationShare.issue.rowKindLabel": "内容の種類",
-  "conversationShare.publishFailed": "共有リンクを生成できませんでした。もう一度お試しください。",
-  "conversationShare.error.authenticationRequired":
-    "共有する前に ZCode にサインインしてください。既にサインインしている場合は、再度サインインしてから再試行してください。",
-  "conversationShare.error.featureDisabled":
-    "共有は現在利用できません。しばらくしてからもう一度お試しください。",
-  "conversationShare.error.artifactNotAllowed":
-    "プレビュー中のファイル形式は共有に対応していません。その会話の選択を外して再試行してください。",
-  "conversationShare.error.limitExceeded":
-    "選択した会話またはそのファイルが共有の上限を超えています。選択する会話を減らしてください。",
-  "conversationShare.error.rateLimited":
-    "共有の試行回数が多すぎます。少し待ってからもう一度お試しください。",
-  "conversationShare.error.invalidContractHttp":
-    "共有サービスが HTTP {status}を返しました。再試行し、問題が続く場合はエラーの詳細を提供してください。",
-  "conversationShare.error.invalidContract":
-    "ZCode が共有サービスの応答を読み取れなかったため、共有を完了できませんでした。しばらくしてからもう一度お試しください。それでも失敗する場合は、エラーの詳細からリクエスト ID をコピーしてサポートにお問い合わせください。",
-  "conversationShare.issue.clientRequestIdLabel": "クライアントリクエスト ID",
-  "conversationShare.issue.codeLabel": "エラーコード",
-  "conversationShare.error.network":
-    "共有の接続が中断されたか、タイムアウトしました。ネットワークを確認して再試行してください。",
-  "conversationShare.error.safetyCheckTimeout":
-    "共有の安全性チェックに時間がかかりすぎました。しばらくしてからもう一度お試しください。",
-  "conversationShare.error.invalidSelection":
-    "選択した会話が変更されました。共有パネルを開き直して、もう一度選択してください。",
-  "conversationShare.error.invalidConversation":
-    "選択した会話は公開できません。最近選択したターンの選択を解除して再試行してください。解決しない場合は、エラー詳細のリクエスト ID をコピーして報告してください。",
-  "conversationShare.error.runningTurn":
-    "選択したターンがまだ実行中です。選択を外すか、完了するまで待ってから共有してください。",
-  "conversationShare.error.streamingRow":
-    "選択した応答はまだストリーミング中です。ターンが完了するまで待ってから共有してください。",
-  "conversationShare.error.activeToolCall":
-    "選択したツール呼び出しがまだ実行中です。完了するまで待ってから共有してください。",
-  "conversationShare.error.activeSubagent":
-    "選択したサブタスクがまだ実行中です。完了するまで待ってから共有してください。",
-  "conversationShare.error.inputAttachment":
-    "ユーザー入力の添付ファイルを共有できませんでした。まだ存在するか確認して、もう一度お試しください。",
-  "conversationShare.error.inlineToolImage":
-    "選択したターンに、対応していないインラインのツール画像が含まれています。そのターンの選択を外して再試行してください。",
-  "conversationShare.error.unsupportedTimeline":
-    "選択したターンに、対応していない分岐または復元の記録が含まれています。そのターンの選択を外して再試行してください。",
-  "conversationShare.error.unsafeUrl":
-    "選択した内容にローカルまたはインラインのファイル URL が含まれています。共有する前に削除してください。",
-  "conversationShare.error.missingProductTurn":
-    "選択した会話が不完全です。共有パネルを開き直して、ターンをもう一度選択してください。",
-  "conversationShare.error.artifactTypeNotAllowed":
-    "プレビュー中のファイル形式は共有が許可されていません。そのターンの選択を外して再試行してください。",
-  "conversationShare.error.artifactExtensionMissing":
-    "プレビュー中のファイルに有効な拡張子がありません。ファイルを確認して再試行してください。",
-  "conversationShare.error.artifactOutsideWorkspace":
-    "プレビュー中のファイルが現在のワークスペースの外にあります。再生成するか移動してから再試行してください。",
-  "conversationShare.error.artifactChanged":
-    "プレビュー中のファイルが共有前に変更されました。プレビューファイルを再生成して再試行してください。",
-  "conversationShare.error.artifactReadFailed":
-    "プレビュー中のファイルを読み込めませんでした。ファイルが存在しアクセス可能であることを確認して再試行してください。",
-  "conversationShare.error.artifactSizeLimit":
-    "ファイルが 1 ファイルあたりのサイズ上限を超えています。そのターンの選択を外すか、より小さいファイルを使用して再試行してください。",
-  "conversationShare.error.artifactManifest":
-    "プレビューファイルのマニフェストが不完全です。ファイルを再生成し、共有パネルを更新してください。",
-  "conversationShare.error.payloadLimit":
-    "選択した会話またはファイルが共有の上限を超えています。選択を減らして再試行してください。",
-  "conversationShare.error.disclosureRequired":
-    "リンクを作成する前に、共有する内容を確認して承認してください。",
-  "conversationShare.error.uploadFailed":
-    "アップロードが完了していないか、共有の状態が変わりました。もう一度お試しください。",
-  "conversationShare.error.connectionUnavailable":
-    "デスクトップとの接続の準備ができていません。共有パネルを開き直してもう一度お試しください。",
-  "conversationShare.error.noShareableContent":
-    "現在の選択には共有できる内容がありません。別のターンを選択してください。",
-  "conversationShare.error.summary":
-    "共有に失敗しました: {count} 件の問題が見つかりました。詳細は共有パネルを確認してください。",
-  "conversationShare.issue.artifactTypeNotAllowed":
-    "ターン {turnOrdinal}: {artifactDisplayName}（{artifactType}）は共有できないためスキップされます。対応形式: {allowedFormats}。",
-  "conversationShare.issue.artifactExtensionMissing":
-    "ターン {turnOrdinal}: プレビューファイルに有効な拡張子がありません。ファイル名を確認してもう一度お試しください。",
-  "conversationShare.issue.artifactOutsideWorkspace":
-    "ターン {turnOrdinal}: プレビューファイルが現在のワークスペースの外にあります。移動または再生成してからもう一度お試しください。",
-  "conversationShare.issue.artifactChanged":
-    "ターン {turnOrdinal}: 読み込み中に {artifactDisplayName}が変更されました。ファイルを再生成してもう一度お試しください。",
-  "conversationShare.issue.contentUnavailable":
-    "一部のワークフローの内容は要約として共有されます。共有内の利用可否に関する注記を確認してください。",
-  "conversationShare.issue.artifactReadFailed":
-    "ターン {turnOrdinal}: {artifactDisplayName}を読み込めませんでした。ファイルが存在しアクセス可能であることを確認してください。",
-  "conversationShare.issue.inputAttachment":
-    "ターン {turnOrdinal}にはユーザー入力の添付ファイルが含まれていますが、このバージョンでは対応していません。このターンの選択を外してください。",
-  "conversationShare.issue.inputAttachmentUnavailable":
-    "ターン {turnOrdinal}に含まれるユーザー入力の添付ファイルは、存在しないか読み込めません。",
-  "conversationShare.issue.inlineToolImage":
-    "ターン {turnOrdinal}には、公開共有に含めることができないインラインのツール画像が含まれています。",
-  "conversationShare.issue.runningTurn":
-    "ターン {turnOrdinal}はまだ実行中です。完了するまで待つか、選択を外してください。",
-  "conversationShare.issue.streamingRow":
-    "ターン {turnOrdinal}はまだ生成中です。完了するまで待つか、選択を外してください。",
-  "conversationShare.issue.activeToolCall":
-    "ターン {turnOrdinal}には未完了のツール呼び出しがあります。このターンの選択を外してください。",
-  "conversationShare.issue.activeSubagent":
-    "ターン {turnOrdinal}には実行中のサブタスクがあります。完了するまで待つか、選択を外してください。",
-  "conversationShare.issue.unsupportedTimeline":
-    "ターン {turnOrdinal}には、公開共有に含めることができないタイムラインの記録が含まれています。",
-  "conversationShare.issue.noShareableContent":
-    "現在の選択には共有できる内容がありません。別のターンを選択してください。",
-  "conversationShare.issue.unsafeUrl":
-    "ターン {turnOrdinal}には対応していないローカルまたはインラインのファイルアドレスが含まれています。削除してからもう一度お試しください。",
-  "conversationShare.issue.missingProductTurn":
-    "選択内容に完全なターン ID がありません。会話を選択し直してください。",
-  "conversationShare.issue.invalidSelection":
-    "選択したターンが変更されました。選択画面に戻ってもう一度選んでください。",
-  "conversationShare.issue.invalidConversation":
-    "選択した会話が不完全です。該当するターンの選択を外してもう一度お試しください。",
-  "conversationShare.issue.staleConversation":
-    "共有の準備中に会話が変更されました。選択画面に戻ってもう一度お試しください。",
-  "conversationShare.issue.rowsLimit":
-    "会話は {actual} 行あり、上限の {limit} 行を超えています。選択するターンを減らしてください。",
-  "conversationShare.issue.artifactCountLimit":
-    "会話には {actual} 個の成果物があり、上限の {limit} 個を超えています。選択するターンを減らしてください。",
-  "conversationShare.issue.artifactSizeLimit":
-    "{artifactDisplayName}は {actual}で、1 ファイルあたりの上限 {limit}を超えています。ターンの選択を外すか、より小さいファイルを再生成してください。",
-  "conversationShare.issue.artifactTotalSizeLimit":
-    "成果物の合計は {actual}で、上限の {limit}を超えています。成果物を減らすか、該当するターンの選択を外してください。",
-  "conversationShare.issue.payloadSizeLimit":
-    "共有リクエストは {actual}で、上限の {limit}を超えています。選択するターンまたは成果物を減らしてください。",
-  "conversationShare.issue.artifactManifest":
-    "プレビュー成果物のマニフェストが重複しているか不完全です。ファイルを再生成し、共有パネルを更新してください。",
-  "conversationShare.issue.uploadIncomplete":
-    "{artifactDisplayName}のアップロード確認がファイルと一致しません。ファイルが変更されていないことを確認してもう一度お試しください。",
-  "conversationShare.issue.invalidServiceResponse":
-    "共有サービスが読み取れない応答を返しました。しばらくしてからもう一度お試しください。",
-  "conversationShare.issue.unknown":
-    "共有に失敗しました。原因を特定できませんでした。再試行し、問題が続く場合はエラーの詳細を提供してください。",
-  "conversationShare.issue.details": "エラーの詳細",
-  "conversationShare.issue.requestIdLabel": "サーバーリクエスト ID",
-  "conversationShare.issue.requestId": "サーバーリクエスト ID: {requestId}",
-  "conversationShare.issue.requestIdMissing": "サーバーリクエスト ID を受信できませんでした。",
-  "conversationShare.issue.copyRequestId": "リクエスト ID をコピー",
-  "conversationShare.issue.deselectTurn": "このターンの選択を外す",
-  "conversationShare.issue.retryPreflight": "再チェック",
-  "conversationShare.issue.more": "ほかに {count} 件の問題があります（非表示）。",
-  "conversationShare.warning.summary":
-    "共有しました。{count} 個のファイルはスキップされ、リンクには含まれていません。",
-  "conversationShare.warning.artifactSkipped":
-    "ターン {turnOrdinal}: {artifactDisplayName}を読み込めなかったためスキップしました。共有が必要な場合は、ファイルを再生成してもう一度共有してください。",
-  "conversationShare.warning.inputAttachmentSkipped":
-    "ターン {turnOrdinal}: 入力の添付ファイルは共有に含まれません。ターンのテキストは共有されます。",
-  "conversationShare.warning.inputAttachmentUnavailable":
-    "ターン {turnOrdinal}: {artifactDisplayName}は存在しないか読み込めないため、スキップしました。",
-  "conversationShare.warning.artifactTypeSkipped":
-    "ターン {turnOrdinal}: {artifactDisplayName}（{artifactType}）は対応していないため、スキップしました。対応形式: {allowedFormats}。",
-  "conversationShare.warning.artifactChangedSkipped":
-    "ターン {turnOrdinal}: {artifactDisplayName}は共有前に変更されたため、スキップしました。",
-  "conversationShare.partial.panelLabel": "共有する会話を選択",
-  "conversationShare.partial.empty": "共有できる完了済みの会話はありません",
-  "conversationShare.preflight.reviewIssues": "共有の問題を確認",
-  "conversationShare.preflight.reviewSkipped": "スキップされるファイルあり · 詳細",
-  "conversationShare.preflight.reviewDeferred": "確認が必要なファイルあり · 詳細",
-  "conversationShare.partial.preflightChecking": "共有する内容をチェック中…",
-  "conversationShare.partial.preflightUnavailable":
-    "この共有をチェックできません。以下の指示に従ってください。",
-  "conversationShare.partial.preflightBlocked":
-    "一部の内容は共有できません。先に以下の問題を解決してください。",
-  "conversationShare.partial.preflightSkipped":
-    "{count} 個のファイルは共有に含まれません。続行するとスキップされます。",
-  "conversationShare.partial.preflightDeferred":
-    "一部のファイルはまだチェックできません。公開時に再度確認されます。",
-  "conversationShare.publish.failedTitle": "共有の公開に失敗しました",
-  "conversationShare.publish.failedDescription": "以下の失敗理由とエラーの詳細を確認してください。",
-  "conversationShare.publish.retry": "再生成",
-  "conversationShare.publish.footerMeta": "{selected} 件の会話ターンを共有、{access}",
-  "conversationShare.publish.failedFooter":
-    "選択内容は保持されています。エラーを確認して再試行してください。",
-  "conversationShare.partial.selectAll": "すべて選択",
-  "conversationShare.partial.selectionCount": "{selected}/{total}",
-  "conversationShare.partial.cancel": "キャンセル",
-  "conversationShare.partial.confirm": "共有リンクを作成",
-  "conversationShare.partial.publishing": "生成中…",
-  "conversationShare.progress.collecting": "会話と成果物を収集中…",
-  "conversationShare.progress.uploading": "成果物をアップロード中…",
-  "conversationShare.progress.checking": "公開を確認中…",
-  "conversationShare.progress.collectingFailed": "会話と成果物の収集に失敗しました",
-  "conversationShare.progress.uploadingFailed": "成果物のアップロードに失敗しました",
-  "conversationShare.progress.checkingFailed": "公開の確認に失敗しました",
-  "conversationShare.phase.collecting": "内容を準備",
-  "conversationShare.phase.uploading": "成果物をアップロード",
-  "conversationShare.phase.checking": "公開を確認",
-  "conversationShare.phase.collectingComplete": "会話と成果物の準備完了",
-  "conversationShare.phase.uploadingComplete": "成果物のアップロード完了",
-  "conversationShare.phase.uploadingActive": "アップロード中 {completed} / {total}",
-  "conversationShare.phase.collectingPending": "開始待ち",
-  "conversationShare.phase.uploadingPending": "準備待ち",
-  "conversationShare.phase.checkingPending": "アップロード待ち",
-  "conversationShare.phase.failed": "失敗",
-  "conversationShare.disclosure.description": "自動チェックは行われません。",
-  "conversationShare.disclosure.checkbox": "機密情報が含まれていないことを確認しました。",
-  "conversationShare.disclosure.scope.trigger": "確認すべき項目",
-  "conversationShare.disclosure.scope.title": "確認範囲",
-  "conversationShare.disclosure.scope.reviewLabel": "以下を確認してください",
-  "conversationShare.disclosure.scope.conversation":
-    "会話の内容: ユーザーメッセージ、アシスタントの返信、タスクのタイトル",
-  "conversationShare.disclosure.scope.tools": "ツールの入出力: コマンド、パラメーター、結果",
-  "conversationShare.disclosure.scope.generated":
-    "生成された内容: コード、ファイル、プレビュー内容",
-  "conversationShare.disclosure.scope.sensitiveLabel": "特に注意して確認",
-  "conversationShare.disclosure.scope.sensitive":
-    "認証情報、トークン、パスワード、秘密鍵、内部アドレス、個人情報",
-  "conversationShare.disclosure.scope.note":
-    "システムはこれらの内容を自動でスキャンしたり伏せ字にしたりしません。共有前に各項目を確認してください。",
-  "conversationShare.import.source": "共有からインポート: {title}",
-  "conversationShare.import.dividerLabel": "共有からインポート",
-  "conversationShare.import.fallbackRemoteWorkspace":
-    "共有からインポート: {title}。現在のワークスペースはリモートで、インポートはまだ対応していないため、ローカルワークスペース {workspacePath}にセッションを作成しました。",
-  "conversationShare.import.fallbackDefaultWorkspace":
-    "共有からインポート: {title}。インポート先のワークスペースがなかったため、デフォルトのワークスペース {workspacePath}にセッションを作成しました。",
-  "conversationShare.import.downloading": "共有ファイルをダウンロード中: {completed}/{total}",
-  "conversationShare.import.installing": "共有ファイルをインストール中",
-  "conversationShare.import.committing": "共有された会話を作成中",
-  "conversationShare.import.complete": "共有のインポートが完了しました",
-  "conversationShare.import.loginRequired":
-    "この共有は匿名ではインポートできません。ZCode にサインインしてもう一度お試しください",
-  "conversationShare.import.notFound":
-    "共有が見つからないか、アクセスが拒否されました。リンクとアカウントを確認してください。",
-  "conversationShare.import.expired":
-    "共有の有効期限が切れました。新しい共有を作成するよう作成者に依頼してください",
-  "conversationShare.import.integrityFailed":
-    "共有の検証に失敗しました。新しいリンクを作成するよう作成者に依頼してください。",
-  "conversationShare.import.failed":
-    "共有のインポートに失敗しました。しばらくしてからもう一度お試しください。問題が続く場合はサポートにお問い合わせください。",
-  "conversationShare.import.integrityFailedWithArtifact":
-    "共有ファイル {artifactDisplayName}の検証に失敗したため、インポートを中止しました。新しいリンクを作成するよう作成者に依頼してください。",
-  "conversationShare.import.failedWithArtifact":
-    "共有ファイル {artifactDisplayName}をダウンロードできませんでした。ネットワークを確認して再試行してください。",
-  "conversationShare.import.retry": "再試行",
   "settings.resourceGroup.item.one": "{count} 件",
   "settings.resourceGroup.item.other": "{count} 件",
   "pluginCreator.add": "追加",
@@ -1059,8 +600,6 @@ const jaJP: Record<string, string> = {
   "quickPick.command.toggleBrowserPanel": "ブラウザパネルの表示/非表示",
   "quickPick.command.toggleDiffPanel": "差分パネルに切り替え",
   "quickPick.command.myTickets": "自分のフィードバック",
-  "quickPick.command.login": "接続",
-  "quickPick.command.logout": "接続を解除",
   "commandCenter.placeholder": "アクション、タスク、ファイルを検索",
   "commandCenter.open": "検索",
   "commandCenter.noResults": "関連する結果はありません",
@@ -1687,7 +1226,6 @@ const jaJP: Record<string, string> = {
   "sidePane.subagent": "サブエージェント",
   "sidePane.subagentDirectory": "サブエージェント",
   "sidePane.selectionChat": "サイド会話",
-  "sidePane.sites": "サイト",
   "sidePane.workflowRun": "ワークフローの実行",
   "sidePane.workflowDirectory": "ワークフローの実行履歴",
   "sidePane.workflowActor": "ワークフローのサブエージェント",
@@ -1745,7 +1283,6 @@ const jaJP: Record<string, string> = {
   "chat.selections.limit.count": "注釈は最大 8 件まで追加できます。",
   "chat.selections.limit.total": "注釈で引用できるのは合計 16,000 文字までです。",
   "sidePane.launcher.selection-side-conversation": "サイドペインで会話を続けます。",
-  "sidePane.launcher.sites": "サイト、デプロイ、使用状況を表示します。",
   "sidePane.launcher.review": "コードの変更と差分をレビューします。",
   "sidePane.launcher.terminal": "コマンドを実行して出力を確認します。",
   "sidePane.launcher.browser": "Web サイトを閲覧し、アプリをプレビューします。",
@@ -2332,7 +1869,6 @@ const jaJP: Record<string, string> = {
   // Directory browser
   "directoryBrowser.errorUnavailable":
     "このフォルダを開けません。フォルダが存在しアクセス権があることを確認するか、別のフォルダを選択してください。",
-  "remote.directory.willOpen": "{path}を開きます",
   "directoryBrowser.title": "ディレクトリを選択",
   "directoryBrowser.pathPlaceholder": "パスを入力",
   "directoryBrowser.go": "移動",
@@ -2464,53 +2000,7 @@ const jaJP: Record<string, string> = {
   "workspaceSidebar.recoveringAutomaticAttempt": "接続を自動で回復中（{attempt}/{limit}）",
   "workspaceSidebar.reconnectingManual": "手動で再接続中",
   "workspaceSidebar.notConnected": "未接続",
-  "remote.error.sourceServerInstallRequired":
-    "リモートデバイスにインストールされていません。続行するにはインストールを確認してください。",
-  "remote.error.sourceServerIdentityChangePending":
-    "接続先の ID が変更されました。新しいデバイスとして使用するか確認してください。",
-  "remote.error.credentialsRequired":
-    "使用できる SSH パスワードまたは秘密鍵の認証情報がありません。設定に戻って追加してください。",
-  "remote.error.sourceServerUpgradeRequired":
-    "リモートデバイスはこのバージョンの ZCode Desktop と互換性がないため、アップグレードが必要です。",
-  "remote.error.sourceServerRunningTasks":
-    "リモートデバイスでまだタスクが実行中です。完了を待つか、強制更新を確認してください。",
-  "remote.error.sourceServerDowngradeUnconfirmed":
-    "リモートデバイスは新しいバージョンに更新されています。今回の操作ではダウングレードしませんでした。",
-  "remote.error.workspaceTaskIdentityConflict":
-    "このリモートディレクトリには、自動でマージできないタスク ID の競合があります。",
-  "remote.error.workspaceConfigConflict":
-    "このリモートディレクトリには、自動でマージできない構成の競合があります。",
-  "remote.error.bindCanceled": "リモートワークスペースの接続はキャンセルされました。",
-  "remote.error.bindSessionMissing":
-    "リモートワークスペースのセッションは利用できなくなりました。再接続してもう一度お試しください。",
-  "remote.error.workspaceDirectoryUnavailable":
-    "リモートのプロジェクトディレクトリが存在しないか、フォルダではないか、アクセスできません。ディレクトリと権限を確認してもう一度お試しください。",
-  "remote.error.workspaceDirectoryUnresponsive":
-    "プロジェクトフォルダの読み込み中、リモートデバイスが 30 秒間応答しませんでした",
-  "remote.error.recoveryBudgetExhausted":
-    "{attempt}/{limit} 回試行した後、自動回復を停止しました。もう一度試すには手動で再接続してください。",
-  "remote.error.sourceServerStopFailed": "リモートサービスが停止しませんでした",
-  "remote.error.sourceServerControlUnresponsive": "リモートサービスが応答していません",
-  "remote.error.workspaceMigrationPlanDiverged":
-    "移行の一時停止中に新しいワークスペース ID が現れました。再試行する前に移行レポートを確認してください。",
-  "remote.error.workspaceSessionGenerationChanged":
-    "移行の一時停止中にセッションデータベースが変更されました。再試行する前に記録された世代に戻してください。",
-  "remote.error.hostUnreachable": "ホストに接続できません",
-  "remote.error.connectionTimeout": "接続がタイムアウトしました",
-  "remote.error.hostNotFound": "ホストが見つかりません",
-  "remote.error.hostKeyChanged": "ホストの ID が変更されました",
-  "remote.error.downloadFailed": "ダウンロードに失敗しました",
-  "remote.error.uploadFailed": "アップロードに失敗しました",
-  "remote.error.preflightFailed": "リモート環境のチェックに失敗しました",
-  "remote.error.installFailed": "リモートへのインストールに失敗しました",
-  "remote.error.spaceInsufficient": "リモートデバイスの空き容量が不足しています",
-  "remote.error.permissionDenied": "リモートへの書き込み権限がありません",
-  "remote.error.platformUnsupported": "このデバイスのシステムには対応していません",
-  "remote.error.connectionCanceled": "接続をキャンセルしました",
-  "remote.error.unknown": "接続に失敗しました",
   "settings.source.recentLog": "最近のログを表示",
-  "remote.error.retryableHint": "しばらくしてからもう一度お試しください。",
-  "remote.error.connectionClosed": "リモート接続が閉じられました",
   "workspaceSidebar.unavailableLocalDirectory":
     "ワークスペースのディレクトリが存在しないか、アクセスできません。現在は履歴の閲覧のみ可能です。続行するにはディレクトリを復元して ZCode を再起動してください。",
   "workspaceSidebar.toggleSidebar": "サイドバーの表示切り替え",
@@ -2581,154 +2071,12 @@ const jaJP: Record<string, string> = {
   "ssh.validation.privateKeyRequired": "秘密鍵のパスは必須です",
   "common.back": "戻る",
   "common.next": "次へ",
-  "remote.selection.step": "デバイスを選択",
-  "remote.selection.connect": "接続",
-  "remote.selection.search": "デバイス、Host、コンテナーを検索",
-  "remote.selection.saved": "保存済みのデバイス",
-  "remote.selection.aliases": "SSH config の Host",
-  "remote.selection.wsl": "WSL ディストリビューション",
-  "remote.selection.docker": "実行中のコンテナー",
-  "remote.selection.empty": "一致するデバイスはありません。下で接続を作成してください。",
-  "remote.selection.new.ssh": "新しい SSH 接続",
-  "remote.selection.new.wsl": "WSL を手動で入力",
-  "remote.selection.new.docker": "Docker を手動で入力",
-  "remote.selection.new.server": "開発サーバー",
-  "remote.selection.keyboard":
-    "Tab / ↑↓ で選択 · Enter で接続 · 最近のディレクトリをクリックして開く",
-  "remote.selection.back": "一覧に戻る",
-  "remote.background.ready": "接続が完了しました",
-  "remote.background.continue": "続行",
-  "remote.background.review": "確認または解決",
-  "remote.background.cancel": "接続をキャンセル",
-  "remote.minimized.device": "デバイスの選択を続ける",
-  "remote.minimized.kind": "デバイスの選択を続ける",
-  "remote.minimized.settings": "接続の設定を続ける",
-  "remote.minimized.directory": "{device} 上のディレクトリを選択",
-  "remote.minimized.resume": "クリックして接続ウィザードを再開",
-  "remote.minimized.connecting": "{device}に接続中…",
-  "remote.minimized.failed": "{device}への接続に失敗しました",
-  "remote.minimized.waiting": "確認または情報の入力を待っています",
   "ssh.validation.port": "ポートは 1〜65535 の整数で指定してください",
   "ssh.showPassword": "パスワードを表示",
   "ssh.hidePassword": "パスワードを隠す",
   "docker.inputMode.select": "実行中のコンテナーを選択",
   "docker.inputMode.manual": "コンテナーを手動で入力",
-  "remote.trigger": "リモート接続",
-  "remote.wizard": "リモート接続",
   "remoteConnection.feedback": "フィードバック",
-  "remote.step.directory": "ディレクトリを選択",
-  "remote.deviceStepTitle": "リモート接続",
-  "remote.deviceStepDescription": "保存済みの接続を選択するか、新しい接続を追加してください。",
-  "remote.deviceChat": "このデバイスでチャット",
-  "remote.deviceConnectChat": "接続してチャット",
-  "remote.deviceReconnect": "接続",
-  "remote.deviceReinstall": "再インストールして接続",
-  "remote.deviceIdentify": "接続",
-  "remote.directServer": "直接接続サーバー",
-  "remote.manage": "管理",
-  "remote.settingsStepTitle": "新しい接続",
-  "remote.history.empty": "一致する保存済みの接続はありません",
-  "remote.connectingStepTitle": "接続を確立",
-  "remote.connectingStepDescription": "{method}で接続中…",
-  "remote.connectingSubtitleConnected": "{device}に接続しました · ディレクトリを選択できます",
-  "remote.connectingSubtitleUpdating": "リモートサーバーを更新中",
-  "remote.phaseSub.uploading": "アーカイブをアップロード中",
-  "remote.phaseSub.extracting": "サーバーファイルを展開中",
-  "remote.phaseSub.verifyingArchive": "アーカイブを検証中",
-  "remote.phaseSub.verifyingFiles": "サーバーファイルを検証中",
-  "remote.phaseSub.restarting": "リモートサーバーを再起動中",
-  "remote.connectingSubtitleFailed":
-    "接続に失敗しました · 再試行するか、構成を調整してもう一度お試しください",
-  "remote.phase.channel": "デバイスに接続",
-  "remote.phase.identify": "デバイスを識別",
-  "remote.phase.deploy": "ZCode Server をインストール",
-  "remote.phase.handshake": "起動して互換性をチェック",
-  "remote.phase.workspace": "プロジェクトフォルダを開く",
-  "remote.phaseSub.workspaceReading": "{path}を読み込み中",
-  "remote.progress.step": "ステップ {current}/{total}",
-  "remote.progress.elapsedSeconds": "{seconds} 秒経過",
-  "remote.progress.elapsedMinutesSeconds": "{minutes} 分 {seconds} 秒経過",
-  "remote.progress.copyError": "エラーの詳細をコピー",
-  "remote.progress.copied": "コピーしました",
-  "remote.link.local": "このデバイス",
-  "remote.link.localVersion": "ZCode v{version}",
-  "remote.link.deviceHint": "接続後にデバイスの詳細が表示されます",
-  "remote.link.devicePending": "リモートデバイス",
-  "remote.recognizedDevice": "デバイス {device}に接続しました",
-  "remote.recognizedDeviceBody":
-    "この接続（{profile}）は準備ができています。タスクとワークスペースの履歴は変更されません。",
-  "remote.connectedBanner": "{device}に接続済み · {profile} · {version}",
-  "remote.connectedSummary": "接続の準備完了: {device}",
-  "remote.remoteRecord": "リモートの記録",
-  "remote.quickOpenWithHistory": "クイックオープン — 最近使用した既知のリモートワークスペース",
-  "remote.syncAll": "すべて同期",
-  "remote.syncSkills": "スキルをこのデバイスに同期",
-  "remote.syncMcp": "MCP 構成を同期",
-  "remote.syncPlugins": "プラグインを同期",
-  "remote.collapseContinues": "折りたたんでも接続はバックグラウンドで続行されます",
-  "remote.goToDirectory": "ディレクトリの選択へ",
-  "remote.openWorkspaceHere": "ここでワークスペースを開く",
-  "remote.useRemoteDownload": "デバイス上で直接ダウンロード",
-  "remote.errorRetry": "再試行",
-  "remote.renameDevice": "デバイス名",
-  "remote.renameDeviceHint":
-    "初回接続時に覚えやすい名前を付けてください。設定 · リモートデバイスでいつでも変更できます",
-  "remote.quickOpen": "クイックオープン",
-  "remote.connectionLogLines": "{count} 行",
-  "remote.errorPanel.uploadFailedTitle": "アセットのアップロードに失敗しました",
-  "remote.errorPanel.uploadFailedHint":
-    "接続先サーバーがインターネットにアクセスできる場合は、通常「リモートサーバーでダウンロード」のほうが高速です。",
-  "remote.phaseSub.channelEstablished.ssh": "SSH ホストに接続しました",
-  "remote.phaseSub.channelEstablished.wsl": "ディストリビューションに接続しました",
-  "remote.phaseSub.channelEstablished.docker": "コンテナーに接続しました",
-  "remote.phaseSub.channelEstablished": "デバイスに接続しました",
-  "remote.phaseSub.identifyExisting": "デバイス {device}に接続しました",
-  "remote.phaseSub.identifyNew": "新しいデバイス · ZCode Server は未インストール",
-  "remote.phaseSub.deploySkipped": "リモートは既に v{version}です · デプロイをスキップしました",
-  "remote.phaseSub.deployWaitingConfirm": "インストールの確認を待っています…",
-  "remote.phaseSub.deployUploading": "{file}をアップロード中 · {sent} / {total}",
-  "remote.phaseSub.installed": "インストールしました。接続を開始しています",
-  "remote.phaseSub.uploadFailed": "インストールに失敗しました: {reason}",
-  "remote.phaseSub.handshakeDone": "systemd --user · ポート {port}",
-  "remote.phaseSub.readyOnline": "デバイスはオンラインです。ワークスペースの履歴の準備ができました",
-  "remote.sourceServerInstallCancelled":
-    "インストールをキャンセルしました。準備ができたら再試行できます。",
-  "webRemoteControl.trigger": "モバイルリモート操作",
-  "webRemoteControl.triggerStatus.idle": "リモート操作はオフです",
-  "webRemoteControl.triggerStatus.starting": "リモート操作を開始しています",
-  "webRemoteControl.triggerStatus.waiting": "スマートフォンを待っています",
-  "webRemoteControl.triggerStatus.connecting": "スマートフォンを接続中",
-  "webRemoteControl.triggerStatus.connected": "スマートフォン接続済み",
-  "webRemoteControl.triggerStatus.error": "リモート操作に失敗しました",
-  "webRemoteControl.authRequired.title": "サインインが必要です",
-  "webRemoteControl.authRequired.description":
-    "スマートフォンからこのコンピューターを操作するにはサインインしてください。両方のデバイスで同じアカウントを使用してください。",
-  "webRemoteControl.authRequired.login": "サインイン",
-  "webRemoteControl.title": "モバイルリモート操作",
-  "webRemoteControl.description":
-    "スマートフォンで QR コードをスキャンするかリンクを開くと、このワークスペースを操作できます。",
-  "webRemoteControl.statusLabel": "セッションの状態",
-  "webRemoteControl.status.idle": "待機中",
-  "webRemoteControl.status.starting": "開始中",
-  "webRemoteControl.status.running": "スマートフォンを待っています",
-  "webRemoteControl.status.connecting": "スマートフォンを接続中",
-  "webRemoteControl.status.active": "スマートフォン接続済み",
-  "webRemoteControl.status.error": "接続に失敗しました",
-  "webRemoteControl.themeMenu.trigger": "テーマを選択",
-  "webRemoteControl.statusDetail.idle": "接続の準備ができました。",
-  "webRemoteControl.statusDetail.starting": "リモート操作を開始しています...",
-  "webRemoteControl.statusDetail.running":
-    "スマートフォンで QR コードをスキャンするか、リンクを開いてください。",
-  "webRemoteControl.statusDetail.connecting": "スマートフォンが接続しています...",
-  "webRemoteControl.statusDetail.active": "スマートフォンからこのワークスペースを操作できます。",
-  "webRemoteControl.statusDetail.error": "モバイルリモート操作を開始できませんでした。",
-  "webRemoteControl.generating": "QR コードを準備中...",
-  "webRemoteControl.qrAlt": "Web リモート操作の QR コード",
-  "webRemoteControl.mobileQr.title": "スマートフォンでスキャン",
-  "webRemoteControl.mobileQr.description":
-    "スマートフォンのカメラでこのワークスペースをリモートで開きます。",
-  "webRemoteControl.statusTag.phone": "スマートフォン",
-  "webRemoteControl.statusTag.ready": "準備完了",
   "webRemoteControl.botChannel.dialogDescription":
     "チャットボットで ZCode ワークスペースを操作できます。",
   "webRemoteControl.botChannel.title": "ボットチャネルを使用",
@@ -2745,104 +2093,6 @@ const jaJP: Record<string, string> = {
   "webRemoteControl.botChannel.telegram.description": "Telegram からこのワークスペースを開きます。",
   "webRemoteControl.botChannel.configure": "ボットチャネルで構成",
   "webRemoteControl.botChannel.manageBots": "ボットを管理",
-  "webRemoteControl.linkLabel": "リモート操作リンク",
-  "webRemoteControl.linkPending": "準備ができるとリモート操作リンクがここに表示されます。",
-  "webRemoteControl.singlePageNote":
-    "このリレーのペアリングでは、同時に 1 つのスマートフォンページのみ利用できます。既に別の場所で開いている場合は、先に古いページを閉じてください。",
-  "webRemoteControl.copyLink.description":
-    "スキャンできない場合は、スマートフォンでリンクを開いてください。",
-  "webRemoteControl.failure.sessionNotFound":
-    "この Web リモート操作リンクは無効になりました。デスクトップからもう一度開始してください。",
-  "webRemoteControl.failure.sessionExpired":
-    "この Web リモート操作セッションは既に終了しています。続行するにはデスクトップで新しいリンクを生成してください。",
-  "webRemoteControl.failure.sessionConflict":
-    "このリンクは別のページで使用されています。そのページを閉じてからもう一度スキャンしてください。",
-  "webRemoteControl.failure.kicked":
-    "リレーによってこのペアリングが切断されました。別のページを閉じ、デスクトップで新しい QR コードを生成してください。",
-  "webRemoteControl.failure.workspaceClosed":
-    "共有中のデスクトップウィンドウが閉じられました。デスクトップに戻り、Web リモート操作をもう一度開始してください。",
-  "webRemoteControl.failure.desktopDisconnected":
-    "デスクトップ側の接続が切れたため、この Web リモート操作セッションは続行できません。",
-  "webRemoteControl.failure.invalidMobileConnection":
-    "現在のモバイル接続は無効になりました。ページを再読み込みして再接続してください。",
-  "webRemoteControl.failure.desktopBootstrapTimeout":
-    "デスクトップウィンドウが時間内に応答しませんでした。実行中であることを確認してから再読み込みしてください。",
-  "webRemoteControl.failure.connectionRecoveryTimeout":
-    "モバイル接続が時間内に回復しなかったため、Web リモート操作の同期を続行できません。",
-  "webRemoteControl.failure.relayUnavailable":
-    "外部リレーに接続できません。デスクトップがオンラインであることを確認してから、もう一度お試しください。",
-  "webRemoteControl.failure.unsupportedAction":
-    "Web リモート操作モードでは、現在のデスクトップウィンドウで既に開いているワークスペースのみ開けます。",
-  "webRemoteControl.failure.unexpectedError":
-    "モバイルリモート操作を開始できませんでした。デスクトップからもう一度お試しください。",
-  "webRemoteControl.copyLink": "リンクをコピー",
-  "webRemoteControl.copyLink.copied": "リモート操作リンクをコピーしました",
-  "webRemoteControl.copyLinkFailed": "リモート操作リンクをコピーできませんでした: {error}",
-  "webRemoteControl.refreshQr": "QR を更新",
-  "webRemoteControl.refreshQr.confirmTitle": "QR コードを更新しますか？",
-  "webRemoteControl.refreshQr.confirmDescription":
-    "更新すると、以前にコピーまたはスキャンしたリモート操作リンクはすべて無効になります。接続中のスマートフォンは新しい QR コードをスキャンする必要があります。",
-  "webRemoteControl.refreshQr.success": "リモート操作の QR を更新しました",
-  "webRemoteControl.refreshQr.failed": "リモート操作の QR を更新できませんでした: {error}",
-  "webRemoteControl.stop": "停止",
-  "webRemoteControl.pullMobileLogs": "モバイルのログを取得",
-  "webRemoteControl.switchWorkspace": "ワークスペースを切り替え",
-  "webRemoteControl.expandNavigation": "タスクとワークスペースを展開",
-  "webRemoteControl.collapseNavigation": "タスクとワークスペースを折りたたむ",
-  "webRemoteControl.homeOnlyWorkspaces": "ワークスペース",
-  "webRemoteControl.noSwitchableWorkspaces": "切り替え可能なワークスペースはありません",
-  "webRemoteControl.noTasks": "現在のデスクトップウィンドウに利用できるタスクはありません",
-  "webRemoteControl.openTask": "タスク {title}を開く",
-  "webRemoteControl.taskStatus.idle": "待機中",
-  "webRemoteControl.taskStatus.running": "実行中",
-  "webRemoteControl.taskStatus.completed": "完了",
-  "webRemoteControl.taskStatus.error": "エラー",
-  "webRemoteControl.switchDevice": "デバイスを切り替え",
-  "webRemoteControl.unnamedDevice": "名前のないデバイス",
-  "webRemoteControl.mobileShell.backHome": "タスクのホームに戻る",
-  "webRemoteControl.mobileShell.chatTitle": "タスクのチャット",
-  "webRemoteControl.mobileShell.reconnecting": "自動的に再接続しています...",
-  "webRemoteControl.stopSuccess": "Web リモート操作を停止しました",
-  "webRemoteControl.startFailed": "Web リモート操作を開始できませんでした: {error}",
-  "webRemoteControl.stopFailed": "Web リモート操作を停止できませんでした: {error}",
-  "remote.selectDirectoryTitle": "ディレクトリを選択",
-  "remote.selectDirectoryDescription":
-    "{method} 上のディレクトリをワークスペースとして選択してください。",
-  "remote.backToConnection": "構成に戻る",
-  "remote.selectedMethod": "選択した方式",
-  "remote.methods": "接続方式",
-  "remote.connectionType": "接続の種類",
-  "remote.kind.ssh": "SSH",
-  "remote.kind.server": "Server",
-  "remote.kind.wsl": "WSL",
-  "remote.kind.docker": "Docker",
-  "remote.kind.server.note":
-    "Server（実行中の ZCode サービスへの直接接続）は開発ビルドでのみ表示されます。",
-  "remote.addAndConnect": "追加して接続",
-  "remote.connect": "接続",
-  "remote.connecting": "接続中...",
-  "remote.minimize": "折りたたむ — 接続は続行されます",
-  "remote.startConnection": "接続を確立",
-  "remote.retryConnection": "接続を再試行",
-  "remote.connectingHint": "{method}で接続しています。",
-  "remote.connectionLog": "接続ログ",
-  "remote.connectionLogEmpty": "接続の出力を待っています...",
-  "remote.connectingConfirmTitle": "現在の接続を中止しますか？",
-  "remote.sourceServerInstallTitle": "ZCode Server のインストールが必要です",
-  "remote.sourceServerInstallDescription":
-    "ZCode は対応するリリースをアップロードして ~/.zcode/server にインストールし、リモートサービスを起動します。既存の旧リモートファイルは保持されます。",
-  "remote.sourceServerInstallConfirm": "インストールして続行",
-  "remote.installTarget": "インストール先アカウント",
-  "remote.installVersion": "インストールするバージョン",
-  "remote.installLocation": "インストール先",
-  "remote.sourceServerBoundaryTitle": "ローカルがオフラインでもタスクは継続",
-  "remote.sourceServerBoundaryDescription":
-    "ZCode を閉じたりコンピューターをスリープさせたりしても、リモートタスクは実行を続けます。",
-  "remote.sourceServerBoundaryEyebrow": "新しいリモート接続",
-  "remote.sourceServerBoundaryLocalDevice": "このコンピューター",
-  "remote.sourceServerBoundaryLocalStatus": "スリープ中 / 終了",
-  "remote.sourceServerBoundaryRemoteTask": "リモートタスク",
-  "remote.sourceServerBoundaryRemoteStatus": "実行を継続",
   "settings.source.label": "ソース",
   "settings.source.offline": "未接続",
   "settings.source.uninstalled": "アンインストール済み",
@@ -3071,20 +2321,6 @@ const jaJP: Record<string, string> = {
   "settings.source.migrationPhase.configDirsMerged": "構成ディレクトリをマージ済み",
   "settings.source.migrationPhase.aliasPublished": "ワークスペースのエイリアスを公開済み",
   "settings.source.migrationPhase.completed": "移行が完了しました",
-  "remote.connectingConfirmDescription":
-    "リモート接続はまだ進行中です。今戻るかこのウィンドウを閉じると、現在の接続試行はキャンセルされます。",
-  "remote.stopConnecting": "接続を中止",
-  "remote.connectedConfirmTitle": "接続済みのセッションを終了しますか？",
-  "remote.connectedConfirmDescription":
-    "リモート接続の準備はできていますが、まだディレクトリが開かれていません。今戻るかこのウィンドウを閉じると、現在のリモートセッションは破棄されます。",
-  "remote.leaveConnectedSession": "セッションを終了",
-  "remote.optionsLoadFailed":
-    "ローカルの実行環境オプションを読み込めませんでした。値は手動で入力できます。",
-  "remote.log.prepare": "ウィザードのパラメーターを検証しました。接続リクエストを準備しています。",
-  "remote.log.sshTarget": "SSH ターゲット: {username}@{host}:{port}",
-  "remote.log.dockerTarget": "Docker コンテナーのターゲット: {container}",
-  "remote.log.requestingSession": "ホストプロセスにリモートセッションの作成を要求しています...",
-  "remote.log.sessionReady": "リモートセッションを作成しました。次にディレクトリを選択できます。",
   "server.description": "既に実行中の ZCode サーバーに接続します。",
   "server.url": "サーバー URL",
   "server.urlPlaceholder": "例: https://studio.example.com:3030",
@@ -3224,7 +2460,6 @@ const jaJP: Record<string, string> = {
   "taskList.userInputTag": "承認待ち",
   "taskList.stopCountdown": "タイマーを停止",
   "taskList.attentionCount": "{label} · {count}",
-  "taskList.mobileActive": "スマートフォンでこのタスクを使用中",
   "taskList.changeStats": "+{added} -{removed}",
   "taskSearch.button": "検索",
   "taskSearch.title": "タスクを検索",
@@ -3405,7 +2640,6 @@ const jaJP: Record<string, string> = {
   "settings.shortcuts.command.switchTheme": "ライト/ダークテーマの切り替え",
   "settings.shortcuts.command.toggleSidePane": "サイドペインの表示切り替え",
   "settings.shortcuts.command.toggleSidePaneFullView": "フルビューの切り替え",
-  "settings.shortcuts.command.toggleVoiceInput": "音声入力の開始/終了",
   "settings.shortcuts.command.toggleTerminal": "ターミナルの表示切り替え",
   "settings.shortcuts.command.previousConversation": "前のタスク",
   "settings.shortcuts.command.nextConversation": "次のタスク",
@@ -3569,9 +2803,6 @@ const jaJP: Record<string, string> = {
   "settings.notificationSound": "通知音",
   "settings.notificationSoundDescription":
     "通知が有効な場合、タスク通知の音だけを個別にミュートできます。",
-  "settings.mobilePush": "モバイルプッシュ通知",
-  "settings.mobilePushDescription":
-    "デスクトップから離れているとき、タスクの完了・失敗・確認待ちをサインイン中の ZCode App にプッシュします。",
   "notification.taskWithTitle": "タスク: {title}",
   "notification.taskWaiting": "タスクがあなたの確認を待っています",
   "notification.completed": "タスクが完了しました",
@@ -6025,7 +5256,7 @@ const jaJP: Record<string, string> = {
   "chat.empty.selectProject": "プロジェクトを選択",
   "chat.empty.workOutsideProject": "プロジェクト外で作業",
   "chat.empty.detachProject": "現在のプロジェクトの選択を解除",
-  "chat.empty.workspaceSearchPlaceholder": "プロジェクトまたはデバイスを検索",
+  "chat.empty.workspaceSearchPlaceholder": "プロジェクトを検索",
   "chat.empty.workspaceSearchEmpty": "一致するプロジェクトはありません",
   "chat.empty.cliMenu": "CLI を選択",
   "chat.empty.home": "ホーム",
@@ -7654,12 +6885,6 @@ const jaJP: Record<string, string> = {
     "システムが混雑しています。モデルを切り替えるか、Coding Plan サブスクリプションに切り替えるか、しばらくしてからもう一度お試しください。",
   "zcode.error.providerBusiness.3010":
     "システムが混雑しています。モデルを切り替えるか、Coding Plan サブスクリプションに切り替えるか、しばらくしてからもう一度お試しください。",
-  "zcode.error.providerBusiness.3102":
-    "このタスクがキューの先頭に来たとき、デバイスがオフラインでした。クォータは返却されました。デバイスをオンラインのままにして、新しいアイドル時間タスクを作成してください。",
-  "zcode.error.providerBusiness.3106":
-    "この実行は 1 回あたりの最大実行時間を超えました。続行するには、新しいアイドル時間タスクを作成してください。",
-  "zcode.error.offPeakTicketExpired":
-    "このアイドル時間タスクは続行できなくなりました。新しいアイドル時間タスクを作成してください。",
   "zcode.error.providerBusiness.2007":
     "上流サービスが一時的に利用できません。しばらくしてからもう一度お試しください。",
   "zcode.error.providerBusiness.429":
@@ -8048,7 +7273,6 @@ const jaJP: Record<string, string> = {
   "forms.validation.fileExists": "ファイル {fileName}はすでに存在します",
   // ---- Scheduled tasks / Automations ----
   "taskList.cronTaskLabel": "スケジュールタスク",
-  "taskList.offPeakTaskLabel": "アイドル時間タスク",
   "taskList.workflowRun.ariaLabel": "ワークフローの実行 {name}: {status}",
   "taskList.workflowRun.moreRuns": "ほか {count} 件",
   "taskList.workflowRun.moreStations": "+{count}",
@@ -8069,121 +7293,17 @@ const jaJP: Record<string, string> = {
   "automations.createManually": "スケジュールタスクを作成",
   "automations.list.title": "スケジュールタスク",
   "automations.createdLabel": "タスクを作成しました",
-  "offPeak.notify.completed.title": "アイドル時間タスクが終了しました",
-  "offPeak.notify.completed.body": "「{title}」が正常に完了しました。",
-  "offPeak.notify.failed.title": "アイドル時間タスクが失敗しました",
-  "offPeak.notify.failed.body": "「{title}」はエラーで停止しました。",
-  "offPeak.sidebar.groupTitle": "アイドル時間タスク",
-  "offPeak.newTask.bannerText":
-    "サブスクリプション会員向けの新機能:「アイドル時間タスク」を作成すると、計算リソースに余裕がある時間帯に、割り当てたタスクを無料で完了します。",
-  "offPeak.newTask.bannerTipText":
-    "この機能はサブスクリプションプランのクォータを消費せず、サブスクリプション会員のみご利用いただけます。",
-  "offPeak.newTask.carousel.goToSlide": "アイドル時間タスクのテンプレート {index}に移動",
-  "offPeak.newTask.template.customize.title": "カスタマイズ",
-  "offPeak.newTask.template.customize.description":
-    "テンプレートを使わず、やりたいことを直接伝えてください。",
-  "offPeak.tabs.scheduled": "スケジュールタスク",
-  "offPeak.tabs.idle": "アイドル時間タスク",
   "automations.statusFilter.all": "すべて",
   "automations.statusFilter.inProgress": "進行中",
   "automations.statusFilter.completed": "完了",
   "automations.statusFilter.failed": "失敗",
   "automations.statusFilter.empty": "このフィルターに一致するタスクはありません",
-  "offPeak.keepAwakeBanner":
+  "automations.keepAwakeBanner":
     "ZCode がチャットを実行している間は、コンピューターをスリープさせないでください。",
-  "offPeak.sectionTitle": "アイドル時間タスク",
-  "offPeak.createButton": "アイドル時間タスクを作成",
-  "offPeak.templates.sectionTitle": "アイドル時間タスクのテンプレート",
-  "offPeak.list.empty":
-    "アイドル時間タスクはまだありません。作成すると、オフピーク時間に追加料金なしで実行されます。",
-  "offPeak.badge.pausedPosition": "#{position} 一時停止中",
-  "offPeak.action.pauseHint": "キューの待機時間を超えて一時停止したタスクは、キューに戻されます",
-  "offPeak.action.continueHint":
-    "キューのチケットの有効期限が切れている場合、「続行」を押すとタスクはキューの最後尾に再登録されます。",
-  "offPeak.badge.queuePosition": "キューの {position} 番目",
-  "offPeak.status.queued": "アイドル状態の計算リソースを待っています",
-  "offPeak.status.paused": "一時停止中",
-  "offPeak.status.running": "実行中",
-  "offPeak.status.completed": "成功",
-  "offPeak.status.failed": "失敗",
-  "offPeak.status.cancelled": "キャンセル済み",
-  "offPeak.goToSession": "セッションに移動",
-  "offPeak.boundSession.label": "実行先: {title}",
-  "offPeak.nav.listUnavailable":
-    "アイドル時間タスクの一覧を読み込めませんでした。更新してもう一度お試しください。",
-  "offPeak.boundSession.hint":
-    "そのセッションで実行されます。タスクの実行中にセッションを停止するとキャンセルされます。",
-  "offPeak.chatCreated.boundHint": "このセッションで実行",
-  "offPeak.action.pause": "一時停止",
-  "offPeak.action.continue": "続行",
-  "offPeak.action.cancel": "タスクをキャンセル",
-  "offPeak.cancel.title": "アイドル時間タスクをキャンセルしますか？",
-  "offPeak.cancel.description":
-    "「{title}」の実行を停止します。すでに変更されたファイルは保持されます。",
-  "offPeak.delete.title": "このアイドル時間タスクを削除しますか？",
-  "offPeak.delete.description":
-    "この操作は元に戻せません。タスクがキューにある場合や実行中の場合は、すぐに停止します。",
-  "offPeak.delete.confirm": "アイドル時間タスクを削除",
-  "offPeak.error.quota": "無料枠の上限に達しました。しばらくしてからもう一度お試しください。",
-  "offPeak.error.unavailable":
-    "アイドル時間タスクのサービスは一時的に利用できません。しばらくしてからもう一度お試しください。",
-  "offPeak.error.generic": "アイドル時間タスクの操作に失敗しました。",
-  "offPeak.create.title": "新しいアイドル時間タスク",
-  "offPeak.create.subtitle":
-    "指示内容と、アイドル時間にこのタスクをどのように実行するかを構成します。",
-  "offPeak.create.defaultTitle": "無題",
-  "offPeak.edit.title": "アイドル時間タスクを編集",
-  "offPeak.edit.subtitle":
-    "指示内容と、アイドル時間にこのタスクをどのように実行するかを更新します。",
-  "offPeak.modelSelection.repairRequired":
-    "モデルの構成を更新する必要があります。もう一度モデルを選択して保存してください。",
   "modelSelection.invalidated.fallback":
     "以前に選択したモデルは利用できなくなりました。現在のデフォルトに切り替えたので、続行する前に確認してください。",
   "modelSelection.invalidated.reselect":
     "以前に選択したモデルは利用できなくなりました。もう一度モデルを選択してください。",
-  "offPeak.create.submit": "アイドル時間タスクを作成",
-  "offPeak.edit.save": "保存",
-  "offPeak.edit.peakHoursWarning":
-    "このタスクはピーク時間帯に実行されるため、エラーが発生する可能性があります。",
-  "offPeak.form.soonestAvailable": "最も早い空き時間",
-  "offPeak.form.titleLabel": "タスクのタイトル",
-  "offPeak.form.titlePlaceholder": "例: 夜間のリファクタリング",
-  "offPeak.form.instructionsLabel": "指示",
-  "offPeak.form.instructionsPlaceholder":
-    "ZCode がバックグラウンドで作業できるタスクを、期待する結果や制約も含めて記述してください…",
-  "offPeak.form.permissionWarning":
-    "アイドル時間の実行は無人で行われます。確認が必要な操作があると、応答するまでタスクは一時停止します。",
-  "offPeak.form.modelLabel": "モデル",
-  "offPeak.thought.max": "最大",
-  "offPeak.thought.high": "高",
-  "offPeak.thought.low": "低",
-  "offPeak.thought.enabled": "有効",
-  "offPeak.thought.off": "オフ",
-  "offPeak.thought.nothink": "思考なし",
-  "offPeak.form.keepAwakeLabel": "コンピューターを起動したままにする",
-  "offPeak.form.keepAwakeHint":
-    "アイドル時のスリープを防止します（デスクトップ全体のスイッチで、「設定 → 一般」からも変更できます）。",
-  "offPeak.tab.settings": "設定",
-  "offPeak.tab.history": "履歴",
-  "offPeak.history.empty": "履歴はまだありません。",
-  "offPeak.history.col.instructions": "指示",
-  "offPeak.history.delete": "履歴を削除",
-  "offPeak.history.durationMinutes": "{count} 分",
-  "offPeak.form.fullAccessHint": "タスクの失敗を減らすには、権限をフルアクセスに切り替えてください",
-  "offPeak.discard.title": "アイドル時間タスクの下書きを破棄しますか？",
-  "offPeak.discard.description": "現在のアイドル時間タスクへの変更は失われます。",
-  "offPeak.discard.confirm": "破棄",
-  "offPeak.create.codingPlanOnly": "Coding Plan ユーザー限定",
-  "offPeak.create.availabilityUnavailable":
-    "利用可否を確認できませんでした。更新してもう一度お試しください。",
-  "offPeak.create.limitReachedAt":
-    "無料枠の上限に達しました。{time} 後に別のタスクを作成できます。",
-  "offPeak.create.remaining.hoursMinutes": "{hours} 時間 {minutes} 分",
-  "offPeak.create.remaining.hours": "{hours} 時間",
-  "offPeak.create.remaining.minutes": "{minutes} 分",
-  "offPeak.create.remaining.lessThanMinute": "1 分未満",
-  "offPeak.create.codingPlanToast":
-    "アイドル時間タスクは Coding Plan のサブスクリプション会員のみご利用いただけます。",
   "automations.moreIdeas": "スケジュールタスクのテンプレート",
   "automations.templates.unavailable": "利用可能なテンプレートはありません",
   "automations.runNow": "今すぐ実行",

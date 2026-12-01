@@ -86,6 +86,13 @@
       "syntheticReason": "真实 continuation 可能在 Stop、queue 或 send-now 动作前完成。"
     },
     {
+      "id": "upstream-goal-run-initial-goal-continuation",
+      "kind": "goal-continuation",
+      "source": "synthetic",
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "MR-GOAL-01 先观察活动目标、原始用户命令和空队列，再释放回放进入真实 verifier。"
+    },
+    {
       "id": "upstream-goal-run-fast-goal-continuation",
       "kind": "goal-continuation",
       "source": "synthetic",

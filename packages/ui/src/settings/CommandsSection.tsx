@@ -41,7 +41,6 @@ import {
 
 interface CommandsSectionProps {
   workspacePath?: string | null;
-  workspaceIdentity?: string;
   scopeFilter: "user" | "workspace";
   parentScopeKey: string;
   workspaceTabs: ConfigWorkspaceTarget[];
@@ -55,7 +54,6 @@ interface CommandsSectionProps {
 
 export function CommandsSection({
   workspacePath,
-  workspaceIdentity,
   scopeFilter,
   parentScopeKey,
   workspaceTabs,
@@ -69,7 +67,7 @@ export function CommandsSection({
   const { intl, locale } = useZCodeIntl();
   const confirmDialog = useConfirmDialog();
 
-  const currentWorkspaceKey = workspaceIdentity?.trim() || workspacePath || "";
+  const currentWorkspaceKey = workspacePath || "";
   const currentWorkspaceTab = workspaceTabs.find(
     (tab) => getPluginWorkspaceKey(tab) === currentWorkspaceKey,
   );
@@ -78,9 +76,9 @@ export function CommandsSection({
   // 并在连接就绪前暂停 RPC，不回退到当前激活 workspace 的 service。
   const listServiceResolution = useWorkspaceServicesResolution(
     currentWorkspaceTab?.workspacePath ?? workspacePath,
-    currentWorkspaceTab?.remoteSessionId,
-    currentWorkspaceTab?.workspaceIdentity ?? workspaceIdentity,
-    currentWorkspaceTab?.remoteTarget,
+    null,
+    undefined,
+    null,
     { unscopedServices, forceUnscoped: Boolean(cacheAuthorityKey || unscopedServices) },
   );
   const { commandsService, pluginManagementService, settingsSyncService } =
@@ -101,7 +99,6 @@ export function CommandsSection({
     // Bug 原因：锚点被当作项目路径查询时，同一 ~/.zcode/commands 先被归为 project，按名称去重后
     // 又被用户视图过滤，远端用户命令列表为空；锚点项目的同名命令也会遮住用户命令。
     workspacePath: scopeFilter === "user" ? undefined : (workspacePath ?? undefined),
-    workspaceIdentity: scopeFilter === "user" ? undefined : workspaceIdentity,
     cacheAuthorityKey,
     commandsService,
     enabled: listServiceResolution.rpcReady,
@@ -118,9 +115,9 @@ export function CommandsSection({
   const formServiceTarget = formTargetWorkspace ?? currentWorkspaceTab;
   const formServiceResolution = useWorkspaceServicesResolution(
     formServiceTarget?.workspacePath ?? workspacePath,
-    formServiceTarget?.remoteSessionId,
-    formServiceTarget?.workspaceIdentity ?? workspaceIdentity,
-    formServiceTarget?.remoteTarget,
+    null,
+    undefined,
+    null,
     {
       unscopedServices: formTargetWorkspace ? undefined : unscopedServices,
       forceUnscoped: Boolean((cacheAuthorityKey || unscopedServices) && !formTargetWorkspace),
@@ -146,7 +143,6 @@ export function CommandsSection({
 
   const plugins = usePluginManagementStore((state) => state.plugins);
   const pluginStoreWorkspacePath = usePluginManagementStore((state) => state.workspacePath);
-  const pluginStoreWorkspaceIdentity = usePluginManagementStore((state) => state.workspaceIdentity);
   const pluginConfigScope = usePluginManagementStore((state) => state.configScope);
   const installedPlugins = usePluginManagementStore((state) => state.installedPlugins);
   const availablePlugins = usePluginManagementStore((state) => state.availablePlugins);
@@ -156,7 +152,6 @@ export function CommandsSection({
     if (!workspacePath || !listServiceResolution.rpcReady) return;
     void initializePlugins({
       workspacePath,
-      workspaceIdentity,
       authorityKey: cacheAuthorityKey,
       configScope: scopeFilter,
       pluginService: pluginManagementService,
@@ -167,7 +162,6 @@ export function CommandsSection({
     listServiceResolution.rpcReady,
     pluginManagementService,
     scopeFilter,
-    workspaceIdentity,
     workspacePath,
   ]);
 
@@ -323,8 +317,7 @@ export function CommandsSection({
   // PluginList 已用 storeKey!==targetKey 自保护，这里复用同一模式，避免插件贡献的
   // 命令分组短暂取自别的 target 的插件投影。
   const pluginStoreMatchesTarget =
-    (pluginStoreWorkspaceIdentity?.trim() || pluginStoreWorkspacePath || "") ===
-      currentWorkspaceKey && pluginConfigScope === scopeFilter;
+    (pluginStoreWorkspacePath || "") === currentWorkspaceKey && pluginConfigScope === scopeFilter;
   const scopedPlugins = useMemo(
     () =>
       pluginStoreMatchesTarget ? selectPluginsForScope(plugins, installedPlugins, scopeFilter) : [],
@@ -513,7 +506,6 @@ export function CommandsSection({
       <CommandsImportDialog
         open={importDialogOpen && listServiceResolution.rpcReady}
         workspacePath={workspacePath}
-        workspaceIdentity={workspaceIdentity}
         settingsSyncService={settingsSyncService}
         onOpenChange={setImportDialogOpen}
         onImported={refresh}

@@ -1,11 +1,7 @@
 # 配置目录目录表
 
-项目服务拥有 roots，Catalog 只读项目与仍保留的远端入口，按 workspace identity/path 去重，不从 tab 或旧 settings 集合推导目录成员。不读取任务、不创建项目/Agent/连接，未打开 tab 的 root 可配置。
+项目服务维护目录和 roots。Catalog 读取该目录并按本地项目路径去重，未打开标签页的 root 也可配置。
 
-请求前后校验 Host membership 与入口 ID，丢弃删除/重加后的迟到远端结果。UI 只持有读取结果与加载状态；state:projects 通知触发重读。读取失败不沿用另一 Host 的配置目标。
+`useConfigWorkspaceTargets` 返回 `{ targets, loaded }`。只在当前 services 的目录成功返回后，`loaded` 才为真。收到 `state:projects` 后重新读取。读取失败时保留该 services 上次成功的目录，首次读取失败时仍等待目录就绪。只有成功结果缺少选中的项目时，Scope 才回退。
 
-`useConfigWorkspaceTargets` 返回 `{ targets, loaded }`；loaded 只属于当前 services。目录未返回前不能把空 targets 当作项目已删除并丢弃导航意图；成功或失败完成后才按当前结果决定回退。
-
-Desktop 远端配置复用已有 Source settings attachment；仅在选中远端且无 logical attachment 时请求它。手机继续使用可信 shared-host workspace attachment，不能借此请求 Source settings 或启动独立 Host。配置 hooks 与 conversation hooks 分开，后者不能获得配置专用服务集合。
-
-模块依赖既有 UI 的 tab 类型、workspace hooks、配置 attachment store 与 logger；这些是适配入口，不新增目录事实源。
+配置目录与工作区共用本地 Host 服务。模块使用既有的 workspace hooks、标签页类型和日志接口。

@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
 import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
   getPluginList,
+  leavePluginManagementSettings,
   openPluginManagementSettings,
   selectPluginSettingsScope,
   waitUntilPluginList,
@@ -57,6 +57,6 @@ describe("WPL-002 Workspace Plugin explicit false precedence E2E", () => {
     );
     expect(await readFile(installedPluginsPath, "utf8")).toBe(installedBefore);
     expect(pluginConfigEnabled(await readWorkspacePluginConfig())).toBe(false);
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
+    await leavePluginManagementSettings();
   });
 });

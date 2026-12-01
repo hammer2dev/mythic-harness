@@ -39,7 +39,7 @@ function Fixture() {
   const [path, setPath] = useState("pending");
   useEffect(() => {
     tabs.getState().addTab("/workspace", {
-      workspaceIdentity: "remote-fixture",
+      workspacePath: "remote-fixture",
       remoteTarget: { kind: "ssh", host: "example.com", username: "dev" },
     });
   }, [tabs]);
@@ -97,7 +97,6 @@ function Fixture() {
             title: "Report",
             path: "/workspace/report.docx",
             workspacePath: "/workspace",
-            workspaceIdentity: "remote-fixture",
           },
         }}
         onOpenCodeViewer={() => {}}

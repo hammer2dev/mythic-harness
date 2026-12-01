@@ -38,8 +38,8 @@ function WorkspaceFileSaveAsMenuItem(props: Props) {
   const { intl } = useZCodeIntl();
   const { fileService } = useWorkspaceServices(
     props.workspacePath,
-    props.workspaceRemoteSessionId,
-    props.workspaceIdentity,
+    props.workspaceAttachmentSessionId,
+    undefined,
   );
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);

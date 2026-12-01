@@ -35,15 +35,13 @@ function hasTextSelectionInCard(card: HTMLElement): boolean {
 export function AssistantCodeCommentCards({
   cards,
   onOpenCodeViewer,
-  workspaceIdentity,
   workspacePath,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
 }: {
   cards: readonly AssistantCodeCommentCard[];
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
-  workspaceIdentity?: string;
   workspacePath: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
 }) {
   const { intl } = useZCodeIntl();
   const [isOpen, setIsOpen] = useState(false);
@@ -114,8 +112,7 @@ export function AssistantCodeCommentCards({
                   title: getPathLeaf(card.path),
                   path: card.path,
                   workspacePath,
-                  ...(workspaceIdentity ? { workspaceIdentity } : {}),
-                  ...(workspaceRemoteSessionId ? { workspaceRemoteSessionId } : {}),
+                  ...(workspaceAttachmentSessionId ? { workspaceAttachmentSessionId } : {}),
                   review: {
                     requestId,
                     title,

@@ -11,7 +11,6 @@ export async function prepareOutputFiles(root: string) {
   const outputRoot = join(root, "user-data", "visualizations");
   const directory = getGenUiOutputDirectory(outputRoot, {
     workspacePath,
-    workspaceIdentity: "ssh:fixture:/workspace",
     sessionId: "fixture",
   });
   await mkdir(directory, { recursive: true });
@@ -37,7 +36,6 @@ export async function checkRemoteOutput(
 ) {
   const target = {
     workspacePath: output.workspacePath,
-    workspaceIdentity: "ssh:fixture:/workspace",
     sessionId: "fixture",
     path: output.remotePaths.fixture,
   };

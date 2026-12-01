@@ -99,7 +99,7 @@ describe("复用构建时的共享只读快照", () => {
     expect((await readdir(cacheRoot)).sort()).toEqual(["k3", "k4"]);
   });
 
-  it("renderer 链到共享快照：内容可读、往 main 写文件不碰共享快照、删除运行目录不删共享快照", async () => {
+  it("每个 run 持有 renderer 副本，旧共享快照被回收后仍可读取", async () => {
     const base = await root();
     const out = join(base, "out");
     await fakeOut(out);
@@ -110,13 +110,11 @@ describe("复用构建时的共享只读快照", () => {
       sourceDir: out,
       destinationDir: run1,
       cacheRoot,
-      linkType: "dir",
     });
     const second = await stageE2EAppOutputWithSharedRenderer({
       sourceDir: out,
       destinationDir: run2,
       cacheRoot,
-      linkType: "dir",
     });
     expect(first.reused).toBe(false);
     expect(second.reused).toBe(true);
@@ -139,9 +137,20 @@ describe("复用构建时的共享只读快照", () => {
       sourceDir: out,
       destinationDir: join(base, "run3", "app"),
       cacheRoot,
-      linkType: "dir",
     });
     expect(third.renderer).not.toBe(first.renderer);
+    await utimes(first.renderer, new Date(0), new Date(0));
+    for (const key of ["later-build-1", "later-build-2"]) {
+      await ensureSharedSnapshot({
+        cacheRoot,
+        key,
+        build: async (dir) => {
+          await mkdir(dir, { recursive: true });
+        },
+      });
+    }
+    expect(existsSync(first.renderer)).toBe(false);
+    expect(await readFile(join(run2, "renderer", "index.html"), "utf8")).toBe("<html></html>");
     expect(await readFile(join(run2, "renderer", "assets", "app.js"), "utf8")).toBe("renderer");
   });
 });

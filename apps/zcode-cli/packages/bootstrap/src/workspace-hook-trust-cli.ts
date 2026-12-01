@@ -23,7 +23,6 @@ import {
 
 export interface WorkspaceHookTrustCliTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   userConfigPath?: string;
   /** 解析受管 worktree 的数据根目录（ZCODE_DATA_BASE_DIR）；缺省 process.env。 */
   env?: Record<string, string | undefined>;
@@ -43,7 +42,6 @@ export interface WorkspaceHookTrustCliItem {
 
 export interface WorkspaceHookTrustCliStatus {
   workspacePath: string;
-  workspaceIdentity: string;
   bundleDigest: string | null;
   reasonCode:
     | "workspace_hooks_not_applicable"
@@ -85,7 +83,6 @@ export async function inspectWorkspaceHookTrust(
     }));
     return {
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
       bundleDigest: snapshot?.bundleDigest ?? null,
       reasonCode: "workspace_hooks_trust_store_corrupt",
       items: corruptItems,
@@ -93,13 +90,12 @@ export async function inspectWorkspaceHookTrust(
   }
   const trusted = new Set(
     loaded.records
-      .filter((record) => record.workspaceIdentity === target.workspaceIdentity)
+      .filter((record) => record.workspacePath === target.workspacePath)
       .map((record) => record.hookDeclarationDigest),
   );
   if (!snapshot) {
     return {
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
       bundleDigest: null,
       reasonCode: "workspace_hooks_not_applicable",
       items: [],
@@ -130,7 +126,6 @@ export async function inspectWorkspaceHookTrust(
           : "workspace_hook_script_unavailable";
   return {
     workspacePath: target.workspacePath,
-    workspaceIdentity: target.workspaceIdentity,
     bundleDigest: snapshot.bundleDigest,
     reasonCode,
     items,
@@ -160,7 +155,7 @@ export async function grantWorkspaceHookTrust(
   }
   const grantedAt = new Date().toISOString();
   const records: WorkspaceHookTrustRecord[] = selected.map((entry) => ({
-    workspaceIdentity: snapshot.workspaceIdentity,
+    workspacePath: snapshot.workspacePath,
     hookDeclarationDigest: entry.hookDeclarationDigest,
     digestAlgorithm: "sha256",
     decision: "trusted",
@@ -204,7 +199,7 @@ export async function revokeWorkspaceHookTrustCli(
     userConfigPath: target.userConfigPath,
   });
   await store.revoke({
-    workspaceIdentity: target.workspaceIdentity,
+    workspacePath: target.workspacePath,
     ...(input.all ? {} : { hookDeclarationDigests: digests }),
   });
   return inspectWorkspaceHookTrust(target);
@@ -212,12 +207,11 @@ export async function revokeWorkspaceHookTrustCli(
 
 async function discoverSnapshot(
   target: Required<Pick<WorkspaceHookTrustCliTarget, "workspacePath">> &
-    WorkspaceHookTrustCliTarget & {
-      workspaceIdentity: string;
-    },
+    WorkspaceHookTrustCliTarget & { sourceRootPath: string },
 ): Promise<WorkspaceHookBundleSnapshot | undefined> {
+  const sourceRootPath = target.sourceRootPath;
   const discovery = await readWorkspaceHookProjectSources({
-    workingDirectory: target.workspacePath,
+    workingDirectory: sourceRootPath,
   });
   if (discovery.errors.length > 0) {
     throw new Error(`Unable to read Workspace Hook config: ${discovery.errors[0]?.path}`);
@@ -229,12 +223,12 @@ async function discoverSnapshot(
     ...discovery.sources.map((source) => source.hooks),
   ]);
   const data = buildWorkspaceHookBundleSnapshot({
-    workspaceIdentity: target.workspaceIdentity,
     workspacePath: target.workspacePath,
+    sourceRootPath,
     sources: discovery.sources,
     runtimeRoot,
     scriptStates: await readWorkspaceHookScriptStates({
-      workspacePath: target.workspacePath,
+      workspacePath: sourceRootPath,
       sources: discovery.sources,
     }),
   });
@@ -289,19 +283,20 @@ async function readUserHooks(path: string): Promise<WorkspaceHooksConfig | undef
   }
 }
 
-async function normalizeTarget(input: WorkspaceHookTrustCliTarget) {
-  const workspacePath = resolve(input.workspacePath);
+async function normalizeTarget(
+  input: WorkspaceHookTrustCliTarget & { sourceRootPath?: string },
+) {
+  // Trust record 的读写键与 Runtime snapshot、Host Settings 共用同一 resolver：
+  // 受管 worktree 归一为源仓库路径；配置发现仍使用真实工作目录。
+  // 已归一 target 再次进入（revoke 后 refresh status）时保留原发现目录，不能退回 identity。
+  const sourceRootPath = resolve(input.sourceRootPath ?? input.workspacePath);
+  const workspacePath = await resolveWorkspaceHookTrustIdentityForWorkspace({
+    workspacePath: sourceRootPath,
+    env: input.env,
+  });
   return {
     workspacePath,
-    // Trust record 的读写键是 Trust identity（D23）：受管 worktree 归一为源仓库路径，
-    // 与 Runtime snapshot、Host Settings 走同一个共享 resolver；远程 identity 原样。
-    workspaceIdentity: await resolveWorkspaceHookTrustIdentityForWorkspace({
-      workspacePath,
-      ...(input.workspaceIdentity?.trim()
-        ? { workspaceIdentity: input.workspaceIdentity.trim() }
-        : {}),
-      ...(input.env ? { env: input.env } : {}),
-    }),
+    sourceRootPath,
     ...(input.userConfigPath ? { userConfigPath: input.userConfigPath } : {}),
     ...(input.env ? { env: input.env } : {}),
   };

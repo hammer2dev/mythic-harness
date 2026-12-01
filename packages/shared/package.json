@@ -33,9 +33,7 @@
     "./workspace-hook-trust-store-file": "./src/workspace-hook-trust-store-file.ts",
     "./managed-worktree": "./src/managed-worktree/index.ts",
     "./gen-ui": "./src/gen-ui/index.ts",
-    "./testing/fake-relay-v2": "./test/fixtures/fake-relay-v2.ts",
     "./request-security": "./src/request-security-edition/index.ts",
-    "./web-remote-relay": "./src/web-remote-relay/index.ts",
     "./conversation-telemetry": "./src/conversation-telemetry/index.ts",
     "./conversation-telemetry/messageTelemetry": "./src/conversation-telemetry/messageTelemetry.ts",
     "./conversation-telemetry/providerTelemetryIdentity": "./src/conversation-telemetry/providerTelemetryIdentity.ts",
@@ -55,8 +53,6 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/ext-apps": "2.0.0",
-    "@types/ws": "8.18.1",
-    "typescript": "^6.0.2",
-    "ws": "8.20.0"
+    "typescript": "^6.0.2"
   }
 }

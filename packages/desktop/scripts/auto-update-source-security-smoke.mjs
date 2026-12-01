@@ -153,8 +153,9 @@ async function listen(label) {
       }
     } finally { childProcess.execFile = original; }
   }
-  const callbacks = ['zcode://oauth/callback?state=example&code=test', 'zcode://payment/callback?provider=example&channel=web&status=success', 'zcode://workspace/open?path=%2Ftmp%2Fexample', 'zcode://share/import?code=example'];
-  const result = { cachedInstallChecks, signatureChecks, scenario: scenario.name, updaterType: autoUpdater.constructor.name, requests, autoDownload: autoUpdater.autoDownload, autoInstallOnAppQuit: autoUpdater.autoInstallOnAppQuit, callbacks: callbacks.map(url => extractDeepLinkUrlFromArgs(['app', '--', url]) === url) };
+  const callbacks = ['zcode://oauth/callback?state=example&code=test', 'zcode://payment/callback?provider=example&channel=web&status=success', 'zcode://workspace/open?path=%2Ftmp%2Fexample'];
+  const retiredShareCallbackIgnored = extractDeepLinkUrlFromArgs(['app', '--', 'zcode://share/import?code=example']) === null;
+  const result = { cachedInstallChecks, signatureChecks, scenario: scenario.name, updaterType: autoUpdater.constructor.name, requests, autoDownload: autoUpdater.autoDownload, autoInstallOnAppQuit: autoUpdater.autoInstallOnAppQuit, callbacks: callbacks.map(url => extractDeepLinkUrlFromArgs(['app', '--', url]) === url), retiredShareCallbackIgnored };
   await writeFile(resolve(root, 'result.json'), JSON.stringify(result, null, 2));
   console.log('UPDATE_SECURITY_RESULT=' + JSON.stringify(result));
   trusted.server.close(); override.server.close(); app.exit(0);
@@ -302,6 +303,7 @@ for (const scenario of cases) {
     assert.equal(result.autoDownload, false);
     assert.equal(result.autoInstallOnAppQuit, false);
     assert.ok(result.callbacks.every(Boolean));
+    assert.equal(result.retiredShareCallbackIgnored, true);
     console.log(`PASS ${scenario.name}`);
   } finally {
     await writeFile(resolve(root, "runtime.log"), output);

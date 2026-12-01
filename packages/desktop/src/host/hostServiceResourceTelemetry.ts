@@ -1,4 +1,4 @@
-import { HostResponseTypes } from "@zcode/shared";
+
 import { registerHostToolExecResourceTelemetry } from "./hostToolExecResourceTelemetry.js";
 import { registerHostMcpResourceTelemetry } from "./hostMcpResourceTelemetry.js";
 import type { IDisposable } from "@zcode/rpc";
@@ -49,10 +49,7 @@ export function registerHostServiceResourceTelemetry(
 ): IDisposable {
   // 旧 Server 的未知事件异常发生在对端异步读循环，下面的本地 try/catch 无法保护它；
   // 因此缺能力时必须在获取服务、发送任何 EventListen 之前退出。
-  if (
-    options.telemetrySupported === false &&
-    options.remoteConversationTelemetrySupported !== true
-  ) {
+  if (options.telemetrySupported === false) {
     return NO_TELEMETRY;
   }
   const agentService = options.services.getOptional(IZCodeAgentService);
@@ -61,22 +58,7 @@ export function registerHostServiceResourceTelemetry(
   }
   const registrations: IDisposable[] = [];
   try {
-    if (
-      options.remoteConversationTelemetrySupported !== false &&
-      typeof agentService.onDynamicRemoteConversationTelemetry === "function"
-    ) {
-      registrations.push(
-        agentService.onDynamicRemoteConversationTelemetry()((event) => {
-          try {
-            options.postMessage({ type: HostResponseTypes.RemoteConversationTelemetry, event });
-          } catch {
-            /* Main 退出不改变执行终态。 */
-          }
-        }),
-      );
-    }
-    if (options.telemetrySupported !== false) {
-      registrations.push(
+    registrations.push(
         registerHostAgentResourceTelemetry({
           agentService,
           postMessage: options.postMessage,
@@ -106,7 +88,6 @@ export function registerHostServiceResourceTelemetry(
           runtimeSurface: options.runtimeSurface,
         }),
       );
-    }
   } catch (error) {
     // 遥测订阅失败不能改变 Host 服务初始化或远程连接结果，也不能留下半条链路。
     disposeAll(registrations);

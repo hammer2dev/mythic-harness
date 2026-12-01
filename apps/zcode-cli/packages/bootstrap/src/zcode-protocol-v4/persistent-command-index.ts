@@ -6,13 +6,11 @@ export type PersistentCommandFactSource = "transcript" | "timeline" | "child" | 
 
 export interface PersistentCommandIndexSeed {
   workspacePath: string;
-  workspaceIdentity?: string;
   facts?: Partial<Record<PersistentCommandFactSource, readonly CommandAck[]>>;
 }
 
 export interface PersistentCommandIndexTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface PersistentCommandIndexHost {
@@ -25,7 +23,7 @@ interface SessionIndex {
 }
 
 function workspaceKey(target: PersistentCommandIndexTarget): string {
-  return target.workspaceIdentity?.trim() || target.workspacePath;
+  return target.workspacePath;
 }
 
 function emptyFacts(): SessionIndex["facts"] {

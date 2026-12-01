@@ -15,7 +15,6 @@ export function resolveGenUiOutputDirectory(
     return undefined;
   return getGenUiOutputDirectory(runtime.config.genUiOutputRoot, {
     workspacePath,
-    workspaceIdentity: runtime.config.workspaceIdentity,
     sessionId,
   });
 }

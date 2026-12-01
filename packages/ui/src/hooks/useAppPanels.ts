@@ -112,7 +112,6 @@ import {
   queueOfficeViewerPendingOpen,
   resolveOfficeViewerDocumentPath,
 } from "@/plugin-ui/officeViewerOpen.js";
-import { isRemoteWorkspaceIdentity } from "@zcode/shared";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import { areWorkspaceFilePathsEqual } from "@/workspace-file-tree/model.js";
 import { logger } from "@/logger.js";
@@ -124,11 +123,7 @@ import { useServices } from "@/hooks/useServices.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
 import { clearSelectionSideChat } from "@/lib/selectionSideChatRuntime.js";
 import { clearConversationSelectionReferenceScope } from "@/lib/conversationSelectionReference.js";
-import {
-  resolveWorkspaceServicesForTarget,
-  useBaseWorkspaceServices,
-} from "@/hooks/useWorkspaceServices.js";
-import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
+import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 
 /**
  * 任务归档或删除后的实时信号。桌面由 Window Host Controller 给出覆盖所有工作区的准确 taskIds；
@@ -140,7 +135,6 @@ function subscribeTasksRemoved(
     windowControllerService?: IWindowControllerService;
     zcodeTaskService?: IZCodeTaskService;
     workspacePath: string;
-    workspaceIdentity?: string;
   },
   listener: (signal: WindowHostTasksRemovedSignal) => void,
 ): IDisposable | undefined {
@@ -149,7 +143,6 @@ function subscribeTasksRemoved(
   }
   return params.zcodeTaskService?.onDynamicWorkspaceEvent({
     workspacePath: params.workspacePath,
-    ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
   })((event) => {
     if (
       event.type !== "workspace_task_list_changed" ||
@@ -160,7 +153,6 @@ function subscribeTasksRemoved(
     }
     listener({
       workspacePath: event.workspacePath,
-      ...(event.workspaceIdentity ? { workspaceIdentity: event.workspaceIdentity } : {}),
       taskIds: [event.taskId],
     });
   });
@@ -211,8 +203,7 @@ function createTerminalSidePaneTitle(
 
 export function useAppPanels(options: {
   workspaceAbsPath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string | null;
+  workspaceAttachmentSessionId?: string | null;
   activeTaskId: string | null;
   /** 草稿态与正式任务共用稳定 id，作为侧栏对话隔离边界。 */
   sidePaneOwnerId: string | null;
@@ -244,8 +235,7 @@ export function useAppPanels(options: {
 }) {
   const {
     workspaceAbsPath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
     activeTaskId,
     sidePaneOwnerId,
     isDesktop,
@@ -254,15 +244,14 @@ export function useAppPanels(options: {
     platform,
   } = options;
   const supportsEmbeddedBrowser = explicitSupportsEmbeddedBrowser ?? Boolean(isDesktop);
-  const activeWorkspaceKey = workspaceIdentity?.trim() || workspaceAbsPath;
+  const activeWorkspaceKey = workspaceAbsPath;
   const pluginUiTarget = usePluginUiPaneTarget({
     workspacePath: workspaceAbsPath,
-    workspaceIdentity,
-    remoteSessionId: workspaceRemoteSessionId ?? undefined,
+    attachmentSessionId: workspaceAttachmentSessionId ?? undefined,
     sessionId: activeTaskId,
   });
   const pluginUiWorkspaceKey =
-    pluginUiTarget.workspaceIdentity?.trim() || pluginUiTarget.workspacePath;
+    pluginUiTarget.workspacePath;
   const pluginUiScopeRef = useRef({
     pluginUiSessionId: pluginUiTarget.sessionId,
     pluginUiWorkspaceKey,
@@ -273,7 +262,6 @@ export function useAppPanels(options: {
   // 插件声明的文件查看器（file.viewer）：只在调用时读静态表，不随贡献表增量重渲染。
   const routeFileViewer = useFileViewerRouter({
     workspacePath: workspaceAbsPath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
   });
   const optionalPlatform = useOptionalPlatform();
   const { windowControllerService, zcodeTaskService } = useBaseWorkspaceServices();
@@ -282,10 +270,9 @@ export function useAppPanels(options: {
     () =>
       buildTaskSidePaneMemoryKey({
         workspacePath: workspaceAbsPath,
-        workspaceIdentity,
         taskId: activeTaskId,
       }),
-    [activeTaskId, workspaceAbsPath, workspaceIdentity],
+    [activeTaskId, workspaceAbsPath],
   );
   const initialSidePaneMemoryState = readTaskSidePaneMemoryState(sidePaneMemoryKey);
 
@@ -318,8 +305,8 @@ export function useAppPanels(options: {
   activeWorkspaceKeyRef.current = activeWorkspaceKey;
   const activeTabByOwnerRef = useRef<Map<string, string>>(new Map());
   const pendingDraftPromotionRef = useRef<string | null>(null);
-  const draftPromotionTransportRef = useRef({ platform, workspaceRemoteSessionId });
-  draftPromotionTransportRef.current = { platform, workspaceRemoteSessionId };
+  const draftPromotionTransportRef = useRef({ platform, workspaceAttachmentSessionId });
+  draftPromotionTransportRef.current = { platform, workspaceAttachmentSessionId };
   const hasSyncedSidePaneScopeRef = useRef(false);
   const previousSidePaneScopeRef = useRef({
     workspaceKey: activeWorkspaceKey,
@@ -410,7 +397,7 @@ export function useAppPanels(options: {
         const next = stampSidePaneTabsOwnership(updater(current), {
           ownerTaskId: sidePaneOwnerIdRef.current,
           workspaceKey: activeWorkspaceKeyRef.current,
-          remoteSessionId: workspaceRemoteSessionId ?? null,
+          attachmentSessionId: workspaceAttachmentSessionId ?? null,
         });
         const launcher = getActiveSidePaneTab(current);
         const opened = getActiveSidePaneTab(next);
@@ -438,7 +425,7 @@ export function useAppPanels(options: {
         };
       });
     },
-    [commitSidePaneState, currentSidePaneScope, workspaceRemoteSessionId],
+    [commitSidePaneState, currentSidePaneScope, workspaceAttachmentSessionId],
   );
 
   useEffect(() => {
@@ -577,12 +564,12 @@ export function useAppPanels(options: {
     // 发出前升级，否则 session-mismatch 会让 tab 关不掉。同一 frame 的 IPC 按序处理。
     for (const tab of adoptedTabs) {
       if (tab.type !== "browser") continue;
-      const remoteSessionId =
-        tab.remoteSessionId ?? transport.workspaceRemoteSessionId ?? undefined;
+      const attachmentSessionId =
+        tab.attachmentSessionId ?? transport.workspaceAttachmentSessionId ?? undefined;
       void promoteDraftTabs({
         tabIds: [tab.id],
         workspaceKey: tab.workspaceKey ?? activeWorkspaceKey,
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
         sessionId: adoptionSessionId,
       }).catch((error: unknown) => {
         logger.warn("[App] 草稿浏览器标签升级 owner 失败", {
@@ -610,7 +597,7 @@ export function useAppPanels(options: {
       if (
         target &&
         !target.temporaryExternalDirectory &&
-        (target.workspaceIdentity?.trim() || target.workspacePath) !== activeWorkspaceKeyRef.current
+        (target.workspacePath) !== activeWorkspaceKeyRef.current
       ) {
         requestFileManager(target);
         return;
@@ -621,8 +608,7 @@ export function useAppPanels(options: {
           current,
           target ?? {
             workspacePath: workspaceAbsPath,
-            ...(workspaceIdentity ? { workspaceIdentity } : {}),
-            ...(workspaceRemoteSessionId ? { workspaceRemoteSessionId } : {}),
+            ...(workspaceAttachmentSessionId ? { workspaceAttachmentSessionId } : {}),
           },
         ),
       );
@@ -632,15 +618,14 @@ export function useAppPanels(options: {
       commitOpenedSidePaneState,
       revealSidePaneForCurrentOwner,
       workspaceAbsPath,
-      workspaceIdentity,
-      workspaceRemoteSessionId,
+      workspaceAttachmentSessionId,
     ],
   );
 
   useEffect(() => {
     if (!pendingFileManagerTarget) return;
     const targetKey =
-      pendingFileManagerTarget.workspaceIdentity?.trim() || pendingFileManagerTarget.workspacePath;
+      pendingFileManagerTarget.workspacePath;
     if (targetKey !== activeWorkspaceKey) return;
     // 必须在本 hook 恢复目标 workspace 的 pane memory 和 owner 之后消费，不能由子 Shell effect 抢先写入旧桶。
     if (!consumeFileManager(pendingFileManagerTarget)) return;
@@ -691,21 +676,15 @@ export function useAppPanels(options: {
       // 身份继承语义对齐旧链路（AnimatedSidePanePanel 的 code-viewer services 解析）：
       // source 显式带工作区根时身份不继承当前工作区——身份可选，缺失时以根路径为身份；
       // 否则身份缺失的跨工作区 source 会通过归属检查，把别的根下的同名文件映射进当前工作区。
-      const sourceHasOwnWorkspace = source.workspacePath !== undefined;
-      const sourceWorkspaceIdentity = sourceHasOwnWorkspace
-        ? source.workspaceIdentity
-        : (source.workspaceIdentity ?? workspaceIdentity);
-      const sourceRemoteSessionId = source.workspaceRemoteSessionId ?? workspaceRemoteSessionId;
-      const sourceWorkspaceKey =
-        sourceWorkspaceIdentity?.trim() || (source.workspacePath ?? workspaceAbsPath);
-      const shellWorkspaceKey = workspaceIdentity?.trim() || workspaceAbsPath;
+      const sourceAttachmentSessionId = source.workspaceAttachmentSessionId ?? workspaceAttachmentSessionId;
+      const sourceWorkspaceKey = source.workspacePath ?? workspaceAbsPath;
+      const shellWorkspaceKey = workspaceAbsPath;
       const sourceInLocalShellWorkspace =
         (!source.workspacePath ||
           areWorkspaceFilePathsEqual(source.workspacePath, workspaceAbsPath)) &&
         sourceWorkspaceKey === shellWorkspaceKey &&
-        !sourceRemoteSessionId &&
-        !workspaceRemoteSessionId &&
-        !isRemoteWorkspaceIdentity(sourceWorkspaceIdentity ?? "");
+        !sourceAttachmentSessionId &&
+        !workspaceAttachmentSessionId;
       // 插件查看器只对本机工作区的文件生效（§16.5）；view 查看器不需要会话。
       if (!sourceInLocalShellWorkspace || !optionalPlatform?.pluginSandbox) return false;
       // 严格相对化：工作区外 / 越界路径返回 null 并回退，绝不退化成文件名
@@ -727,7 +706,6 @@ export function useAppPanels(options: {
             path: relativePath,
             workspace: {
               workspacePath: workspaceAbsPath,
-              ...(workspaceIdentity ? { workspaceIdentity } : {}),
             },
           }),
         );
@@ -749,7 +727,6 @@ export function useAppPanels(options: {
         try {
           const surfaces = await bridge.listSurfaces({
             workspacePath: workspaceAbsPath,
-            ...(workspaceIdentity ? { workspaceIdentity } : {}),
           });
           const surface =
             surfaces.find(
@@ -765,21 +742,20 @@ export function useAppPanels(options: {
             instanceId: `file:${relativePath}`,
             title: source.title || getPathLeaf(source.path),
             workspacePath: workspaceAbsPath,
-            ...(workspaceIdentity ? { workspaceIdentity } : {}),
-            remoteSessionId: workspaceRemoteSessionId ?? null,
+            attachmentSessionId: workspaceAttachmentSessionId ?? null,
           };
           // 每个文件一个实例 tab：不同文件并存互不覆盖，同一文件按确定的 tab id 去重聚焦。
           revealSidePaneForCurrentOwner();
           commitOpenedSidePaneState((current) =>
             openPluginUiSidePane(current, {
               ...request,
-              workspaceKey: workspaceIdentity?.trim() || workspaceAbsPath,
+              workspaceKey: workspaceAbsPath,
             }),
           );
           logger.debug("[App] 打开 office 查看面板并加载文件", {
             surfaceId: surface.id,
             path: source.path,
-            workspaceKey: workspaceIdentity?.trim() || workspaceAbsPath,
+            workspaceKey: workspaceAbsPath,
           });
           queueOfficeViewerPendingOpen({
             tabId: buildPluginUiSidePaneTabId(request),
@@ -806,8 +782,7 @@ export function useAppPanels(options: {
       routeFileViewer,
       services,
       workspaceAbsPath,
-      workspaceIdentity,
-      workspaceRemoteSessionId,
+      workspaceAttachmentSessionId,
     ],
   );
 
@@ -879,11 +854,11 @@ export function useAppPanels(options: {
         typeof request === "string" ? { url: request, disposition: "foreground-tab" } : request;
       const sourceWorkspaceKey = payload.workspaceKey ?? activeWorkspaceKeyRef.current;
       const sourceSessionId = payload.sessionId ?? sidePaneOwnerIdRef.current;
-      const sourceRemoteSessionId =
-        payload.remoteSessionId ?? workspaceRemoteSessionId ?? undefined;
+      const sourceAttachmentSessionId =
+        payload.attachmentSessionId ?? workspaceAttachmentSessionId ?? undefined;
       const isCurrentOwner =
         sourceWorkspaceKey === activeWorkspaceKeyRef.current &&
-        (sourceRemoteSessionId ?? "") === (workspaceRemoteSessionId ?? "") &&
+        (sourceAttachmentSessionId ?? "") === (workspaceAttachmentSessionId ?? "") &&
         sourceSessionId === sidePaneOwnerIdRef.current;
       if (!supportsEmbeddedBrowser) {
         // Web 端没有内置浏览器面板，这里退回浏览器新标签，至少保证外链是可访问的。
@@ -917,15 +892,15 @@ export function useAppPanels(options: {
               initialUrl: payload.url,
               ownerTaskId: sourceSessionId,
               workspaceKey: sourceWorkspaceKey,
-              ...(sourceRemoteSessionId ? { remoteSessionId: sourceRemoteSessionId } : {}),
+              ...(sourceAttachmentSessionId ? { attachmentSessionId: sourceAttachmentSessionId } : {}),
             })
           : openBrowserSidePane(current, {
               tabId: targetTabId,
               initialUrl: payload.url,
               ownerTaskId: sourceSessionId,
               workspaceKey: sourceWorkspaceKey,
-              // 这两条路径已有 owner，remoteSessionId 不从当前 UI 借用；必须在创建时冻结。
-              ...(sourceRemoteSessionId ? { remoteSessionId: sourceRemoteSessionId } : {}),
+              // 这两条路径已有 owner，attachmentSessionId 不从当前 UI 借用；必须在创建时冻结。
+              ...(sourceAttachmentSessionId ? { attachmentSessionId: sourceAttachmentSessionId } : {}),
               activate: isCurrentOwner,
               agentOpened,
             }),
@@ -936,7 +911,7 @@ export function useAppPanels(options: {
       revealSidePaneForCurrentOwner,
       supportsEmbeddedBrowser,
       workspaceAbsPath,
-      workspaceRemoteSessionId,
+      workspaceAttachmentSessionId,
     ],
   );
 
@@ -955,7 +930,7 @@ export function useAppPanels(options: {
       const next = toggleBrowserSidePane(
         current,
         sidePaneOwnerIdRef.current,
-        workspaceRemoteSessionId,
+        workspaceAttachmentSessionId,
       );
       if (!closingActiveBrowser) {
         revealSidePaneForCurrentOwner();
@@ -971,7 +946,7 @@ export function useAppPanels(options: {
     revealSidePaneForCurrentOwner,
     supportsEmbeddedBrowser,
     workspaceAbsPath,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
   ]);
 
   const handleOpenBrowserTab = useCallback(() => {
@@ -1046,7 +1021,7 @@ export function useAppPanels(options: {
       if (!isDesktop) return;
       const activeScope = {
         workspaceKey: activeWorkspaceKeyRef.current,
-        remoteSessionId: workspaceRemoteSessionId ?? undefined,
+        attachmentSessionId: workspaceAttachmentSessionId ?? undefined,
         ownerTaskId: sidePaneOwnerIdRef.current,
       };
       const result = applyBrowserUseSidePaneEvent(
@@ -1060,7 +1035,7 @@ export function useAppPanels(options: {
         `[App] ${result.shouldReveal ? "展开并激活" : "后台挂载"} browser-use tab workspace=${payload.workspaceKey} sessionId=${payload.sessionId} tabId=${payload.tabId}`,
       );
     },
-    [commitSidePaneState, isDesktop, revealSidePaneForCurrentOwner, workspaceRemoteSessionId],
+    [commitSidePaneState, isDesktop, revealSidePaneForCurrentOwner, workspaceAttachmentSessionId],
   );
 
   useEffect(() => {
@@ -1097,7 +1072,7 @@ export function useAppPanels(options: {
           { ...payload, tabId: payload.tabId },
           {
             workspaceKey: activeWorkspaceKeyRef.current,
-            remoteSessionId: workspaceRemoteSessionId ?? undefined,
+            attachmentSessionId: workspaceAttachmentSessionId ?? undefined,
             ownerTaskId: sidePaneOwnerIdRef.current,
           },
         );
@@ -1123,7 +1098,7 @@ export function useAppPanels(options: {
       if (
         active?.type === "browser-use" &&
         active.workspaceKey === payload.workspaceKey &&
-        (active.remoteSessionId ?? "") === (payload.remoteSessionId ?? "") &&
+        (active.attachmentSessionId ?? "") === (payload.attachmentSessionId ?? "") &&
         active.sessionId === payload.sessionId &&
         active.browserId === payload.browserId &&
         active.browserGeneration === payload.browserGeneration &&
@@ -1137,7 +1112,7 @@ export function useAppPanels(options: {
     isDesktop,
     platform,
     revealSidePaneForCurrentOwner,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
   ]);
 
   useEffect(() => {
@@ -1186,7 +1161,7 @@ export function useAppPanels(options: {
             ((tab.type === "browser-use" && tab.tabId === payload.tabId) ||
               (tab.type === "browser" && tab.id === payload.tabId)) &&
             tab.workspaceKey === payload.workspaceKey &&
-            (tab.remoteSessionId ?? "") === (payload.remoteSessionId ?? "") &&
+            (tab.attachmentSessionId ?? "") === (payload.attachmentSessionId ?? "") &&
             (tab.type === "browser-use"
               ? tab.sessionId === payload.sessionId
               : (tab.ownerTaskId ?? "unscoped") === payload.sessionId),
@@ -1248,7 +1223,6 @@ export function useAppPanels(options: {
   const handleOpenWhiteboard = useCallback(() => {
     const board = useWhiteboardStore.getState().createBoard({
       defaultNamePrefix: defaultWhiteboardNamePrefix,
-      workspaceIdentity,
       workspacePath: workspaceAbsPath,
     });
     revealSidePaneForCurrentOwner();
@@ -1267,7 +1241,6 @@ export function useAppPanels(options: {
     defaultWhiteboardNamePrefix,
     revealSidePaneForCurrentOwner,
     workspaceAbsPath,
-    workspaceIdentity,
   ]);
 
   const handleOpenNewSidePaneTab = useCallback(() => {
@@ -1299,7 +1272,7 @@ export function useAppPanels(options: {
       const next = openTerminalSidePane(current, {
         title,
         cwd: workspaceAbsPath,
-        remoteSessionId: workspaceRemoteSessionId,
+        attachmentSessionId: workspaceAttachmentSessionId,
       });
       logger.info(
         `[App] 新建右侧终端 tab=${title} workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
@@ -1311,7 +1284,7 @@ export function useAppPanels(options: {
     commitOpenedSidePaneState,
     revealSidePaneForCurrentOwner,
     workspaceAbsPath,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
   ]);
 
   const handleOpenModelTrajectory = useCallback(
@@ -1341,15 +1314,14 @@ export function useAppPanels(options: {
 
   const handleOpenSubagentSession = useCallback(
     (request: OpenScopedSubagentSideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       const rootSessionId = request.rootSessionId ?? request.parentSessionId;
       revealSidePaneForCurrentOwner();
       commitOpenedSidePaneState((current) => {
         const next = openSubagentSessionSidePane(current, {
           workspaceKey,
           workspacePath: request.workspacePath,
-          ...(request.workspaceIdentity ? { workspaceIdentity: request.workspaceIdentity } : {}),
-          ...(request.remoteSessionId ? { remoteSessionId: request.remoteSessionId } : {}),
+          ...(request.attachmentSessionId ? { attachmentSessionId: request.attachmentSessionId } : {}),
           rootSessionId,
           parentSessionId: request.parentSessionId,
           childSessionId: request.childSessionId,
@@ -1368,15 +1340,14 @@ export function useAppPanels(options: {
 
   const handleOpenSubagentDirectory = useCallback(
     (request: OpenScopedSubagentDirectorySideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       const rootSessionId = request.rootSessionId ?? request.parentSessionId;
       revealSidePaneForCurrentOwner();
       commitOpenedSidePaneState((current) => {
         const next = openSubagentDirectorySidePane(current, {
           workspaceKey,
           workspacePath: request.workspacePath,
-          ...(request.workspaceIdentity ? { workspaceIdentity: request.workspaceIdentity } : {}),
-          ...(request.remoteSessionId ? { remoteSessionId: request.remoteSessionId } : {}),
+          ...(request.attachmentSessionId ? { attachmentSessionId: request.attachmentSessionId } : {}),
           rootSessionId,
           parentSessionId: request.parentSessionId,
         });
@@ -1397,7 +1368,7 @@ export function useAppPanels(options: {
 
   const handleOpenSelectionSideChat = useCallback(
     (request: OpenSelectionSideChatRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       revealSidePaneForCurrentOwner();
       commitOpenedSidePaneState((current) => {
         const staleTab = request.replacesChildSessionId
@@ -1426,7 +1397,7 @@ export function useAppPanels(options: {
 
   const handleOpenPlanDetail = useCallback(
     (request: OpenScopedPlanDetailSideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       revealSidePaneForCurrentOwner();
       commitOpenedSidePaneState((current) =>
         openPlanDetailSidePane(current, {
@@ -1445,7 +1416,7 @@ export function useAppPanels(options: {
 
   const handleOpenPluginUi = useCallback(
     (request: OpenPluginUiSideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       revealSidePaneForCurrentOwner();
       commitOpenedSidePaneState((current) =>
         openPluginUiSidePane(current, { ...request, workspaceKey }),
@@ -1462,7 +1433,7 @@ export function useAppPanels(options: {
 
   const handleOpenWorkflowRun = useCallback(
     (request: OpenScopedWorkflowRunSideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       // 「配置」之后的原地替换不是一次打开：收起的侧栏保持收起。
       const replaceRunId = request.replaceRunId;
       if (replaceRunId === undefined) setIsSidePaneCollapsed(false);
@@ -1483,7 +1454,7 @@ export function useAppPanels(options: {
 
   const handleOpenWorkflowRunDirectory = useCallback(
     (request: OpenScopedWorkflowRunDirectorySideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       setIsSidePaneCollapsed(false);
       commitOpenedSidePaneState((current) =>
         openWorkflowRunDirectorySidePane(current, {
@@ -1501,7 +1472,7 @@ export function useAppPanels(options: {
 
   const handleOpenWorkflowActorSession = useCallback(
     (request: OpenScopedWorkflowActorSessionSideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       setIsSidePaneCollapsed(false);
       commitOpenedSidePaneState((current) =>
         openWorkflowActorSessionSidePane(current, {
@@ -1521,7 +1492,7 @@ export function useAppPanels(options: {
 
   const handleOpenWorkflowWorkspace = useCallback(
     (request: OpenScopedWorkflowWorkspaceSideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       setIsSidePaneCollapsed(false);
       commitOpenedSidePaneState((current) =>
         openWorkflowWorkspaceSidePane(current, {
@@ -1590,7 +1561,7 @@ export function useAppPanels(options: {
    */
   const handleOpenWorkflowArtifact = useCallback(
     (request: OpenScopedWorkflowArtifactSideTabRequest) => {
-      const workspaceKey = request.workspaceIdentity?.trim() || request.workspacePath;
+      const workspaceKey = request.workspacePath;
       const openArtifactTab = () => {
         setIsSidePaneCollapsed(false);
         commitOpenedSidePaneState((current) =>
@@ -1611,8 +1582,7 @@ export function useAppPanels(options: {
         !shouldOpenWorkflowArtifactInBrowser({
           contentType: request.contentType,
           supportsEmbeddedBrowser,
-          workspaceIdentity: request.workspaceIdentity,
-          remoteSessionId: request.remoteSessionId,
+          attachmentSessionId: request.attachmentSessionId,
         })
       ) {
         openArtifactTab();
@@ -1645,7 +1615,7 @@ export function useAppPanels(options: {
 
       void (async () => {
         try {
-          // 判据已经保证是本地 workspace（无 workspaceIdentity / remoteSessionId），
+          // 判据已经保证是本地 workspace（无 workspacePath / attachmentSessionId），
           // 这里只带 workspacePath。
           const result = await zcodeAgentService.conversationWorkflowRunArtifactsV4({
             workspacePath: request.workspacePath,
@@ -1692,7 +1662,6 @@ export function useAppPanels(options: {
       void sessionService
         .closeSession({
           workspacePath: tab.workspacePath,
-          ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
           sessionId: tab.childSessionId,
         })
         .catch((error) => {
@@ -1712,44 +1681,35 @@ export function useAppPanels(options: {
         windowControllerService,
         zcodeTaskService,
         workspacePath: workspaceAbsPath,
-        workspaceIdentity,
       },
       (signal) => {
         if (signal.permanentlyDeleted) {
           logger.debug("[archive-management] 同步永久删除清理", {
             count: signal.taskIds.length,
-            workspaceIdentity: signal.workspaceIdentity,
           });
           for (const taskId of signal.taskIds) {
             if (signal.permanentlyDeleted) {
               clearBrowserRecentVisitsForTask(
-                signal.workspaceIdentity?.trim() || signal.workspacePath,
+                signal.workspacePath,
                 taskId,
               );
             }
             useZCodeSessionStore
               .getState()
-              .removeTaskState(signal.workspacePath, taskId, signal.workspaceIdentity);
+              .removeTaskState(signal.workspacePath, taskId, undefined);
             forgetWorkspaceConversation(signal, taskId);
           }
         }
         // 归档 / 删除后任务离开列表，它名下的 tab 再没有 scope 能显示，残留后无法从 UI 关闭。
         // Browser / browser-use 由 main 关闭 guest 并经 BrowserViewCloseTab 移除壳，这里只关其余 tab。
-        const workspaceKey = signal.workspaceIdentity?.trim() || signal.workspacePath;
+        const workspaceKey = signal.workspacePath;
         const isClosing = (tab: WorkspaceSidePaneTab) =>
           tab.type !== "browser" &&
           tab.type !== "browser-use" &&
           signal.taskIds.some((taskId) => isSidePaneTabOwnedByTask(tab, workspaceKey, taskId));
         // Bug 根因：信号覆盖窗口内所有工作区，当前 Provider 的 session service 属于正在显示的工作区；
         // 用它关闭其他工作区（可能在远端 Host）的侧边聊天子 session 会发错 Host，runtime 泄漏。按信号的工作区解析。
-        const { baseServices, sessionsById } = useRemoteWorkspaceSessionStore.getState();
-        const signalSessionService = resolveWorkspaceServicesForTarget({
-          currentContextServices: services,
-          resolvedRemoteSessionId: signal.remoteSessionId ?? null,
-          baseServices,
-          sessionsById,
-          isRemoteTarget: Boolean(signal.remoteSessionId),
-        }).zcodeSessionService;
+        const signalSessionService = services.zcodeSessionService;
         const releaseRuntimes = (tabs: WorkspaceSidePaneTab[]) => {
           for (const tab of tabs) {
             if (tab.type === "selection-side-chat") {
@@ -1798,13 +1758,12 @@ export function useAppPanels(options: {
     services,
     windowControllerService,
     workspaceAbsPath,
-    workspaceIdentity,
     zcodeTaskService,
   ]);
 
   // 订阅“打开模型调用轨迹”请求：菜单深处通过单例 store 发起，这里按 workspaceKey 匹配后消费。
   useModelTrajectoryOpenBridge(
-    workspaceIdentity?.trim() || workspaceAbsPath,
+    workspaceAbsPath,
     handleOpenModelTrajectory,
   );
 
@@ -1866,18 +1825,18 @@ export function useAppPanels(options: {
         tab.residency === "suspended"
       ) {
         const logicalTabId = tab.type === "browser-use" ? tab.tabId : tab.id;
-        // human tab 的 attach 侧用 `tab.remoteSessionId ?? workspaceRemoteSessionId` 兜底冻结 owner，
+        // human tab 的 attach 侧用 `tab.attachmentSessionId ?? workspaceAttachmentSessionId` 兜底冻结 owner，
         // 这里必须同源，否则创建时没冻结该字段的存量 tab 会 scope 失配、点开永远恢复不了。
         // browser-use 的 attach 侧没有这层兜底，跟着加反而会造成反向失配，故按类型区分。
-        const scopedRemoteSessionId =
+        const scopedAttachmentSessionId =
           tab.type === "browser-use"
-            ? tab.remoteSessionId
-            : (tab.remoteSessionId ?? workspaceRemoteSessionId);
+            ? tab.attachmentSessionId
+            : (tab.attachmentSessionId ?? workspaceAttachmentSessionId);
         void platform
           ?.browserViewEnsureResident?.({
             tabId: logicalTabId,
             workspaceKey: tab.workspaceKey ?? activeWorkspaceKeyRef.current,
-            ...(scopedRemoteSessionId ? { remoteSessionId: scopedRemoteSessionId } : {}),
+            ...(scopedAttachmentSessionId ? { attachmentSessionId: scopedAttachmentSessionId } : {}),
             sessionId: tab.type === "browser-use" ? tab.sessionId : (tab.ownerTaskId ?? "unscoped"),
           })
           .catch((error) => {
@@ -1895,7 +1854,7 @@ export function useAppPanels(options: {
         return setActiveSidePaneTab(current, tabId);
       });
     },
-    [commitSidePaneState, platform, workspaceRemoteSessionId],
+    [commitSidePaneState, platform, workspaceAttachmentSessionId],
   );
 
   const handleReorderSidePaneTab = useCallback(
@@ -1942,16 +1901,16 @@ export function useAppPanels(options: {
       try {
         await Promise.all(
           browserTabs.map((tab) => {
-            // 与 attach 侧同源：human tab 兜底到 workspaceRemoteSessionId，browser-use 不兜底。
+            // 与 attach 侧同源：human tab 兜底到 workspaceAttachmentSessionId，browser-use 不兜底。
             // 不同源就会 scope 失配 → main 拒绝授权 → UI 壳永不移除 → tab 关不掉。
-            const scopedRemoteSessionId =
+            const scopedAttachmentSessionId =
               tab.type === "browser-use"
-                ? tab.remoteSessionId
-                : (tab.remoteSessionId ?? workspaceRemoteSessionId);
+                ? tab.attachmentSessionId
+                : (tab.attachmentSessionId ?? workspaceAttachmentSessionId);
             return platform.browserViewCloseTab!({
               tabId: tab.type === "browser-use" ? tab.tabId : tab.id,
               workspaceKey: tab.workspaceKey ?? activeWorkspaceKeyRef.current,
-              ...(scopedRemoteSessionId ? { remoteSessionId: scopedRemoteSessionId } : {}),
+              ...(scopedAttachmentSessionId ? { attachmentSessionId: scopedAttachmentSessionId } : {}),
               sessionId:
                 tab.type === "browser-use" ? tab.sessionId : (tab.ownerTaskId ?? "unscoped"),
             });
@@ -1966,7 +1925,7 @@ export function useAppPanels(options: {
         return false;
       }
     },
-    [isDesktop, platform, workspaceRemoteSessionId],
+    [isDesktop, platform, workspaceAttachmentSessionId],
   );
 
   const closeSelectedSidePaneTabs = useCallback(

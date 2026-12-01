@@ -71,8 +71,6 @@ import { useTaskSidePaneMemoryBridge } from "@/app-shell/useTaskSidePaneMemoryBr
 import { resolveAppWorkspaceRpcTarget } from "@/app-shell/workspaceRpcTarget.js";
 import { useWorkspaceServicesResolution } from "@/hooks/useWorkspaceServices.js";
 import { useWorkspaceTerminalTaskNotifications } from "@/hooks/useTaskNotifications.js";
-import { useMarketingTaskCompletionRefresh } from "@/components/marketing-touch/useMarketingTaskCompletionRefresh.js";
-import { useOffPeakTaskNotifications } from "@/hooks/useOffPeakTaskNotifications.js";
 import type { AppProps, WorkspaceMainView } from "@/app-shell/types.js";
 import type {
   ChatSearchResultHighlightRequest,
@@ -96,44 +94,20 @@ import {
   buildTaskSidePaneMemoryKey,
 } from "@/lib/taskSidePaneMemory.js";
 
-const EMPTY_REMOTE_WORKSPACE_RECOVERY_BY_WORKSPACE_KEY: NonNullable<
-  AppProps["remoteWorkspaceRecoveryByWorkspaceKey"]
-> = {};
-const EMPTY_REMOTE_CONNECTION_LOGS: NonNullable<AppProps["remoteConnectionLogs"]> = [];
-
 export function App({
   services,
   baseFeedbackService,
-  onConnectRemote,
-  onSelectRemoteProject,
-  onCancelRemoteProject,
-  onReconnectRemoteWorkspace,
-  onLogout,
-  onLogin,
   user,
-  reconnectingRemoteWorkspaceKeys,
-  remoteWorkspaceRecoveryByWorkspaceKey = EMPTY_REMOTE_WORKSPACE_RECOVERY_BY_WORKSPACE_KEY,
-  remoteWorkspaceErrorByWorkspaceKey,
 
-  remoteConnectionLogs = EMPTY_REMOTE_CONNECTION_LOGS,
   onCreateTask,
   onCreateConversationTask,
-  onCreateConversationTaskOnSource,
   onResolveConversationWorkspace,
   onOpenWorkspace,
   onOpenFolderFromWorkspaceMenu,
-  onOpenRemoteWorkspace,
-  remoteConnectionInProgress = false,
   onReturnToWorkspace,
   allowOpenWorkspace = true,
-  webRemoteControlWorkspaceSwitcher,
-  initialSidebarFileTreeOpen,
-  initialWebRemoteControlMobileNavigationIntent,
-  webRemoteControlTerminalTransportState,
-  allowRemoteWorkspace = true,
   workspaceAbsPath,
-  workspaceRemoteSessionId,
-  workspaceIdentity: explicitWorkspaceIdentity,
+  workspaceAttachmentSessionId,
   isWorkspaceVisible = true,
   isDesktop,
   isMacDesktop,
@@ -170,9 +144,7 @@ export function App({
     useShallow((state) => {
       if (!state.activeTabId) {
         return {
-          workspaceIdentity: undefined,
-          remoteSessionId: undefined,
-          remoteTarget: undefined,
+          attachmentSessionId: undefined,
         };
       }
 
@@ -183,42 +155,35 @@ export function App({
         activeTab.workspacePath !== workspaceAbsPath
       ) {
         return {
-          workspaceIdentity: undefined,
-          remoteSessionId: undefined,
-          remoteTarget: undefined,
+          attachmentSessionId: undefined,
         };
       }
 
       return {
-        workspaceIdentity: activeTab.workspaceIdentity,
-        remoteSessionId: activeTab.remoteSessionId,
-        remoteTarget: activeTab.remoteTarget,
+        attachmentSessionId: activeTab.attachmentSessionId,
       };
     }),
   );
   const workspaceRpcTarget = resolveAppWorkspaceRpcTarget({
     activeTarget: activeWorkspaceRpcTarget,
-    explicitWorkspaceIdentity,
-    explicitRemoteSessionId: workspaceRemoteSessionId,
+    explicitAttachmentSessionId: workspaceAttachmentSessionId,
   });
   // Settings tab 覆盖 workspace 时 active tab 不是 workspace tab。
-  // 这里必须使用 Root 传入的 workspaceIdentity 兜底，否则远程断连态会把 /home/... 当成本地 base workspace 预热。
-  const workspaceIdentity = workspaceRpcTarget.workspaceIdentity;
+  // 这里必须使用 Root 传入的 workspacePath 兜底，否则远程断连态会把 /home/... 当成本地 base workspace 预热。
   const { rpcReady: workspaceRpcReady } = useWorkspaceServicesResolution(
     workspaceAbsPath,
-    workspaceRpcTarget.remoteSessionId,
-    workspaceIdentity,
-    workspaceRpcTarget.remoteTarget,
+    workspaceRpcTarget.attachmentSessionId,
+    undefined,
   );
   const workspaceReadOnly = useTabStore((state) =>
-    isWorkspaceReadOnly(state, workspaceAbsPath, workspaceIdentity),
+    isWorkspaceReadOnly(state, workspaceAbsPath, undefined),
   );
   const workspaceReadOnlyReason = workspaceReadOnly
     ? intl.formatMessage({ id: "workspaceSidebar.unavailableLocalDirectory" })
     : undefined;
   const { workspaceShellZCodeState, reloadSessionDisabled } = useWorkspaceShellZCodeState(
     workspaceAbsPath,
-    workspaceIdentity,
+    undefined,
   );
   const activeTaskId = workspaceShellZCodeState.activeTaskId;
   const sidePaneOwnerId = activeTaskId;
@@ -279,9 +244,7 @@ export function App({
     markSidePaneDraftPromotion,
   } = useAppPanels({
     workspaceAbsPath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
-    activeTaskId,
+      activeTaskId,
     sidePaneOwnerId,
     isDesktop,
     isWorkspaceVisible,
@@ -291,28 +254,14 @@ export function App({
       id: "whiteboard.defaultName",
     }),
   });
-  const workspaceKey = workspaceIdentity?.trim() || workspaceAbsPath;
+  const workspaceKey = workspaceAbsPath;
   const notificationEnabled = useZCodeStore((s) => s.notificationEnabled);
-  useMarketingTaskCompletionRefresh({
-    workspacePath: workspaceAbsPath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(workspaceRemoteSessionId ? { endpointKey: workspaceRemoteSessionId } : {}),
-    rpcReady: workspaceRpcReady,
-  });
   useWorkspaceTerminalTaskNotifications({
     workspacePath: workspaceAbsPath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(workspaceRemoteSessionId ? { endpointKey: workspaceRemoteSessionId } : {}),
+    ...(workspaceAttachmentSessionId ? { endpointKey: workspaceAttachmentSessionId } : {}),
     enabled: notificationEnabled,
     rpcReady: workspaceRpcReady,
     platform,
-    formatMessage: intl.formatMessage,
-  });
-  // 闲时任务终态/等确认通知：仅桌面本地链路，main 进程按 status:taskId 去重多窗口重复。
-  useOffPeakTaskNotifications({
-    offPeakTaskService: services.offPeakTaskService,
-    platform,
-    enabled: Boolean(notificationEnabled && isDesktop),
     formatMessage: intl.formatMessage,
   });
   const lastHandledDraftSidePaneCloseRef = useRef({
@@ -378,7 +327,6 @@ export function App({
     gitSelectedSourceId,
     setGitSelectedSourceId,
     workspaceAbsPath,
-    workspaceIdentity,
   });
   const theme = useZCodeStore((s) => s.theme);
   const setTheme = useZCodeStore((s) => s.setTheme);
@@ -415,25 +363,20 @@ export function App({
   } = useWorkspaceActiveTaskState({
     workspaceAbsPath,
     activeTaskId,
-    workspaceRemoteSessionId,
-    workspaceIdentity,
     selectedProvider: workspaceShellZCodeState.selectedProvider,
     intl,
   });
   const providerConfigFile = useWorkspaceProviderConfigFile(
     workspaceAbsPath,
     workspaceHeaderProvider,
-    workspaceRemoteSessionId,
-    workspaceIdentity,
+      undefined,
   );
   const workspaceTabs = useMemo(
     () =>
       tabs.filter(isWorkspaceTab).map((tab) => ({
         workspacePath: tab.workspacePath,
         label: tab.label,
-        remoteSessionId: tab.remoteSessionId,
-        remoteTarget: tab.remoteTarget,
-        workspaceIdentity: tab.workspaceIdentity,
+        attachmentSessionId: tab.attachmentSessionId,
         workspacePurpose: tab.workspacePurpose,
         localWorkspacePath: tab.localWorkspacePath,
         availability: tab.availability,
@@ -460,14 +403,12 @@ export function App({
     // 关键逻辑：真实 Git 只在 workspace 变化、Git pane 打开、或用户显式点刷新时重拉。
     // task 切换 / last-turn 摘要变化只更新本地衍生数据，不再顺带重跑 Git 命令。
     refreshToken: gitRefreshVersion,
-    remoteSessionId: workspaceRpcTarget.remoteSessionId ?? null,
+    attachmentSessionId: workspaceRpcTarget.attachmentSessionId ?? null,
     remoteTarget: workspaceRpcTarget.remoteTarget,
-    workspaceIdentity,
   });
   useGitAutoRefresh({
     workspacePath: activeTaskCwd,
-    workspaceIdentity,
-    remoteSessionId: workspaceRpcTarget.remoteSessionId ?? null,
+    attachmentSessionId: workspaceRpcTarget.attachmentSessionId ?? null,
     gitSummary: gitState.summary,
     gitSummaryWorkspaceKey: gitState.workspaceKey,
     enabled: isWorkspaceVisible,
@@ -574,10 +515,9 @@ export function App({
     handleToggleSidePaneCollapse();
   }, [handleToggleSidePaneCollapse]);
   // Side Pane 完整视图只在桌面端提供（docs/ui/side-pane-full-view.md）。
-  const supportsSidePaneFullView = Boolean(isDesktop) && !webRemoteControlWorkspaceSwitcher;
+  const supportsSidePaneFullView = Boolean(isDesktop);
   const sidePaneFullView = useSidePaneFullView({
     workspacePath: workspaceAbsPath,
-    workspaceIdentity,
     ownerId: sidePaneOwnerId,
     isSidePaneOpen,
     enabled: supportsSidePaneFullView,
@@ -589,13 +529,12 @@ export function App({
       adoptDraftTaskSidePaneFullView(
         buildTaskSidePaneMemoryKey({
           workspacePath: workspaceAbsPath,
-          workspaceIdentity,
           taskId: null,
         }),
         sessionId,
       );
     },
-    [markSidePaneDraftPromotion, workspaceAbsPath, workspaceIdentity],
+    [markSidePaneDraftPromotion, workspaceAbsPath],
   );
   const handleToggleSidePaneFullView = useCallback(() => {
     // 面板关闭时快捷键先打开面板再进入完整视图；记录先写入，面板展开后即生效。
@@ -654,12 +593,12 @@ export function App({
   );
   const handleAutoOpenAssistantPptx = useCallback(
     (request: AssistantPreviewCardsAutoOpenRequest) => {
-      if (!isDesktop || webRemoteControlWorkspaceSwitcher || workspaceReadOnlyReason) {
+      if (!isDesktop || workspaceReadOnlyReason) {
         return;
       }
       handleOpenCodeViewers(request.sources);
     },
-    [handleOpenCodeViewers, isDesktop, webRemoteControlWorkspaceSwitcher, workspaceReadOnlyReason],
+    [handleOpenCodeViewers, isDesktop, workspaceReadOnlyReason],
   );
   const projectName = getPathLeaf(workspaceAbsPath);
   const handleOpenTaskFind = useCallback(() => {
@@ -728,7 +667,6 @@ export function App({
   }, []);
   const openFeedbackSubmit = useFeedbackStore((state) => state.openSubmit);
   const openFeedbackTickets = useFeedbackStore((state) => state.openTickets);
-  const isLoggedIn = Boolean(user);
 
   useEffect(() => {
     // 内置反馈中心合并了"提交反馈 / 我的反馈"两个 Tab，
@@ -764,22 +702,21 @@ export function App({
   const handleStartDraftInWorkspace = useCallback(
     (
       targetWorkspacePath: string,
-      targetWorkspaceIdentity?: string,
+      targetWorkspaceKey?: string,
       targetWorkspacePurpose?: WorkspacePurpose,
       createSource?: import("@zcode/shared").SessionCreateSource,
     ) => {
       const store = useZCodeSessionStore.getState();
       // 首次新建补全 tab 分类曾重建侧栏回调；点击时读取唯一 tab owner，避免依赖整份列表。
       const { tabs: currentTabs } = tabStoreApi.getState();
-      const resolvedTargetWorkspaceIdentity =
-        targetWorkspaceIdentity ??
-        currentTabs.filter(isWorkspaceTab).find((tab) => tab.workspacePath === targetWorkspacePath)
-          ?.workspaceIdentity;
+      const resolvedTargetWorkspaceKey =
+        targetWorkspaceKey ??
+        undefined;
       if (
         isWorkspaceReadOnly(
           { tabs: currentTabs },
           targetWorkspacePath,
-          resolvedTargetWorkspaceIdentity,
+          resolvedTargetWorkspaceKey,
         )
       ) {
         return;
@@ -787,7 +724,7 @@ export function App({
       const targetSelectedProvider = resolveWorkspaceSwitchDraftProvider({
         currentSelectedProvider: workspaceShellZCodeState.selectedProvider,
         targetWorkspacePath,
-        targetWorkspaceIdentity: resolvedTargetWorkspaceIdentity,
+        targetWorkspaceKey: resolvedTargetWorkspaceKey,
         workspaces: store.workspaces,
       });
 
@@ -798,39 +735,24 @@ export function App({
       // 另外 Home 这类固定入口并不保证已经存在于 tab 列表里，之前直接 activateTabByPath 会静默失败，
       // 看起来就像"点了没反应"。这里先确保目标 workspace 已打开，再把当前空态的 provider 一并传给 startDraft，
       // 保证首次进入的新 workspace 也能继续沿用当前上下文。
-      const targetTabOptions =
-        resolvedTargetWorkspaceIdentity || targetWorkspacePurpose
-          ? {
-              ...(resolvedTargetWorkspaceIdentity
-                ? { workspaceIdentity: resolvedTargetWorkspaceIdentity }
-                : {}),
-              ...(targetWorkspacePurpose ? { workspacePurpose: targetWorkspacePurpose } : {}),
-            }
-          : undefined;
+      const targetTabOptions = targetWorkspacePurpose
+        ? { workspacePurpose: targetWorkspacePurpose }
+        : undefined;
       if (targetWorkspacePurpose) {
         // purpose 是分类元数据；即使 tab 已存在也要合并，避免首次从项目解绑时被默认成 project。
         addTab(targetWorkspacePath, targetTabOptions);
       } else if (
-        !activateTabByPath(
-          targetWorkspacePath,
-          resolvedTargetWorkspaceIdentity
-            ? { workspaceIdentity: resolvedTargetWorkspaceIdentity }
-            : undefined,
-        )
+        !activateTabByPath(targetWorkspacePath)
       ) {
         addTab(targetWorkspacePath, targetTabOptions);
       }
-      if (!webRemoteControlWorkspaceSwitcher) {
-        // 修复原因：workspace 行“新建对话”以前由叶子组件直接 activateTab + startDraft，
-        // 没有退出重启恢复的 workbench group/pane。group primary binding 因而仍可覆盖草稿。
-        // desktop 所有显式新建入口统一先回到单 primary pane；手机 /remote 不消费这份本地布局。
-        useWorkbenchGroupStore.getState().deactivateActiveGroup();
-        usePaneLayoutStore.getState().resetToPrimaryPane();
-      }
+      // 新建对话先切回主 pane，避免之前恢复的分屏会话覆盖新草稿。
+      useWorkbenchGroupStore.getState().deactivateActiveGroup();
+      usePaneLayoutStore.getState().resetToPrimaryPane();
       store.startDraft(
         targetWorkspacePath,
         targetSelectedProvider,
-        resolvedTargetWorkspaceIdentity,
+        undefined,
         { createSource: createSource ?? "project" },
       );
     },
@@ -839,19 +761,17 @@ export function App({
       addTab,
       tabStoreApi,
       workspaceShellZCodeState.selectedProvider,
-      webRemoteControlWorkspaceSwitcher,
     ],
   );
 
   useWorkspaceShellLifecycle({
     workspaceAbsPath,
-    workspaceIdentity,
     services,
     setBrowserNavigationRequest,
     setTestMessages,
   });
 
-  useEnsureWorkspaceMcpLoaded(workspaceAbsPath, workspaceIdentity, workspaceRpcReady);
+  useEnsureWorkspaceMcpLoaded(workspaceAbsPath, undefined, workspaceRpcReady);
 
   const testActions = useMemo<TestActions>(
     () => ({
@@ -949,8 +869,6 @@ export function App({
   } = useWorkspaceTaskNavigation({
     intl,
     workspaceAbsPath,
-    workspaceIdentity,
-    isWebRemoteControl: Boolean(webRemoteControlWorkspaceSwitcher),
     activateTabByPath,
     onNavigateToTask: handleNavigateToTaskMain,
     onNavigateToAutomations: handleNavigateToAutomationsMain,
@@ -994,9 +912,6 @@ export function App({
               name: target.name,
               workspaceKey: resolveWorkspaceKey({
                 workspacePath: target.workspacePath,
-                ...(target.workspaceIdentity
-                  ? { workspaceIdentity: target.workspaceIdentity }
-                  : {}),
               }),
             },
       );
@@ -1023,7 +938,7 @@ export function App({
     (direction: "previous" | "next") => {
       runVisibleWorkspaceCommand(() => {
         const sessionState = useZCodeSessionStore.getState();
-        const workspaceState = sessionState.getWorkspaceState(workspaceAbsPath, workspaceIdentity);
+        const workspaceState = sessionState.getWorkspaceState(workspaceAbsPath, undefined);
         const fallbackTaskIds = getVisibleTaskMetas(workspaceState).map((task) => task.taskId);
         const taskQueryCacheState = useTaskQueryCacheStore.getState();
         // 性能修复：task meta 在恢复和流式事件期间会高频写入 query cache。
@@ -1031,7 +946,6 @@ export function App({
         const quickPickConversationNavigation = resolveQuickPickConversationNavigation({
           taskIds: selectQuickPickConversationTaskIds({
             workspacePath: workspaceAbsPath,
-            workspaceIdentity,
             resultsByQueryKey: taskQueryCacheState.resultsByQueryKey,
             taskMetaByEntityKey: taskQueryCacheState.taskMetaByEntityKey,
             fallbackTaskIds,
@@ -1046,7 +960,7 @@ export function App({
           return;
         }
 
-        handleSelectTask(workspaceAbsPath, targetTaskId, workspaceIdentity);
+        handleSelectTask(workspaceAbsPath, targetTaskId, undefined);
       });
     },
     [
@@ -1054,7 +968,6 @@ export function App({
       handleSelectTask,
       runVisibleWorkspaceCommand,
       workspaceAbsPath,
-      workspaceIdentity,
     ],
   );
   const handleSelectPreviousConversation = useCallback(() => {
@@ -1103,7 +1016,6 @@ export function App({
         supportsEmbeddedBrowser,
         // quick pick 命令只关心登录态布尔值。
         // 如果依赖完整 user 对象，auth store 返回等价新引用时会重建整组 command/run 闭包。
-        isLoggedIn,
         themeTarget,
         shortcuts: {
           newTask: newTaskShortcutLabel,
@@ -1124,8 +1036,6 @@ export function App({
             openSettingsTab();
           },
           switchTheme: handleSwitchTheme,
-          login: onLogin,
-          logout: onLogout,
           toggleSidebar: () => runVisibleWorkspaceCommand(handleToggleSidebar),
           toggleTerminal: () => runVisibleWorkspaceCommand(handleToggleTerminalIfWritable),
           togglePreview: () => runVisibleWorkspaceCommand(handleToggleBrowser),
@@ -1154,12 +1064,9 @@ export function App({
       handleToggleBrowser,
       handleToggleSidebar,
       handleToggleTerminalIfWritable,
-      isLoggedIn,
       isSidebarVisible,
       newTaskShortcutLabel,
       handleCreateTaskIfWritable,
-      onLogin,
-      onLogout,
       onOpenWorkspace,
       runVisibleWorkspaceCommand,
       openSettingsTab,
@@ -1211,7 +1118,7 @@ export function App({
   const gitNavigationScope = useRef({ key: "" });
   const gitNavigationKey = JSON.stringify([
     activeTaskCwd,
-    workspaceIdentity,
+    undefined,
     activeTaskId,
     isWorkspaceVisible,
   ]);
@@ -1241,7 +1148,6 @@ export function App({
               path,
               patch: diff.patch,
               workspacePath: activeTaskCwd,
-              workspaceIdentity,
             });
           else handleOpenGitReview(source);
         })
@@ -1253,7 +1159,6 @@ export function App({
     },
     [
       activeTaskCwd,
-      workspaceIdentity,
       services.gitService,
       handleOpenCodeViewerIfWritable,
       handleOpenGitReview,
@@ -1270,7 +1175,6 @@ export function App({
         open={isQuickPickOpen}
         commands={quickPickCommands}
         workspaceAbsPath={workspaceAbsPath}
-        workspaceIdentity={workspaceIdentity}
         activeTaskId={activeTaskId}
         activeTaskChangeSummary={activeTaskChangeSummary}
         workspaceTabs={commandCenterWorkspaceTabs}
@@ -1291,6 +1195,7 @@ export function App({
         >
           <WorkspaceShellLayout
             services={services}
+            workspaceAttachmentSessionId={workspaceAttachmentSessionId}
             workspaceReadOnlyReason={workspaceReadOnlyReason}
             workspaceMainView={workspaceMainView}
             pluginStoreOpenVersion={pluginStoreOpenVersion}
@@ -1303,36 +1208,14 @@ export function App({
             onOpenAutomationConsumed={handleOpenAutomationConsumed}
             handleOpenAutomations={handleOpenAutomations}
             handleOpenPluginStore={handleOpenPluginStoreForScope}
-            onConnectRemote={onConnectRemote}
-            onSelectRemoteProject={onSelectRemoteProject}
-            onCancelRemoteProject={onCancelRemoteProject}
-            onReconnectRemoteWorkspace={onReconnectRemoteWorkspace}
-            onLogout={onLogout}
-            onLogin={onLogin}
             user={user}
-            reconnectingRemoteWorkspaceKeys={reconnectingRemoteWorkspaceKeys}
-            remoteWorkspaceErrorByWorkspaceKey={remoteWorkspaceErrorByWorkspaceKey}
-            remoteWorkspaceRecoveryByWorkspaceKey={remoteWorkspaceRecoveryByWorkspaceKey}
-            remoteConnectionLogs={remoteConnectionLogs}
             onCreateTask={handleCreateTaskIfWritable}
             onCreateConversationTask={onCreateConversationTask}
-            onCreateConversationTaskOnSource={onCreateConversationTaskOnSource}
             onResolveConversationWorkspace={onResolveConversationWorkspace}
             onOpenWorkspace={onOpenWorkspace}
             onOpenFolderFromWorkspaceMenu={onOpenFolderFromWorkspaceMenu}
-            onOpenRemoteWorkspace={onOpenRemoteWorkspace}
-            remoteConnectionInProgress={remoteConnectionInProgress}
             allowOpenWorkspace={allowOpenWorkspace}
-            webRemoteControlWorkspaceSwitcher={webRemoteControlWorkspaceSwitcher}
-            initialSidebarFileTreeOpen={initialSidebarFileTreeOpen}
-            initialWebRemoteControlMobileNavigationIntent={
-              initialWebRemoteControlMobileNavigationIntent
-            }
-            webRemoteControlTerminalTransportState={webRemoteControlTerminalTransportState}
-            allowRemoteWorkspace={allowRemoteWorkspace}
             workspaceAbsPath={workspaceAbsPath}
-            workspaceRemoteSessionId={workspaceRemoteSessionId}
-            workspaceIdentity={workspaceIdentity}
             isWorkspaceVisible={isWorkspaceVisible}
             isDesktop={isDesktop}
             isMacDesktop={isMacDesktop}

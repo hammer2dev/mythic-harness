@@ -92,12 +92,12 @@ describe("MCP App credentials", () => {
     expect(first.token).not.toBe(second.token);
     expect(second.generation).toBeGreaterThan(first.generation);
     owner.close(first);
-    const scope = { ...binding, workspace: { workspacePath: "unused", workspaceIdentity: " w " } };
+    const scope = { ...binding, workspace: { workspacePath: "unused"} };
     expect(owner.validate(second, scope, source).lease).toEqual(second);
     expect(() =>
       owner.validate(
         second,
-        { ...scope, workspace: { workspacePath: "w", workspaceIdentity: "different" } },
+        { ...scope, workspace: { workspacePath: "w"} },
         source,
       ),
     ).toThrow();

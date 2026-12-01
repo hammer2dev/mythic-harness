@@ -1,3 +1,4 @@
+import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import { assertIncomingMessage, wireText } from "#e2e/helpers/incoming-message-evidence";
 import {
   INCOMING_MESSAGE_MODES,
@@ -33,6 +34,8 @@ import {
   waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 
+const P06_INITIAL_READ_FIXTURE = "upstream-running-guide-timeline-initial-read";
+const P06_MIDDLE_TEXT_FIXTURE = "upstream-running-guide-timeline-middle-text";
 const GUIDE_GOAL_SEED_REPLY = "running-guide-goal-seed-ok";
 
 describe("会话区 Running Guide / Steer E2E", () => {
@@ -84,8 +87,10 @@ describe("会话区 Running Guide / Steer E2E", () => {
         15000,
       );
 
+      await waitForControlledReplay(P06_INITIAL_READ_FIXTURE);
       await sendV4Prompt(`${guideOneMarker}: apply the first guide after the Read result batch.`);
-      await waitForGuidedPromptProjection(guideOneMarker);
+      await waitForPendingGuide(guideOneMarker);
+      await releaseControlledReplay(P06_INITIAL_READ_FIXTURE);
 
       await waitForUpstreamRequest(
         {
@@ -118,8 +123,10 @@ describe("会话区 Running Guide / Steer E2E", () => {
         15000,
       );
 
+      await waitForControlledReplay(P06_MIDDLE_TEXT_FIXTURE);
       await sendV4Prompt(`${guideTwoMarker}: apply the second guide after the text-only response.`);
-      await waitForGuidedPromptProjection(guideTwoMarker);
+      await waitForPendingGuide(guideTwoMarker);
+      await releaseControlledReplay(P06_MIDDLE_TEXT_FIXTURE);
 
       await waitForUpstreamRequest(
         {
@@ -697,6 +704,21 @@ function getGuideTimelineDomSnapshot(
     TID_V4_TIMELINE,
     TID_CHAT_ASSISTANT_HISTORY_TRIGGER,
     markers,
+  );
+}
+
+async function waitForPendingGuide(marker: string) {
+  await browser.waitUntil(
+    () =>
+      browser.execute((expected) => {
+        const list = document.querySelector('[data-v4-pending-guide-list="true"]');
+        return Array.from(list?.querySelectorAll<HTMLElement>("[data-row-id]") ?? []).some(
+          (row) =>
+            row.innerText.includes(expected) &&
+            Boolean(row.querySelector('[data-v4-user-input-status="true"]')),
+        );
+      }, marker),
+    { timeout: 30_000, timeoutMsg: `P06 未观察到待处理的引导消息: ${marker}` },
   );
 }
 

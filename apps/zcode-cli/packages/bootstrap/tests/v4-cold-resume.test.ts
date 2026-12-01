@@ -801,12 +801,10 @@ describe("v4 冷恢复（gateway 单元）", () => {
 
 const WORKSPACE_PATH = "/workspace/cold-resume";
 const workspace = { workspacePath: WORKSPACE_PATH, workspaceKey: WORKSPACE_PATH };
-const REMOTE_WORKSPACE_IDENTITY =
-  "remote:ssh:example.test:22:coder:/workspace/cold-resume" as WorkspaceId;
-const remoteWorkspace = {
-  workspaceIdentity: REMOTE_WORKSPACE_IDENTITY,
-  workspaceKey: REMOTE_WORKSPACE_IDENTITY,
-  workspacePath: WORKSPACE_PATH,
+const FOREIGN_WORKSPACE_PATH = "/workspace/other-cold-resume";
+const foreignWorkspace = {
+  workspacePath: FOREIGN_WORKSPACE_PATH,
+  workspaceKey: FOREIGN_WORKSPACE_PATH,
 };
 type TestSessionStore = Awaited<ReturnType<typeof createSqliteSessionStore>>;
 
@@ -1012,7 +1010,6 @@ function createColdFakeApp(
             ? {
                 pendingCount: 0,
                 bundleDigest: "cold-resume-admission",
-                workspaceIdentity: WORKSPACE_PATH,
               }
             : {
                 hookEventName: "SessionStart",
@@ -1189,6 +1186,16 @@ function createColdProviderRegistry(): ProviderRegistry {
 describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
   let tempRoot: string;
 
+  // 真 App 启动和 legacy snapshot 都会准备官方插件；会话回归无需复制本机插件缓存。
+  const pluginPreparation: NonNullable<ZCodeAppOptions["pluginPreparation"]> = {
+    startupDegraded: false,
+    signal: new AbortController().signal,
+    resolvePlugins: (resolve) => resolve(),
+    prepare: async () => [],
+    invalidate() {},
+    async dispose() {},
+  };
+
   beforeEach(async () => {
     tempRoot = await mkdtemp(join(tmpdir(), "zcode-v4-cold-resume-"));
   });
@@ -1200,7 +1207,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
   /** 第一段人生：往 store 写入一段 user/assistant transcript 后关库（模拟 CLI 退出）。 */
   async function seedPersistedSession(
     dbPath: string,
-    workspaceIdentity?: WorkspaceId,
+    workspaceId?: WorkspaceId,
     taskType:
       | "interactive"
       | "fork"
@@ -1216,7 +1223,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
         parentID: PARENT_SESSION_ID,
         taskType,
         projectID: "project_cold_resume" as ProjectId,
-        ...(workspaceIdentity ? { workspaceID: workspaceIdentity } : {}),
+        ...(workspaceId ? { workspaceID: workspaceId } : {}),
         slug: "cold-resume-session",
         directory: WORKSPACE_PATH,
         path: WORKSPACE_PATH,
@@ -1328,6 +1335,8 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
         return createColdFakeApp(effectiveOptions, sentInputs, probe);
       },
       cwd: WORKSPACE_PATH,
+      env: { ZCODE_STORAGE_DIR: join(tempRoot, "app-storage") },
+      pluginPreparation,
       sessionStore: store,
     });
     return { server, store };
@@ -1464,6 +1473,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
           // 真实 App 冷恢复会迁移代理配置；测试必须隔离存储，不能触碰开发者目录。
           env: { ZCODE_STORAGE_DIR: join(tempRoot, "app-storage") },
           skipUserConfig: true,
+          pluginPreparation,
           providerRegistry: registry,
         });
         apps.push(app);
@@ -1581,6 +1591,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
         };
         const pending = createMcpUiHandlers().callTool(access, {
           ...binding,
+          workspace: { workspacePath: binding.workspace },
           instance,
           callId: "draft-call",
           toolName: "ping",
@@ -1784,82 +1795,6 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
     }
   });
 
-  it.each(["direct", "resolved"] as const)(
-    "带 workspace 的恢复入口兼容旧 WSL %s 记录并拒绝其他用户",
-    async (shape) => {
-      const path = "/home/dev/project";
-      const identity = "remote:wsl:Debian:dev:/home/dev/project" as WorkspaceId;
-      const target = { workspacePath: path, workspaceKey: identity, workspaceIdentity: identity };
-      const legacy = shape === "direct" ? identity : `${path}/${identity}`;
-      const store = await createSqliteSessionStore({ dbPath: join(tempRoot, "wsl.db") });
-      const apps: string[] = [];
-      const server = new ZCodeProtocolAgentServer({
-        cwd: path,
-        sessionStore: store,
-        createZCodeApp: (options) => {
-          apps.push(options?.runtimeConfig?.workingDirectory ?? "");
-          return createColdFakeApp(options, []);
-        },
-      });
-      try {
-        for (const method of [
-          zcodeProtocolMethods.sessionResume,
-          zcodeProtocolMethods.sessionLifecycleEnsureReady,
-          zcodeProtocolMethods.sessionLifecycleRestart,
-          V4_METHODS.conversationSubscribe,
-        ]) {
-          const id = `sess_legacy_${method.replaceAll("/", "_")}` as SessionId;
-          await store.createSession({
-            id,
-            projectID: "legacy" as ProjectId,
-            slug: id,
-            directory: legacy,
-            path: legacy,
-            title: "Legacy",
-            version: "3.4.2",
-            time: { created: 1, updated: 2 },
-          });
-          const params =
-            method === V4_METHODS.conversationSubscribe
-              ? {
-                  topic: conversationTopic(id),
-                  connectionId: id,
-                  clientMode: "desktop-continuous",
-                  workspace: target,
-                }
-              : { sessionId: id, workspace: target };
-          const wrongIdentity = "remote:wsl:Debian:other:/home/dev/project";
-          const response = await server.handleMessage({
-            id: `${id}-wrong`,
-            method,
-            params: {
-              ...params,
-              workspace: {
-                ...target,
-                workspaceKey: wrongIdentity,
-                workspaceIdentity: wrongIdentity,
-              },
-            },
-          });
-          expect(response).toHaveProperty("error");
-          expect(await store.getSession(id)).toMatchObject({
-            path: legacy,
-            workspaceID: undefined,
-          });
-          await requestResult(server, { id, method, params });
-          expect(await store.getSession(id)).toMatchObject({
-            path,
-            directory: path,
-            workspaceID: identity,
-          });
-        }
-        expect(apps).toEqual([path, path, path, path]);
-      } finally {
-        store.close();
-      }
-    },
-  );
-
   it.each(["desktop-continuous", "web-remote-replayable"] as const)(
     "V4 %s 冷恢复登记 workspace 后才进入启动，拒绝冲突加入",
     async (clientMode) => {
@@ -1922,360 +1857,10 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
     },
   );
 
-  it("冷恢复 3.4.2 遗留的 WSL 显式用户任务时修复真实工作目录", async () => {
-    const dbPath = join(tempRoot, "sessions.db");
-    const legacySessionId = "sess_wsl_explicit_user_legacy" as SessionId;
-    const unrelatedSessionId = "sess_wsl_explicit_user_unrelated" as SessionId;
-    const workspacePath = "/home/dev/coding/DEMO-ERP-NEW";
-    const workspaceIdentity =
-      "remote:wsl:Ubuntu-24.04:dev:/home/dev/coding/DEMO-ERP-NEW" as WorkspaceId;
-    const unrelatedWorkspaceIdentity =
-      "remote:wsl:Ubuntu-24.04:other:/home/dev/coding/DEMO-ERP-NEW" as WorkspaceId;
-    const seedStore = await createSqliteSessionStore({ dbPath });
-    try {
-      await seedStore.createSession({
-        id: legacySessionId,
-        projectID: "project_wsl_explicit_user_legacy" as ProjectId,
-        slug: "wsl-explicit-user-legacy",
-        directory: workspaceIdentity,
-        path: workspaceIdentity,
-        title: "WSL legacy task",
-        version: "3.4.2",
-        time: { created: 1, updated: 2 },
-      });
-      await seedStore.createSession({
-        id: unrelatedSessionId,
-        projectID: "project_wsl_explicit_user_unrelated" as ProjectId,
-        slug: "wsl-explicit-user-unrelated",
-        directory: unrelatedWorkspaceIdentity,
-        path: unrelatedWorkspaceIdentity,
-        title: "Unrelated WSL legacy task",
-        version: "3.4.2",
-        time: { created: 3, updated: 4 },
-      });
-    } finally {
-      seedStore.close();
-    }
-
-    const store = await createSqliteSessionStore({ dbPath });
-    const resumedWorkingDirectories: string[] = [];
-    const server = new ZCodeProtocolAgentServer({
-      createZCodeApp: (options) => {
-        resumedWorkingDirectories.push(options?.runtimeConfig?.workingDirectory ?? "");
-        return createColdFakeApp(options, []);
-      },
-      cwd: workspacePath,
-      sessionStore: store,
-    });
-    try {
-      await requestResult(server, {
-        id: "wsl-legacy-resume",
-        method: V4_METHODS.conversationSubscribe,
-        params: {
-          topic: conversationTopic(legacySessionId),
-          connectionId: "conn-wsl-legacy-resume",
-          clientMode: "desktop-continuous",
-        },
-      });
-
-      expect(resumedWorkingDirectories).toEqual([workspacePath]);
-      await expect(store.getSession(legacySessionId)).resolves.toMatchObject({
-        directory: workspacePath,
-        path: workspacePath,
-        workspaceID: workspaceIdentity,
-      });
-      await expect(store.getSession(unrelatedSessionId)).resolves.toMatchObject({
-        directory: unrelatedWorkspaceIdentity,
-        path: unrelatedWorkspaceIdentity,
-        workspaceID: undefined,
-      });
-    } finally {
-      store.close();
-    }
-  });
-
-  it("冷恢复被 path.resolve 拼接过 remote identity 的 3.4.2 WSL 任务", async () => {
-    const dbPath = join(tempRoot, "sessions.db");
-    const legacySessionId = "sess_wsl_resolved_identity_legacy" as SessionId;
-    const workspacePath = "/home/dev/coding/DEMO-ERP-NEW";
-    const workspaceIdentity =
-      "remote:wsl:Ubuntu-24.04:dev:/home/dev/coding/DEMO-ERP-NEW" as WorkspaceId;
-    const resolvedLegacyDirectory = `${workspacePath}/${workspaceIdentity}`;
-    const seedStore = await createSqliteSessionStore({ dbPath });
-    try {
-      await seedStore.createSession({
-        id: legacySessionId,
-        projectID: "project_wsl_resolved_identity_legacy" as ProjectId,
-        slug: "wsl-resolved-identity-legacy",
-        directory: resolvedLegacyDirectory,
-        path: resolvedLegacyDirectory,
-        title: "WSL resolved identity legacy task",
-        version: "3.4.2",
-        time: { created: 1, updated: 2 },
-      });
-    } finally {
-      seedStore.close();
-    }
-
-    const store = await createSqliteSessionStore({ dbPath });
-    const resumedWorkingDirectories: string[] = [];
-    const server = new ZCodeProtocolAgentServer({
-      createZCodeApp: (options) => {
-        resumedWorkingDirectories.push(options?.runtimeConfig?.workingDirectory ?? "");
-        return createColdFakeApp(options, []);
-      },
-      cwd: workspacePath,
-      sessionStore: store,
-    });
-    try {
-      await requestResult(server, {
-        id: "wsl-resolved-legacy-resume",
-        method: V4_METHODS.conversationSubscribe,
-        params: {
-          topic: conversationTopic(legacySessionId),
-          connectionId: "conn-wsl-resolved-legacy-resume",
-          clientMode: "desktop-continuous",
-        },
-      });
-
-      expect(resumedWorkingDirectories).toEqual([workspacePath]);
-      await expect(store.getSession(legacySessionId)).resolves.toMatchObject({
-        directory: workspacePath,
-        path: workspacePath,
-        workspaceID: workspaceIdentity,
-      });
-    } finally {
-      store.close();
-    }
-  });
-
-  it("NULL identity 原子修复未命中且重读仍污染时禁止物化 runtime", async () => {
-    const dbPath = join(tempRoot, "sessions.db");
-    const sessionId = "sess_wsl_failed_atomic_repair" as SessionId;
-    const workspacePath = "/home/dev/project";
-    const workspaceIdentity = "remote:wsl:Debian:dev:/home/dev/project" as WorkspaceId;
-    const store = await createSqliteSessionStore({ dbPath });
-    await store.createSession({
-      id: sessionId,
-      projectID: "project_wsl_failed_atomic_repair" as ProjectId,
-      slug: "wsl-failed-atomic-repair",
-      directory: workspaceIdentity,
-      path: workspaceIdentity,
-      title: "WSL failed atomic repair",
-      version: "3.4.2",
-      time: { created: 1, updated: 2 },
-    });
-    store.repairLegacyRemoteSessionWorkspace = vi.fn(async () => false);
-    const resumedWorkingDirectories: string[] = [];
-    const server = new ZCodeProtocolAgentServer({
-      createZCodeApp: (options) => {
-        resumedWorkingDirectories.push(options?.runtimeConfig?.workingDirectory ?? "");
-        return createColdFakeApp(options, []);
-      },
-      cwd: workspacePath,
-      sessionStore: store,
-    });
-    try {
-      const response = await server.handleMessage({
-        id: "wsl-failed-atomic-repair",
-        method: V4_METHODS.conversationSubscribe,
-        params: {
-          topic: conversationTopic(sessionId),
-          connectionId: "conn-wsl-failed-atomic-repair",
-          clientMode: "desktop-continuous",
-        },
-      });
-
-      expect(response).toMatchObject({
-        error: { message: expect.stringContaining("workspace repair") },
-      });
-      expect(resumedWorkingDirectories).toEqual([]);
-      await expect(store.getSession(sessionId)).resolves.toMatchObject({
-        directory: workspaceIdentity,
-        path: workspaceIdentity,
-        workspaceID: undefined,
-      });
-    } finally {
-      store.close();
-    }
-  });
-
-  it("NULL identity 原子修复返回未命中但并发请求已完整修复时继续恢复", async () => {
-    const dbPath = join(tempRoot, "sessions.db");
-    const sessionId = "sess_wsl_concurrent_atomic_repair" as SessionId;
-    const workspacePath = "/home/dev/project";
-    const workspaceIdentity = "remote:wsl:Debian:dev:/home/dev/project" as WorkspaceId;
-    const store = await createSqliteSessionStore({ dbPath });
-    await store.createSession({
-      id: sessionId,
-      projectID: "project_wsl_concurrent_atomic_repair" as ProjectId,
-      slug: "wsl-concurrent-atomic-repair",
-      directory: workspaceIdentity,
-      path: workspaceIdentity,
-      title: "WSL concurrent atomic repair",
-      version: "3.4.2",
-      time: { created: 1, updated: 2 },
-    });
-    const persistRepair = store.repairLegacyRemoteSessionWorkspace.bind(store);
-    store.repairLegacyRemoteSessionWorkspace = vi.fn(async (input) => {
-      await persistRepair(input);
-      return false;
-    });
-    const resumedWorkingDirectories: string[] = [];
-    const server = new ZCodeProtocolAgentServer({
-      createZCodeApp: (options) => {
-        resumedWorkingDirectories.push(options?.runtimeConfig?.workingDirectory ?? "");
-        return createColdFakeApp(options, []);
-      },
-      cwd: workspacePath,
-      sessionStore: store,
-    });
-    try {
-      await requestResult(server, {
-        id: "wsl-concurrent-atomic-repair",
-        method: V4_METHODS.conversationSubscribe,
-        params: {
-          topic: conversationTopic(sessionId),
-          connectionId: "conn-wsl-concurrent-atomic-repair",
-          clientMode: "desktop-continuous",
-        },
-      });
-
-      expect(resumedWorkingDirectories).toEqual([workspacePath]);
-      await expect(store.getSession(sessionId)).resolves.toMatchObject({
-        directory: workspacePath,
-        path: workspacePath,
-        workspaceID: workspaceIdentity,
-      });
-    } finally {
-      store.close();
-    }
-  });
-
-  it("SSH 冷订阅 sessions-index：只迁移 task-index allowlist 证明归属的 3.3.6 历史会话", async () => {
-    const dbPath = join(tempRoot, "sessions.db");
-    const seedStore = await createSqliteSessionStore({ dbPath });
-    const currentSessionId = "sess_current_remote_index" as SessionId;
-    const foreignSessionId = "sess_foreign_remote_index" as SessionId;
-    const unprovenLegacySessionId = "sess_unproven_legacy_remote_index" as SessionId;
-    const remoteWorkspaceIdentity = "remote:ssh:example.test:22:coder:/workspace/cold-resume";
-    const foreignWorkspaceIdentity =
-      "remote:ssh:other.example.test:22:coder:/workspace/cold-resume";
-    try {
-      await seedStore.createSession({
-        id: SESSION_ID,
-        projectID: "project_remote_index" as ProjectId,
-        slug: "remote-index-session",
-        directory: WORKSPACE_PATH,
-        path: WORKSPACE_PATH,
-        title: "Remote index session",
-        version: "test-version",
-        time: { created: 1, updated: 2 },
-      });
-      await seedStore.createSession({
-        id: currentSessionId,
-        projectID: "project_current_remote_index" as ProjectId,
-        workspaceID: remoteWorkspaceIdentity as WorkspaceId,
-        slug: "current-remote-index-session",
-        directory: WORKSPACE_PATH,
-        path: WORKSPACE_PATH,
-        title: "Current remote index session",
-        version: "test-version",
-        time: { created: 3, updated: 4 },
-      });
-      await seedStore.createSession({
-        id: unprovenLegacySessionId,
-        projectID: "project_unproven_legacy_remote_index" as ProjectId,
-        slug: "unproven-legacy-remote-index-session",
-        directory: WORKSPACE_PATH,
-        path: WORKSPACE_PATH,
-        title: "Unproven legacy remote index session",
-        version: "test-version",
-        time: { created: 4, updated: 5 },
-      });
-      await seedStore.createSession({
-        id: foreignSessionId,
-        projectID: "project_foreign_remote_index" as ProjectId,
-        workspaceID: foreignWorkspaceIdentity as WorkspaceId,
-        slug: "foreign-remote-index-session",
-        directory: WORKSPACE_PATH,
-        path: WORKSPACE_PATH,
-        title: "Foreign remote index session",
-        version: "test-version",
-        time: { created: 5, updated: 6 },
-      });
-    } finally {
-      seedStore.close();
-    }
-
-    const { server, store } = await bootRestartedServer(dbPath, []);
-    try {
-      await requestResult(server, {
-        id: "remote-index",
-        method: V4_METHODS.conversationSubscribe,
-        params: {
-          topic: sessionsIndexTopic(remoteWorkspaceIdentity),
-          connectionId: "conn-remote-index",
-          clientMode: "desktop-continuous",
-          legacyTaskIds: [SESSION_ID],
-        },
-      });
-      const frame = sessionsIndexTopicFrameSchema.parse(
-        takeInitialFrameParams(server, "remote-index"),
-      );
-      if (frame.payload.kind !== "snapshot") {
-        throw new Error("Expected sessions-index snapshot frame");
-      }
-      expect(frame.payload.snapshot.workspaceId).toBe(remoteWorkspaceIdentity);
-      expect(frame.payload.snapshot.sessions).toEqual([
-        expect.objectContaining({
-          sessionId: currentSessionId,
-          workspaceId: remoteWorkspaceIdentity,
-          title: "Current remote index session",
-        }),
-        expect.objectContaining({
-          sessionId: SESSION_ID,
-          workspaceId: remoteWorkspaceIdentity,
-          title: "Remote index session",
-        }),
-      ]);
-      await expect(store.getSession(SESSION_ID)).resolves.toMatchObject({
-        workspaceID: remoteWorkspaceIdentity,
-      });
-      expect((await store.getSession(unprovenLegacySessionId))?.workspaceID).toBeUndefined();
-      await expect(store.getSession(foreignSessionId)).resolves.toMatchObject({
-        workspaceID: foreignWorkspaceIdentity,
-      });
-
-      // 未被当前 identity 的 task index 证明归属的空 identity 会话不得迁移；
-      // 同一���据库里的本地路径订阅仍只能看到这条未归属记录。
-      await requestResult(server, {
-        id: "local-index-after-remote",
-        method: V4_METHODS.conversationSubscribe,
-        params: {
-          topic: sessionsIndexTopic(WORKSPACE_PATH),
-          connectionId: "conn-local-index-after-remote",
-          clientMode: "desktop-continuous",
-        },
-      });
-      const localFrame = sessionsIndexTopicFrameSchema.parse(
-        takeInitialFrameParams(server, "local-index-after-remote"),
-      );
-      if (localFrame.payload.kind !== "snapshot") {
-        throw new Error("Expected local sessions-index snapshot frame");
-      }
-      expect(localFrame.payload.snapshot.sessions).toEqual([
-        expect.objectContaining({ sessionId: unprovenLegacySessionId }),
-      ]);
-    } finally {
-      store.close();
-    }
-  });
-
   it("本地路径冷订阅 sessions-index：保持原目录查询语义", async () => {
     const dbPath = join(tempRoot, "sessions.db");
     const seedStore = await createSqliteSessionStore({ dbPath });
-    const remoteSessionId = "sess_remote_same_path" as SessionId;
+    const attachmentSessionId = "sess_remote_same_path" as SessionId;
     try {
       await seedStore.createSession({
         id: SESSION_ID,
@@ -2288,7 +1873,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
         time: { created: 1, updated: 2 },
       });
       await seedStore.createSession({
-        id: remoteSessionId,
+        id: attachmentSessionId,
         projectID: "project_remote_same_path" as ProjectId,
         workspaceID: "remote:ssh:example.test:22:coder:/workspace/cold-resume" as WorkspaceId,
         slug: "remote-same-path-session",
@@ -2700,7 +2285,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
         ["visible-fork", "fork"],
       ]);
       expect(
-        (await read("foreign", { workspace: remoteWorkspace, sessionIds: [SESSION_ID] })).sessions,
+        (await read("foreign", { workspace: foreignWorkspace, sessionIds: [SESSION_ID] })).sessions,
       ).toEqual([]);
       expect(options).toEqual([]);
     } finally {
@@ -2722,7 +2307,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
         const seed = await createSqliteSessionStore({ dbPath });
         await seed.createSession({
           id: PARENT_SESSION_ID,
-          workspaceID: REMOTE_WORKSPACE_IDENTITY,
+          workspaceID: WORKSPACE_PATH as WorkspaceId,
           taskType: "interactive",
           projectID: "project" as ProjectId,
           slug: "parent",
@@ -2798,21 +2383,21 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
             const metadata = await requestResult(server, {
               id: "directory-metadata",
               method: zcodeProtocolMethods.sessionList,
-              params: { workspace: remoteWorkspace, sessionIds: [SESSION_ID] },
+              params: { workspace: workspace, sessionIds: [SESSION_ID] },
             });
             expect(apps).toEqual([]);
             if (lifetime === 1) {
               await requestResult(server, {
                 id: "explicit-resume",
                 method: zcodeProtocolMethods.sessionResume,
-                params: { workspace: remoteWorkspace, sessionId: SESSION_ID },
+                params: { workspace: workspace, sessionId: SESSION_ID },
               });
             }
             input.write(
               JSON.stringify({
                 id: "directory-subscribe",
                 method: V4_METHODS.conversationSubscribe,
-                params: { ...subscribeParams(SESSION_ID), clientMode, workspace: remoteWorkspace },
+                params: { ...subscribeParams(SESSION_ID), clientMode, workspace: workspace },
               }) + "\n",
             );
             await subscribed.promise;
@@ -2825,7 +2410,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
                 directorySessionId: PARENT_SESSION_ID,
               }),
             ]);
-            if (lifetime === 1) expect(preferences[0]).toHaveProperty("workspace", remoteWorkspace);
+            if (lifetime === 1) expect(preferences[0]).toHaveProperty("workspace", workspace);
             else expect(preferences[0]).not.toHaveProperty("workspace");
 
             const frame = conversationTopicFrameSchema.parse(
@@ -2839,6 +2424,24 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
             ).toBe(true);
             expect(apps).toHaveLength(1);
             expect(apps[0]?.sessionId).toBe(SESSION_ID);
+            expect(apps[0]?.runtimeConfig?.workingDirectory).toBe(WORKSPACE_PATH + "/src");
+
+            await requestResult(server, {
+              id: "active-ensure-ready",
+              method: zcodeProtocolMethods.sessionLifecycleEnsureReady,
+              params: { workspace, sessionId: SESSION_ID },
+            });
+            await expect(
+              requestResult(server, {
+                id: "active-foreign-workspace",
+                method: zcodeProtocolMethods.sessionLifecycleEnsureReady,
+                params: {
+                  workspace: { ...workspace, workspacePath: WORKSPACE_PATH + "-other" },
+                  sessionId: SESSION_ID,
+                },
+              }),
+            ).rejects.toThrow("project.session-lineage-invalid");
+            expect(apps).toHaveLength(1);
           } finally {
             input.end();
             await connection.waitForClose();
@@ -2850,37 +2453,22 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
     );
     it.each([
       "valid",
-      "foreign-parent",
       "missing-parent",
       "deleted-parent",
       "foreign-cwd",
-      "foreign-child",
       "cycle",
     ])(
-      "SAT30: explicit remote child metadata resolves persisted lineage (%s) without activation",
+      "SAT30: explicit workspace child metadata resolves persisted lineage (%s) without activation",
       async (scenario) => {
         const dbPath = join(tempRoot, "sessions.db");
-        await seedPersistedSession(
-          dbPath,
-          scenario === "foreign-child"
-            ? ("remote:server:other:/workspace/cold-resume" as WorkspaceId)
-            : undefined,
-          childKind,
-        );
+        await seedPersistedSession(dbPath, undefined, childKind);
         const options: ZCodeAppOptions[] = [];
         const { server, store } = await bootRestartedServer(dbPath, [], undefined, options);
         try {
           if (scenario !== "missing-parent") {
             await store.createSession({
               id: PARENT_SESSION_ID,
-              ...(scenario === "cycle"
-                ? { parentID: SESSION_ID }
-                : {
-                    workspaceID:
-                      scenario === "foreign-parent"
-                        ? ("remote:server:other:/workspace/cold-resume" as WorkspaceId)
-                        : REMOTE_WORKSPACE_IDENTITY,
-                  }),
+              ...(scenario === "cycle" ? { parentID: SESSION_ID } : {}),
               taskType: scenario === "cycle" ? childKind : "interactive",
               projectID: "project" as ProjectId,
               slug: "parent",
@@ -2899,14 +2487,14 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
           const explicit = (await requestResult(server, {
             id: "legacy-child",
             method: zcodeProtocolMethods.sessionList,
-            params: { workspace: remoteWorkspace, sessionIds: [SESSION_ID] },
+            params: { workspace: workspace, sessionIds: [SESSION_ID] },
           })) as { sessions: Array<{ sessionId: string; workspace: unknown }> };
           expect(explicit.sessions.map((session) => session.sessionId)).toEqual(
             scenario === "valid" ? [SESSION_ID] : [],
           );
           if (scenario === "valid") {
             expect(explicit.sessions[0]).toMatchObject({
-              workspace: remoteWorkspace,
+              workspace: workspace,
               directorySessionId: PARENT_SESSION_ID,
             });
           } else {
@@ -2914,19 +2502,18 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
               requestResult(server, {
                 id: "invalid-resume",
                 method: zcodeProtocolMethods.sessionResume,
-                params: { workspace: remoteWorkspace, sessionId: SESSION_ID },
+                params: { workspace: workspace, sessionId: SESSION_ID },
               }),
-            ).rejects.toThrow();
+            ).rejects.toThrow("project.session-lineage-invalid");
           }
           const normal = (await requestResult(server, {
             id: "normal-list",
             method: zcodeProtocolMethods.sessionList,
-            params: { workspace: remoteWorkspace },
+            params: { workspace: workspace },
           })) as { sessions: Array<{ sessionId: string }> };
           expect(normal.sessions.some((session) => session.sessionId === SESSION_ID)).toBe(false);
           expect(options).toEqual([]);
-          if (scenario !== "foreign-child")
-            expect((await store.getSession(SESSION_ID))?.workspaceID).toBeUndefined();
+          expect((await store.getSession(SESSION_ID))?.workspaceID).toBeUndefined();
         } finally {
           store.close();
         }
@@ -2938,7 +2525,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
     "SAT30: nested children stop directory inheritance at %s",
     async (ownerKind) => {
       const dbPath = join(tempRoot, "directory-owner.db");
-      await seedPersistedSession(dbPath, REMOTE_WORKSPACE_IDENTITY, "nested_workflow_child");
+      await seedPersistedSession(dbPath, WORKSPACE_PATH as WorkspaceId, "nested_workflow_child");
       const { server, store } = await bootRestartedServer(dbPath, []);
       try {
         for (const [id, parentID, taskType] of [
@@ -2949,7 +2536,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
             id: id as SessionId,
             parentID: parentID as SessionId,
             taskType,
-            workspaceID: REMOTE_WORKSPACE_IDENTITY,
+            workspaceID: WORKSPACE_PATH as WorkspaceId,
             projectID: "project" as ProjectId,
             slug: id,
             title: id,
@@ -2962,7 +2549,7 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
           requestResult(server, {
             id: "owner",
             method: zcodeProtocolMethods.sessionList,
-            params: { workspace: remoteWorkspace, sessionIds: [SESSION_ID] },
+            params: { workspace: workspace, sessionIds: [SESSION_ID] },
           }) as Promise<{ sessions: Array<{ directorySessionId?: string }> }>;
         // 旧 Host 没有声明能力时，严格的旧元数据 schema 不会收到新字段。
         expect((await read()).sessions[0]).not.toHaveProperty("directorySessionId");
@@ -3847,44 +3434,6 @@ describe("v4 冷恢复（集成：真 sqlite + server + binder）", () => {
       });
     } finally {
       await close();
-    }
-  });
-
-  it("远端 identity 历史会话冷恢复后沿用持久化 identity，sendText 成功", async () => {
-    const dbPath = join(tempRoot, "sessions.db");
-    await seedPersistedSession(dbPath, REMOTE_WORKSPACE_IDENTITY);
-    const sentInputs: Array<{ text: string }> = [];
-    const { server, store } = await bootRestartedServer(dbPath, sentInputs);
-    try {
-      await requestResult(server, {
-        id: 2,
-        method: V4_METHODS.conversationSubscribe,
-        params: {
-          topic: conversationTopic(SESSION_ID),
-          connectionId: "conn-remote-desktop",
-          clientMode: "desktop-continuous",
-        },
-      });
-
-      const ack = commandAckSchema.parse(
-        await requestResult(server, {
-          id: 3,
-          method: V4_METHODS.command,
-          params: {
-            commandId: "cmd-remote-cold-send",
-            clientId: "client-remote-cold",
-            sessionId: SESSION_ID,
-            type: "sendText",
-            payload: { text: "远端重连后的新问题" },
-            issuedAt: 1_700_000_100_000,
-          },
-        }),
-      );
-      expect(ack.status).toBe("accepted");
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(sentInputs).toEqual([{ text: "远端重连后的新问题" }]);
-    } finally {
-      store.close();
     }
   });
 

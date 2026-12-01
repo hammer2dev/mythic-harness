@@ -80,7 +80,6 @@ import type {
   BrowserControlPort,
   ExecutionShellSelection,
   AutomationPort,
-  OffPeakPort,
   TopicResourcePort,
   PluginDiscoveryPort,
   FileSystemPort,
@@ -134,7 +133,7 @@ export interface AgentRuntimeConfig {
   /** shared-host CUA request routing metadata; desktop is the safe default. */
   clientMode?: "desktop-continuous" | "web-remote-replayable";
   deliveryKind?: "desktop-continuous" | "web-remote-replayable";
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   bashTimeoutPolicy?: BashTimeoutPolicy;
   presentationSurface?: PresentationSurface;
   /** Execution Host's output root, independent of the working repository. */
@@ -282,11 +281,10 @@ export interface AgentRuntimeConfig {
    */
   workspacePath?: string;
   /** 仅用于持久化隔离；文件与命令执行仍使用 workingDirectory。 */
-  workspaceIdentity?: WorkspaceId;
   /**
    * 会话所属 workspace 的 key：MCP 工具调用的 `workspace_key`、官方 MCP 授权头等发往 Host 的
    * 请求都以它为身份。受管 worktree 会话 = 项目，不等于工作目录（docs/git/worktree.md §9.3）；
-   * 缺省按 workspaceIdentity || 工作目录。
+   * 缺省按工作目录。
    */
   workspaceKey?: string;
   /**
@@ -365,7 +363,6 @@ export interface MemoryRuntimeConfig {
   extractionEnabled?: boolean;
   storageRoot?: string;
   use?: boolean;
-  workspaceIdentity?: string;
 }
 
 export type McpStartupPolicy = "blocking" | "background";
@@ -463,7 +460,6 @@ export interface AgentRuntimeDeps {
   artifactStore?: ToolArtifactStorePort;
   sessionControl?: SessionControlBinding;
   automationPort?: AutomationPort;
-  offPeakPort?: OffPeakPort;
   topicResourcePort?: TopicResourcePort;
   pluginDiscoveryPort?: PluginDiscoveryPort;
   contextSourcePort?: ContextSourcePort;

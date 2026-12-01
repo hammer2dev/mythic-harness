@@ -17,6 +17,7 @@ afterEach(async () => {
 
 describe("永久删除迁移兼容", () => {
   const migrationId = "0025_session_permanent_deletion";
+  const dropWorkspaceIdentityMigrationId = "0027_session_purge_drop_workspace_identity";
   // 固定已发布 SQL 的摘要，防止测试夹具随实现一起变化而漏掉旧库 checksum 不兼容。
   const publishedChecksum = "608f3ea3aad458679a4b377968413575749f2231c88133765a088564fc20691e";
 
@@ -53,7 +54,9 @@ describe("永久删除迁移兼容", () => {
       // 旧版 025 直接执行 SQL；夹具必须绕过新增 apply，真实模拟已升级的数据库。
       await sqliteMigrations.migrate(
         db,
-        SQLITE_MIGRATIONS.map((migration) =>
+        SQLITE_MIGRATIONS.filter(
+          (migration) => migration.id !== dropWorkspaceIdentityMigrationId,
+        ).map((migration) =>
           migration.id === migrationId ? { ...migration, apply: undefined } : migration,
         ),
         options,
@@ -77,14 +80,19 @@ describe("永久删除迁移兼容", () => {
     }
   }
 
-  it("已按旧 SQL 记账的数据库跳过 025，保留账本和全部数据", async () => {
+  it("已按旧 SQL 记账的数据库跳过 025，只追加去列迁移并保留数据", async () => {
     const { db, options } = await legacyFixture();
     try {
-      const before = contentHashes(db);
-      const journal = db.prepare("select * from schema_migration order by id").all();
-      expect((await sqliteMigrations.migrate(db, SQLITE_MIGRATIONS, options)).applied).toEqual([]);
-      expect(contentHashes(db)).toEqual(before);
-      expect(db.prepare("select * from schema_migration order by id").all()).toEqual(journal);
+      const beforeSessions = db.prepare("select * from session order by id").all();
+      const beforeMessages = db.prepare("select * from message order by id").all();
+      expect((await sqliteMigrations.migrate(db, SQLITE_MIGRATIONS, options)).applied).toEqual([
+        dropWorkspaceIdentityMigrationId,
+      ]);
+      expect(db.prepare("select * from session order by id").all()).toEqual(beforeSessions);
+      expect(db.prepare("select * from message order by id").all()).toEqual(beforeMessages);
+      expect(
+        db.prepare("pragma table_info(session_purge)").all().map((row) => row.name),
+      ).not.toContain("workspace_identity");
     } finally {
       db.close();
     }
@@ -102,13 +110,6 @@ describe("永久删除迁移兼容", () => {
   ])("未记账且$name时补齐结构，保留数据并恢复写入保护", async ({ keep }) => {
     const { db, options } = await legacyFixture();
     try {
-      const schema = () =>
-        db
-          .prepare(
-            "select type,name,tbl_name,sql from sqlite_master where sql is not null order by name",
-          )
-          .all();
-      const expectedSchema = schema();
       if (keep) {
         const objects = db
           .prepare(
@@ -122,22 +123,22 @@ describe("永久删除迁移兼容", () => {
         }
       }
       db.prepare("delete from schema_migration where id=?").run(migrationId);
-      const emptyHash = createHash("sha256").update("[]").digest("hex");
-      const expectedContents = {
-        session_purge: emptyHash,
-        session_runtime_presence: emptyHash,
-        ...contentHashes(db),
-      };
+      const beforeSessions = db.prepare("select * from session order by id").all();
+      const beforeMessages = db.prepare("select * from message order by id").all();
       expect((await sqliteMigrations.migrate(db, SQLITE_MIGRATIONS, options)).applied).toEqual([
         migrationId,
+        dropWorkspaceIdentityMigrationId,
       ]);
-      expect(schema()).toEqual(expectedSchema);
-      expect(contentHashes(db)).toEqual(expectedContents);
+      expect(db.prepare("select * from session order by id").all()).toEqual(beforeSessions);
+      expect(db.prepare("select * from message order by id").all()).toEqual(beforeMessages);
+      expect(
+        db.prepare("pragma table_info(session_purge)").all().map((row) => row.name),
+      ).not.toContain("workspace_identity");
       expect(
         db.prepare("select checksum from schema_migration where id=?").get(migrationId)?.checksum,
       ).toBe(publishedChecksum);
       db.exec(
-        "insert or ignore into session_purge values('deleted','deleted','operation','[]','/work/example',null,'deleted')",
+        "insert or ignore into session_purge values('deleted','deleted','operation','[]','/work/example','deleted')",
       );
       expect(() =>
         db.exec("insert into session_runtime_presence values('deleted','owner',123)"),

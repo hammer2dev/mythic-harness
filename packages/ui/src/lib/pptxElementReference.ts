@@ -27,8 +27,7 @@ const PPTX_ELEMENT_LEGACY_BLOCK_PATTERN =
 export interface PptxElementReference extends PresentationPageElement {
   id: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sourcePath: string;
   sourceTitle: string;
   sourceFingerprint: string;
@@ -40,8 +39,7 @@ export interface PptxElementReference extends PresentationPageElement {
 
 export interface PptxElementReferenceSource {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sourcePath: string;
   sourceTitle: string;
 }
@@ -67,31 +65,30 @@ function isOptionalString(value: unknown): value is string | undefined {
 
 export function getPptxElementReferenceWorkspaceKey(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ) {
-  return workspaceIdentity?.trim() || workspacePath;
+  return workspacePath;
 }
 
 export function isPptxElementReferenceInWorkspaceScope(
   reference: Pick<
     PptxElementReference,
-    "workspacePath" | "workspaceIdentity" | "remoteSessionId"
+    "workspacePath" | "attachmentSessionId"
   >,
   scope: {
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
   },
 ) {
   return (
     getPptxElementReferenceWorkspaceKey(
       reference.workspacePath,
-      reference.workspaceIdentity,
+      undefined,
     ) ===
       getPptxElementReferenceWorkspaceKey(
         scope.workspacePath,
-        scope.workspaceIdentity,
-      ) && (reference.remoteSessionId ?? "") === (scope.remoteSessionId ?? "")
+        undefined,
+      ) && (reference.attachmentSessionId ?? "") === (scope.attachmentSessionId ?? "")
   );
 }
 
@@ -118,8 +115,8 @@ export function isPptxElementReferencePayload(
     payload.id.length > 0 &&
     typeof payload.workspacePath === "string" &&
     payload.workspacePath.length > 0 &&
-    isOptionalString(payload.workspaceIdentity) &&
-    isOptionalString(payload.remoteSessionId) &&
+    isOptionalString(undefined) &&
+    isOptionalString(payload.attachmentSessionId) &&
     typeof payload.sourcePath === "string" &&
     payload.sourcePath.length > 0 &&
     typeof payload.sourceTitle === "string" &&
@@ -177,8 +174,7 @@ export async function sha256Fingerprint(
 export async function createPptxElementReference(options: {
   element: PresentationPageElement;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sourcePath: string;
   sourceTitle: string;
   sourceFingerprint: string;
@@ -191,11 +187,8 @@ export async function createPptxElementReference(options: {
     ...options.element,
     id: createPptxElementReferenceId(),
     workspacePath: options.workspacePath,
-    ...(options.workspaceIdentity
-      ? { workspaceIdentity: options.workspaceIdentity }
-      : {}),
-    ...(options.remoteSessionId
-      ? { remoteSessionId: options.remoteSessionId }
+    ...(options.attachmentSessionId
+      ? { attachmentSessionId: options.attachmentSessionId }
       : {}),
     sourcePath: options.sourcePath,
     sourceTitle: options.sourceTitle,

@@ -6,7 +6,6 @@ export const SERVER_REMOTE_PROTOCOL_VERSION = 1;
 const serverRemoteWorkspaceInfoShape = {
   path: z.string().trim().min(1),
   label: z.string().trim().min(1).optional(),
-  workspaceIdentity: z.string().trim().min(1).optional(),
 };
 
 /** 客户端 wire 解析忽略同 protocolVersion 下新增的 optional 字段。 */

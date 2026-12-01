@@ -21,7 +21,6 @@ import type {
   BrowserViewRestoreTabsRequest,
   BrowserViewportSize,
   ChromeBrowserDataImportResult,
-  DockerContainerInfo,
   EmbeddedBrowserOpenUrlRequest,
   EmbeddedBrowserPermissionPromptEvent,
   EmbeddedBrowserPermissionResolveRequest,
@@ -32,21 +31,8 @@ import type {
   ApplicationIconInfo,
   ApplicationIconRequest,
   Locale,
-  WebRemoteControlContext,
-  WebRemoteControlReconnectWorkspaceRequest,
-  WebRemoteControlReconnectWorkspaceResult,
-  WebRemoteControlRendererActionRequest,
-  WebRemoteControlRendererActionResult,
-  WebRemoteControlStartOperationResult,
-  WebRemoteControlStatus,
-  WebRemoteControlWorkspaceTarget,
   OAuthStateRegistration,
-  WebRemoteControlAuthStateChange,
   PostUpdateReleaseNotesPayload,
-  RemoteConnectionRuntimeLog,
-  RemoteSessionClosedEvent,
-  RemoteTarget,
-  SSHConfigAliasOption,
   RendererTelemetryEventPayload,
   RendererActionTraceBatchV1,
   RendererActionTraceConfigV1,
@@ -55,7 +41,6 @@ import type {
   TaskNotificationPayload,
   WindowScreenshotResult,
   EmbeddedBrowserDataClearResult,
-  WSLDistro,
   UpdateCheckResultPayload,
   UpdateStatePayload,
   OpenInEditorOptions,
@@ -80,50 +65,6 @@ declare global {
       consumeUserGesture(sandboxId: string): Promise<boolean>;
     };
     zcode: {
-      connectRemote(
-        options: RemoteTarget,
-        requestId?: string,
-        context?: {
-          workspacePath: string;
-          workspaceIdentity?: string;
-          connectTrigger?: import("@zcode/shared").RemoteWorkspaceConnectTrigger;
-        },
-      ): Promise<{ success: boolean; error?: string; sessionId?: string }>;
-      requestSourceSettingsAttachment?(sourceServerId: string): Promise<{ attachmentId: string }>;
-      /** 取消当前窗口尚未建立完成的远程连接 */
-      cancelPendingRemoteConnection?(requestId?: string): Promise<void>;
-      /**
-       * 绑定远程 logical session 的 canonical workspace context。
-       * 失败时不 reject，而是返回 `{ success: false, reasonCode }`：preload 抛出的 Error 跨
-       * contextBridge 会丢失 code/retryable。调用方必须用 `unwrapRemoteWorkspaceBindResult` 还原。
-       */
-      bindRemoteWorkspaceSessionContext?(context: {
-        remoteSessionId: string;
-        workspacePath: string;
-        workspaceIdentity?: string;
-      }): Promise<import("@zcode/shared").BindRemoteWorkspaceSessionContextIpcResult>;
-      /** 为当前 workspace 开启 Web 远程控制 */
-      startWebRemoteControl(
-        context: WebRemoteControlContext,
-      ): Promise<WebRemoteControlStartOperationResult>;
-      /** 关闭当前窗口的 Web 远程控制 */
-      stopWebRemoteControl(): Promise<void>;
-      /** 查询当前窗口 Web 远程控制状态 */
-      getWebRemoteControlStatus(): Promise<WebRemoteControlStatus>;
-      /** 订阅当前窗口 Web 远程控制状态变化 */
-      onWebRemoteControlStatusChanged?(
-        handler: (status: WebRemoteControlStatus) => void,
-      ): () => void;
-      /** 释放当前窗口里的远程 session */
-      disposeRemoteSession(sessionId: string): Promise<void>;
-      /** 检查本机 Docker daemon 是否可用 */
-      isDockerAvailable(): Promise<boolean>;
-      /** 列出本机可用的 WSL 发行版 */
-      listWSLDistros(): Promise<WSLDistro[]>;
-      /** 列出当前可连接的 Docker 容器 */
-      listDockerContainers(): Promise<DockerContainerInfo[]>;
-      /** 列出当前机器 SSH config 里可用于快速填表的 alias */
-      listSSHConfigAliases(): Promise<SSHConfigAliasOption[]>;
       /** renderer 日志通过 IPC 传到 main 进程统一存储 */
       log(level: "info" | "warn" | "error", args: unknown[]): void;
       /** 打开系统目录选择框，返回选中路径或 null */
@@ -150,29 +91,10 @@ declare global {
       materializeWorkflowArtifactFile(
         payload: import("@zcode/shared").MaterializeWorkflowArtifactFileRequest,
       ): Promise<import("@zcode/shared").MaterializeWorkflowArtifactFileResult>;
-      /** 订阅当前窗口内远程连接过程日志，返回 disposer */
-      onRemoteConnectionLog(handler: (entry: RemoteConnectionRuntimeLog) => void): () => void;
-      /** 订阅远程 workspace session 关闭事件，返回 disposer */
-      onRemoteSessionClosed(handler: (event: RemoteSessionClosedEvent) => void): () => void;
       /** 检查目录是否已在其他窗口打开 */
       activateOrSetWorkspace?(path: string): Promise<{ activated: boolean }>;
       /** 同步当前窗口所有 tab 的 workspace 路径到 main 进程 */
       syncWindowTabs(paths: string[]): void;
-      /** 同步当前窗口里 Web 远程控制允许切换的 workspace */
-      syncWebRemoteControlWorkspaces?(workspaces: WebRemoteControlWorkspaceTarget[]): void;
-      /** 同步当前窗口里 Web 远程控制可展示的 task 快照 */
-      /** 注册手机端 Web 远控请求重连 workspace 的回调 */
-      onWebRemoteControlReconnectWorkspace?(
-        handler: (
-          request: WebRemoteControlReconnectWorkspaceRequest,
-        ) => Promise<WebRemoteControlReconnectWorkspaceResult>,
-      ): () => void;
-      /** 注册手机远控动作（置顶/归档/新建本地项目）的回调 */
-      onWebRemoteControlRendererAction?(
-        handler: (
-          request: WebRemoteControlRendererActionRequest,
-        ) => Promise<WebRemoteControlRendererActionResult>,
-      ): () => void;
       /** 同步当前窗口的未读 task 数到 main 进程 */
       syncWindowUnreadCount(count: number): void;
       syncActiveTaskSession(sessionId: string | null): void;
@@ -209,7 +131,7 @@ declare global {
       onBrowserViewReady?(
         handler: (payload: {
           workspaceKey: string;
-          remoteSessionId?: string;
+          attachmentSessionId?: string;
           sessionId: string;
           tabId: string;
           browserId: string;
@@ -221,7 +143,7 @@ declare global {
         handler: (payload: {
           visible: boolean;
           workspaceKey: string;
-          remoteSessionId: string | undefined;
+          attachmentSessionId: string | undefined;
           sessionId: string;
           tabId?: string;
           browserId: string;
@@ -287,7 +209,6 @@ declare global {
       startCuaHelperPermissionDrag?(): void;
       /** 上报 OAuth state 用于 deep link 路由 */
       registerOAuthState(payload: OAuthStateRegistration): void;
-      notifyWebRemoteControlAuthStateChanged(change: WebRemoteControlAuthStateChange): void;
       /** 注册 OAuth deep link 回调，返回 disposer */
       onOAuthCallback(cb: (url: string) => void): () => void;
       /** 注册支付 deep link 回调，返回 disposer */
@@ -323,7 +244,7 @@ declare global {
         webContentsId: number;
         active?: boolean;
         workspaceKey?: string;
-        remoteSessionId?: string;
+        attachmentSessionId?: string;
         sessionId?: string;
         residencyGeneration?: number;
       }): Promise<void>;

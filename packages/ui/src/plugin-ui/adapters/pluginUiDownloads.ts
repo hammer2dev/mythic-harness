@@ -57,7 +57,6 @@ export function createPluginUiDownloadInteraction(input: {
         input.bridge.readResource({
           instance: input.getInstance(),
           workspacePath: scope.workspacePath,
-          ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
           sessionId: scope.sessionId,
           pluginId: presentation.pluginId,
           serverName: presentation.serverName,

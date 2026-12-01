@@ -28,7 +28,6 @@ export function exampleOpenSideTab(request: OpenPluginUiSideTabRequest): PluginU
     resourceUri: request.resourceUri,
     title: request.title,
     workspacePath: request.workspacePath,
-    workspaceIdentity: request.workspaceIdentity,
-    remoteSessionId: request.remoteSessionId ?? null,
+    attachmentSessionId: request.attachmentSessionId ?? null,
   };
 }

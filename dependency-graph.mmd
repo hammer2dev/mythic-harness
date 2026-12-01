@@ -10,13 +10,8 @@ flowchart LR
     N8["packages/desktop/src/main/broadcastHub.ts"]
     N9["packages/desktop/src/main/index.ts"]
     N10["packages/desktop/src/main/logger.ts"]
-    N11["packages/desktop/src/main/processMonitorWindow.ts"]
     N12["packages/desktop/src/preload/index.ts"]    
-    N13["packages/desktop/src/preload/processMonitor.ts"]
-    N14["packages/desktop/src/renderer/src/env.d.ts"]
-    N15["packages/desktop/src/renderer/src/login.tsx"]
     N16["packages/desktop/src/renderer/src/main.tsx"]
-    N17["packages/desktop/src/renderer/src/process-monitor.tsx"]
     N18["packages/rpc/src/buffer.ts"]
     N19["packages/rpc/src/channels.ts"]
     N20["packages/rpc/src/foundation.ts"]
@@ -28,30 +23,9 @@ flowchart LR
     N26["packages/rpc/src/remote.ts"]
     N27["packages/rpc/src/serialization.ts"]
     N28["packages/server/src/entry-http.ts"]
-    N29["packages/server/src/entry-stdio.ts"]
     N30["packages/server/src/http.ts"]
     N31["packages/server/src/index.ts"]
-    N32["packages/server/src/remote/backend.ts"]
-    N33["packages/server/src/remote/connect.ts"]
-    N34["packages/server/src/remote/deploy.ts"]
-    N35["packages/server/src/remote/handshake.ts"]
-    N36["packages/server/src/remote/index.ts"]
-    N37["packages/server/src/remote/ssh-backend.ts"]
-    N38["packages/server/src/remote/stdio-socket.ts"]
-    N39["packages/server/src/stdio.ts"]
     N40["packages/services/src/accessor.ts"]
-    N41["packages/services/src/acp/acp.ts"]
-    N42["packages/services/src/acp/acpBinaryResolver.ts"]
-    N43["packages/services/src/acp/acpPersistence.ts"]
-    N44["packages/services/src/acp/acpProcessManager.ts"]
-    N45["packages/services/src/acp/acpProtocolHandler.ts"]
-    N46["packages/services/src/acp/acpService.ts"]
-    N47["packages/services/src/acp/acpSessionManager.ts"]
-    N48["packages/services/src/acp/acpWorkspaceProcessPool.ts"]
-    N49["packages/services/src/acp/adapters/claudeSessionAdapter.ts"]
-    N50["packages/services/src/acp/adapters/index.ts"]
-    N51["packages/services/src/acp/adapters/opencodeSessionAdapter.ts"]
-    N52["packages/services/src/acp/adapters/sessionResponseAdapter.ts"]
     N53["packages/services/src/broadcast/broadcast.ts"]
     N54["packages/services/src/broadcast/broadcastService.ts"]
     N55["packages/services/src/collection.ts"]
@@ -68,10 +42,8 @@ flowchart LR
     N66["packages/services/src/system/systemService.ts"]
     N67["packages/services/src/terminal/terminal.ts"]
     N68["packages/services/src/terminal/terminalService.ts"]
-    N69["packages/shared/src/acp-types.ts"]
     N70["packages/shared/src/channels.ts"]
     N71["packages/shared/src/env.ts"]
-    N72["packages/shared/src/handshake.ts"]
     N73["packages/shared/src/index.ts"]
     N74["packages/shared/src/platform.ts"]
     N75["packages/shared/src/protocol.ts"]
@@ -79,21 +51,12 @@ flowchart LR
     N77["packages/shared/src/version.ts"]
     N78["packages/ui/src/App.tsx"]
     N79["packages/ui/src/ChatErrorBanner.tsx"]
-    N80["packages/ui/src/ChatInputToolbar.tsx"]
-    N81["packages/ui/src/ChatMessage.tsx"]
-    N82["packages/ui/src/ChatPlan.tsx"]
-    N83["packages/ui/src/ChatView.tsx"]
     N84["packages/ui/src/DesktopWindowFrame.tsx"]
     N85["packages/ui/src/DirectoryBrowser.tsx"]
-    N86["packages/ui/src/EmbeddedBrowserPane.tsx"]
-    N87["packages/ui/src/FileTree.tsx"]
     N88["packages/ui/src/LexicalChatInput.tsx"]
     N89["packages/ui/src/PermissionDialog.tsx"]
-    N90["packages/ui/src/OpenWorkspacePage.tsx"]
     N91["packages/ui/src/Root.tsx"]
-    N92["packages/ui/src/SSHDialog.tsx"]
     N93["packages/ui/src/SlashCommandPlugin.tsx"]
-    N94["packages/ui/src/TabBar.tsx"]
     N95["packages/ui/src/TaskList.tsx"]
     N96["packages/ui/src/Terminal.tsx"]
     N97["packages/ui/src/WelcomeScreen.tsx"]
@@ -131,7 +94,6 @@ flowchart LR
     N129["packages/ui/src/components/ai-elements/shimmer.tsx"]
     N130["packages/ui/src/components/ai-elements/snippet.tsx"]
     N131["packages/ui/src/components/ai-elements/sources.tsx"]
-    N132["packages/ui/src/components/ai-elements/speech-input.tsx"]
     N133["packages/ui/src/components/ai-elements/stack-trace.tsx"]
     N134["packages/ui/src/components/ai-elements/suggestion.tsx"]
     N135["packages/ui/src/components/ai-elements/task.tsx"]
@@ -169,11 +131,6 @@ flowchart LR
     N167["packages/ui/src/components/ui/textarea.tsx"]
     N168["packages/ui/src/components/ui/tooltip.tsx"]
     N169["packages/ui/src/hooks/index.ts"]
-    N170["packages/ui/src/hooks/useAcpChat.ts"]
-    N171["packages/ui/src/hooks/useAcpConfig.ts"]
-    N172["packages/ui/src/hooks/useAcpModes.ts"]
-    N173["packages/ui/src/hooks/useAcpService.ts"]
-    N174["packages/ui/src/hooks/useAcpTasks.ts"]
     N175["packages/ui/src/hooks/useCredentials.ts"]
     N176["packages/ui/src/hooks/useFileService.ts"]
     N177["packages/ui/src/hooks/usePlatform.tsx"]
@@ -189,15 +146,12 @@ flowchart LR
     N187["packages/ui/src/i18n/locales/en-US.ts"]
     N188["packages/ui/src/i18n/locales/zh-CN.ts"]
     N189["packages/ui/src/index.ts"]
-    N190["packages/ui/src/lib/acpProviders.ts"]
-    N191["packages/ui/src/lib/chatStatus.ts"]
     N192["packages/ui/src/lib/mapToolStatus.ts"]
     N193["packages/ui/src/lib/promptInputTriggers.ts"]
     N194["packages/ui/src/lib/slashCommands.ts"]
     N195["packages/ui/src/logger.ts"]
     N196["packages/ui/src/store/StoreProvider.tsx"]
     N197["packages/ui/src/store/TabStoreProvider.tsx"]
-    N198["packages/ui/src/store/acpStore.ts"]
     N199["packages/ui/src/store/index.ts"]
     N200["packages/ui/src/store/tabStore.ts"]
     N201["packages/ui/src/test-actions.ts"]
@@ -218,7 +172,6 @@ flowchart LR
     N5 --> N21
     N6 --> N5
     N6 --> N21
-    N6 --> N36
     N6 --> N61
     N6 --> N62
     N6 --> N73
@@ -228,21 +181,11 @@ flowchart LR
     N9 --> N7
     N9 --> N8
     N9 --> N10
-    N9 --> N11
-    N9 --> N36
     N9 --> N73
-    N11 --> N10
-    N11 --> N73
     N12 --> N73
-    N13 --> N73
-    N14 --> N0
-    N15 --> N1
-    N15 --> N73
-    N15 --> N189
     N16 --> N1
     N16 --> N73
     N16 --> N189
-    N17 --> N73
     N19 --> N18
     N19 --> N20
     N19 --> N24
@@ -273,78 +216,16 @@ flowchart LR
     N27 --> N18
     N28 --> N30
     N28 --> N62
-    N29 --> N39
-    N29 --> N62
-    N29 --> N73
     N30 --> N21
-    N30 --> N36
     N30 --> N61
     N30 --> N73
     N31 --> N30
-    N32 --> N21
-    N33 --> N1
-    N33 --> N21
-    N33 --> N32
-    N33 --> N34
-    N33 --> N35
-    N33 --> N38
-    N33 --> N61
-    N34 --> N32
-    N34 --> N73
-    N35 --> N32
-    N35 --> N73
-    N36 --> N32
-    N36 --> N33
-    N36 --> N34
-    N36 --> N35
-    N36 --> N37
-    N36 --> N38
-    N37 --> N21
-    N37 --> N32
-    N38 --> N21
-    N38 --> N32
-    N39 --> N21
-    N39 --> N61
-    N40 --> N41
     N40 --> N53
     N40 --> N56
     N40 --> N59
     N40 --> N63
     N40 --> N65
     N40 --> N67
-    N41 --> N21
-    N41 --> N58
-    N41 --> N73
-    N42 --> N73
-    N43 --> N73
-    N44 --> N21
-    N44 --> N42
-    N44 --> N43
-    N44 --> N45
-    N44 --> N47
-    N44 --> N48
-    N44 --> N50
-    N44 --> N73
-    N45 --> N50
-    N45 --> N73
-    N46 --> N21
-    N46 --> N41
-    N46 --> N44
-    N46 --> N73
-    N47 --> N48
-    N47 --> N50
-    N47 --> N73
-    N48 --> N42
-    N48 --> N73
-    N49 --> N52
-    N49 --> N73
-    N50 --> N49
-    N50 --> N51
-    N50 --> N52
-    N50 --> N73
-    N51 --> N52
-    N51 --> N73
-    N52 --> N73
     N53 --> N21
     N53 --> N58
     N53 --> N73
@@ -361,7 +242,6 @@ flowchart LR
     N60 --> N59
     N60 --> N73
     N61 --> N40
-    N61 --> N41
     N61 --> N53
     N61 --> N55
     N61 --> N56
@@ -370,8 +250,6 @@ flowchart LR
     N61 --> N63
     N61 --> N65
     N61 --> N67
-    N62 --> N41
-    N62 --> N46
     N62 --> N53
     N62 --> N54
     N62 --> N55
@@ -399,10 +277,8 @@ flowchart LR
     N68 --> N21
     N68 --> N67
     N70 --> N73
-    N73 --> N69
     N73 --> N70
     N73 --> N71
-    N73 --> N72
     N73 --> N74
     N73 --> N75
     N73 --> N76
@@ -410,17 +286,11 @@ flowchart LR
     N74 --> N73
     N78 --> N61
     N78 --> N73
-    N78 --> N83
     N78 --> N166
     N78 --> N84
-    N78 --> N86
-    N78 --> N87
     N78 --> N184
     N78 --> N185
-    N78 --> N190
     N78 --> N195
-    N78 --> N92
-    N78 --> N198
     N78 --> N196
     N78 --> N95
     N78 --> N96
@@ -430,32 +300,6 @@ flowchart LR
     N79 --> N149
     N79 --> N184
     N79 --> N195
-    N80 --> N73
-    N80 --> N162
-    N80 --> N171
-    N80 --> N195
-    N80 --> N198
-    N81 --> N115
-    N81 --> N126
-    N81 --> N138
-    N81 --> N170
-    N81 --> N184
-    N81 --> N192
-    N82 --> N73
-    N82 --> N123
-    N82 --> N125
-    N82 --> N184
-    N83 --> N73
-    N83 --> N79
-    N83 --> N80
-    N83 --> N81
-    N83 --> N82
-    N83 --> N109
-    N83 --> N170
-    N83 --> N184
-    N83 --> N88
-    N83 --> N191
-    N83 --> N89
     N98 --> N104
     N98 --> N143
     N98 --> N144
@@ -557,9 +401,6 @@ flowchart LR
     N130 --> N157
     N131 --> N143
     N131 --> N152
-    N132 --> N143
-    N132 --> N149
-    N132 --> N164
     N133 --> N143
     N133 --> N149
     N133 --> N152
@@ -624,10 +465,6 @@ flowchart LR
     N85 --> N61
     N85 --> N73
     N85 --> N195
-    N86 --> N73
-    N86 --> N184
-    N87 --> N61
-    N87 --> N73
     N169 --> N175
     N169 --> N176
     N169 --> N177
@@ -635,21 +472,6 @@ flowchart LR
     N169 --> N179
     N169 --> N181
     N169 --> N183
-    N170 --> N73
-    N170 --> N173
-    N170 --> N195
-    N170 --> N198
-    N171 --> N73
-    N171 --> N173
-    N171 --> N195
-    N171 --> N198
-    N172 --> N198
-    N173 --> N61
-    N173 --> N178
-    N174 --> N73
-    N174 --> N173
-    N174 --> N195
-    N174 --> N198
     N175 --> N178
     N176 --> N73
     N176 --> N178
@@ -657,7 +479,6 @@ flowchart LR
     N178 --> N61
     N179 --> N73
     N179 --> N178
-    N180 --> N198
     N181 --> N73
     N181 --> N178
     N182 --> N61
@@ -675,12 +496,9 @@ flowchart LR
     N185 --> N184
     N189 --> N78
     N189 --> N84
-    N189 --> N87
     N189 --> N169
     N189 --> N186
-    N189 --> N90
     N189 --> N91
-    N189 --> N92
     N189 --> N199
     N189 --> N196
     N189 --> N96
@@ -688,18 +506,11 @@ flowchart LR
     N189 --> N202
     N189 --> N97
     N88 --> N93
-    N190 --> N73
-    N191 --> N73
     N192 --> N138
     N194 --> N73
     N89 --> N73
     N89 --> N106
     N89 --> N184
-    N90 --> N61
-    N90 --> N73
-    N90 --> N84
-    N90 --> N85
-    N90 --> N195
     N91 --> N61
     N91 --> N73
     N91 --> N78
@@ -707,16 +518,12 @@ flowchart LR
     N91 --> N178
     N91 --> N182
     N91 --> N195
-    N91 --> N90
     N91 --> N196
     N91 --> N197
-    N91 --> N94
     N91 --> N97
     N93 --> N73
     N93 --> N180
     N93 --> N193
-    N92 --> N73
-    N198 --> N73
     N199 --> N61
     N199 --> N73
     N199 --> N202
@@ -724,16 +531,10 @@ flowchart LR
     N196 --> N199
     N200 --> N73
     N197 --> N200
-    N94 --> N73
-    N94 --> N184
-    N94 --> N197
     N95 --> N73
     N95 --> N149
     N95 --> N155
-    N95 --> N174
     N95 --> N184
-    N95 --> N190
-    N95 --> N198
     N96 --> N21
     N96 --> N61
     N96 --> N73

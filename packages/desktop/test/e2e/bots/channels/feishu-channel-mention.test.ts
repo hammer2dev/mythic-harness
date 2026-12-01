@@ -295,7 +295,6 @@ describe("BOT-E2E-MN-01 native channel mentions", () => {
             authorizationId: input.source.authorizationId!,
             toolCallId: "native-call",
             workspacePath: state.workspacePath!,
-            workspaceIdentity: state.workspaceIdentity,
             parts: [
               { type: "mention" as const, refId: "om_input:m1" },
               { type: "text" as const, text: " 请确认" },

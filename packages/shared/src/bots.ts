@@ -80,7 +80,6 @@ export interface BotWorkspaceRef {
   id: string;
   label: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 新版选择虚拟项目；旧协议字段名保留。空 roots 在提交时才分配 cwd。 */
   projectId?: string;
   hostId?: string;
@@ -187,7 +186,6 @@ export interface BotState {
   botId: string;
   group?: BotGroupSession;
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceId?: string;
   /** hostId 缺席表示旧状态待交接；明确 NULL 项目不会再次按目录归入。 */
   projectId?: string | null;
@@ -315,7 +313,7 @@ export interface BotGroupSession {
   ownerId: string;
   enabled: boolean;
   taskIds: string[];
-  taskWorkspaces?: Record<string, { workspacePath: string; workspaceIdentity?: string }>;
+  taskWorkspaces?: Record<string, { workspacePath: string; }>;
   currentOptions: BotCurrentOptions;
   initiatorId?: string;
   authorizationId?: string;
@@ -648,7 +646,6 @@ export interface BotTaskSummary {
   title: string;
   status: ZCodeTaskRuntimeStatus | "persisted-completed" | "persisted-error" | "unknown";
   workspacePath: string;
-  workspaceIdentity?: string;
   provider?: ZCodeProvider;
   model?: string;
 }
@@ -671,7 +668,6 @@ export type BotTaskBroadcastEvent =
 
 export interface BotTaskBroadcastPayload {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
   event: BotTaskBroadcastEvent;
   updatedAt: number;
@@ -692,7 +688,6 @@ export interface BotTaskBroadcastPayload {
 
 export interface BotTaskStreamBroadcastPayload {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
   event: ZCodeStreamEvent;
   updatedAt: number;
@@ -827,6 +822,8 @@ export const botsConfigFileSchema = z
   })
   .strict();
 
+const botTaskWorkspaceSchema = z.object({ workspacePath: z.string().min(1) }).strict();
+
 export const botsStateFileSchema = z
   .object({
     version: z.literal(3),
@@ -856,15 +853,7 @@ export const botsStateFileSchema = z
             enabled: z.boolean(),
             taskIds: z.array(z.string().min(1)),
             taskWorkspaces: z
-              .record(
-                z.string(),
-                z
-                  .object({
-                    workspacePath: z.string().min(1),
-                    workspaceIdentity: z.string().optional(),
-                  })
-                  .strict(),
-              )
+              .record(z.string(), botTaskWorkspaceSchema)
               .optional(),
             currentOptions: botCurrentOptionsSchema,
             initiatorId: z.string().optional(),
@@ -889,7 +878,6 @@ export const botsStateFileSchema = z
           .strict()
           .optional(),
         workspacePath: z.string().min(1),
-        workspaceIdentity: z.string().min(1).optional(),
         workspaceId: z.string().min(1).optional(),
         projectId: z.string().min(1).nullable().optional(),
         hostId: z.string().min(1).optional(),

@@ -31,7 +31,6 @@ export function createZCodeSessionApiRetryRuntimeTracker(): {
       const apiRetry = apiRetryFromSessionPayload(asRecord(event.event.payload));
       const key = sessionKey({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         sessionId: event.event.sessionId,
       });
       if (apiRetry !== undefined) {
@@ -63,7 +62,6 @@ export function createZCodeSessionApiRetryRuntimeTracker(): {
     }
     const key = sessionKey({
       workspacePath,
-      workspaceIdentity: snapshot.session.workspace.workspaceIdentity,
       sessionId,
     });
     if (snapshot.runtime?.apiRetry !== undefined) {

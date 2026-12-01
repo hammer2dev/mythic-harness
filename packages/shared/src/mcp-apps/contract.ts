@@ -228,7 +228,6 @@ interface PluginSandboxRegisterRequestBase {
   requestId: string;
   /** 工作区隔离；旧调用允许缺省，新宿主登记须贯穿实际 workspace 范围。 */
   workspacePath?: string;
-  workspaceIdentity?: string;
   ownerWebContentsId: number;
   /** `buildPluginSandboxScopeId` 的结果：`tool:<toolCallId>` 或 `surface:<surfaceId>`；扩展视图为 `extension-view:<实例 id>`。 */
   scopeId: string;

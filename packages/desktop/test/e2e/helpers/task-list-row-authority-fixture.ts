@@ -39,11 +39,11 @@ export async function seedTaskIndexRowAuthorityFixture(
   const database = new DatabaseSync(join(options.e2eHomeDir, ".zcode", "v2", "tasks-index.sqlite"));
   const insert = database.prepare(`
     INSERT INTO tasks (
-      workspace_key, workspace_path, workspace_identity, task_id, title, task_status,
+      workspace_key, workspace_path, task_id, title, task_status,
       provider, mode, model, migration_source, forked_from_task_id, cron_automation_id,
       created_at, updated_at, unread_at, pinned, archived, deleted, title_overridden,
       searchable_text, meta_json
-    ) VALUES (?, ?, null, ?, ?, ?, 'glm', 'build', 'missing-model', null, null,
+    ) VALUES (?, ?, ?, ?, ?, 'glm', 'build', 'missing-model', null, null,
       null, ?, ?, null, 0, 0, 0, 1, ?, ?)
   `);
   const baseTimestamp = Date.now() - 120_000;

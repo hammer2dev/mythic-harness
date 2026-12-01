@@ -269,7 +269,7 @@ describe("Subagent 跨真实 Host 失效", () => {
     const aHandle = await browser.getWindowHandle();
     const { windowId: bWindowId, handle: bHandle } = await openSubagentHostWindow();
     try {
-      await openWorkspaceDraftFromSidebar(getE2EAppDataPaths().workspace);
+      await openWorkspaceDraftFromSidebar(getE2EAppDataPaths().workspace, 30_000);
       await selectUpstreamModel();
       await selectUpstreamThoughtLevel();
       await turn("B_SEED");

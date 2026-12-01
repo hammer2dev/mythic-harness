@@ -90,12 +90,10 @@ describe("ToolSearch 结果、纠错、提醒和 MCP 短名（真实 CLI / HTTP�
         } finally {
           db.close();
         }
+        // CLI 启动失败可能还没有 debug 目录，采集放在成功路径以保留原始错误。
+        await saveSearchEvidence(`result-${mode}`, fixture);
       } finally {
-        try {
-          await saveSearchEvidence(`result-${mode}`, fixture);
-        } finally {
-          await fixture.close();
-        }
+        await fixture.close();
       }
     });
 
@@ -173,12 +171,9 @@ describe("ToolSearch 结果、纠错、提醒和 MCP 短名（真实 CLI / HTTP�
         } finally {
           db.close();
         }
+        await saveSearchEvidence(`validation-${mode}`, fixture);
       } finally {
-        try {
-          await saveSearchEvidence(`validation-${mode}`, fixture);
-        } finally {
-          await fixture.close();
-        }
+        await fixture.close();
       }
     });
 
@@ -261,12 +256,9 @@ describe("ToolSearch 结果、纠错、提醒和 MCP 短名（真实 CLI / HTTP�
           } finally {
             readDb.close();
           }
+          await saveSearchEvidence(`reminder-${mode}-${mcs}`, fixture);
         } finally {
-          try {
-            await saveSearchEvidence(`reminder-${mode}-${mcs}`, fixture);
-          } finally {
-            await fixture.close();
-          }
+          await fixture.close();
         }
       });
     }
@@ -306,12 +298,9 @@ describe("ToolSearch 结果、纠错、提醒和 MCP 短名（真实 CLI / HTTP�
         expect(definitionsFor(body, "scoped")).toEqual(["mcp__one__blocked"]);
         expect(loadedCount(body)).toBe(mode === "native" ? 5 : 0);
         await expect(readFile(callLog, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+        await saveSearchEvidence(`mcp-${mode}`, fixture);
       } finally {
-        try {
-          await saveSearchEvidence(`mcp-${mode}`, fixture);
-        } finally {
-          await fixture.close();
-        }
+        await fixture.close();
       }
     });
   }

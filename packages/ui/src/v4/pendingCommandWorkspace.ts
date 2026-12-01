@@ -5,7 +5,6 @@ export interface PendingCommandClientContext {
   composer?: ComposerRecentReceipt & { draftId?: string; submittedText?: string };
   workspace?: {
     workspacePath: string;
-    workspaceIdentity?: string;
   };
   projectId?: string | null;
   taskGroupId?: string | null;
@@ -26,7 +25,7 @@ export function resolvePendingCommandWorkspaceKey(
 ): string | null {
   const workspace = entry.clientContext?.workspace;
   if (workspace) {
-    return workspace.workspaceIdentity?.trim() || workspace.workspacePath;
+    return workspace.workspacePath;
   }
   if (entry.replay.kind !== "input" || entry.replay.type !== "createSession") {
     return null;
@@ -40,7 +39,7 @@ export function resolvePendingCommandWorkspaceKey(
 export function isPendingCommandForWorkspace(
   entry: WorkspaceScopedPendingCommand,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): boolean {
-  return resolvePendingCommandWorkspaceKey(entry) === (workspaceIdentity?.trim() || workspacePath);
+  return resolvePendingCommandWorkspaceKey(entry) === (workspacePath);
 }

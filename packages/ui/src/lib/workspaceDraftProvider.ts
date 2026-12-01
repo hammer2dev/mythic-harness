@@ -4,17 +4,17 @@ import type { WorkspaceZCodeUIState } from "@/store/zcodeSessionStore.js";
 interface ResolveWorkspaceSwitchDraftProviderOptions {
   currentSelectedProvider: ZCodeProvider;
   targetWorkspacePath: string;
-  targetWorkspaceIdentity?: string;
+  targetWorkspaceKey?: string;
   workspaces: Record<string, WorkspaceZCodeUIState | undefined>;
 }
 
 export function resolveWorkspaceSwitchDraftProvider({
   currentSelectedProvider,
   targetWorkspacePath,
-  targetWorkspaceIdentity,
+  targetWorkspaceKey,
   workspaces,
 }: ResolveWorkspaceSwitchDraftProviderOptions): ZCodeProvider {
-  const workspaceKey = targetWorkspaceIdentity?.trim() || targetWorkspacePath;
+  const workspaceKey = targetWorkspaceKey?.trim() || targetWorkspacePath;
   const targetWorkspaceState = workspaces[workspaceKey] ?? workspaces[targetWorkspacePath];
 
   // 空态里切换 workspace 后直接新建草稿时，之前总把“来源 workspace 当前选中的 Agent”

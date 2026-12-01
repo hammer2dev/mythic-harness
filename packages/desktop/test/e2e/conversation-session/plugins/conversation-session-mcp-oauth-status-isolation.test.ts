@@ -1,3 +1,4 @@
+import { openMcpSettingsFromCommandCenter } from "#e2e/helpers/settings-scope-menu";
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
@@ -5,9 +6,6 @@ import {
   TID_MCP_SERVER_ROW,
   TID_PLUGIN_MCP_SERVER_ROW,
   TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
 import {
@@ -84,7 +82,7 @@ describe("会话区 MCP OAuth 状态刷新隔离 E2E", () => {
     const openExternalMock = await browser.electron.mock("shell", "openExternal");
     await openExternalMock.mockResolvedValue(undefined);
 
-    await openMcpSettings();
+    await openMcpSettingsFromCommandCenter();
     await waitForMcpRow({
       status: "connected",
       testIdValue: testId(TID_MCP_SERVER_ROW, DIRECT_MCP_NAME),
@@ -220,21 +218,6 @@ describe("会话区 MCP OAuth 状态刷新隔离 E2E", () => {
     );
   });
 });
-
-async function openMcpSettings(): Promise<void> {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
-    timeout: 15_000,
-    timeoutMsg: "没有找到设置入口按钮",
-  });
-  await waitForTestIdByDom(TID_SETTINGS_PAGE, {
-    timeout: 15_000,
-    timeoutMsg: "设置页没有渲染",
-  });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "mcp"), {
-    timeout: 15_000,
-    timeoutMsg: "设置页没有出现 MCP 分区入口",
-  });
-}
 
 interface McpRowExpectation {
   status: string;
@@ -491,7 +474,7 @@ async function verifyConfigLoadFailureKeepsMcpRuntime(
   const plainHttpInitializeCount = server.snapshot().plainHttpInitializeCount;
 
   try {
-    await openMcpSettings();
+    await openMcpSettingsFromCommandCenter();
     // 修复原因：错误实现会把解析失败当空列表并异步执行 replace；等待其越过加载与 connect 窗口，
     // 再检查同一 PID，避免只在旧 UI snapshot 尚未更新时产生假阳性。
     await browser.pause(2_500);
@@ -516,7 +499,7 @@ async function verifyConfigLoadFailureKeepsMcpRuntime(
     timeoutMsg: "恢复 MCP 配置前无法返回工作区",
   });
   await waitForV4Pane(() => true, "恢复 MCP 配置前工作区没有出现", 15_000);
-  await openMcpSettings();
+  await openMcpSettingsFromCommandCenter();
   await waitForMcpRow({
     status: "connected",
     testIdValue: testId(TID_MCP_SERVER_ROW, DIRECT_MCP_NAME),

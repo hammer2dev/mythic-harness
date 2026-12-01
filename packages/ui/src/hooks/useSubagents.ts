@@ -2,63 +2,13 @@ import type { ZCodeProvider } from "@zcode/shared";
 import { useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useServices } from "./useServices.js";
-import { useResolvedRemoteWorkspaceSessionId } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
-import { shouldEnableWorkspaceRpc } from "@/lib/workspaceRpcAvailability.js";
-import { useTabStore } from "@/store/TabStoreProvider.js";
-import { isWorkspaceTab, type WindowTabState, type WorkspaceTabState } from "@/store/tabStore.js";
 import { getSubagentsContextKey, useSubagentsContextStore } from "@/store/subagentsContextStore.js";
 import { useSubagentsStore } from "@/store/subagentsStore.js";
 
-export function useSubagents(
-  workspacePath: string | null,
-  provider: ZCodeProvider,
-  explicitWorkspaceIdentity?: string,
-) {
+export function useSubagents(workspacePath: string | null, provider: ZCodeProvider) {
   const { subagentsService } = useServices();
-  const explicitIdentity = explicitWorkspaceIdentity?.trim() || undefined;
-  const workspaceRpcTarget = useTabStore(
-    useShallow((state) => {
-      if (!workspacePath) {
-        return {
-          workspaceIdentity: undefined,
-          preferredRemoteSessionId: undefined,
-          remoteTarget: undefined,
-        };
-      }
-
-      const activeWorkspaceTab = state.activeTabId
-        ? state.tabs.find((tab) => tab.id === state.activeTabId)
-        : undefined;
-      const matchesRequestedScope = (tab: WindowTabState): tab is WorkspaceTabState =>
-        isWorkspaceTab(tab) &&
-        tab.workspacePath === workspacePath &&
-        (!explicitIdentity || tab.workspaceIdentity?.trim() === explicitIdentity);
-      const matchedWorkspaceTab =
-        activeWorkspaceTab && matchesRequestedScope(activeWorkspaceTab)
-          ? activeWorkspaceTab
-          : state.tabs.find(matchesRequestedScope);
-
-      return {
-        workspaceIdentity: matchedWorkspaceTab?.workspaceIdentity,
-        preferredRemoteSessionId: matchedWorkspaceTab?.remoteSessionId,
-        remoteTarget: matchedWorkspaceTab?.remoteTarget,
-      };
-    }),
-  );
-  const workspaceIdentity = explicitIdentity || workspaceRpcTarget.workspaceIdentity;
-  const remoteSessionId = useResolvedRemoteWorkspaceSessionId(
-    workspacePath,
-    workspaceRpcTarget.preferredRemoteSessionId,
-    workspaceIdentity,
-    workspaceRpcTarget.remoteTarget,
-  );
-  const workspaceRpcEnabled = shouldEnableWorkspaceRpc({
-    workspaceIdentity,
-    remoteSessionId,
-    remoteTarget: workspaceRpcTarget.remoteTarget,
-  });
   const contextKey = workspacePath
-    ? getSubagentsContextKey(workspacePath, provider, workspaceIdentity, subagentsService)
+    ? getSubagentsContextKey(workspacePath, provider, undefined, subagentsService)
     : null;
   const context = useSubagentsContextStore((state) =>
     contextKey ? state.contexts[contextKey] : undefined,
@@ -69,7 +19,6 @@ export function useSubagents(
   const legacyContext = useSubagentsStore(
     useShallow((state) => ({
       workspacePath: state.loadedWorkspacePath,
-      workspaceIdentity: state.loadedWorkspaceIdentity,
       provider: state.loadedProvider,
       agents: state.agents,
       capability: state.capability,
@@ -80,47 +29,32 @@ export function useSubagents(
   const useLegacyContext =
     workspacePath !== null &&
     legacyContext.workspacePath === workspacePath &&
-    legacyContext.workspaceIdentity === (workspaceIdentity ?? null) &&
     legacyContext.provider === provider;
 
   useEffect(() => {
-    if (!workspacePath || !workspaceRpcEnabled) {
-      // 远程 workspace 断连或 session 尚未重挂时，@ 面板会随输入框挂载预加载子智能体。
-      // 这里先跳过 workspace RPC，避免 disconnected proxy 的内部错误码显示成红色子智能体提示。
-      return;
-    }
+    if (!workspacePath) return;
     if (context) return;
-    void initialize(workspacePath, provider, subagentsService, workspaceIdentity);
+    void initialize(workspacePath, provider, subagentsService, undefined);
   }, [
     context,
     initialize,
     provider,
     subagentsService,
-    workspaceIdentity,
     workspacePath,
-    workspaceRpcEnabled,
   ]);
 
   const refresh = useCallback(async () => {
-    if (!workspaceRpcEnabled) {
-      return;
-    }
     if (!workspacePath) return;
-    await refreshStore(workspacePath, provider, subagentsService, workspaceIdentity);
+    await refreshStore(workspacePath, provider, subagentsService, undefined);
   }, [
     provider,
     refreshStore,
     subagentsService,
-    workspaceIdentity,
     workspacePath,
-    workspaceRpcEnabled,
   ]);
 
   const setEnabled = useCallback(
     async (agentId: string, enabled: boolean) => {
-      if (!workspaceRpcEnabled) {
-        return;
-      }
       if (!workspacePath) return;
       await setEnabledStore(
         workspacePath,
@@ -128,42 +62,28 @@ export function useSubagents(
         agentId,
         enabled,
         subagentsService,
-        workspaceIdentity,
+        undefined,
       );
     },
     [
       provider,
       setEnabledStore,
       subagentsService,
-      workspaceIdentity,
       workspacePath,
-      workspaceRpcEnabled,
     ],
   );
 
   return useMemo(
     () => ({
-      agents: workspaceRpcEnabled
-        ? useLegacyContext
-          ? legacyContext.agents
-          : (context?.agents ?? [])
-        : [],
-      capability: workspaceRpcEnabled
-        ? useLegacyContext
-          ? legacyContext.capability
-          : (context?.capability ?? null)
-        : null,
+      agents: useLegacyContext ? legacyContext.agents : (context?.agents ?? []),
+      capability: useLegacyContext ? legacyContext.capability : (context?.capability ?? null),
       loading:
-        workspaceRpcEnabled && workspacePath !== null
+        workspacePath !== null
           ? useLegacyContext
             ? legacyContext.loading
             : !context || context.loading
           : false,
-      error: workspaceRpcEnabled
-        ? useLegacyContext
-          ? legacyContext.error
-          : (context?.error ?? null)
-        : null,
+      error: useLegacyContext ? legacyContext.error : (context?.error ?? null),
       refresh,
       setEnabled,
     }),
@@ -174,7 +94,6 @@ export function useSubagents(
       setEnabled,
       useLegacyContext,
       workspacePath,
-      workspaceRpcEnabled,
     ],
   );
 }

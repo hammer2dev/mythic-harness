@@ -128,7 +128,6 @@ export function applySlotPatch(
 
 export const workspaceRefSchema = z.strictObject({
   workspacePath: z.string().min(1),
-  workspaceIdentity: z.string().min(1).optional(),
 });
 export type WorkspaceRef = z.infer<typeof workspaceRefSchema>;
 
@@ -159,7 +158,7 @@ export type SlotScopeKey = "app" | `ws:${string}` | `session:${string}`;
 
 export function workspaceScopeKey(workspace: WorkspaceRef): `ws:${string}` {
   // 与 resolveWorkspaceKey 同一规则：identity 优先，缺省回落 path。
-  return `ws:${workspace.workspaceIdentity?.trim() || workspace.workspacePath}`;
+  return `ws:${workspace.workspacePath}`;
 }
 
 export function slotScopeKey(scope: ScopeInput | ResolvedScope | undefined): SlotScopeKey {

@@ -11,8 +11,8 @@ export interface WorkspaceHookReviewTarget {
   sessionId: string;
   taskId: string;
   runId: string;
-  remoteSessionId?: string;
-  workspaceIdentity: string;
+  attachmentSessionId?: string;
+  workspacePath?: string;
   bundleDigest: string;
   reviewFlowId: string;
   generation: number;
@@ -206,7 +206,7 @@ export class WorkspaceHookReviewFlowRegistry {
       generation: request.generation,
       interactionId: request.interactionId,
       sessionId: request.sessionId,
-      workspaceIdentity: request.workspaceIdentity,
+      workspacePath: request.workspacePath,
       bundleDigest: request.bundleDigest,
       state: "pending",
       createdAt: request.createdAt,
@@ -286,8 +286,8 @@ function matchesSnapshot(
     request.sessionId === target.sessionId &&
     request.taskId === target.taskId &&
     request.runId === target.runId &&
-    request.remoteSessionId === target.remoteSessionId &&
-    request.workspaceIdentity === target.workspaceIdentity &&
+    request.attachmentSessionId === target.attachmentSessionId &&
+    request.workspacePath === target.workspacePath &&
     request.bundleDigest === target.bundleDigest
   );
 }

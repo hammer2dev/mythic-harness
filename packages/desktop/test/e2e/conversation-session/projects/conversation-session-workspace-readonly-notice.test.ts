@@ -155,10 +155,12 @@ describe("VP-ROOT-02：目录失效时的会话输入区提示", () => {
 });
 
 async function openHistory() {
-  const toggle = $(PROJECT).$('[data-testid="virtual-project-toggle"]');
+  const project = $(PROJECT);
+  await project.waitForDisplayed({ timeout: 45_000 });
+  const toggle = project.$('[data-testid="virtual-project-toggle"]');
   await toggle.waitForDisplayed({ timeout: 45_000 });
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  const history = $(PROJECT).$(`[data-testid="task-item-${HISTORY_ID}"]`);
+  const history = project.$(`[data-testid="task-item-${HISTORY_ID}"]`);
   await history.waitForDisplayed({ timeout: 30_000 });
   await history.click();
   await $(`//*[normalize-space(.)="${HISTORY_BODY}" and not(*)]`).waitForDisplayed({

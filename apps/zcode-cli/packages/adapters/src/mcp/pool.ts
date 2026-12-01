@@ -692,7 +692,7 @@ function createConnectionContext(input: {
 
 function resolveWorkspaceKey(connectOptions: McpConnectOptions): string | undefined {
   return (
-    connectOptions.workspaceIdentity?.trim() || connectOptions.workingDirectory?.trim() || undefined
+    connectOptions.workingDirectory?.trim() || undefined
   );
 }
 

@@ -219,7 +219,7 @@ export function createWorkspaceSlice(set: SetFn) {
     setActiveTaskId: (
       workspacePath: string,
       id: string | null,
-      workspaceIdentity?: string,
+      _unused?: string,
       composerConfig?: ComposerInitialConfig,
     ) => {
       set((state) => {
@@ -275,7 +275,7 @@ export function createWorkspaceSlice(set: SetFn) {
                 }
               : nextState;
           },
-          workspaceIdentity,
+          undefined,
         );
 
         const navUpdate = id
@@ -284,17 +284,17 @@ export function createWorkspaceSlice(set: SetFn) {
                 state.taskNavHistory,
                 workspacePath,
                 id,
-                workspaceIdentity,
+                undefined,
               ),
             }
           : {};
 
         return { ...workspaceUpdate, ...navUpdate };
       });
-      if (id) notifyTaskNavigationCommitted({ workspacePath, workspaceIdentity, taskId: id });
+      if (id) notifyTaskNavigationCommitted({ workspacePath, taskId: id });
     },
 
-    invalidateDraftRuntime: (workspacePath: string, workspaceIdentity?: string) => {
+    invalidateDraftRuntime: (workspacePath: string, _unused?: string) => {
       set((state) =>
         updateWorkspaceState(
           state,
@@ -305,7 +305,7 @@ export function createWorkspaceSlice(set: SetFn) {
             draftRuntimeInvalidationVersion: current.draftRuntimeInvalidationVersion + 1,
             pluginUiOpenRequest: null,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -324,14 +324,14 @@ export function createWorkspaceSlice(set: SetFn) {
               invalidationVersion: current.draftRuntimeInvalidationVersion,
             },
           }),
-          request.workspaceIdentity,
+          undefined,
         ),
       );
     },
     clearPluginUiOpenRequest: (
       workspacePath: string,
       requestId: number,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -341,14 +341,14 @@ export function createWorkspaceSlice(set: SetFn) {
             current.pluginUiOpenRequest?.requestId === requestId
               ? { ...current, pluginUiOpenRequest: null }
               : current,
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
     requestComposerTextInsert: (
       workspacePath: string,
       text: string,
-      workspaceIdentity?: string,
+      _unused?: string,
       mention?: ComposerMentionPrefill,
       mode?: "replace" | "prepend-if-missing",
     ) => {
@@ -371,7 +371,7 @@ export function createWorkspaceSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
       return nextRequestId;
@@ -380,7 +380,7 @@ export function createWorkspaceSlice(set: SetFn) {
     clearComposerTextInsertRequest: (
       workspacePath: string,
       requestId: number,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -390,46 +390,7 @@ export function createWorkspaceSlice(set: SetFn) {
             current.composerTextInsertRequest?.requestId === requestId
               ? { ...current, composerTextInsertRequest: null }
               : current,
-          workspaceIdentity,
-        ),
-      );
-    },
-
-    requestTimelineBottom: (workspacePath: string, taskId: string, workspaceIdentity?: string) => {
-      let nextRequestId = 0;
-      set((state) =>
-        updateWorkspaceState(
-          state,
-          workspacePath,
-          (current) => {
-            const requestId = current.timelineBottomRequestVersion + 1;
-            nextRequestId = requestId;
-            return {
-              ...current,
-              timelineBottomRequestVersion: requestId,
-              timelineBottomRequest: { requestId, taskId },
-            };
-          },
-          workspaceIdentity,
-        ),
-      );
-      return nextRequestId;
-    },
-
-    clearTimelineBottomRequest: (
-      workspacePath: string,
-      requestId: number,
-      workspaceIdentity?: string,
-    ) => {
-      set((state) =>
-        updateWorkspaceState(
-          state,
-          workspacePath,
-          (current) =>
-            current.timelineBottomRequest?.requestId === requestId
-              ? { ...current, timelineBottomRequest: null }
-              : current,
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -437,7 +398,7 @@ export function createWorkspaceSlice(set: SetFn) {
     consumeComposerInitialization: (
       workspacePath: string,
       initialization: ComposerInitialization,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -447,7 +408,7 @@ export function createWorkspaceSlice(set: SetFn) {
             current.composerInitialization === initialization
               ? { ...current, composerInitialization: undefined }
               : current,
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -455,14 +416,14 @@ export function createWorkspaceSlice(set: SetFn) {
     setDraftWorktree: (
       workspacePath: string,
       worktree: { ref: string | null } | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
           state,
           workspacePath,
           (current) => ({ ...current, draftWorktree: worktree }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -470,14 +431,14 @@ export function createWorkspaceSlice(set: SetFn) {
     beginWorktreeHandoff: (
       workspacePath: string,
       handoff: { sessionId: string; creation: ManagedWorktreeCreation },
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
           state,
           workspacePath,
           (current) => ({ ...current, worktreeHandoff: handoff }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -485,18 +446,18 @@ export function createWorkspaceSlice(set: SetFn) {
     finishWorktreeHandoff: (
       workspacePath: string,
       sessionId: string,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       // 没有属于该会话的交接时返回原 state，避免 SessionPane 的 effect 引起无效渲染。
       set((state) =>
-        state.getWorkspaceState(workspacePath, workspaceIdentity).worktreeHandoff?.sessionId !==
+        state.getWorkspaceState(workspacePath, undefined).worktreeHandoff?.sessionId !==
         sessionId
           ? state
           : updateWorkspaceState(
               state,
               workspacePath,
               (current) => ({ ...current, worktreeHandoff: null }),
-              workspaceIdentity,
+              undefined,
             ),
       );
     },
@@ -504,7 +465,7 @@ export function createWorkspaceSlice(set: SetFn) {
     viewWorktreeCreation: (
       workspacePath: string,
       creationId: string | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -515,12 +476,31 @@ export function createWorkspaceSlice(set: SetFn) {
             ...(creationId ? { activeTaskId: null, draftWorktree: null } : {}),
             draftWorktreeCreationId: creationId,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
 
-    clearDraftTaskGroup: (workspacePath: string, workspaceIdentity?: string) => {
+    setDraftTaskGroup: (
+      workspacePath: string,
+      taskGroupId: string | null | undefined,
+      _unused?: string,
+    ) => {
+      // 只改组织意图；不能走 startDraft，否则会重置预热、worktree、焦点和未提交状态。
+      set((state) =>
+        updateWorkspaceState(
+          state,
+          workspacePath,
+          (current) =>
+            current.draftTaskGroupId === taskGroupId
+              ? current
+              : { ...current, draftTaskGroupId: taskGroupId },
+          undefined,
+        ),
+      );
+    },
+
+    clearDraftTaskGroup: (workspacePath: string, _unused?: string) => {
       // 关闭分组行只撤销组织意图；调用 startDraft 会重置预热、配置和焦点。
       set((state) =>
         updateWorkspaceState(
@@ -530,7 +510,7 @@ export function createWorkspaceSlice(set: SetFn) {
             current.draftTaskGroupId === undefined
               ? current
               : { ...current, draftTaskGroupId: undefined },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -538,7 +518,7 @@ export function createWorkspaceSlice(set: SetFn) {
     startDraft: (
       workspacePath: string,
       provider?: ZCodeProvider,
-      workspaceIdentity?: string,
+      _unused?: string,
       options?: {
         projectId?: string | null;
         taskGroupId?: string | null;
@@ -642,7 +622,7 @@ export function createWorkspaceSlice(set: SetFn) {
                 : {}),
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -650,7 +630,7 @@ export function createWorkspaceSlice(set: SetFn) {
     bindRuntimeProvider: (
       workspacePath: string,
       provider: ZCodeProvider,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) =>
       set((state) =>
         updateWorkspaceState(
@@ -660,7 +640,7 @@ export function createWorkspaceSlice(set: SetFn) {
             ...current,
             selectedProvider: normalizeAgentProviderToZCodeAgent(provider),
           }),
-          workspaceIdentity,
+          undefined,
         ),
       ),
 
@@ -670,7 +650,7 @@ export function createWorkspaceSlice(set: SetFn) {
         ModelSelectionResolution,
         "selectedSupplierKey" | "isGhostSupplier" | "supplierMismatchReason"
       >,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -682,7 +662,7 @@ export function createWorkspaceSlice(set: SetFn) {
             isGhostSupplier: resolution.isGhostSupplier,
             supplierMismatchReason: resolution.supplierMismatchReason,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -691,7 +671,7 @@ export function createWorkspaceSlice(set: SetFn) {
       workspacePath: string,
       status: ZCodeWorkspaceInitStatus,
       error?: string | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -705,7 +685,7 @@ export function createWorkspaceSlice(set: SetFn) {
               error: error ?? null,
             },
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -713,7 +693,7 @@ export function createWorkspaceSlice(set: SetFn) {
     setWorkspaceInitAttempts: (
       workspacePath: string,
       attempts: number,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -726,7 +706,7 @@ export function createWorkspaceSlice(set: SetFn) {
               attempts,
             },
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -735,7 +715,7 @@ export function createWorkspaceSlice(set: SetFn) {
       workspacePath: string,
       status: ZCodeTaskRuntimeStatus,
       error?: string | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -748,7 +728,7 @@ export function createWorkspaceSlice(set: SetFn) {
               error: error ?? null,
             },
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -756,7 +736,7 @@ export function createWorkspaceSlice(set: SetFn) {
     setDraftError: (
       workspacePath: string,
       error: ZCodeUiError | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -769,7 +749,7 @@ export function createWorkspaceSlice(set: SetFn) {
             // 保证"未建 task 的错误"也能在当前工作区里继续显示。
             draftError: error,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -778,7 +758,7 @@ export function createWorkspaceSlice(set: SetFn) {
       workspacePath: string,
       requestId: string,
       stage: ModelSwitchStage = "settingModel",
-      workspaceIdentity?: string,
+      _unused?: string,
       options?: { pending?: boolean },
     ) => {
       set((state) =>
@@ -793,7 +773,7 @@ export function createWorkspaceSlice(set: SetFn) {
             modelSwitchPending: options?.pending ?? true,
             modelSwitchStage: stage,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -802,7 +782,7 @@ export function createWorkspaceSlice(set: SetFn) {
       workspacePath: string,
       requestId: string,
       stage: ModelSwitchStage,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -818,12 +798,12 @@ export function createWorkspaceSlice(set: SetFn) {
               modelSwitchStage: stage,
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
 
-    finishModelSwitch: (workspacePath: string, requestId: string, workspaceIdentity?: string) => {
+    finishModelSwitch: (workspacePath: string, requestId: string, _unused?: string) => {
       set((state) =>
         updateWorkspaceState(
           state,
@@ -840,7 +820,7 @@ export function createWorkspaceSlice(set: SetFn) {
               modelSwitchStage: "idle",
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -848,10 +828,10 @@ export function createWorkspaceSlice(set: SetFn) {
     setConfigOptions: (
       workspacePath: string,
       options: ZCodeConfigOption[],
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) => {
-        const current = getWorkspaceState(state, workspacePath, workspaceIdentity);
+        const current = getWorkspaceState(state, workspacePath, undefined);
         const normalizedOptions = normalizeConfigOptions(options);
         const skipped = areConfigOptionsEquivalent(current.configOptions, normalizedOptions);
         if (skipped) {
@@ -869,7 +849,7 @@ export function createWorkspaceSlice(set: SetFn) {
             // 目录刷新不是草稿生命周期终点，不能清掉种子，否则 createSession 会回退全局默认模型。
             configOptions: normalizedOptions,
           }),
-          workspaceIdentity,
+          undefined,
         );
       });
     },
@@ -877,7 +857,7 @@ export function createWorkspaceSlice(set: SetFn) {
     setConfigOptionsStatus: (
       workspacePath: string,
       status: "idle" | "loading" | "ready" | "error",
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -887,7 +867,7 @@ export function createWorkspaceSlice(set: SetFn) {
             ...current,
             configOptionsStatus: status,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -895,7 +875,7 @@ export function createWorkspaceSlice(set: SetFn) {
     setSlashCommands: (
       workspacePath: string,
       commands: ZCodeSlashCommand[],
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -905,7 +885,7 @@ export function createWorkspaceSlice(set: SetFn) {
             ...current,
             slashCommands: commands,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -913,7 +893,7 @@ export function createWorkspaceSlice(set: SetFn) {
     setCurrentModeId: (
       workspacePath: string,
       modeId: string | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -936,12 +916,12 @@ export function createWorkspaceSlice(set: SetFn) {
               ...activeTaskPatch,
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
 
-    bumpTaskListVersion: (workspacePath: string, workspaceIdentity?: string) => {
+    bumpTaskListVersion: (workspacePath: string, _unused?: string) => {
       set((state) =>
         updateWorkspaceState(
           state,
@@ -950,7 +930,7 @@ export function createWorkspaceSlice(set: SetFn) {
             ...current,
             taskListVersion: current.taskListVersion + 1,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -958,7 +938,7 @@ export function createWorkspaceSlice(set: SetFn) {
     setTaskListCache: (
       workspacePath: string,
       tasks: ZCodeTaskMeta[],
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -971,7 +951,7 @@ export function createWorkspaceSlice(set: SetFn) {
             // 这里不再把列表缓存重建成另一份“未读真相源”，避免 cache 刷新和局部 optimistic 更新互相打架。
             taskUnreadByTaskId: current.taskUnreadByTaskId,
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -980,7 +960,7 @@ export function createWorkspaceSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       hasUnread: boolean,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -1043,7 +1023,7 @@ export function createWorkspaceSlice(set: SetFn) {
               taskUnreadByTaskId: restTaskUnreadByTaskId,
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },

@@ -38,12 +38,12 @@ function workflowSubagentProviderNameLookup(
  */
 export function useWorkflowSubagentModelProviderName(
   workspacePath: string | undefined,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): ((providerId: string) => string | undefined) | undefined {
   const configOptions = useZCodeSessionStore((state) =>
     workspacePath === undefined
       ? undefined
-      : selectWorkspaceZCodeState(state, workspacePath, workspaceIdentity).configOptions,
+      : selectWorkspaceZCodeState(state, workspacePath, undefined).configOptions,
   );
   return useMemo(() => workflowSubagentProviderNameLookup(configOptions), [configOptions]);
 }

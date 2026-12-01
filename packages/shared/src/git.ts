@@ -169,7 +169,6 @@ export interface ManagedWorktreeTaskRef {
   taskId: string;
   /** 任务所属 workspace（项目主目录），打开任务时使用。 */
   workspacePath: string;
-  workspaceIdentity?: string;
   title: string;
   archived: boolean;
 }
@@ -360,7 +359,6 @@ export interface GitCommitResult {
 }
 
 export interface GitGenerateCommitMessageRequest extends GitRepositoryRequest {
-  workspaceIdentity?: string;
   locale?: Locale;
   includeUnstaged?: boolean;
   currentSessionFilePaths?: string[];

@@ -38,7 +38,6 @@ import {
   useWorkspaceServicesResolution,
   type WorkspaceServicesResolution,
 } from "@/hooks/useWorkspaceServices.js";
-import { RemoteConversationAvailability } from "@/v4/RemoteConversationAvailability.js";
 import { createAgentConversationTransport } from "@/v4/agentConversationTransport.js";
 import type { ConversationAttachmentReadParams, ConversationTransport } from "@/v4/transport.js";
 import type { PaneWorkspaceScope } from "@/v4/paneLayoutStore.js";
@@ -111,7 +110,6 @@ export const V4ConversationContext = createContext<V4ConversationContextValue | 
 
 export interface V4ConversationProviderProps {
   workspacePath: string;
-  workspaceIdentity?: string;
   children: ReactNode;
   /** 显式传入才保留当前会话；未传的侧面板仍在断线时卸载。null 表示草稿。 */
   sessionId?: string | null;
@@ -136,7 +134,7 @@ function useRetainedReadyResolution(
     resolution.rpcReady &&
     (retained?.key !== workspaceKey ||
       retained.resolution.services !== resolution.services ||
-      retained.resolution.remoteSessionId !== resolution.remoteSessionId)
+      retained.resolution.attachmentSessionId !== resolution.attachmentSessionId)
   ) {
     setRetained({ key: workspaceKey, resolution });
   } else if (retained && (!retain || (!resolution.rpcReady && retained.key !== workspaceKey))) {
@@ -151,23 +149,21 @@ function useRetainedReadyResolution(
 
 function ReadyV4ConversationProvider({
   workspacePath,
-  workspaceIdentity,
   children,
   services,
-  remoteSessionId,
+  attachmentSessionId,
 }: V4ConversationProviderProps & {
   services: IServiceAccessor;
-  remoteSessionId: string | null;
+  attachmentSessionId: string | null;
 }) {
   const { zcodeAgentService } = services;
   const platform = usePlatform();
   const bundle = useMemo(() => {
     const transport = createAgentConversationTransport(zcodeAgentService, {
       workspacePath,
-      workspaceIdentity,
       // 主 workspace resolver 已识别远端 endpoint，但这里曾丢弃
-      // remoteSessionId，导致远端绝对路径被交给本机 zcode-media。仅本地 endpoint 注入转换器。
-      ...(remoteSessionId === null && platform.createLocalMediaPreviewUrl
+      // attachmentSessionId，导致远端绝对路径被交给本机 zcode-media。仅本地 endpoint 注入转换器。
+      ...(attachmentSessionId === null && platform.createLocalMediaPreviewUrl
         ? { createLocalMediaPreviewUrl: platform.createLocalMediaPreviewUrl }
         : {}),
     });
@@ -206,9 +202,8 @@ function ReadyV4ConversationProvider({
     } satisfies V4ConversationContextValue;
   }, [
     platform.createLocalMediaPreviewUrl,
-    remoteSessionId,
+    attachmentSessionId,
     workspacePath,
-    workspaceIdentity,
     zcodeAgentService,
   ]);
 
@@ -228,15 +223,14 @@ function ReadyV4ConversationProvider({
 /** 每个 workspace 一条 host 连接 + 一个 SessionDataLayer。 */
 export function V4ConversationProvider({
   workspacePath,
-  workspaceIdentity,
   children,
   sessionId,
   unavailableFallback,
   disconnectedBanner,
 }: V4ConversationProviderProps) {
-  const resolution = useWorkspaceServicesResolution(workspacePath, undefined, workspaceIdentity);
+  const resolution = useWorkspaceServicesResolution(workspacePath, undefined, undefined);
   const ready = useRetainedReadyResolution(
-    `${workspaceIdentity?.trim() || workspacePath}\0${sessionId ?? "__draft__"}`,
+    `${workspacePath}\0${sessionId ?? "__draft__"}`,
     resolution,
     sessionId !== undefined,
   );
@@ -247,13 +241,10 @@ export function V4ConversationProvider({
   return (
     <ReadyV4ConversationProvider
       workspacePath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
       services={ready.services}
-      remoteSessionId={ready.remoteSessionId}
+      attachmentSessionId={ready.attachmentSessionId}
     >
-      <RemoteConversationAvailability available={resolution.rpcReady} banner={disconnectedBanner}>
       {children}
-      </RemoteConversationAvailability>
     </ReadyV4ConversationProvider>
   );
 }
@@ -304,37 +295,31 @@ export function V4PaneConversationProvider({
 }: V4PaneConversationProviderProps) {
   const targetResolution = useWorkspaceServicesResolution(
     scope.workspacePath,
-    scope.remoteSessionId ?? null,
-    scope.workspaceIdentity ?? null,
+    scope.attachmentSessionId ?? null,
+    null,
   );
   const ready = useRetainedReadyResolution(
-    `${scope.workspaceIdentity?.trim() || scope.workspacePath}\0${sessionId ?? "__draft__"}`,
+    `${scope.workspacePath}\0${sessionId ?? "__draft__"}`,
     targetResolution,
     sessionId !== undefined,
   );
   const resolvedScope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: scope.workspacePath,
-      ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
-      ...(ready?.remoteSessionId ? { remoteSessionId: ready.remoteSessionId } : {}),
+      ...(ready?.attachmentSessionId ? { attachmentSessionId: ready.attachmentSessionId } : {}),
     }),
-    [scope.workspaceIdentity, scope.workspacePath, ready?.remoteSessionId],
+    [scope.workspacePath, ready?.attachmentSessionId],
   );
   if (!ready) {
     return unavailableFallback ?? null;
   }
 
-  // 恢复中的远端 pane 可能只有 workspaceIdentity。resolver 已解析出真实
-  // remoteSessionId 后若仍把原 scope 传给 registry，会以 __base__ 和远端 endpoint
+  // 恢复中的远端 pane 可能只有 workspacePath。resolver 已解析出真实
+  // attachmentSessionId 后若仍把原 scope 传给 registry，会以 __base__ 和远端 endpoint
   // 各建一份数据层，终态可能落到非可见 store。ready 后统一使用解析后的 scope。
   return (
     <ReadyV4PaneConversationProvider scope={resolvedScope} services={ready.services}>
-      <RemoteConversationAvailability
-        available={targetResolution.rpcReady}
-        banner={disconnectedBanner}
-      >
       {children}
-      </RemoteConversationAvailability>
     </ReadyV4PaneConversationProvider>
   );
 }
@@ -356,11 +341,10 @@ function ReadyV4PaneConversationProvider({
     const lease = acquireWorkspaceConnection(
       {
         workspacePath: scope.workspacePath,
-        ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
-        ...(scope.remoteSessionId ? { remoteSessionId: scope.remoteSessionId } : {}),
+        ...(scope.attachmentSessionId ? { attachmentSessionId: scope.attachmentSessionId } : {}),
       },
       agentService,
-      scope.remoteSessionId ? undefined : platform.createLocalMediaPreviewUrl,
+      scope.attachmentSessionId ? undefined : platform.createLocalMediaPreviewUrl,
     );
     return {
       lease,
@@ -403,8 +387,7 @@ function ReadyV4PaneConversationProvider({
     agentService,
     platform.createLocalMediaPreviewUrl,
     scope.workspacePath,
-    scope.workspaceIdentity,
-    scope.remoteSessionId,
+    scope.attachmentSessionId,
   ]);
 
   useLayoutEffect(() => {

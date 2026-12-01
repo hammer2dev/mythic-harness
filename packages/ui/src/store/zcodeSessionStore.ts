@@ -18,8 +18,8 @@ export const useZCodeSessionStore = create<ZCodeSessionStoreState>()((set, get) 
   ...createNavigationSlice(set, get),
   ...createWorkspaceSlice(set),
   ...createTaskSlice(set),
-  getWorkspaceState: (workspacePath: string, workspaceIdentity?: string) =>
-    getWorkspaceState(get(), workspacePath, workspaceIdentity),
+  getWorkspaceState: (workspacePath: string, _unused?: string) =>
+    getWorkspaceState(get(), workspacePath, undefined),
 }));
 
 type ZCodeSessionStoreE2EBridge = typeof useZCodeSessionStore;

@@ -7,15 +7,14 @@ import {
 } from "../scripts/run-all-e2e-coverage.mjs";
 
 describe("all E2E coverage runner", () => {
-  it("runs formal, manual-review and the real provider smoke in one covered invocation", () => {
+  it("explicitly selects the live provider smoke alongside the coverage glob", () => {
     const plan = createAllE2ECoverageRunPlan({
       args: ["--mochaOpts.timeout=120000"],
       env: { KEEP_ME: "1" },
       upstreamReady: true,
-      sshReady: false,
     });
 
-    expect(plan.command).toBe(process.platform === "win32" ? "pnpm.cmd" : "pnpm");
+    expect(plan.command).toBe("pnpm");
     expect(plan.env).toMatchObject({
       KEEP_ME: "1",
       ZCODE_E2E_COVERAGE: "1",
@@ -26,10 +25,8 @@ describe("all E2E coverage runner", () => {
       "--",
       "--spec",
       "./test/e2e/**/*.test.ts",
-      "--exclude",
-      "./test/e2e/conversation-session/**/conversation-session-ssh-remote*.test.ts",
-      "--exclude",
-      "./test/e2e/conversation-session/**/manual-review/**/conversation-session-ssh-remote*.test.ts",
+      "--spec",
+      "./test/e2e/infrastructure/smoke/upstream-provider.test.ts",
       "--mochaOpts.timeout=120000",
     ]);
     expect(plan.notes).toEqual([]);
@@ -40,25 +37,15 @@ describe("all E2E coverage runner", () => {
       args: [],
       env: {},
       upstreamReady: false,
-      sshReady: false,
     });
 
-    expect(plan.args).toContain("./test/e2e/infrastructure/smoke/upstream-provider.test.ts");
-    expect(plan.args).toContain("--exclude");
+    expect(plan.args.slice(-2)).toEqual([
+      "--exclude",
+      "./test/e2e/infrastructure/smoke/upstream-provider.test.ts",
+    ]);
     expect(plan.notes).toEqual([
       "skipping real provider smoke: configure E2E_PROVIDER_BASE_URL and E2E_PROVIDER_API_KEY to include it",
     ]);
-  });
-
-  it("keeps SSH cases when their environment is available", () => {
-    const plan = createAllE2ECoverageRunPlan({
-      args: [],
-      env: {},
-      upstreamReady: true,
-      sshReady: true,
-    });
-
-    expect(plan.args).not.toContain("--exclude");
   });
 
   it("exposes the same reusable command at the root and desktop package", () => {
@@ -88,6 +75,7 @@ describe("all E2E coverage runner", () => {
     expect(check({ E2E_PROVIDER_API_KEY: "e2e-fixture-key", E2E_PROVIDER_BASE_URL: baseUrl })).toBe(
       false,
     );
+    expect(check({ E2E_PROVIDER_API_KEY: "xxx", E2E_PROVIDER_BASE_URL: baseUrl })).toBe(false);
   });
 
   it("ships an example env file without a default key", () => {

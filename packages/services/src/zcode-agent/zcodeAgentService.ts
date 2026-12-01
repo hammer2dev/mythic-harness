@@ -22,13 +22,10 @@ import {
   ZCODE_PROVIDER_PROJECT_TOKEN_NETWORK_ERROR,
   zcodeProviderRuntimeHeadersErrorCode,
 } from "@zcode/shared";
-import { RemoteConversationTelemetry } from "#src/conversation-telemetry/remoteConversationTelemetry.js";
 import { toAgentPluginDiscoveryTelemetry } from "#src/plugins/pluginManagementService.js";
 import {
-  remoteConversationTelemetryEventSchema,
-  type RemoteConversationTelemetryEvent,
 } from "@zcode/shared/conversation-telemetry";
-import { resolveWorkspaceTelemetryDetail, type RendererTelemetryEventPayload } from "@zcode/shared";
+import { type RendererTelemetryEventPayload } from "@zcode/shared";
 import { isAuxiliarySessionKind } from "@zcode/shared";
 import { createAppControlReverseRpc } from "#src/app-control/index.js";
 import type { AppControlService } from "#src/app-control/contract.js";
@@ -46,11 +43,6 @@ import {
 } from "./independentPlanSupport.js";
 import { supportsResidentRowsRange } from "./resident-rows-range/contract.js";
 import {
-  offPeakControlParamsSchema,
-  offPeakControlResultSchema,
-  offPeakLifecycleNotificationSchema,
-  type OffPeakLifecycleNotification,
-  type OffPeakControlParams,
 } from "@zcode/shared";
 import {
   requiresRequestVerification,
@@ -92,8 +84,6 @@ import type {
   ModelSelectionView,
   ProviderSource,
 } from "@zcode/provider";
-import { completeNewModelSelection } from "@zcode/provider";
-import type { OffPeakClientConfig } from "#src/coding-plan-subscription/codingPlanSubscription.js";
 import {
   subagentRuntimeConfigSchema,
   zcodeSubagentsReadRuntimeConfigParamsSchema,
@@ -107,7 +97,6 @@ import {
   ZCODE_AGENT_PROVIDER_NOT_READY_CODE,
   ZCODE_AGENT_PROVIDER_NOT_READY_REASON,
   ZCODE_MODEL_REASONING_SEPARATOR,
-  isRemoteWorkspaceIdentity,
   ZCODE_PROTOCOL_NAME,
   ZCODE_PROTOCOL_VERSION,
   zcodeMcpListResultSchema,
@@ -157,9 +146,6 @@ import {
   zcodeAutomationPauseParamsSchema,
   zcodeAutomationListParamsSchema,
   zcodeAutomationUpdateParamsSchema,
-  zcodeOffPeakCreateParamsSchema,
-  zcodeOffPeakListParamsSchema,
-  OFF_PEAK_PROVIDER_IDS,
   zcodeComputerUseOperationEventSchema,
   zcodeProviderRuntimeHeadersCancelledSchema,
   zcodeProviderRuntimeHeadersRequestParamsSchema,
@@ -202,7 +188,6 @@ import {
   type ZCodeSessionStateSnapshot,
   type ZCodeAutomation,
   type ZCodeAutomationRun,
-  zcodeWorkspaceUpdateOffPeakToolPolicyResultSchema,
   zcodeWorkspaceUpdateDynamicWorkflowPolicyResultSchema,
   type DynamicWorkflowClientConfig,
   type DynamicWorkflowMode,
@@ -228,7 +213,6 @@ import type {
 } from "#src/model-provider/accountRequestAuthService.js";
 import {
   mergeAutomationMutationToolDenylist,
-  mergeOffPeakMutationToolDenylist,
 } from "#src/zcode-agent/automationToolPolicy.js";
 import { ZCODE_AGENT_RUNTIME_UNAVAILABLE_CODE } from "./zcodeAgent.js";
 import { createContextCompositionClient } from "#src/zcode-agent/contextCompositionClient.js";
@@ -439,7 +423,6 @@ import {
 } from "#src/zcode-agent/zcodeAgentErrors.js";
 import { ZCodeAgentProcessManager } from "./zcodeAgentProcessManager.js";
 import type { ZCodeAgentProcessManagerOptions } from "./zcodeAgentProcessManager.js";
-import type { IOffPeakTaskService } from "#src/session/offPeakTask.js";
 import {
   ZCodeProtocolRequestTimeoutError,
   type ZCodeProtocolClient,
@@ -499,7 +482,6 @@ type SessionCreateCompatField =
   | "mcpServers"
   | "toolAllowlist"
   | "toolDenylist"
-  | "offPeakToolEnabled"
   | "dynamicWorkflowEnabled"
   | "dynamicWorkflowMode";
 type SessionResumeCompatField =
@@ -507,7 +489,6 @@ type SessionResumeCompatField =
   | "mcpServers"
   | "toolAllowlist"
   | "toolDenylist"
-  | "offPeakToolEnabled"
   | "dynamicWorkflowEnabled"
   | "dynamicWorkflowMode";
 type SessionSendCompatField =
@@ -527,7 +508,6 @@ const SESSION_CREATE_OPTIONAL_COMPAT_FIELDS = new Set<SessionCreateCompatField>(
   "toolAllowlist",
   "toolDenylist",
   // Off-Peak 工具面 flag 同为可降级字段；旧 app-server 不认时省略重试（工具随之不注册，fail-closed）。
-  "offPeakToolEnabled",
   // 动态工作流灰度 flag 同理：旧 CLI 不认时
   // 省略重试，工作流工具簇随之不注册，绝不让整个 create 硬失败。
   "dynamicWorkflowEnabled",
@@ -540,7 +520,6 @@ const SESSION_RESUME_OPTIONAL_COMPAT_FIELDS = new Set<SessionResumeCompatField>(
   // 冷恢复也带工具面约束；旧 app-server 不认时降级重试而不是硬失败（与 create 一致）。
   "toolAllowlist",
   "toolDenylist",
-  "offPeakToolEnabled",
   "dynamicWorkflowEnabled",
   "dynamicWorkflowMode",
 ]);
@@ -561,14 +540,8 @@ const SESSION_SUBSCRIBE_RETRY_BASE_DELAY_MS = 500;
 const SESSION_SUBSCRIBE_RETRY_MAX_DELAY_MS = 5_000;
 const SESSION_SUBSCRIBE_MAX_ATTEMPTS = 8;
 const MAX_TRACKED_SESSION_EVENT_IDS = 10_000;
-const SSH_REMOTE_WORKSPACE_IDENTITY_PREFIX = "remote:ssh:";
-const WSL_REMOTE_WORKSPACE_IDENTITY_PREFIX = "remote:wsl:";
-
-export function supportsLegacyRemoteTaskAllowlist(workspaceIdentity: string | undefined): boolean {
-  return Boolean(
-    workspaceIdentity?.startsWith(SSH_REMOTE_WORKSPACE_IDENTITY_PREFIX) ||
-    workspaceIdentity?.startsWith(WSL_REMOTE_WORKSPACE_IDENTITY_PREFIX),
-  );
+export function supportsLegacyRemoteTaskAllowlist(): boolean {
+  return false;
 }
 
 function isClosedStdioTransportError(error: unknown): boolean {
@@ -595,8 +568,7 @@ function isProtocolMethodNotFoundError(error: unknown): boolean {
 function buildWorkspaceRef(params: ZCodeAgentWorkspaceTarget): ZCodeWorkspaceRef {
   return {
     workspacePath: params.workspacePath,
-    workspaceIdentity: params.workspaceIdentity,
-    remoteSessionId: params.remoteSessionId,
+    attachmentSessionId: params.attachmentSessionId,
     workspaceKey: resolveWorkspaceKey(params),
   };
 }
@@ -611,7 +583,7 @@ function buildWorkspaceRef(params: ZCodeAgentWorkspaceTarget): ZCodeWorkspaceRef
 function coldResumeWorkspace(params: ZCodeAgentWorkspaceTarget): {
   workspace?: ZCodeWorkspaceRef;
 } {
-  return params.workspaceIdentity?.trim() || params.remoteSessionId
+  return params.attachmentSessionId
     ? {}
     : { workspace: buildWorkspaceRef(params) };
 }
@@ -779,7 +751,6 @@ function assertV4AttachmentNdjsonEnvelope(method: string, params: unknown): void
 
 function buildSessionCreateParams(
   params: ZCodeAgentCreateSessionParams & {
-    offPeakToolEnabled?: boolean;
     dynamicWorkflowEnabled?: boolean;
     dynamicWorkflowMode?: DynamicWorkflowMode;
   },
@@ -826,9 +797,6 @@ function buildSessionCreateParams(
     // 那样在旧协议兼容重试里省略，否则会创建一个可切模型但没有历史内容的空 session。
     ...(params.importedHistory !== undefined ? { importedHistory: params.importedHistory } : {}),
     // 只在灰度命中时下发 true（缺省不发字段）；旧 CLI strict schema 不认时经 compat 省略。
-    ...(params.offPeakToolEnabled === true && !omittedFields.has("offPeakToolEnabled")
-      ? { offPeakToolEnabled: true }
-      : {}),
     // 动态工作流灰度：同 Off-Peak 的下发形状，
     // 关闭时不写字段——CLI 的缺省就是不注册那九个工具。
     ...(params.dynamicWorkflowEnabled === true && !omittedFields.has("dynamicWorkflowEnabled")
@@ -856,7 +824,6 @@ function buildDynamicWorkflowModeField(
 
 function buildSessionResumeParams(
   params: ZCodeAgentResumeSessionParams & {
-    offPeakToolEnabled?: boolean;
     dynamicWorkflowEnabled?: boolean;
     dynamicWorkflowMode?: DynamicWorkflowMode;
   },
@@ -889,9 +856,6 @@ function buildSessionResumeParams(
       ? { toolDenylist: params.toolDenylist }
       : {}),
     // resume 不带该 flag 会让冷恢复丢 Off-Peak 工具面（与 toolAllowlist 同因）。
-    ...(params.offPeakToolEnabled === true && !omittedFields.has("offPeakToolEnabled")
-      ? { offPeakToolEnabled: true }
-      : {}),
     // 同因：resume 不带该 flag 会让冷恢复丢掉工作流工具簇。
     ...(params.dynamicWorkflowEnabled === true && !omittedFields.has("dynamicWorkflowEnabled")
       ? { dynamicWorkflowEnabled: true }
@@ -1161,7 +1125,6 @@ interface CreateZCodeAgentServiceBaseOptions extends Omit<
   prepareRuntimeWorkspace?: (workspace: ZCodeAgentWorkspaceTarget) => Promise<void>;
   readSubagentRuntimeConfig?: (workspace: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }) => Promise<SubagentRuntimeConfig>;
   /**
    * Agent 回复语言（同步、只读内存，null 为未设置），应答 CLI 的 session/readReplyLanguage。
@@ -1205,13 +1168,6 @@ interface CreateZCodeAgentServiceBaseOptions extends Omit<
     run: ZCodeAutomationRun;
   }) => Promise<void>;
   /**
-   * Off-Peak 会话内创建。config 同时承担曝光门（enabled && Selection View 非空 →
-   * session create/resume 下发 offPeakToolEnabled）与缺省解析（model=白名单末位 /
-   * thoughtLevel=最高档）；service 供 offPeak/create、offPeak/list 协议 handler 调用。
-   * 两者任一缺省即整体关闭（纯 CLI / desktop-attached-remote 装配不传）。
-   */
-  resolveOffPeakClientConfig?: () => Promise<OffPeakClientConfig | undefined>;
-  /**
    * 动态工作流灰度快照。Host 是唯一裁决者：
    * 结果既作为 workspace 级事实下发给 CLI，也决定 session create/resume/v4 是否带
    * dynamicWorkflowEnabled。缺省不传（纯 CLI 装配）= 永远关闭，与 CLI 缺省一致。
@@ -1224,9 +1180,6 @@ interface CreateZCodeAgentServiceBaseOptions extends Omit<
   resolveDynamicWorkflowUserMode?: () => Promise<DynamicWorkflowMode | undefined>;
   /** 用户选择同步后交给装配层转发（Desktop Host 推给本窗口的远程 Host）；值取自本机设置。 */
   forwardDynamicWorkflowUserMode?: (mode: DynamicWorkflowMode | undefined) => void;
-  resolveOffPeakTaskService?: () =>
-    | Pick<IOffPeakTaskService, "createTask" | "list" | "getCodingPlanSupport">
-    | undefined;
   /**
    * browser-use 执行桥：把 agent 的 interaction/browserExecute 反向请求转发到 main
    * （WebContentsView+CDP）。desktop host 装配时注入；缺省（纯 CLI/远控无 main）则
@@ -1261,7 +1214,7 @@ interface CreateZCodeAgentServiceBaseOptions extends Omit<
       mcpKey: string;
       pluginId: string;
       targetOrigin: string;
-      workspace: { workspaceIdentity?: string; workspaceKey: string; workspacePath: string };
+      workspace: { workspaceKey: string; workspacePath: string };
     }): Promise<
       | { ok: true; headers: Record<string, string> }
       | { ok: false; reason: "official_auth_unavailable" | "official_auth_plan_required" }
@@ -1314,96 +1267,6 @@ function toProtocolAutomation(automation: ZCodeAutomation) {
     // （如每50小时、每40天），否则只能从兼容 cronExpr 推断出「每小时的第00分」等错误展示。
     scheduleRule: automation.scheduleRule,
   };
-}
-
-export function toProtocolOffPeakTaskSnapshot(task: {
-  offPeakTaskId: string;
-  title: string;
-  status: "queued" | "paused" | "running" | "completed" | "failed" | "cancelled";
-  queuePosition?: number;
-  sessionId?: string;
-  createdAt: number;
-}) {
-  // 协议最小面：不暴露 serverTicketId / providerName / workspace 细节。
-  return {
-    offPeakTaskId: task.offPeakTaskId,
-    title: task.title,
-    status: task.status,
-    ...(typeof task.queuePosition === "number" && task.queuePosition > 0
-      ? { queuePosition: task.queuePosition }
-      : {}),
-    ...(task.sessionId ? { sessionId: task.sessionId } : {}),
-    createdAt: task.createdAt,
-  };
-}
-
-export const OFF_PEAK_INTERNAL_ERROR_CODE = "offpeak_internal_error";
-export const OFF_PEAK_INTERNAL_ERROR_MESSAGE = "Internal off-peak service error";
-
-/**
- * offPeak/create、offPeak/list 的兜底 catch 不得把跨层异常文本（SQLite/文件路径/
- * 上游响应片段）原样回传协议——它会进入 CLI 日志与模型可见错误。原始错误只进服务端日志，
- * 对外固定稳定错误码 + 通用文案；业务失败分类仍走 respond({ok:false}) 不经此处。
- */
-async function respondOffPeakInternalError(
-  client: Pick<ZCodeProtocolClient, "respondError">,
-  request: { id: ZCodeProtocolRequestId; method: string },
-  workspace: ZCodeAgentWorkspaceTarget,
-  error: unknown,
-): Promise<void> {
-  logger.warn(undefined, "Off-peak 协议请求处理失败", {
-    method: request.method,
-    workspaceKey: resolveWorkspaceKey(workspace),
-    errorName: error instanceof Error ? error.name : typeof error,
-    message: error instanceof Error ? error.message : String(error),
-  });
-  await client.respondError(request.id, {
-    code: -32603,
-    message: OFF_PEAK_INTERNAL_ERROR_MESSAGE,
-    data: { errorCode: OFF_PEAK_INTERNAL_ERROR_CODE },
-  });
-}
-
-/** D49-8/SG-02：只有灰度有效开启且白名单非空才算"可创建"；其余一律视为关闭（空数组）。 */
-export function resolveOffPeakAllowedModels(
-  grayConfig: OffPeakClientConfig | undefined,
-  providerId?: string,
-): readonly string[] {
-  if (grayConfig?.enabled !== true) return [];
-  return grayConfig.modelSelectionView.providers
-    .filter((provider) => providerId === undefined || provider.providerId === providerId)
-    .flatMap((provider) => provider.models.map((model) => model.modelId));
-}
-
-/**
- * model 解析：省略 → 白名单末位（服务端顺序末位≈最新最强）；显式 → trim + 大小写不敏感匹配，
- * 命中返回白名单原写法，未命中返回 null（调用方回 model_not_allowed）。
- */
-export function resolveOffPeakCreateModel(
-  allowedModels: readonly string[],
-  requested: string | undefined,
-): string | null {
-  const wanted = requested?.trim();
-  if (!wanted) return allowedModels[allowedModels.length - 1] ?? null;
-  const lower = wanted.toLowerCase();
-  return allowedModels.find((model) => model.trim().toLowerCase() === lower) ?? null;
-}
-
-/**
- * 新工具任务复用公共最高档补全；旧 metadata/型号特判会偏离 values 的语义顺序。
- * 显式档位留给 createTask 的现有校验，不在入口擅自换档。
- */
-export function resolveOffPeakToolSelection(
-  view: ModelSelectionView,
-  providerId: string,
-  modelId: string,
-  thoughtLevel?: string,
-): ModelSelection | undefined {
-  const selection = completeNewModelSelection(view, { providerId, modelId });
-  if (!selection) return undefined;
-  return thoughtLevel === undefined
-    ? selection
-    : { ...selection, options: { reasoningLevel: thoughtLevel } };
 }
 function isHostWorktreeCommand(params: ZCodeAgentConversationCommandParams): boolean {
   return (params as { [HOST_WORKTREE_COMMAND]?: unknown })[HOST_WORKTREE_COMMAND] === true;
@@ -1520,8 +1383,7 @@ export function createZCodeAgentService(
   const conversationTelemetryFactEmitters = new Map<string, Emitter<ConversationTelemetryInput>>();
   const contextComposition = createContextCompositionClient({
     onModelRequestMetrics: (workspace, fact) => {
-      if (!collectRemoteConversationFact(workspace, fact))
-        getConversationTelemetryFactEmitter(workspace).fire(fact);
+      getConversationTelemetryFactEmitter(workspace).fire(fact);
     },
     getExistingClient: (target) => getReadOnlyClient(target, "existing-only"),
     isRuntimeUnavailableError: (error) =>
@@ -1536,29 +1398,6 @@ export function createZCodeAgentService(
     getPluginManagementClient: () => getPluginManagementClient(),
     getExistingClient: (target) => getReadOnlyClient(target, "existing-only"),
   });
-  const remoteConversationTelemetryEmitter = new Emitter<RemoteConversationTelemetryEvent>();
-  const remoteConversationTelemetry = new Map<string, RemoteConversationTelemetry>();
-  function collectRemoteConversationFact(
-    workspace: ZCodeAgentWorkspaceTarget,
-    fact: ConversationTelemetryInput,
-  ): boolean {
-    const key = resolveWorkspaceKey(workspace);
-    let collector = remoteConversationTelemetry.get(key);
-    if (!collector) {
-      collector = new RemoteConversationTelemetry({
-        workspaceScopeKey: `${v4ConnectionId}\0${key}`,
-        workspaceTelemetryDetail: resolveWorkspaceTelemetryDetail(workspace),
-        report: async (event) =>
-          remoteConversationTelemetryEmitter.fire(
-            remoteConversationTelemetryEventSchema.parse(event),
-          ),
-      });
-      remoteConversationTelemetry.set(key, collector);
-    }
-    return collector.acceptFact(fact);
-  }
-
-  const offPeakLifecycleEmitters = new Map<string, Emitter<OffPeakLifecycleNotification>>();
   const pluginUiToolResultEmitter = new Emitter<
     PluginUiToolResultNotification & ZCodeAgentWorkspaceTarget
   >();
@@ -1604,8 +1443,7 @@ export function createZCodeAgentService(
     // 运行归属只保存地址，避免长寿命共享连接保留首发 envelope 与完整消息内容。
     workspaces.set(key, {
       workspacePath: target.workspacePath,
-      ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-      ...(target.remoteSessionId ? { remoteSessionId: target.remoteSessionId } : {}),
+            ...(target.attachmentSessionId ? { attachmentSessionId: target.attachmentSessionId } : {}),
     });
     const request = target as ZCodeAgentWorkspaceTarget & {
       sessionId?: string;
@@ -1633,21 +1471,16 @@ export function createZCodeAgentService(
       const ref = data.workspace as {
         workspaceKey?: unknown;
         workspacePath?: unknown;
-        workspaceIdentity?: unknown;
       };
       // Bug 根因：worktree 任务的 ref 中 workspacePath 是会话 cwd（worktree），workspaceKey 才是
       // 所属 workspace（项目，docs/git/worktree.md §1.1）。按 identity || path 重新计算会得到
       // worktree 路径，把项目 CLI 的反向请求误拒为"不属于本 CLI"。ref 自带的 workspaceKey 是唯一身份。
       if (typeof ref.workspaceKey === "string" && ref.workspaceKey.trim()) key = ref.workspaceKey;
       else if (typeof ref.workspacePath === "string")
-        key =
-          (typeof ref.workspaceIdentity === "string" && ref.workspaceIdentity.trim()) ||
-          ref.workspacePath;
+        key = ref.workspacePath;
     }
     if (!key && typeof data.workspacePath === "string") {
-      key =
-        (typeof data.workspaceIdentity === "string" && data.workspaceIdentity.trim()) ||
-        data.workspacePath;
+      key = data.workspacePath;
     }
     if (typeof data.topic === "string")
       key ??=
@@ -2251,16 +2084,6 @@ export function createZCodeAgentService(
     return created;
   }
 
-  function getOffPeakLifecycleEmitter(workspace: ZCodeAgentWorkspaceTarget) {
-    const key = resolveWorkspaceKey(workspace);
-    let emitter = offPeakLifecycleEmitters.get(key);
-    if (!emitter) {
-      emitter = new Emitter<OffPeakLifecycleNotification>();
-      offPeakLifecycleEmitters.set(key, emitter);
-    }
-    return emitter;
-  }
-
   function getSessionsIndexFrameEmitter(workspace: ZCodeAgentWorkspaceTarget) {
     const key = resolveWorkspaceKey(workspace);
     const existing = sessionsIndexFrameEmitters.get(key);
@@ -2634,8 +2457,7 @@ export function createZCodeAgentService(
         assertCurrent();
         return {
           workspacePath: currentWorkspace.workspacePath,
-          workspaceIdentity: currentWorkspace.workspaceIdentity,
-          remoteSessionId: currentWorkspace.remoteSessionId,
+          attachmentSessionId: currentWorkspace.attachmentSessionId,
           callerSessionId,
           callId,
           turnId,
@@ -2815,7 +2637,7 @@ export function createZCodeAgentService(
 
         if (message.method === V4_NOTIFICATIONS.localTtftFacts) {
           const parsed = localTtftFactsSchema.safeParse(message.params);
-          if (parsed.success && !workspace.remoteSessionId && !workspace.workspaceIdentity?.trim())
+          if (parsed.success && !workspace.attachmentSessionId)
             localTtftFactsEmitter.fire({
               workspaceKey: resolveWorkspaceKey(workspace),
               facts: parsed.data,
@@ -2825,8 +2647,7 @@ export function createZCodeAgentService(
         if (message.method === V4_NOTIFICATIONS.turnAdmissionTelemetry) {
           const parsed = turnAdmissionTelemetrySchema.safeParse(message.params);
           if (parsed.success) {
-            if (!collectRemoteConversationFact(workspace, parsed.data))
-              getConversationTelemetryFactEmitter(workspace).fire(parsed.data);
+            getConversationTelemetryFactEmitter(workspace).fire(parsed.data);
           } else logger.debug(undefined, "丢弃无效会话接纳遥测通知");
           return;
         }
@@ -2844,8 +2665,7 @@ export function createZCodeAgentService(
             }
           } else if (parsed.success) {
             // 远控事实由执行服务独占，避免桌面同时打开该会话时重复计 step。
-            if (!collectRemoteConversationFact(workspace, parsed.data))
-              getConversationTelemetryFactEmitter(workspace).fire(parsed.data);
+            getConversationTelemetryFactEmitter(workspace).fire(parsed.data);
           } else {
             // 严格丢弃未知字段，避免 CLI runtime 新字段未经审计穿透到 renderer reporter。
             logger.warn(undefined, "丢弃无效 v4 conversation telemetry fact", {
@@ -2859,49 +2679,29 @@ export function createZCodeAgentService(
           }
           return;
         }
-        if (message.method === V4_NOTIFICATIONS.offPeakLifecycle) {
-          const parsed = offPeakLifecycleNotificationSchema.safeParse(message.params);
-          if (parsed.success) getOffPeakLifecycleEmitter(workspace).fire(parsed.data);
-          else
-            logger.warn(undefined, "丢弃无效闲时生命周期通知", {
-              workspaceKey: resolveWorkspaceKey(workspace),
-            });
-          return;
-        }
 
         if (message.method === V4_NOTIFICATIONS.pluginUiToolResult) {
           const parsed = pluginUiToolResultNotificationSchema.safeParse(message.params);
           // 只接受当前本地 runtime；旧进程迟到结果和远程客户端不能在本窗口创建 UI。
           if (
             parsed.success &&
-            !workspace.remoteSessionId &&
-            !isRemoteWorkspaceIdentity(workspace.workspaceIdentity ?? "") &&
+            !workspace.attachmentSessionId &&
             activeClientsByWorkspaceKey.get(resolveWorkspaceKey(workspace))?.client === client
           ) {
             pluginUiToolResultEmitter.fire({
               ...parsed.data,
               workspacePath: workspace.workspacePath,
-              ...(workspace.workspaceIdentity
-                ? { workspaceIdentity: workspace.workspaceIdentity }
-                : {}),
-            });
+                          });
           }
           return;
         }
         if (message.method === V4_NOTIFICATIONS.cuaPermissionObservation) {
           const parsed = cuaPermissionObservationSchema.safeParse(message.params);
-          if (
-            parsed.success &&
-            !workspace.remoteSessionId &&
-            !(workspace.workspaceIdentity && isRemoteWorkspaceIdentity(workspace.workspaceIdentity))
-          ) {
+          if (parsed.success && !workspace.attachmentSessionId) {
             cuaPermissionObservationEmitter.fire({
               ...parsed.data,
               workspacePath: workspace.workspacePath,
-              ...(workspace.workspaceIdentity
-                ? { workspaceIdentity: workspace.workspaceIdentity }
-                : {}),
-            });
+                          });
           } else if (!parsed.success) {
             // 原因：权限观察会触发 renderer 副作用，未知字段必须 fail closed，不能宽松透传。
             logger.warn(undefined, "丢弃无效 v4 CUA 权限观察", {
@@ -3090,8 +2890,7 @@ export function createZCodeAgentService(
               ...params,
               // 活跃连接还携带 V4 envelope 等内部字段；跨回复契约只能投影工作区身份，不能展开整个对象。
               workspacePath: currentWorkspace.workspacePath,
-              workspaceIdentity: currentWorkspace.workspaceIdentity,
-              remoteSessionId: currentWorkspace.remoteSessionId,
+              attachmentSessionId: currentWorkspace.attachmentSessionId,
               trace: request.trace,
             });
             await client.respond(request.id, result);
@@ -3511,13 +3310,8 @@ export function createZCodeAgentService(
               ...(parsed.data.turnId ? { turnId: parsed.data.turnId } : {}),
               workspaceKey: parsed.data.workspaceKey ?? resolveWorkspaceKey(workspace),
               workspacePath: parsed.data.workspacePath ?? workspace.workspacePath,
-              ...((parsed.data.workspaceIdentity ?? workspace.workspaceIdentity)
-                ? {
-                    workspaceIdentity: parsed.data.workspaceIdentity ?? workspace.workspaceIdentity,
-                  }
-                : {}),
-              ...(parsed.data.remoteSessionId
-                ? { remoteSessionId: parsed.data.remoteSessionId }
+              ...(parsed.data.attachmentSessionId
+                ? { attachmentSessionId: parsed.data.attachmentSessionId }
                 : {}),
               clientMode: parsed.data.clientMode ?? "desktop-continuous",
               sessionContext: parsed.data.sessionContext ?? "live",
@@ -3562,7 +3356,6 @@ export function createZCodeAgentService(
                 targetTaskId: parsed.data.targetTaskId,
                 botDeliveryTarget: parsed.data.botDeliveryTarget,
                 workspacePath: workspace.workspacePath,
-                workspaceIdentity: workspace.workspaceIdentity,
                 recurring: parsed.data.recurring ?? true,
                 maxRuns: parsed.data.maxRuns,
               });
@@ -3570,7 +3363,6 @@ export function createZCodeAgentService(
                 const taskMeta = await automationTaskIndexRepo
                   .getTaskMeta({
                     workspacePath: automation.workspacePath,
-                    workspaceIdentity: automation.workspaceIdentity,
                     taskId: automation.targetTaskId,
                   })
                   .catch(() => null);
@@ -3592,153 +3384,6 @@ export function createZCodeAgentService(
                 code: -32603,
                 message: error instanceof Error ? error.message : String(error),
               });
-            }
-          })();
-          return;
-        }
-
-        if (request.method === zcodeProtocolMethods.offPeakCreate) {
-          const parsed = zcodeOffPeakCreateParamsSchema.safeParse(request.params);
-          if (!parsed.success) {
-            void client.respondError(request.id, {
-              code: -32602,
-              message: "Invalid off-peak create params",
-              data: parsed.error.flatten(),
-            });
-            return;
-          }
-          void (async () => {
-            try {
-              const offPeakTaskService = options?.resolveOffPeakTaskService?.();
-              if (!offPeakTaskService) {
-                await client.respondError(request.id, {
-                  code: -32601,
-                  message: "Off-peak task service is unavailable on this host",
-                });
-                return;
-              }
-              const grayConfig = await options
-                ?.resolveOffPeakClientConfig?.()
-                .catch(() => undefined);
-              // 工具注册后灰度被关闭/配置解析失败时，不能继续走"白名单为空"的推导
-              // （显式 model 会误报 model_not_allowed，省略 model 会以空模型落库）；直接返回稳定分类。
-              // 模型视图可同时包含两个域；必须用已有支持快照确认归属，不能从首个 Provider 猜。
-              const support =
-                resolveOffPeakAllowedModels(grayConfig).length > 0
-                  ? await offPeakTaskService.getCodingPlanSupport()
-                  : undefined;
-              const providerId = support?.supported
-                ? OFF_PEAK_PROVIDER_IDS[support.providerFamily]
-                : undefined;
-              const allowedModels = providerId
-                ? resolveOffPeakAllowedModels(grayConfig, providerId)
-                : [];
-              if (allowedModels.length === 0) {
-                await client.respond(request.id, {
-                  ok: false,
-                  failureStage: "client_validation",
-                  errorCategory: "client_validation",
-                  errorCode: "offpeak_disabled",
-                });
-                return;
-              }
-              // model 白名单预校：显式入参不在白名单返回稳定分类，
-              // 复用 client_validation 分类 + 专用 errorCode，不扩分类枚举。
-              // 匹配与 thoughtLevel/UI 同语义（trim + 大小写不敏感），命中后回写白名单原写法。
-              const model = resolveOffPeakCreateModel(allowedModels, parsed.data.model);
-              if (model === null) {
-                await client.respond(request.id, {
-                  ok: false,
-                  failureStage: "client_validation",
-                  errorCategory: "client_validation",
-                  errorCode: "model_not_allowed",
-                });
-                return;
-              }
-              const modelSelection =
-                grayConfig && providerId
-                  ? resolveOffPeakToolSelection(
-                      grayConfig.modelSelectionView,
-                      providerId,
-                      model,
-                      parsed.data.thoughtLevel,
-                    )
-                  : undefined;
-              if (!modelSelection) {
-                await client.respond(request.id, {
-                  ok: false,
-                  failureStage: "client_validation",
-                  errorCategory: "client_validation",
-                  errorCode: "model_not_allowed",
-                });
-                return;
-              }
-              const result = await offPeakTaskService.createTask({
-                title: parsed.data.title,
-                prompt: parsed.data.prompt,
-                permissionMode: parsed.data.permissionMode ?? "yolo",
-                modelSelection,
-                // 会话内创建绑定当前会话，派发时 resume 该会话执行。
-                ...(parsed.data.boundSessionId
-                  ? { boundSessionId: parsed.data.boundSessionId }
-                  : {}),
-                // workspace 由 host 从当前 session 注入（对称 automation/create），不进协议参数。
-                workspacePath: workspace.workspacePath,
-                ...(workspace.workspaceIdentity
-                  ? { workspaceIdentity: workspace.workspaceIdentity }
-                  : {}),
-              });
-              if (!result.ok) {
-                // 失败分类原样过协议（不 respondError），供 CLI handler 翻译为稳定错误。
-                await client.respond(request.id, {
-                  ok: false,
-                  failureStage: result.failureStage,
-                  errorCategory: result.errorCategory,
-                  errorCode: result.errorCode,
-                });
-                return;
-              }
-              await client.respond(request.id, {
-                ok: true,
-                task: toProtocolOffPeakTaskSnapshot(result.task),
-              });
-            } catch (error) {
-              await respondOffPeakInternalError(client, request, workspace, error);
-            }
-          })();
-          return;
-        }
-
-        if (request.method === zcodeProtocolMethods.offPeakList) {
-          const parsed = zcodeOffPeakListParamsSchema.safeParse(request.params ?? {});
-          if (!parsed.success) {
-            void client.respondError(request.id, {
-              code: -32602,
-              message: "Invalid off-peak list params",
-              data: parsed.error.flatten(),
-            });
-            return;
-          }
-          void (async () => {
-            try {
-              const offPeakTaskService = options?.resolveOffPeakTaskService?.();
-              if (!offPeakTaskService) {
-                await client.respondError(request.id, {
-                  code: -32601,
-                  message: "Off-peak task service is unavailable on this host",
-                });
-                return;
-              }
-              const workspaceKey = resolveWorkspaceKey(workspace);
-              const tasks = (await offPeakTaskService.list())
-                .filter((task) => task.workspaceKey === workspaceKey)
-                .sort((a, b) => b.createdAt - a.createdAt)
-                .slice(0, 20);
-              await client.respond(request.id, {
-                tasks: tasks.map(toProtocolOffPeakTaskSnapshot),
-              });
-            } catch (error) {
-              await respondOffPeakInternalError(client, request, workspace, error);
             }
           })();
           return;
@@ -3784,7 +3429,6 @@ export function createZCodeAgentService(
             try {
               const bound = await automationService.hasTaskBinding({
                 workspacePath: workspace.workspacePath,
-                workspaceIdentity: workspace.workspaceIdentity,
                 targetTaskId: parsed.data.targetTaskId,
               });
               await client.respond(request.id, { bound });
@@ -4098,29 +3742,6 @@ export function createZCodeAgentService(
         appliedSnapshot = snapshot;
       }
     })();
-    // Off-Peak 本地支持能力是 workspace 级事实，在允许任何 session 工作前同步到 CLI，
-    // 让 v4 冷恢复（没有 per-request flag 通道）也能拿到工具面。旧 CLI method-not-found 降级忽略。
-    // CLI 缺省即 false；共享池仅包含本地工作区，支持条件一致。门禁关闭时不发请求（对未实现该
-    // 方法的旧 CLI/测试假客户端零打扰）。
-    const offPeakToolPolicyReady = (async () => {
-      if (!isOffPeakToolSupported(params)) return;
-      try {
-        await client.request(
-          zcodeProtocolMethods.workspaceUpdateOffPeakToolPolicy,
-          { workspace: buildWorkspaceRef(params), enabled: true },
-          zcodeWorkspaceUpdateOffPeakToolPolicyResultSchema,
-        );
-      } catch (error) {
-        // 策略同步是尽力而为的能力分发，失败方向是 fail-closed（CLI 缺省不注册工具），
-        // 超时/暂时性 IPC 错误不得阻断客户端就绪；-32601 是旧 CLI 的正常降级。
-        if (!isProtocolMethodNotFoundError(error)) {
-          logger.warn(undefined, "Off-Peak 工具策略同步失败，CLI 维持缺省关闭", {
-            workspaceKey,
-            errorMessage: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
-    })();
     // 动态工作流灰度门禁：与 Off-Peak 同一
     // 模式的 workspace 级事实，在允许任何 session 工作前同步给 CLI，v4 冷恢复也才拿得到工具面。
     // 生效模式为关闭时不发请求（CLI 缺省即关闭，对旧 CLI/测试假客户端零打扰）；之后用户改选择时
@@ -4167,7 +3788,6 @@ export function createZCodeAgentService(
       options?.prepareRuntimeWorkspace?.(params),
       directorySourceReady,
       interactionPreferencesReady,
-      offPeakToolPolicyReady,
       dynamicWorkflowPolicyReady,
     ]).then(() => undefined);
     try {
@@ -4337,12 +3957,9 @@ export function createZCodeAgentService(
   // 真实 workspace 生命周期被 watchdog 回收；getOrStartReadOnlyClient 反而会把这个合成 workspace
   // 塞进 activeClientsByWorkspaceKey 并跑一遍交互偏好同步，污染会话 client map。两条路径都在本机，
   // homedir() 即用户家目录，全局根 `~/.zcode/workflows/` 因此解析到真实目录。
-  // 远程 runtime（SSH/WSL identity 或带 remoteSessionId）的 home 不是本机，绝不选它当载体。
+  // 远程 runtime（SSH/WSL identity 或带 attachmentSessionId）的 home 不是本机，绝不选它当载体。
   function isLocalActiveWorkspaceClient(workspace: ZCodeAgentWorkspaceTarget): boolean {
-    return (
-      !workspace.remoteSessionId &&
-      !(workspace.workspaceIdentity && isRemoteWorkspaceIdentity(workspace.workspaceIdentity))
-    );
+    return !workspace.attachmentSessionId;
   }
 
   /** 归档永久删除的 CLI 载体：本机优先已有 runtime，没有就用管理面进程；远端只用已有连接。 */
@@ -4429,11 +4046,6 @@ export function createZCodeAgentService(
     }
     conversationTelemetryFactEmitters.clear();
     contextComposition.dispose();
-    for (const collector of remoteConversationTelemetry.values()) collector.dispose();
-    remoteConversationTelemetry.clear();
-    remoteConversationTelemetryEmitter.dispose();
-    for (const emitter of offPeakLifecycleEmitters.values()) emitter.dispose();
-    offPeakLifecycleEmitters.clear();
     localTtftFactsEmitter.dispose();
     cuaPermissionObservationEmitter.dispose();
     pluginUiToolResultEmitter.dispose();
@@ -4461,17 +4073,6 @@ export function createZCodeAgentService(
     runtimeLifecycleDisposable.dispose();
   }
 
-  // 3.12.2：远端灰度读取不能放进客户端就绪与创建命令：失败时串行重试会阻塞普通聊天。
-  // 注册只判断本地支持能力；灰度、套餐与模型准入仍由 offPeak/create handler 在取号前校验。
-  function isOffPeakToolSupported(params: {
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
-  }): boolean {
-    if (!options?.resolveOffPeakClientConfig || !options.resolveOffPeakTaskService) return false;
-    if (params.remoteSessionId) return false;
-    return !params.workspaceIdentity || !isRemoteWorkspaceIdentity(params.workspaceIdentity);
-  }
-
   /**
    * 服务端「提供」（docs/dynamic-workflow/launch.md「Gray release」）：Host 读取一次并在本进程内固定。
    * 三点理由：
@@ -4479,7 +4080,7 @@ export function createZCodeAgentService(
    *   2. 读取失败按需加载（DYNAMIC_WORKFLOW_MODE_ON_FETCH_FAILURE = onDemand）闩住且不再重试，
    *      避免离线时每条 create 都赔上一次请求超时；代价是离线启动的 Host 到重启前都是 onDemand；
    *   3. 服务端翻转灰度按设计在下一个 Host 进程生效（provider 侧另有 1h 快照与 forceRefresh）。
-   * 与 Off-Peak 不同：远程 workspace 同样可用，所以这里不看 workspaceIdentity / remoteSessionId。
+   * 与 Off-Peak 不同：远程 workspace 同样可用，所以这里不看 workspacePath / attachmentSessionId。
    */
   function resolveDynamicWorkflowOffer(): Promise<DynamicWorkflowClientConfig | undefined> {
     const resolve = options?.resolveDynamicWorkflowClientConfig;
@@ -4603,7 +4204,6 @@ export function createZCodeAgentService(
       const sessionId = prepared?.sessionId ?? payload.sessionId;
       const additionalDirectories =
         prepared?.additionalDirectories ?? payload.additionalDirectories;
-      const offPeakToolEnabled = isOffPeakToolSupported(params);
       return {
         ...envelope,
         payload: {
@@ -4611,7 +4211,6 @@ export function createZCodeAgentService(
           ...(dynamicWorkflowEnabled ? { dynamicWorkflowEnabled: true, dynamicWorkflowMode } : {}),
           ...(sessionId ? { sessionId } : {}),
           ...(additionalDirectories !== undefined ? { additionalDirectories } : {}),
-          ...(offPeakToolEnabled ? { offPeakToolEnabled: true } : {}),
         },
       };
     }
@@ -4629,16 +4228,6 @@ export function createZCodeAgentService(
         payload: {
           ...payload,
           toolDisallowlist: mergeAutomationMutationToolDenylist(payload.toolDisallowlist ?? []),
-        },
-      };
-    }
-    if (payload.offPeakTaskId) {
-      // 闲时派发轮同型纵深——只 deny OffPeakCreate（OffPeakList 只读保留）。
-      return {
-        ...envelope,
-        payload: {
-          ...payload,
-          toolDisallowlist: mergeOffPeakMutationToolDenylist(payload.toolDisallowlist ?? []),
         },
       };
     }
@@ -4788,13 +4377,12 @@ export function createZCodeAgentService(
         workspaceKey: resolveWorkspaceKey(params),
         workspacePath: params.workspacePath,
       });
-      const offPeakToolEnabled = isOffPeakToolSupported(params);
       // 灰度在 client 就绪时已判定，这里是进程内已解析 promise 的再次 await（不打远端）。
       const dynamicWorkflowFlags = await resolveDynamicWorkflowSessionFlags();
       try {
         const snapshot = await client.request(
           zcodeProtocolMethods.sessionCreate,
-          buildSessionCreateParams({ ...params, offPeakToolEnabled, ...dynamicWorkflowFlags }),
+          buildSessionCreateParams({ ...params, ...dynamicWorkflowFlags }),
           zcodeSessionStateSnapshotSchema,
           sessionTraceId ? { trace: { traceId: sessionTraceId } } : undefined,
         );
@@ -4835,7 +4423,7 @@ export function createZCodeAgentService(
         const snapshot = await client.request(
           zcodeProtocolMethods.sessionCreate,
           buildSessionCreateParams(
-            { ...params, offPeakToolEnabled, ...dynamicWorkflowFlags },
+            { ...params, ...dynamicWorkflowFlags },
             new Set(compatFields),
           ),
           zcodeSessionStateSnapshotSchema,
@@ -4898,7 +4486,6 @@ export function createZCodeAgentService(
         refreshRegistry: true,
       });
       const cachedTraceId = getSessionTraceId(params);
-      const offPeakToolEnabled = isOffPeakToolSupported(params);
       // 冷恢复同样按 Host 的灰度判定下发，否则恢复出来的会话会丢掉工作流工具簇。
       const dynamicWorkflowFlags = await resolveDynamicWorkflowSessionFlags();
       logger.info(cachedTraceId, "开始请求 ZCode Protocol session/resume", {
@@ -4912,7 +4499,7 @@ export function createZCodeAgentService(
       try {
         const snapshot = await client.request(
           zcodeProtocolMethods.sessionResume,
-          buildSessionResumeParams({ ...params, offPeakToolEnabled, ...dynamicWorkflowFlags }),
+          buildSessionResumeParams({ ...params, ...dynamicWorkflowFlags }),
           zcodeSessionStateSnapshotSchema,
         );
         const sessionTraceId = rememberSessionTrace(params, snapshot) ?? cachedTraceId;
@@ -4949,7 +4536,7 @@ export function createZCodeAgentService(
         const snapshot = await client.request(
           zcodeProtocolMethods.sessionResume,
           buildSessionResumeParams(
-            { ...params, offPeakToolEnabled, ...dynamicWorkflowFlags },
+            { ...params, ...dynamicWorkflowFlags },
             new Set(compatFields),
           ),
           zcodeSessionStateSnapshotSchema,
@@ -5033,7 +4620,6 @@ export function createZCodeAgentService(
       for (const [index, item] of params.items.entries()) {
         const key = JSON.stringify([
           item.workspace.workspacePath,
-          item.workspace.workspaceIdentity ?? "",
         ]);
         let client = clients.get(key);
         if (!client) {
@@ -5472,7 +5058,7 @@ export function createZCodeAgentService(
 
     async sampleMcpApp(params) {
       const client = await getReadOnlyClient(params, "existing-only");
-      const { workspacePath: _path, workspaceIdentity: _identity, ...bound } = params;
+      const { workspacePath: _path, ...bound } = params;
       const wire = { ...bound, workspace: buildWorkspaceRef(params) };
       try {
         return await client.request(
@@ -5496,7 +5082,7 @@ export function createZCodeAgentService(
     },
     async cancelMcpAppSampling(params) {
       const client = await getReadOnlyClient(params, "existing-only");
-      const { workspacePath: _path, workspaceIdentity: _identity, ...bound } = params;
+      const { workspacePath: _path, ...bound } = params;
       return client.request(
         zcodeProtocolMethods.mcpUiCancelSampling,
         { ...bound, workspace: buildWorkspaceRef(params) },
@@ -6094,7 +5680,6 @@ export function createZCodeAgentService(
         modelSelection: params.modelSelection,
         mode: params.mode as ZCodeTaskMode | undefined,
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         recurring: params.recurring ?? true,
         maxRuns: params.maxRuns,
         endAt: params.endAt,
@@ -6120,7 +5705,6 @@ export function createZCodeAgentService(
         // 归属校验：写操作必须限定在调用方当前 workspace，禁止跨 workspace 越权。
         {
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
         },
       );
     },
@@ -6128,21 +5712,18 @@ export function createZCodeAgentService(
     async deleteAutomation(params: ZCodeAgentAutomationIdParams) {
       await automationService.delete(params.automationId, {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
     },
 
     async setAutomationEnabled(params: ZCodeAgentSetAutomationEnabledParams) {
       return automationService.setEnabled(params.automationId, params.enabled, {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
     },
 
     async restartAutomation(params: ZCodeAgentAutomationIdParams) {
       return automationService.restart(params.automationId, {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
     },
 
@@ -6155,7 +5736,6 @@ export function createZCodeAgentService(
       }
       const claimed = await automationService.runNow(params.automationId, {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
       if (!claimed) {
         // single-flight 已拒绝重复运行时，旧的空成功返回会被 UI 误判为
@@ -6169,14 +5749,12 @@ export function createZCodeAgentService(
     async listAutomationRuns(params: ZCodeAgentAutomationIdParams) {
       return automationService.listRuns(params.automationId, {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
     },
 
     async deleteAutomationRun(params: ZCodeAgentDeleteAutomationRunParams) {
       return automationService.deleteRun(params.runId, {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
     },
 
@@ -6273,8 +5851,7 @@ export function createZCodeAgentService(
         (await collectBrowserAmbientContext(options?.browserControlExecutor, {
           sessionId: params.sessionId,
           workspacePath: params.workspacePath,
-          ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-          ...(params.remoteSessionId ? { remoteSessionId: params.remoteSessionId } : {}),
+                    ...(params.attachmentSessionId ? { attachmentSessionId: params.attachmentSessionId } : {}),
           ...(params.clientMode ? { clientMode: params.clientMode } : {}),
         }));
       const protocolParams: ZCodeAgentSendPromptParams = {
@@ -7001,7 +6578,6 @@ export function createZCodeAgentService(
       const resumeThoughtLevel = await automationTaskIndexRepo
         .getTaskMeta({
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
           taskId: params.sessionId,
         })
         .then((meta) => meta?.thoughtLevel?.trim() || undefined)
@@ -7012,7 +6588,6 @@ export function createZCodeAgentService(
             error: error instanceof Error ? error.message : String(error),
             event: "v4.conversation.subscribe.resume_thought_hint_failed",
             sessionId: params.sessionId,
-            workspaceIdentity: params.workspaceIdentity ?? null,
             workspaceKey: resolveWorkspaceKey(params),
             workspacePath: params.workspacePath,
           });
@@ -7089,8 +6664,7 @@ export function createZCodeAgentService(
 
     async sendConversationCommandV4(params: ZCodeAgentConversationCommandParams) {
       const ttft =
-        !params.workspaceIdentity?.trim() &&
-        !params.remoteSessionId &&
+        !params.attachmentSessionId &&
         (readTrustedZCodeAgentV4Connection(params)?.clientMode ??
           params.clientMode ??
           "desktop-continuous") === "desktop-continuous"
@@ -7235,8 +6809,7 @@ export function createZCodeAgentService(
       // TTFT 首版只允许可信桌面本地 continuous，手机/远端透传不能开启本地观测。
       if (
         commandClientMode !== "desktop-continuous" ||
-        params.workspaceIdentity?.trim() ||
-        params.remoteSessionId
+        params.attachmentSessionId
       ) {
         const { ttft: _ttft, ...withoutTtft } = envelope;
         envelope = withoutTtft;
@@ -7255,8 +6828,7 @@ export function createZCodeAgentService(
           collectBrowserAmbientContext(options?.browserControlExecutor, {
             sessionId,
             workspacePath: params.workspacePath,
-            ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-            ...(params.remoteSessionId ? { remoteSessionId: params.remoteSessionId } : {}),
+                        ...(params.attachmentSessionId ? { attachmentSessionId: params.attachmentSessionId } : {}),
             clientMode: commandClientMode,
           }),
         );
@@ -7441,7 +7013,7 @@ export function createZCodeAgentService(
     async attachmentPreviewSourceV4(params: ZCodeAgentAttachmentPreviewSourceParams) {
       const trusted = readTrustedZCodeAgentV4Connection(params);
       if (!trusted) throw new Error("fault.attachment.previewSourceConnectionUntrusted");
-      if (trusted.clientMode !== "desktop-continuous" || params.remoteSessionId) {
+      if (trusted.clientMode !== "desktop-continuous" || params.attachmentSessionId) {
         return { kind: "chunked" } as const;
       }
       const wireParams = v4AttachmentPreviewSourceParamsSchema.parse({
@@ -7745,9 +7317,6 @@ export function createZCodeAgentService(
           if (event.workspaceKey === resolveWorkspaceKey(params)) listener(event.facts);
         });
     },
-    onDynamicRemoteConversationTelemetry() {
-      return remoteConversationTelemetryEmitter.event;
-    },
     onDynamicConversationTelemetryFact(params: ZCodeAgentWorkspaceTarget) {
       return getConversationTelemetryFactEmitter(params).event;
     },
@@ -7755,16 +7324,6 @@ export function createZCodeAgentService(
     getPluginMentionItems: (params) => pluginHostQueries.getPluginMentionItems(params),
     onDynamicContextCompositionChanged: (target) => contextComposition.onDidChange(target),
     onDynamicModelRequestMetrics: (target) => contextComposition.onModelRequestMetrics(target),
-    onDynamicOffPeakLifecycle(params: ZCodeAgentWorkspaceTarget) {
-      return getOffPeakLifecycleEmitter(params).event;
-    },
-    async controlOffPeakExecutionV4(
-      params: ZCodeAgentWorkspaceTarget & { control: OffPeakControlParams },
-    ) {
-      const control = offPeakControlParamsSchema.parse(params.control);
-      const client = await getReadOnlyClient(params, "existing-only");
-      return client.request(V4_METHODS.offPeakControl, control, offPeakControlResultSchema);
-    },
 
     onDynamicPluginUiToolResult() {
       return pluginUiToolResultEmitter.event;
@@ -7795,12 +7354,11 @@ export function createZCodeAgentService(
       // 已按完整 identity 隔离。升级时必须用当前 workspaceKey 下的 taskId 作归属证明；
       // 禁止只把 workspacePath 传给 CLI，否则同路径不同 SSH/WSL authority 会互相认领历史。
       let legacyTaskIds: string[] = [];
-      if (supportsLegacyRemoteTaskAllowlist(params.workspaceIdentity)) {
+      if (supportsLegacyRemoteTaskAllowlist()) {
         try {
           legacyTaskIds = (
             await automationTaskIndexRepo.listTaskMetas({
               workspacePath: params.workspacePath,
-              workspaceIdentity: params.workspaceIdentity,
               provider: "glm",
             })
           )
@@ -7812,7 +7370,6 @@ export function createZCodeAgentService(
           logger.warn(undefined, "读取远端历史任务归属证明失败，继续按严格 identity 订阅", {
             error: error instanceof Error ? error.message : String(error),
             event: "sessions_index.legacy_remote_allowlist_read_failed",
-            workspaceIdentity: params.workspaceIdentity,
             workspacePath: params.workspacePath,
           });
         }
@@ -7820,7 +7377,7 @@ export function createZCodeAgentService(
       // 本地 worktree 任务的 cwd 不是 workspace 目录，CLI 按 directory 冷扫描看不到它们；
       // 从 tasks-index 精确提供 id（docs/git/worktree.md §6.6.2）。读取失败只影响这些任务的摘要。
       let worktreeSessionIds: string[] = [];
-      if (!params.workspaceIdentity?.trim()) {
+      {
         try {
           worktreeSessionIds = (
             await automationTaskIndexRepo.listTaskMetas({
@@ -7996,8 +7553,6 @@ export function createZCodeAgentService(
         // 该入口被 restartWorkspaceProcess 用作 runtime invalidation，并非
         // workspace/service 真 teardown。销毁 workspace emitter 会让既有 UI/task-index
         // listener 永久绑在死对象上；emitters 只由 disposeLocalState/disposeAll 释放。
-        remoteConversationTelemetry.get(workspaceKey)?.dispose();
-        remoteConversationTelemetry.delete(workspaceKey);
       }
       await processManager.disposeWorkspace(params);
     },
@@ -8082,13 +7637,12 @@ export function getInProcessPluginUserOptionsReader(
 }
 
 function sessionTargetOf(
-  workspace: { workspacePath: string; workspaceIdentity?: string },
+  workspace: { workspacePath: string; },
   sessionId: string,
 ): ZCodeAgentSessionTarget {
   return {
     workspacePath: workspace.workspacePath,
-    ...(workspace.workspaceIdentity ? { workspaceIdentity: workspace.workspaceIdentity } : {}),
-    sessionId,
+        sessionId,
   };
 }
 

@@ -39,7 +39,6 @@ void (async () => {
     sessionId: "fixture",
     path: config.path,
     instanceKey: "row:0",
-    workspaceIdentity: "ssh:fixture:/workspace",
   };
   const unregister = registerPluginUiSessionActions(target, {
     async sendFollowUp(message) {

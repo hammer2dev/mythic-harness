@@ -14,7 +14,7 @@ function request(generation = 1): WorkspaceHookReviewRequestPayload {
     sessionId: "session-1",
     taskId: "session-1",
     runId: "run-1",
-    workspaceIdentity: "local:/workspace",
+    workspacePath: "local:/workspace",
     workspaceLabel: "workspace",
     bundleDigest: generation === 1 ? "a".repeat(64) : "b".repeat(64),
     createdAt: generation * 1_000,
@@ -53,8 +53,8 @@ function target(value: WorkspaceHookReviewRequestPayload): WorkspaceHookReviewTa
     sessionId: value.sessionId,
     taskId: value.taskId,
     runId: value.runId,
-    ...(value.remoteSessionId ? { remoteSessionId: value.remoteSessionId } : {}),
-    workspaceIdentity: value.workspaceIdentity,
+    ...(value.attachmentSessionId ? { attachmentSessionId: value.attachmentSessionId } : {}),
+    workspacePath: value.workspacePath,
     bundleDigest: value.bundleDigest,
     reviewFlowId: value.reviewFlowId,
     generation: value.generation,
@@ -155,7 +155,7 @@ describe("WorkspaceHookReviewFlowRegistry", () => {
   });
   it("拒绝 wrong task、stale run 与 remoteSession route mismatch", () => {
     const registry = new WorkspaceHookReviewFlowRegistry();
-    const remoteRequest = { ...request(), remoteSessionId: "remote-1" };
+    const remoteRequest = { ...request(), attachmentSessionId: "remote-1" };
     const flow = registry.open(remoteRequest);
     const decision = { action: "trust_selected", reviewItemIds: ["item-0"] } as const;
 
@@ -168,7 +168,7 @@ describe("WorkspaceHookReviewFlowRegistry", () => {
       reasonCode: "workspace_hooks_snapshot_mismatch",
     });
     expect(
-      registry.resolve({ ...target(flow.request), remoteSessionId: "remote-2" }, decision),
+      registry.resolve({ ...target(flow.request), attachmentSessionId: "remote-2" }, decision),
     ).toEqual({
       accepted: false,
       reasonCode: "workspace_hooks_snapshot_mismatch",

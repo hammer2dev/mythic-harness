@@ -9,7 +9,6 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { TaskIndexRepo } from "../packages/services/src/session/taskIndexRepo.js";
 import { AutomationRepo } from "../packages/services/src/session/automationRepo.js";
-import { OffPeakTaskRepo } from "../packages/services/src/session/offPeakTaskRepo.js";
 import { getTasksIndexDatabasePath, setDataBaseDir } from "../packages/services/src/paths.js";
 import { SQLITE_MIGRATIONS } from "../apps/zcode-cli/packages/adapters/src/storage/session-store/migrations.js";
 import { sqliteMigrations } from "../packages/shared/src/sqlite-migrations/index.js";
@@ -24,7 +23,7 @@ await exec("git", ["rev-parse", "--verify", `${base}^{commit}`]);
 const directory = await mkdtemp(join(tmpdir(), "zcode-schema-check-"));
 const cli = new DatabaseSync(":memory:");
 setDataBaseDir(directory);
-const repos = [new AutomationRepo(), new OffPeakTaskRepo(), new TaskIndexRepo()];
+const repos = [new AutomationRepo(), new TaskIndexRepo()];
 try {
   for (const repo of repos) await repo.ensureReady();
   const app = new DatabaseSync(getTasksIndexDatabasePath(), { readOnly: true });
@@ -39,6 +38,14 @@ try {
     backupDirectories: [directory],
     appliedAtColumn: "time_applied",
   });
+  const allowRemovedTables = ["remote_project_entries"];
+  const allowRemovedColumns = [
+    "tasks.workspace_identity",
+    "automations.workspace_identity",
+    "off_peak_tasks.workspace_identity",
+    "task_group_members.workspace_identity",
+    "session_purge.workspace_identity",
+  ];
   const schemas = [
     ["packages/services/src/project-storage/schema.baseline.sql", appSql],
     [
@@ -54,7 +61,7 @@ try {
     } catch {
       /* 首次引入该库的基线时没有历史文件。 */
     }
-    if (previous) assertAdditiveSchema(previous, current);
+    if (previous) assertAdditiveSchema(previous, current, { allowRemovedTables, allowRemovedColumns });
     if (update) await writeFile(path, current);
     else {
       const baseline = await readFile(path, "utf8");

@@ -61,8 +61,8 @@ export async function listMcpServers(
       pluginPreparation: context.deps?.pluginPreparation,
       pluginDiscovery: context.deps?.pluginDiscovery,
       runtimeConfig: {
-        memory: { workspaceIdentity: params.workspace.workspaceIdentity },
-        remoteSessionId: params.workspace.remoteSessionId,
+        memory: { },
+        attachmentSessionId: params.workspace.attachmentSessionId,
       },
     },
     startupTimer,
@@ -85,7 +85,6 @@ export async function listMcpServers(
   );
   const authority = createWorkspaceMcpTrust({
     workingDirectory,
-    workspaceIdentity: params.workspace.workspaceIdentity,
     env: context.deps.env,
   });
   const reviews = await authority.inspect();
@@ -166,7 +165,6 @@ export async function listMcpServers(
       {
         revalidate: true,
         workingDirectory,
-        workspaceIdentity: params.workspace.workspaceIdentity,
       },
     );
     const pendingAuthorizationSnapshot = await waitForOAuthAuthorizationSnapshot(
@@ -296,7 +294,6 @@ export async function setWorkspaceMcpTrust(
   try {
     await createWorkspaceMcpTrust({
       workingDirectory: params.workspace.workspacePath,
-      workspaceIdentity: params.workspace.workspaceIdentity,
       env: context.deps.env,
     }).decide(params.serverName, params.declarationDigest, params.trusted);
     // 与 Hooks 一样按 workspace 通知活跃会话；不能把已落盘的决定误报为授权失败。

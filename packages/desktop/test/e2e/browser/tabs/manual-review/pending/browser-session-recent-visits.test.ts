@@ -29,7 +29,7 @@ type ScopeWindow = Window & {
   __zcodeSessionStoreE2E?: {
     getState(): {
       setActiveTaskId(workspacePath: string, taskId: string): void;
-      removeTaskState(workspacePath: string, taskId: string, workspaceIdentity?: string): void;
+      removeTaskState(workspacePath: string, taskId: string): void;
       workspaces: Record<string, { activeTaskId: string | null }>;
     };
   };

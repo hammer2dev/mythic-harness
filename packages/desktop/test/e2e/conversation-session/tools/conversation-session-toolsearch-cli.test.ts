@@ -1,4 +1,7 @@
-import { createToolSearchCliFixture } from "#e2e/helpers/toolsearch-cli-process";
+import {
+  assertToolSearchCliExit,
+  createToolSearchCliFixture,
+} from "#e2e/helpers/toolsearch-cli-process";
 import {
   TOOLSEARCH_CALL_ID,
   TOOLSEARCH_NOTICE,
@@ -12,7 +15,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
     const fixture = await createToolSearchCliFixture("conversation-session-toolsearch-cli");
     try {
       const plain = await fixture.start(["-p", "E2E_TOOLSEARCH_SEED 默认关闭。"]).done;
-      expect(plain.code).toBe(0);
+      assertToolSearchCliExit(plain);
       const initial = fixture.requests.find(({ body }) => body.tools?.length)!.body;
       expect(initial.tools?.some((tool) => tool.name === "ToolSearch")).toBe(false);
       expect(
@@ -25,7 +28,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
         "-p",
         "E2E_TOOLSEARCH_INITIAL 搜索 TodoRead 并执行。",
       ]).done;
-      expect(forced.code).toBe(0);
+      assertToolSearchCliExit(forced);
       const summary = JSON.parse(forced.stdout) as { sessionId: string };
       const forcedRequests = fixture.requests
         .slice(before)
@@ -48,7 +51,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
           "-p",
           "E2E_TOOLSEARCH_COLD 检查重启后的第一条请求。",
         ]).done;
-        expect(result.code).toBe(0);
+        assertToolSearchCliExit(result);
         expect((JSON.parse(result.stdout) as { sessionId: string }).sessionId).toBe(
           summary.sessionId,
         );
@@ -91,7 +94,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
           "-p",
           "E2E_TOOLSEARCH_COLD 检查本次工具作用域。",
         ]).done;
-        expect(scoped.code).toBe(0);
+        assertToolSearchCliExit(scoped);
         const scopedRequests = fixture.requests
           .slice(start)
           .filter(({ body }) => body.tools?.length);
@@ -116,7 +119,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
     const fixture = await createToolSearchCliFixture("conversation-session-toolsearch-cli");
     try {
       const seed = await fixture.start(["-p", "E2E_TOOLSEARCH_SEED 读取完整目录。"]).done;
-      expect(seed.code).toBe(0);
+      assertToolSearchCliExit(seed);
       const catalog = fixture.requests.find(({ body }) => body.tools?.length)!.body.tools!;
       for (const excluded of [
         ["ToolSearch"],
@@ -132,7 +135,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
           "-p",
           "E2E_TOOLSEARCH_SEED 受限目录。",
         ]).done;
-        expect(result.code).toBe(0);
+        assertToolSearchCliExit(result);
         const first = fixture.requests.slice(start).find(({ body }) => body.tools?.length)!;
         expect(first.body.tools?.some((tool) => tool.name === "ToolSearch")).toBe(false);
         expect(first.body.tools?.some((tool) => tool.defer_loading)).toBe(false);
@@ -155,7 +158,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
         "-p",
         "E2E_TOOLSEARCH_SEED 不支持的协议。",
       ]).done;
-      expect(result.code).not.toBe(0);
+      assertToolSearchCliExit(result, 1);
       expect(result.stderr).toContain(
         "--toolsearch-mode native requires an Anthropic Messages provider",
       );
@@ -187,7 +190,7 @@ describe("ToolSearch CLI 真实进程入口", () => {
         "--mode",
         "yolo",
       ]).done;
-      expect(result.code).toBe(0);
+      assertToolSearchCliExit(result);
       const main = fixture.requests.filter(({ body }) => body.tools?.length);
       expect(main[0]!.body.tools?.some((tool) => tool.name === "ToolSearch")).toBe(true);
       expect(main[0]!.body.tools?.some((tool) => tool.name === "TodoRead")).toBe(false);

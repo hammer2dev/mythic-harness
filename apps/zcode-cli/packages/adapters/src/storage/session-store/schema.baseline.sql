@@ -213,7 +213,6 @@ CREATE TABLE session_purge (
         operation_id text not null,
         retained_artifacts text not null,
         workspace_path text not null,
-        workspace_identity text,
         state text not null check(state in ('deleting', 'deleted'))
       );
 

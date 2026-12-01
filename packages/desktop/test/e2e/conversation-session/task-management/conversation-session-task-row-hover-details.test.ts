@@ -1,5 +1,7 @@
 // TSL43：会话行悬停卡片显示工作区、路径、最近活动与分支；覆盖按项目行与按分组行。
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { TID_TASK_ITEM, TID_WORKSPACE_TITLE } from "@zcode/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import {
@@ -14,16 +16,17 @@ const SEED_MARKER = "E2E_TSL43_HOVER_SEED";
 
 /** 悬停卡片的分支行只在 Git 仓库出现；给默认工作区补一个真实仓库和提交。 */
 function ensureGitWorkspace(): string {
-  try {
-    execFileSync("git", ["rev-parse", "--is-inside-work-tree"], {
+  const gitDir = join(DEFAULT_WORKSPACE, ".git");
+  const gitArgs = ["--git-dir", gitDir, "--work-tree", DEFAULT_WORKSPACE];
+  // Windows E2E 的工作区可位于 monorepo 内，分支探针必须使用测试工作区自己的仓库。
+  if (!existsSync(gitDir)) {
+    execFileSync("git", [...gitArgs, "init", "-b", "main"], {
       cwd: DEFAULT_WORKSPACE,
       stdio: "ignore",
     });
-  } catch {
-    execFileSync("git", ["init", "-b", "main"], { cwd: DEFAULT_WORKSPACE, stdio: "ignore" });
   }
   try {
-    execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
+    execFileSync("git", [...gitArgs, "rev-parse", "--verify", "HEAD"], {
       cwd: DEFAULT_WORKSPACE,
       stdio: "ignore",
     });
@@ -31,6 +34,7 @@ function ensureGitWorkspace(): string {
     execFileSync(
       "git",
       [
+        ...gitArgs,
         "-c",
         "user.name=ZCode E2E",
         "-c",
@@ -43,7 +47,7 @@ function ensureGitWorkspace(): string {
       { cwd: DEFAULT_WORKSPACE, stdio: "ignore" },
     );
   }
-  return execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+  return execFileSync("git", [...gitArgs, "rev-parse", "--abbrev-ref", "HEAD"], {
     cwd: DEFAULT_WORKSPACE,
     encoding: "utf8",
   }).trim();

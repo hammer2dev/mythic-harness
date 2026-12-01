@@ -6,9 +6,9 @@ import {
 import { TID_SETTINGS_SECTION_NAV, testId } from "@zcode/shared/test-ids";
 import {
   clearAppData,
+  clickTestIdByWebDriver,
   pinE2ELocale,
   readSettings,
-  waitForTestIdByDom,
 } from "#e2e/helpers/desktop-app";
 import { prepareV4ConversationE2E, startNewV4Draft } from "#e2e/helpers/v4-conversation";
 import {
@@ -16,7 +16,7 @@ import {
   PLUS_GOAL_OPTION_ID,
   PLUS_WORKFLOW_OPTION_ID,
   SLASH_WORKFLOW_OPTION_ID,
-  automationsPageTabTestId,
+  WORKFLOWS_NAV_TEST_ID,
   closePlusMenu,
   closeSlashPanel,
   expectTestIdAbsentThroughout,
@@ -63,8 +63,7 @@ describe("动态工作流用户选择（服务端 alwaysOn）", () => {
     );
 
     // 1) 设置 › Agent 能力 › 行为与工具：未选择时显示服务端下发的「始终开启」，「默认」标签只在它上面。
-    await openAutomationsPage();
-    await $(sel(automationsPageTabTestId("workflow"))).click();
+    await clickTestIdByWebDriver(WORKFLOWS_NAV_TEST_ID, { timeout: 30000 });
     const workflowSettings = $(sel(TID_WORKFLOWS_OPEN_SETTINGS));
     await workflowSettings.waitForDisplayed({ timeout: 30000 });
     await workflowSettings.click();
@@ -92,23 +91,24 @@ describe("动态工作流用户选择（服务端 alwaysOn）", () => {
     });
     expect(await readDynamicWorkflowModeTriggerText()).toContain("关闭");
 
-    // 3) 自动化页退回平铺的「自动化」标题，「工作流」标签在观察窗内不出现。
+    // 3) 定时任务页面仍可达，侧栏工作流入口在观察窗内不出现。
     // Bug 根因：renderer 快照要等 Host 重同步完成后才重读（launch.md「How a change travels」），
     // 实测同步耗时可达 1s+；旧写法打开页面后立即做缺席观察，会撞上旧快照。
-    // 修复：先等标签消失作为「快照已重读」的屏障，再在观察窗内确认不会回来。
+    // 先等侧栏入口消失，确认 renderer 已读到新的快照，再观察入口是否重新出现。
     await openAutomationsPage();
     expect(await $(AUTOMATIONS_CONTENT_SELECTOR).isDisplayed()).toBe(true);
-    await $(sel(automationsPageTabTestId("workflow"))).waitForExist({
+    await $(sel(WORKFLOWS_NAV_TEST_ID)).waitForExist({
       reverse: true,
       timeout: 15000,
-      timeoutMsg: "选择「关闭」后自动化页的「工作流」切换没有消失",
+      timeoutMsg: "选择「关闭」后侧栏的「工作流」入口没有消失",
     });
-    await expectTestIdAbsentThroughout(automationsPageTabTestId("workflow"));
+    await expectTestIdAbsentThroughout(WORKFLOWS_NAV_TEST_ID);
 
     // 4) 新草稿的 + 菜单：目标仍在（正向对照），工作流不在——CLI 策略已按用户选择重发。
     // Bug 根因：旧写法在 waitUntil 里反复开关 + 菜单，每次打开都新发一次 Plugin catalog 请求，
     // 积压会饿死新 draft 的 catalog 读取；且 catalog 未送达时「没有工作流」会误判通过。
     // 修复：先用 `/` 面板等 catalog 送达，再只打开一次 + 菜单读快照。
+    await clickTestIdByWebDriver("workspace-primary-chat");
     await startNewV4Draft();
     const slashIds = await openSlashPanelWithCatalogReady();
     expect(slashIds).not.toContain(SLASH_WORKFLOW_OPTION_ID);
@@ -119,7 +119,7 @@ describe("动态工作流用户选择（服务端 alwaysOn）", () => {
     expect(addIds).toContain(PLUS_GOAL_OPTION_ID);
     expect(addIds).not.toContain(PLUS_WORKFLOW_OPTION_ID);
 
-    // 5) 选回带「默认」的「始终开启」：设置文件里的选择被删除（跟随服务端），工作流标签回来。
+    // 5) 选回带「默认」的「始终开启」。本地设置移除显式选择，侧栏恢复工作流入口。
     await openAgentBehaviorSettings();
     await selectDynamicWorkflowMode("alwaysOn");
     await browser.waitUntil(async () => !("dynamicWorkflowMode" in (await readSettings())), {
@@ -127,9 +127,9 @@ describe("动态工作流用户选择（服务端 alwaysOn）", () => {
       timeoutMsg: "选回默认模式后设置文件里仍留着 dynamicWorkflowMode",
     });
     await openAutomationsPage();
-    await waitForTestIdByDom(automationsPageTabTestId("workflow"), {
+    await $(sel(WORKFLOWS_NAV_TEST_ID)).waitForDisplayed({
       timeout: 30000,
-      timeoutMsg: "选回默认模式后自动化页没有恢复「工作流」切换",
+      timeoutMsg: "选回默认模式后侧栏没有恢复「工作流」入口",
     });
   });
 });

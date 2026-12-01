@@ -38,7 +38,7 @@ export function registerPluginUiPaneSession(
   scope: PluginUiSessionScope,
   retain?: RetainSession,
 ): () => void {
-  const key = keyOf(scope.workspaceIdentity?.trim() || scope.workspacePath, paneId);
+  const key = keyOf(scope.workspacePath, paneId);
   const value = { paneSessionId, scope, retain };
   sessions.set(key, value);
   notify();
@@ -70,14 +70,14 @@ export function usePluginUiPaneTarget(
   const focusedPaneId = group?.focusedPaneId ?? paneId;
   const binding = (group?.panes ?? panes)[focusedPaneId];
   const scope = binding?.workspaceScope ?? shell;
-  const shellWorkspaceKey = shell.workspaceIdentity?.trim() || shell.workspacePath;
+  const shellWorkspaceKey = shell.workspacePath;
   const shellOwnedBySplit =
     !group &&
     shell.sessionId &&
     Object.values(panes).some(
       (pane) =>
         pane.sessionId === shell.sessionId &&
-        (pane.workspaceScope.workspaceIdentity?.trim() || pane.workspaceScope.workspacePath) ===
+        (pane.workspaceScope.workspacePath) ===
           shellWorkspaceKey,
     );
   const paneSessionId = binding
@@ -85,7 +85,7 @@ export function usePluginUiPaneTarget(
     : focusedPaneId === V4_PRIMARY_PANE_ID && !shellOwnedBySplit
       ? shell.sessionId
       : null;
-  const workspaceKey = scope.workspaceIdentity?.trim() || scope.workspacePath;
+  const workspaceKey = scope.workspacePath;
   const projected = useSyncExternalStore(
     subscribe,
     () => getPluginUiPaneSession(workspaceKey, focusedPaneId),

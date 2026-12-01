@@ -4,11 +4,11 @@ import { useWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 
 export function useZCodeSessionService(
   workspacePath?: string,
-  preferredRemoteSessionId?: string | null,
-  workspaceIdentity?: string | null,
+  preferredAttachmentSessionId?: string | null,
+  _unused?: string | null,
 ): IZCodeSessionService {
   const services = workspacePath
-    ? useWorkspaceServices(workspacePath, preferredRemoteSessionId, workspaceIdentity)
+    ? useWorkspaceServices(workspacePath, preferredAttachmentSessionId, undefined)
     : useServices();
   return services.zcodeSessionService;
 }

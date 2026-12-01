@@ -31,7 +31,6 @@ export function resolveGlobalActionTarget(
   return {
     projectId: target.projectId, hostId: target.hostId,
     workspacePath: target.workspacePath,
-    ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
   };
 }
 

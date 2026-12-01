@@ -49,11 +49,16 @@ const SCENARIOS = [
   ),
   { trigger: "none", kind: "reply", order: ["during", "during"] } as const,
 ];
-let replay: Awaited<ReturnType<typeof startConversationModelProviderReplayServer>>;
+type ReplayServer = Awaited<ReturnType<typeof startConversationModelProviderReplayServer>>;
+let replay: ReplayServer;
+let isolatedReplay: {
+  ready: Promise<ReplayServer>;
+  done: ReturnType<typeof Promise.withResolvers<void>>;
+} | undefined;
 
-describe("BG46/BG47 子代理回传与压缩交错", () => {
-  before(async function () {
-    this.timeout(240_000);
+describe("BG46/BG47 子代理回传与压缩交错", function () {
+  this.timeout(240_000);
+  before(async () => {
     replay = await startConversationModelProviderReplayServer(CASE_NAME);
     await prepareV4ConversationE2E({ skipProvider: true });
     await seedCustomAnthropicMessagesProvider({
@@ -70,14 +75,40 @@ describe("BG46/BG47 子代理回传与压缩交错", () => {
     await replay?.stop();
   });
 
+  afterEach(async () => {
+    const current = isolatedReplay;
+    if (!current) return;
+    try {
+      await (await current.ready.catch(() => undefined))?.stop();
+    } finally {
+      // Mocha 超时后旧用例仍可能在跑。等它完成清理，再把 worker 的回放路由交还给下一例。
+      await current.done.promise;
+      isolatedReplay = undefined;
+      process.env.E2E_PROVIDER_CAPTURE_PATH = replay.artifactPath;
+      process.env.E2E_PROVIDER_CAPTURE_PROXY_URL = replay.baseUrl;
+      process.env.E2E_PROVIDER_EXPECTED_HOST = `${replay.host}:${replay.port}`;
+      process.env.E2E_PROVIDER_RUNTIME_BASE_URL = replay.baseUrl;
+    }
+  });
+
   for (const { trigger, kind, order } of SCENARIOS) {
     const orderName = order.join("-");
-    it(`${trigger === "none" ? "BG47" : "BG46"}: ${trigger} / ${kind} / ${orderName}`, async function () {
-      this.timeout(TIMEOUT_MS);
+    it(`${trigger === "none" ? "BG47" : "BG46"}: ${trigger} / ${kind} / ${orderName}`, async () => {
       const scenario = `${trigger}-${kind}`;
       const marker = `E2E_SUBAGENT_DELIVERY_${scenario.toUpperCase().replaceAll("-", "_")}`;
       const results = CHILDREN.map((index) => `${marker}_RESULT_${index}`);
-      const afterIndex = (await getUpstreamRequestRecordCount()) - 1;
+      const isolated =
+        trigger === "reactive" && kind === "reply"
+          ? {
+              ready: startConversationModelProviderReplayServer(
+                CASE_NAME,
+                `${CASE_NAME}-${scenario}-${orderName}`,
+              ),
+              done: Promise.withResolvers<void>(),
+            }
+          : undefined;
+      isolatedReplay = isolated;
+      let afterIndex = -1;
       const evidence = () => getUpstreamRequestEvidence({ includes: [marker] }, { afterIndex });
       const waitStage = (stage: string, complete = false) =>
         waitForStage(`${scenario}-${stage}`, evidence, complete);
@@ -126,8 +157,22 @@ describe("BG46/BG47 子代理回传与压缩交错", () => {
         );
       };
       try {
+        let providerId = PROVIDER_ID;
+        if (isolated) {
+          const current = await isolated.ready;
+          providerId = `${PROVIDER_ID}-${scenario}-${orderName}`;
+          const providerName = `Subagent delivery E2E (${orderName})`;
+          await seedCustomAnthropicMessagesProvider({
+            baseURL: current.baseUrl,
+            modelId: MODEL_ID,
+            providerId,
+            providerName,
+          });
+          await refreshSeededOpenAIProvidersThroughSettings([providerName]);
+        }
+        afterIndex = (await getUpstreamRequestRecordCount()) - 1;
         await startNewV4Draft();
-        await switchV4Model(PROVIDER_ID, MODEL_ID, "");
+        await switchV4Model(providerId, MODEL_ID, "");
         await switchV4Mode("yolo");
         for (const index of CHILDREN) {
           await sendV4Prompt(`${marker}_SEED_${index}: Establish completed history.`);
@@ -323,37 +368,43 @@ describe("BG46/BG47 子代理回传与压缩交错", () => {
         expect(trajectory.filter(isCompactRequest)).toHaveLength(trigger === "none" ? 0 : 1);
         if (trigger === "reactive") expect((await waitStage("arm", true)).statusCode).toBe(400);
       } finally {
-        const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
-        if (artifactDir) {
-          await mkdir(join(artifactDir, "subagent-delivery"), { recursive: true });
-          await writeFile(
-            join(artifactDir, "subagent-delivery", `${scenario}-${orderName}.json`),
-            JSON.stringify(
-              {
-                trigger,
-                kind,
-                order,
-                milestones,
-                timingEvents,
-                records: await evidence(),
-                pane: await getV4PaneSnapshot().catch(() => null),
-                background: await getV4ComposerBackgroundWorkCounts().catch(() => null),
-              },
-              null,
-              2,
-            ),
-          );
+        try {
+          const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
+          if (artifactDir) {
+            await mkdir(join(artifactDir, "subagent-delivery"), { recursive: true });
+            await writeFile(
+              join(artifactDir, "subagent-delivery", `${scenario}-${orderName}.json`),
+              JSON.stringify(
+                {
+                  trigger,
+                  kind,
+                  order,
+                  milestones,
+                  timingEvents,
+                  records: await evidence(),
+                  pane: await getV4PaneSnapshot().catch(() => null),
+                  background: await getV4ComposerBackgroundWorkCounts().catch(() => null),
+                },
+                null,
+                2,
+              ),
+            );
+          }
+          if (!isolated) {
+            const response = await fetch(`${replay.baseUrl}/__e2e__/gates`);
+            const gates = (await response.json()) as string[];
+            for (const gate of gates.filter((id) => id.startsWith(scenario))) {
+              await fetch(`${replay.baseUrl}/__e2e__/release/${encodeURIComponent(gate)}`, {
+                method: "POST",
+              });
+            }
+          }
+          if ((await getV4PaneSnapshot()).canStop) await clickV4Stop();
+        } finally {
+          isolated?.done.resolve();
         }
-        const response = await fetch(`${replay.baseUrl}/__e2e__/gates`);
-        const gates = (await response.json()) as string[];
-        for (const gate of gates.filter((id) => id.startsWith(scenario))) {
-          await fetch(`${replay.baseUrl}/__e2e__/release/${encodeURIComponent(gate)}`, {
-            method: "POST",
-          });
-        }
-        if ((await getV4PaneSnapshot()).canStop) await clickV4Stop();
       }
-    });
+    }).timeout(TIMEOUT_MS);
   }
 });
 

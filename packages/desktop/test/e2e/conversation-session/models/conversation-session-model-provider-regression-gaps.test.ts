@@ -1,5 +1,6 @@
 import { dirname } from "node:path";
 import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import { waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -220,7 +221,7 @@ describe("Model Provider 回归目录缺口 E2E", () => {
     expect(afterRestart.length).toBeGreaterThanOrEqual(beforeMessages.length);
   });
 
-  it("F-QUEUE-006: 多条 Queue 维持顺序，编辑动作只删除目标项并保留另一条", async function () {
+  it("F-QUEUE-006: 两条 Queue 保持顺序，编辑并取消后都保留原队列", async function () {
     this.timeout(260000);
     await prepareV4ConversationE2E();
     await ensureUpstreamModelForE2E(UPSTREAM_SECONDARY_MODEL);
@@ -237,6 +238,7 @@ describe("Model Provider 回归目录缺口 E2E", () => {
       "Queue running turn 没有开始",
     );
     await waitForUpstreamRequest({ includes: [running] }, "Queue running turn 没有进入 provider");
+    await waitForControlledReplay("model-provider-regression-gaps-queue-running");
 
     const first = `E2E_QUEUE_CATALOG_FIRST_${runId}`;
     const second = `E2E_QUEUE_CATALOG_SECOND_${runId}`;
@@ -254,8 +256,8 @@ describe("Model Provider 回归目录缺口 E2E", () => {
       "Queue running turn stop 后没有保留两条待消费消息",
     );
     const queueBeforeEdit = await getQueueItems();
-    const firstItem = queueBeforeEdit.find((item) => item.content.includes(first));
-    if (!firstItem) throw new Error("Queue 中没有找到待编辑的第一条消息");
+    expect(queueBeforeEdit.map((item) => item.content)).toEqual([firstPrompt, secondPrompt]);
+    const firstItem = queueBeforeEdit[0]!;
     await openV4QueueItemEditInComposer(firstItem.id);
     const edited = `${first}_EDITED`;
     // V4 的编辑动作让队列项原位冻结，并在底部 composer 编辑（docs/ui/composer-edit-mode.md），
@@ -269,6 +271,7 @@ describe("Model Provider 回归目录缺口 E2E", () => {
     expect(queueAfterEdit.some((item) => item.content.includes(second))).toBe(true);
     await clickV4ComposerEditCancel();
     await waitForV4ComposerEditClosed("Queue 编辑取消后没有退出编辑态");
+    expect((await getQueueItems()).map((item) => item.content)).toEqual([firstPrompt, secondPrompt]);
   });
 });
 

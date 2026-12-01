@@ -28,7 +28,6 @@ it("pending与formal使用相同窗口，仅显式自动压缩场景使用小窗
   ) as (specs: string[], override: undefined, ...flags: boolean[]) => number;
   for (const folder of ["", "manual-review/pending/"]) {
     for (const name of [
-      "web-remote-unread",
       "tool-history-order",
       "model-switch-queue",
       "compact",

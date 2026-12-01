@@ -195,7 +195,7 @@ Map 使用受限 CEL，输入是对应选项值，输出是 JSON Merge Patch；�
 
 生成器从完整正式文件重新派生，不在旧测试文件上增量修补：
 
-- 仅转换固定 `zhipu-account` Provider 的已知正式端点，包括个人/团队、Start、闲时和加速卡；未知账号端点明确失败。
+- 仅转换固定 `zhipu-account` Provider 的已知正式端点，包括个人/团队、Start 和加速卡；未知账号端点明确失败。
 - 普通手工 API 模板、第三方地址和 Key 管理链接保留原值。因此测试包中的普通模板仍可能请求正式供应商并产生真实费用。
 - 保留正式 Site 规则，紧随其后追加测试端点规则，继承相同型号/API 条件、能力和 Map。
 - 模板、模型成员、其余规则、schemaVersion、revision 保持同源。测试环境差异不能用来维护第二套模型能力。
@@ -214,7 +214,6 @@ pnpm provider:config:check-test
 | `https://api.z.ai/api/anthropic`                 | `https://api.z.ai/api/anthropic`                 |
 | `https://open.bigmodel.cn/api/anthropic`         | `https://open.bigmodel.cn/api/anthropic`                  |
 | `https://zcode.z.ai/api/v1/zcode-plan/anthropic` | `https://zcode.z.ai/api/v1/zcode-plan/anthropic` |
-| `https://zcode.z.ai/api/v1/off-peak/anthropic`   | `https://zcode.z.ai/api/v1/off-peak/anthropic`   |
 | `https://zcode.z.ai/api/v1/highspeed/anthropic`  | `https://zcode.z.ai/api/v1/highspeed/anthropic`  |
 
 此表只驱动固定账号 Provider 地址转换及对应 Site 规则派生，不改同 URL 的普通模板。新增测试地址还需核对现有 Adapter 的官方版本请求安全校验准入；产品环境开关本身不授予新域名访问行为。

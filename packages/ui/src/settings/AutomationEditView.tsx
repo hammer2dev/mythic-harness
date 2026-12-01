@@ -1062,7 +1062,6 @@ export interface AutomationEditSubmit {
   input: CreateAutomationInput | UpdateAutomationInput;
   /** 目标项目(创建时可能不同于当前列表项目)。 */
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface AutomationEditViewProps {
@@ -1072,7 +1071,7 @@ export interface AutomationEditViewProps {
   initialDraft?: { title: string; cronExpr: string; prompt: string } | null;
   /** 当前列表所在项目,作为新建的默认目标项目。 */
   defaultWorkspacePath: string;
-  defaultWorkspaceIdentity?: string;
+  defaultWorkspaceKey?: string;
   onManageModels?: () => void;
   saving: boolean;
   onSubmit: (params: AutomationEditSubmit) => Promise<boolean>;
@@ -1200,7 +1199,7 @@ export function AutomationEditView({
   editing,
   initialDraft,
   defaultWorkspacePath,
-  defaultWorkspaceIdentity,
+  defaultWorkspaceKey,
   onManageModels,
   saving,
   onSubmit,
@@ -1269,7 +1268,6 @@ export function AutomationEditView({
         ? [
             {
               workspacePath: editing.workspacePath,
-              workspaceIdentity: editing.workspaceIdentity,
               projectId: editing.projectId,
               hostId: editing.hostId,
               label: editingWorkspaceOption?.label ?? workspaceLabelFromPath(editing.workspacePath),
@@ -1328,11 +1326,10 @@ export function AutomationEditView({
       setWorkspaceKey(
         reconcileAutomationWorkspaceSelectionKey(workspaceOptionsRef.current, null, {
           workspacePath: defaultWorkspacePath,
-          workspaceIdentity: defaultWorkspaceIdentity,
         }),
       );
     }
-  }, [editing, initialDraft, defaultWorkspacePath, defaultWorkspaceIdentity]);
+  }, [editing, initialDraft, defaultWorkspacePath, defaultWorkspaceKey]);
 
   useEffect(() => {
     const nextTitle = resolveLocalizedAutomationCreateTitle({
@@ -1356,10 +1353,9 @@ export function AutomationEditView({
     setWorkspaceKey((currentWorkspaceKey) =>
       reconcileAutomationWorkspaceSelectionKey(workspaceOptions, currentWorkspaceKey, {
         workspacePath: defaultWorkspacePath,
-        workspaceIdentity: defaultWorkspaceIdentity,
       }),
     );
-  }, [defaultWorkspaceIdentity, defaultWorkspacePath, editing, workspaceOptions]);
+  }, [defaultWorkspaceKey, defaultWorkspacePath, editing, workspaceOptions]);
 
   const markFieldTouched = useCallback((field: AutomationEditDirtyField) => {
     if (touchedFieldBaselinesRef.current[field] === undefined) {
@@ -1431,7 +1427,6 @@ export function AutomationEditView({
     (editing
       ? {
           workspacePath: editing.workspacePath,
-          workspaceIdentity: editing.workspaceIdentity,
           projectId: editing.projectId,
           hostId: editing.hostId,
           label: editingWorkspaceOption?.label ?? workspaceLabelFromPath(editing.workspacePath),
@@ -1439,7 +1434,6 @@ export function AutomationEditView({
       : null);
   // 新建态无有效项目时保留空目标，避免模型配置读取悄悄回退到 conversation/default workspace。
   const selectedWorkspacePath = selectedWorkspace?.workspacePath ?? "";
-  const selectedWorkspaceIdentity = selectedWorkspace?.workspaceIdentity;
   const originalSelection = useMemo(() => {
     if (!model) return null;
     const identity = parseModelPickerValue(model);
@@ -1451,14 +1445,13 @@ export function AutomationEditView({
   // 等待远端时保持 unavailable；本地空项目直接读取同 Host 模型目录，不创建假 cwd。
   const selectionOwner = useWorkspaceServicesResolution(
     selectedWorkspacePath || null,
-    selectedWorkspace?.remoteSessionId,
-    selectedWorkspaceIdentity,
-    selectedWorkspace?.remoteTarget,
+    selectedWorkspace?.attachmentSessionId,
+    null,
   );
   const modelSelectionRead = useModelSelectionServiceView(
     selectionOwner.services.modelSelectionService,
-    Boolean(selectedWorkspace) && selectionOwner.connectionKind !== "remote-waiting",
-    selectedWorkspace ? "remote-waiting" : "missing-target",
+    Boolean(selectedWorkspace),
+    "missing-target",
     { selection: originalSelection },
   );
   const modelSelectionView =
@@ -1768,12 +1761,10 @@ export function AutomationEditView({
       const target = editing
         ? {
             workspacePath: editing.workspacePath,
-            workspaceIdentity: editing.workspaceIdentity,
           }
         : selectedWorkspace
           ? {
               workspacePath: selectedWorkspace.workspacePath,
-              workspaceIdentity: selectedWorkspace.workspaceIdentity,
             }
           : null;
       // 只禁用按钮无法覆盖快捷键或异步回调；提交边界也必须拒绝无有效项目的新建。
@@ -1787,7 +1778,7 @@ export function AutomationEditView({
         featureId: "automation.lifecycle",
         action: editing ? "update" : "create",
         trigger: "button",
-        workspaceKind: editing?.workspaceIdentity?.trim() ? "remote" : "local",
+        workspaceKind: "local",
         automationKind: "scheduled",
       });
       try {
@@ -1816,7 +1807,6 @@ export function AutomationEditView({
       saving,
       model,
       thoughtLevel,
-      selectedWorkspace?.workspaceIdentity,
       selectedWorkspace?.workspacePath,
       selectedWorkspace?.projectId,
     ],
@@ -1865,8 +1855,7 @@ export function AutomationEditView({
       return;
     }
 
-    // 定时任务曾单独维护“保存 / 放弃修改”弹窗，与闲时任务的确认弹窗
-    // 尺寸和动作持续漂移；统一复用远程 Automation presentation，仅保留“取消 / 丢弃”语义。
+    // 放弃修改走统一确认弹窗，保留取消和丢弃操作。
     const confirmed = await confirmDialog({
       title: intl.formatMessage({ id: "automations.unsaved.title" }),
       description: intl.formatMessage({
@@ -1897,7 +1886,7 @@ export function AutomationEditView({
 
   const handleTabChange = useCallback(
     (nextTab: AutomationSettingsHistoryTab) => {
-      // 新建定时任务曾直接禁用 History trigger，和闲时任务可查看空历史的交互不一致。
+      // 新建定时任务也可以打开空的运行历史。
       logger.debug("[AutomationEditView] 切换设置页签", {
         automationId: editing?.automationId ?? null,
         nextTab,
@@ -2725,7 +2714,6 @@ export function AutomationEditView({
                 {runsEntry.error}
               </div>
             ) : runs.length === 0 ? (
-              // 定时任务曾仅渲染透明的 py-10 文本块，缺少与闲时任务一致的空态背景、边框和高度。
               <AutomationHistoryEmptyState>
                 {intl.formatMessage({ id: "automations.runs.empty" })}
               </AutomationHistoryEmptyState>

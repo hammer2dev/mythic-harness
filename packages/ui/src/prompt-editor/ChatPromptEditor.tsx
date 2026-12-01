@@ -41,7 +41,6 @@ function runAfterFrame(callback: () => void) {
 
 export function ChatPromptEditor({
   workspacePath,
-  workspaceIdentity,
   taskId,
   skillCatalogSessionId,
   initialValue,
@@ -76,8 +75,6 @@ export function ChatPromptEditor({
   promptHistory,
   className,
   shellClassName,
-  avoidIosInputFocusZoom = false,
-  compactPlaceholder = false,
   layout = "stacked",
   onChange,
   onUserInputClear,
@@ -98,7 +95,6 @@ export function ChatPromptEditor({
   enableMentionPanel,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string | null;
   /** 仅供 Composer Skill catalog；可为草稿的 prewarm Session。 */
   skillCatalogSessionId?: string | null;
@@ -141,8 +137,6 @@ export function ChatPromptEditor({
   promptHistory?: readonly string[];
   className?: string;
   shellClassName?: string;
-  avoidIosInputFocusZoom?: boolean;
-  compactPlaceholder?: boolean;
   /**
    * stacked：输入区在上、工具栏在下；inline：[+] 输入区 [控件][发送] 排成一行，控件只显示图标
    * （Side Pane 完整视图浮窗，docs/ui/side-pane-full-view.md）。两种布局共用同一棵 DOM 树，
@@ -323,7 +317,6 @@ export function ChatPromptEditor({
           currentMarkdown,
           payload: workspaceFilePayload,
           workspacePath,
-          workspaceIdentity,
           onTextChange: handleTextChange,
         });
         return;
@@ -339,7 +332,6 @@ export function ChatPromptEditor({
       handleTextChange,
       onDrop,
       resolvedInputApiRef,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -373,14 +365,11 @@ export function ChatPromptEditor({
         onFocus={onFocus}
         triggerPanelContainer={resolvedTriggerPanelContainer}
         workspacePath={workspacePath}
-        workspaceIdentity={workspaceIdentity}
         taskId={taskId}
         skillCatalogSessionId={skillCatalogSessionId}
         inputTestId={inputTestId}
         editorApiRef={resolvedInputApiRef}
         promptHistory={promptHistory}
-        avoidIosInputFocusZoom={avoidIosInputFocusZoom}
-        compactPlaceholder={compactPlaceholder}
         onWhiteboardMentionSelected={onWhiteboardMentionSelected}
         onPaste={onPaste}
         excludedSlashCommandNames={excludedSlashCommandNames}
@@ -399,7 +388,6 @@ export function ChatPromptEditor({
         disabledReason={disabledReason}
         inputApiRef={resolvedInputApiRef}
         workspacePath={workspacePath}
-        workspaceIdentity={workspaceIdentity}
         sessionId={taskId}
         container={resolvedTriggerPanelContainer}
         showPlugins={enableMentionPanel !== false}

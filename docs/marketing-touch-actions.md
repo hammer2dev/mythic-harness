@@ -1,5 +1,7 @@
 # Marketing Touch：navigate 与 copy_text 协议方案
 
+> 2026-11-30 已退役营销动作。以下为旧客户端协议记录。
+
 更新：2026-09-11。状态：客户端已接入，macOS 隔离 App 验证通过；服务端版本/平台投放与统计口径仍需联调，非已上线声明。
 
 现有实现见 [Marketing Touch 客户端接入](marketing-touch-client.md)。文档更新不表示新动作已经可下发。

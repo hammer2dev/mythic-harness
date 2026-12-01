@@ -20,6 +20,7 @@ import {
   waitForWorkspaceApp,
 } from "#e2e/helpers/desktop-app";
 import { sel } from "#e2e/helpers/selectors";
+import { getV4Messages, waitForV4UserMessageContaining } from "#e2e/helpers/v4-conversation";
 
 interface ShortcutSettingsShape {
   shortcutBindings?: Record<string, string[]>;
@@ -37,9 +38,11 @@ describe("快捷键设置真实按键 E2E", () => {
     // 干净基线：清掉上一轮可能残留的 shortcutBindings 覆盖（SC-05/SC-08 依赖默认绑定制造冲突）
     await quitElectronAppGracefully();
     await writeSettings({
-      lastWorkspaceSession: [
-        { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-      ],
+      lastActiveWorkspace: {
+        kind: "local",
+        workspacePath: DEFAULT_WORKSPACE,
+        workspacePurpose: "project",
+      },
       lastActiveTabIndex: 0,
       shortcutBindings: {},
     });
@@ -255,14 +258,17 @@ describe("快捷键设置真实按键 E2E", () => {
       { timeout: 10_000, timeoutMsg: "改绑后裸 Enter 误触发送或吞掉了草稿" },
     );
 
-    // CmdOrCtrl+Enter：命中改绑后的发送 → 草稿清空
+    expect((await getV4Messages("user")).some((message) => message.text.includes("sc9"))).toBe(false);
+
+    // CmdOrCtrl+Enter 触发真实发送。先等冷建会话接纳用户消息，再检查草稿。
     await realKeys(["Control", "Enter"]);
+    await waitForV4UserMessageContaining("sc9");
     await browser.waitUntil(
       async () => {
         const draft = await $(sel(TID_V4_COMPOSER_INPUT)).getText();
-        return !draft.includes("sc9");
+        return draft.trim() === "";
       },
-      { timeout: 15_000, timeoutMsg: "CmdOrCtrl+Enter 没有触发发送（草稿未清空）" },
+      { timeout: 15_000, timeoutMsg: "CmdOrCtrl+Enter 发送后输入框没有清空" },
     );
   });
 

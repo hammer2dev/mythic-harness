@@ -53,8 +53,7 @@ export function WorkspacePluginPreview({
   onOpen,
   onSelectPlugin,
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
 }: WorkspacePluginPreviewProps) {
   const { intl, locale } = useZCodeIntl();
   const isOfficeMode = useIsOfficeMode();
@@ -65,14 +64,14 @@ export function WorkspacePluginPreview({
     workspaceKey: string;
     entries: ReturnType<typeof usePluginReferenceCatalog>["entries"];
   } | null>(null);
-  const workspaceKey = `${workspaceIdentity?.trim() || workspacePath}|${remoteSessionId ?? "local"}`;
+  const workspaceKey = workspacePath;
   const { entries, authority, loading, error } = usePluginReferenceCatalog(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     null,
     true,
     {
-      preferredRemoteSessionId: remoteSessionId,
+      preferredAttachmentSessionId: attachmentSessionId,
       refreshRevision: retryRevision,
     },
   );

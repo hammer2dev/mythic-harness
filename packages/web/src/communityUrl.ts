@@ -9,7 +9,6 @@ import {
   type Locale,
   type ZCodeJwtTokenResolver,
 } from "@zcode/shared";
-import { BrowserOAuthCredentialRepo } from "#src/auth/browserOAuthCredentialRepo.js";
 import localDefaultAppConfig from "../../../config/default.json" with { type: "json" };
 
 interface ResolveWebCommunityUrlOptions {
@@ -32,10 +31,7 @@ export async function resolveWebHelpConfig(options: ResolveWebCommunityUrlOption
       DEFAULT_ZCODE_ENDPOINT_ORIGIN);
   // 服务端拒绝 platform=web；浏览器省略可选平台参数，避免伪装桌面系统。
   const url = buildHelpAppConfigUrl(endpoint, ZCODE_VERSION);
-  const authorization = await resolveOptionalZCodeAuthorization(
-    // 可选配置读取不能顺带清理过期或残缺的登录态；恢复/登出仍由原认证入口处理。
-    options.resolveZcodeJwtToken ?? (() => new BrowserOAuthCredentialRepo().loadZCodeJwtToken()),
-  );
+  const authorization = await resolveOptionalZCodeAuthorization(options.resolveZcodeJwtToken);
   let remote: unknown;
   try {
     remote = await (

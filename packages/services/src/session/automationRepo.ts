@@ -81,7 +81,6 @@ interface AutomationRow {
   model_selection: string | null;
   workspace_key: string;
   workspace_path: string;
-  workspace_identity: string | null;
   project_id?: string | null;
   host_id?: string | null;
   additional_directories?: string | null;
@@ -143,7 +142,6 @@ function rowToAutomation(row: AutomationRow): ZCodeAutomation {
     mode: normalizeAutomationMode(row.mode),
     workspaceKey: row.workspace_key,
     workspacePath: row.workspace_path,
-    workspaceIdentity: row.workspace_identity ?? undefined,
     ...(row.project_id == null ? {} : { projectId: row.project_id }),
     ...(row.host_id == null ? {} : { hostId: row.host_id }),
     ...(row.additional_directories == null
@@ -350,7 +348,6 @@ export class AutomationRepo {
     const automationId = `automation-${randomUUID()}`;
     const workspaceKey = resolveWorkspaceKey({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
     });
     const db = this.getDatabase();
     // 仅在 UI 或事务外先 list 再 create，会让多窗口/CronCreate 并发请求同时通过旧计数。
@@ -366,7 +363,7 @@ export class AutomationRepo {
       db.prepare(
         `INSERT INTO automations (
           automation_id, title, cron_expr, prompt, model, provider, model_selection,
-          workspace_key, workspace_path, workspace_identity, project_id, host_id, additional_directories, target_task_id, bot_delivery_target, location_kind,
+          workspace_key, workspace_path, project_id, host_id, additional_directories, target_task_id, bot_delivery_target, location_kind,
           recurring, max_runs, end_at, schedule_rule, schedule_edited_by_user,
           run_count, enabled, lifecycle_status,
           next_run_at, last_run_at, running, claimed_at,
@@ -375,7 +372,7 @@ export class AutomationRepo {
           created_at, updated_at
         ) VALUES (
           @automation_id, @title, @cron_expr, @prompt, @model, @provider, @model_selection,
-          @workspace_key, @workspace_path, @workspace_identity, @project_id, @host_id, @additional_directories, @target_task_id, @bot_delivery_target, 'local',
+          @workspace_key, @workspace_path, @project_id, @host_id, @additional_directories, @target_task_id, @bot_delivery_target, 'local',
           @recurring, @max_runs, @end_at, @schedule_rule, 0,
           0, @enabled, @lifecycle_status,
           @next_run_at, NULL, 0, NULL,
@@ -396,7 +393,6 @@ export class AutomationRepo {
         thought_level: null,
         workspace_key: workspaceKey,
         workspace_path: params.workspacePath,
-        workspace_identity: params.workspaceIdentity ?? null,
         project_id: params.projectId ?? null,
         host_id: params.hostId ?? null,
         additional_directories:
@@ -429,13 +425,11 @@ export class AutomationRepo {
 
   async list(scope?: {
     workspacePath?: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeAutomation[]> {
     await this.ensureReady();
     const workspaceKey = scope?.workspacePath
       ? resolveWorkspaceKey({
           workspacePath: scope.workspacePath,
-          workspaceIdentity: scope.workspaceIdentity,
         })
       : null;
     const rows = this.getDatabase()
@@ -485,7 +479,6 @@ export class AutomationRepo {
 
   async hasTaskBinding(scope: {
     workspacePath: string;
-    workspaceIdentity?: string;
     targetTaskId: string;
   }): Promise<boolean> {
     await this.ensureReady();
@@ -861,7 +854,6 @@ export class AutomationRepo {
             a.thought_level AS a_thought_level,
             a.workspace_key AS a_workspace_key,
             a.workspace_path AS a_workspace_path,
-            a.workspace_identity AS a_workspace_identity,
             a.project_id AS a_project_id,
             a.host_id AS a_host_id,
             a.additional_directories AS a_additional_directories,
@@ -941,7 +933,6 @@ export class AutomationRepo {
             thought_level: (row["a_thought_level"] as string | null) ?? null,
             workspace_key: row["a_workspace_key"] as string,
             workspace_path: row["a_workspace_path"] as string,
-            workspace_identity: (row["a_workspace_identity"] as string | null) ?? null,
             project_id: row["a_project_id"] as string | null,
             host_id: row["a_host_id"] as string | null,
             additional_directories: row["a_additional_directories"] as string | null,

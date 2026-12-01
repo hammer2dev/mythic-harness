@@ -1,9 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import {
-  resolveWorkspaceKey,
-  parseRemoteWorkspaceIdentity,
-  remoteHostIdFromWorkspaceIdentity,
-} from "@zcode/shared";
+import { resolveWorkspaceKey } from "@zcode/shared";
 import { tableExists } from "#src/project-storage/schema.js";
 
 export const HANDOFF_DELETE = 1;
@@ -11,12 +7,8 @@ export const HANDOFF_TITLE = 2;
 export const HANDOFF_ORPHAN = 4;
 export const OWNERSHIP_DECIDED = 8;
 
-export function hostForWorkspace(workspaceKey: string): { hostId: string; kind: string } {
-  const parsed = parseRemoteWorkspaceIdentity(workspaceKey);
-  return {
-    hostId: remoteHostIdFromWorkspaceIdentity(workspaceKey) ?? "local",
-    kind: parsed?.kind ?? "local",
-  };
+export function hostForWorkspace(_workspaceKey: string): { hostId: string; kind: string } {
+  return { hostId: "local", kind: "local" };
 }
 
 export function ensureHost(db: DatabaseSync, workspaceKey: string, ownerHostId?: string): string {
@@ -233,7 +225,6 @@ export function admitTaskIdentity(
   db: DatabaseSync,
   task: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     forkedFromTaskId?: string;
   },

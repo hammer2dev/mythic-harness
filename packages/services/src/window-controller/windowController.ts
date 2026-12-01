@@ -40,7 +40,7 @@ export type WindowHostControllerMutation =
 export type WindowHostControllerTaskListItem = ZCodeTaskListItem & {
   sourceServerId?: string;
   serverDisplayName?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sourceAvailability: "online" | "offline";
   liveStatus: WindowHostControllerTaskRow["liveStatus"];
   activity?: WindowHostControllerTaskRow["activity"];
@@ -64,16 +64,9 @@ export interface WindowHostTaskUnreadSignal {
 /** 归档仅实时发送；永久删除可由持久凭据补发，渲染层幂等清理离线缓存与 side pane。 */
 export interface WindowHostTasksRemovedSignal {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   taskIds: string[];
   permanentlyDeleted?: boolean;
-}
-
-/** 桌面侧栏项目的显示顺序键，与侧栏偏好的 (hostId, projectId) 相同。 */
-export interface ProjectDisplayOrderKey {
-  hostId: string;
-  projectId: string;
 }
 
 /**
@@ -111,11 +104,6 @@ export interface IWindowControllerService {
   onDynamicControllerFrame(): Event<WindowHostControllerFrame>;
   onDynamicTaskUnreadSignal(): Event<WindowHostTaskUnreadSignal>;
   onDynamicTasksRemovedSignal(): Event<WindowHostTasksRemovedSignal>;
-  /**
-   * 桌面 renderer 上报侧栏实际显示的项目顺序（置顶区在前），只供手机项目树投影使用。
-   * 只有桌面 attachment 生效，手机 attachment 调用为空操作；不写 Host 的 projects.position。
-   */
-  setProjectDisplayOrder(params: { order: ProjectDisplayOrderKey[] }): Promise<void>;
 }
 
 export const IWindowControllerService = createServiceDescriptor<IWindowControllerService>(

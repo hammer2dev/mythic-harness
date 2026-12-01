@@ -29,6 +29,7 @@ import {
   getPluginOverview,
   hasPluginControl,
   installMarketplacePluginThroughAgent,
+  leavePluginManagementSettings,
   openManageView,
   openPluginCard,
   openPluginSettings,
@@ -206,6 +207,7 @@ describe("PLM-LC-003 Personal Source 插件主生命周期 E2E", () => {
     await clickPluginControl("plugin-settings-plugin-row", { pluginId: PLUGIN_LIFECYCLE_ID });
     await capturePluginManualReview("PLM-LC-003", "updated-v2-detail");
 
+    await leavePluginManagementSettings();
     await prepareV4ConversationE2E();
     const runMarker = `${PLUGIN_LIFECYCLE_RUNTIME_MARKER}_2.0.0_${Date.now()}`;
     await sendV4Prompt(

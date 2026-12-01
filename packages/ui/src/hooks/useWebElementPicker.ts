@@ -19,7 +19,6 @@ interface UseWebElementPickerOptions {
    */
   executeJs: (script: string) => Promise<unknown>;
   workspacePath: string;
-  workspaceIdentity?: string;
   labels?: Partial<WebElementPickerScriptLabels>;
 }
 
@@ -40,12 +39,10 @@ function isWebElementPickerScriptResult(result: unknown): result is WebElementPi
 function buildPayload(params: {
   result: Extract<WebElementPickerScriptResult, { status: "selected" }>;
   workspacePath: string;
-  workspaceIdentity?: string;
 }): WebElementContextPayload | null {
   const payload: WebElementContextPayload = {
     ...params.result.element,
     workspacePath: params.workspacePath,
-    ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
   };
 
   return isWebElementContextPayload(payload) ? payload : null;
@@ -63,7 +60,6 @@ function sanitizeUrlForLog(url: string) {
 export function useWebElementPicker({
   executeJs,
   workspacePath,
-  workspaceIdentity,
   labels,
 }: UseWebElementPickerOptions) {
   const [isPicking, setIsPicking] = useState(false);
@@ -112,7 +108,6 @@ export function useWebElementPicker({
       const payload = buildPayload({
         result,
         workspacePath,
-        workspaceIdentity,
       });
       if (!payload) {
         logger.warn("[UnifiedBrowserView] 网页元素上下文无效，已丢弃");
@@ -134,7 +129,7 @@ export function useWebElementPicker({
         setIsPicking(false);
       }
     }
-  }, [labels, workspaceIdentity, workspacePath]);
+  }, [labels, workspacePath]);
 
   const togglePicking = useCallback(async () => {
     if (isPicking) {

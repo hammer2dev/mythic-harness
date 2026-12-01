@@ -2,7 +2,6 @@ import type { RendererActionTraceGroup } from "@zcode/shared";
 
 export const CORE_USER_ACTION_FEATURES = {
   "workspace.local.lifecycle": ["open", "switch", "close"],
-  "workspace.remote.lifecycle": ["open_dialog", "connect", "reconnect", "disconnect"],
   "workspace.project_binding": ["attach", "detach", "work_outside_project"],
   "task.lifecycle": ["create", "open", "archive", "rename", "delete"],
   "task.layout": ["open_split", "split_right", "split_down", "close_pane"],
@@ -72,7 +71,6 @@ export const SETTINGS_USER_ACTION_FEATURES = {
   "settings.notification": [
     "toggle_notification",
     "toggle_notification_sound",
-    "toggle_mobile_push",
   ],
   "settings.conversation": [
     "change_interaction_behavior",

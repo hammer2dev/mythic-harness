@@ -61,8 +61,8 @@
       "id": "subagent-provider-retry-child-success",
       "kind": "subagent",
       "source": "synthetic",
-      "timingPolicy": "delayed-text",
-      "syntheticReason": "第二次请求延迟成功，为 UI 留出观察 retry 的窗口，并用正文进展清除状态。"
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "成功重试保留在首个有效输出前，直到测试观察到真实 429 后子会话的 loading。"
     },
     {
       "id": "subagent-provider-retry-parent-auto-compact",

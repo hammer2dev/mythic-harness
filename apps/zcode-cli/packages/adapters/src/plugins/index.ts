@@ -12,7 +12,6 @@ import type {
   PluginHookDetail,
   PluginLoadOutcome,
   PluginManifest,
-  PluginUiSurfaceDefinition,
   PluginMetadata,
   PluginPort,
   SkillRoot,
@@ -40,7 +39,8 @@ import {
 } from "./helpers.js";
 import { parsePluginManifest, pluginManifestName } from "./discovery/index.js";
 import { loadPluginMcpServerDefinitions, resolvePluginMcpServers } from "./mcp.js";
-import { parsePluginUiSurfaces } from "./ui-surfaces.js";
+import { resolvePluginMcpPresentation } from "./ui-surfaces.js";
+import { getRetiredDesktopAccountPluginIds } from "./mcp-official-auth.js";
 import { createHookPluginContext, listPluginHookSources } from "./hook-sources.js";
 import {
   countSkillFiles,
@@ -106,6 +106,7 @@ export {
 } from "./official-marketplace.js";
 
 export { getPluginSourceDiagnosticCode } from "./source-errors.js";
+export { getRetiredDesktopAccountPluginIds } from "./mcp-official-auth.js";
 
 export { inspectWorkspacePluginRoot, workspacePluginRootKey } from "./workspace-plugin-declaration/index.js";
 
@@ -164,8 +165,7 @@ export class NodePluginAdapter implements PluginPort {
       throwIfAborted(options);
       const scope = JSON.stringify([
         resolve(request.workingDirectory),
-        request.workspaceIdentity?.trim() || resolve(request.workingDirectory),
-        request.remoteSessionId?.trim() ?? "",
+        request.attachmentSessionId?.trim() ?? "",
         resolve(request.storageRoot || this.options.storageRoot),
       ]);
       const materials = this.materials.reader(scope);
@@ -198,12 +198,13 @@ export class NodePluginAdapter implements PluginPort {
     const plugins: PluginMetadata[] = [];
     const seen = new Set<string>();
     const skillRoots: SkillRoot[] = [];
+    const retiredPluginIds = getRetiredDesktopAccountPluginIds(request.env);
     let priority = FIRST_PLUGIN_PRIORITY;
 
     for (const candidate of candidates) {
       throwIfAborted(options);
       const loaded = await loadPlugin(candidate, diagnostics, materials);
-      if (!loaded) continue;
+      if (!loaded || retiredPluginIds.has(loaded.id)) continue;
       // 内置（官方）插件被「卸载」后只在 user config 写 suppressedBuiltins 标记。这里在发现层
       // 用插件的权威 id（manifest 名 @ marketplace）过滤，不依赖缓存文件是否已被物理删除——
       // 这样即便 app 升级遗留了旧版本缓存目录、或会话内 facade 持有过时配置，被卸载的内置插件
@@ -262,16 +263,14 @@ export class NodePluginAdapter implements PluginPort {
               workingDirectory: request.workingDirectory,
             })
           : emptyComponents(hookInspection.details);
-        const declaredMcpServerNames = Object.keys(mcpServerDefinitions);
         const metadata = await createPluginMetadata(
           loaded,
           component,
           dataPath,
           enabled,
-          declaredMcpServerNames,
           request.config.options[loaded.id] ?? {},
-          // 插件 UI 面板入口（A5）：与启用态无关地解析，禁用插件的入口由 listUiSurfaces 过滤。
-          parsePluginUiSurfaces({ loaded, declaredMcpServerNames, diagnostics }),
+          resolvePluginMcpPresentation(loaded, mcpServerDefinitions, diagnostics, request.env),
+          request.env,
         );
         // 全部解析成功后才合入共享结果，失败的插件不留下部分组件。
         priority += PRIORITY_STEP;
@@ -381,9 +380,9 @@ async function createPluginMetadata(
   component: PluginComponents,
   dataPath: string,
   enabled: boolean,
-  declaredMcpServerNames: string[],
   configuredOptions: Record<string, string | number | boolean>,
-  uiSurfaces: PluginUiSurfaceDefinition[],
+  { declaredMcpServerNames, uiSurfaces }: ReturnType<typeof resolvePluginMcpPresentation>,
+  env?: NodeJS.ProcessEnv,
 ): Promise<PluginMetadata> {
   // manifest 的 author/homepage 作为详情页信息区的回退来源（商店 listing 优先）。
   const author = normalizeAuthorValue(loaded.manifest.author);
@@ -401,7 +400,7 @@ async function createPluginMetadata(
     // 且 UI join 对停用插件不产出名称（skillsService 里 `if (!enabled) continue`），导致：停用时
     // 整个技能分组消失、启用时只有数量没有名称。这里改为对插件根目录做权威枚举（与启用态无关），
     // 直接把名称+描述随 list 下发，UI 不再需要脆弱的 join。
-    components: await enumeratePluginComponents(loaded.rootPath, loaded.manifest, { loaded }),
+    components: await enumeratePluginComponents(loaded.rootPath, loaded.manifest, { loaded, env }),
     configuredOptions: { ...configuredOptions },
     dataPath,
     declaredMcpServerNames,

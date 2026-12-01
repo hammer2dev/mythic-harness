@@ -55,7 +55,7 @@ export function dumpSqliteSchema(db) {
   return objects.map((object) => `${object.sql};`).join("\n\n") + "\n";
 }
 
-export function assertAdditiveSchema(beforeSql, afterSql) {
+export function assertAdditiveSchema(beforeSql, afterSql, options = {}) {
   const before = new DatabaseSync(":memory:");
   const after = new DatabaseSync(":memory:");
   try {
@@ -67,7 +67,10 @@ export function assertAdditiveSchema(beforeSql, afterSql) {
     for (const { name } of oldTables) {
       const oldColumns = before.prepare(`PRAGMA table_info(${identifier(name)})`).all();
       const newColumns = after.prepare(`PRAGMA table_info(${identifier(name)})`).all();
-      if (!newColumns.length) throw new Error(`Removed table: ${name}`);
+      if (!newColumns.length) {
+        if (options.allowRemovedTables?.includes(name)) continue;
+        throw new Error(`Removed table: ${name}`);
+      }
       if (JSON.stringify(checks(before, name)) !== JSON.stringify(checks(after, name)))
         throw new Error(`Changed CHECK constraints: ${name}`);
       if (
@@ -77,7 +80,10 @@ export function assertAdditiveSchema(beforeSql, afterSql) {
         throw new Error(`Changed UNIQUE constraints: ${name}`);
       for (const column of oldColumns) {
         const next = newColumns.find((value) => value.name === column.name);
-        if (!next) throw new Error(`Removed column: ${name}.${column.name}`);
+        if (!next) {
+          if (options.allowRemovedColumns?.includes(`${name}.${column.name}`)) continue;
+          throw new Error(`Removed column: ${name}.${column.name}`);
+        }
         for (const key of ["type", "notnull", "dflt_value", "pk"]) {
           if (column[key] !== next[key])
             throw new Error(`Changed column contract: ${name}.${column.name}.${key}`);

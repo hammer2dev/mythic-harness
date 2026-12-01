@@ -7,7 +7,6 @@ export const WORKSPACE_FILE_DRAG_STATE_EVENT = "zcode:workspace-file-drag-state"
 export interface WorkspaceFileDragPayload {
   type: "file" | "directory";
   workspacePath: string;
-  workspaceIdentity?: string;
   path: string;
   relativePath: string;
   name: string;
@@ -53,7 +52,6 @@ export function parseWorkspaceFileDragPayload(
     const path = parsed.path;
     const relativePath = parsed.relativePath;
     const name = parsed.name;
-    const workspaceIdentity = parsed.workspaceIdentity;
 
     if (
       (type !== "file" && type !== "directory") ||
@@ -71,9 +69,6 @@ export function parseWorkspaceFileDragPayload(
       path,
       relativePath,
       name,
-      ...(typeof workspaceIdentity === "string" && workspaceIdentity.trim()
-        ? { workspaceIdentity }
-        : {}),
     };
   } catch {
     return null;
@@ -131,25 +126,25 @@ export function dispatchWorkspaceFileAddToChat(payload: WorkspaceFileDragPayload
 }
 
 function isWorkspaceFilePayloadForWorkspace(
-  payload: Pick<WorkspaceFileDragPayload, "workspacePath" | "workspaceIdentity">,
+  payload: Pick<WorkspaceFileDragPayload, "workspacePath">,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): boolean {
   return (
     payload.workspacePath === workspacePath &&
-    (payload.workspaceIdentity ?? "") === (workspaceIdentity ?? "")
+    ("") === ("")
   );
 }
 
 export function createWorkspaceFileComposerMention(
   payload: WorkspaceFileDragPayload,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): WorkspaceFileComposerMention {
   const sameWorkspace = isWorkspaceFilePayloadForWorkspace(
     payload,
     workspacePath,
-    workspaceIdentity,
+    undefined,
   );
   const mentionTarget = sameWorkspace ? payload.relativePath : payload.path;
 

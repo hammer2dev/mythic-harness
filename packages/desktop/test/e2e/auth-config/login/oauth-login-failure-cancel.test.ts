@@ -19,7 +19,8 @@ const OAUTH_CALLBACK_CHANNEL = "zcode:oauth-callback";
 // "OAuth state 不匹配或已过期",复现 OAuth deep link 失败的真实链路。
 const TAMPERED_OAUTH_CALLBACK_URL = "zcode://oauth/callback?state=e2e-tampered-state&code=e2e-code";
 
-describe("OAuth 登录失败态的取消交互", () => {
+// 第一方账号功能已下线，本套用例保留历史场景。
+describe.skip("OAuth 登录失败态的取消交互", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

@@ -23,7 +23,6 @@ import type {
   ZCodeSessionContentProfile,
 } from "@zcode/shared";
 /* eslint-disable max-lines -- ZCode agent service 接口集中声明 protocol/session/workspace 方法，拆分会增加 service descriptor 迁移成本。 */
-import type { RemoteConversationTelemetryEvent } from "@zcode/shared/conversation-telemetry";
 import type { Event, IDisposable } from "@zcode/rpc";
 import { ServiceChannels } from "@zcode/shared";
 import type { AppUsageRange, AppUsageSnapshot, ZCodeTaskTokenUsageResult } from "@zcode/shared";
@@ -295,7 +294,7 @@ export interface ZCodeAgentListSessionSubagentsParams extends ZCodeAgentSessionT
   endedCursor?: string;
   endedLimit?: number;
   /** 远程 workspace 的宿主连接身份；只用于选择现有 Host，不进入 CLI wire query。 */
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface ZCodeAgentAppUsageParams {
@@ -982,7 +981,6 @@ export interface IZCodeAgentService {
   onDynamicPluginStartupDegraded(params: ZCodeAgentWorkspaceTarget): Event<void>;
   /** MCP 进程生命周期与低频内存事件，仅供可信 Host relay 上报 ARMS。 */
   /** 仅 trusted Host relay 订阅；手机统计不依赖 renderer 生命周期。 */
-  onDynamicRemoteConversationTelemetry(): Event<RemoteConversationTelemetryEvent>;
 
   onDynamicMcpTelemetry(): Event<ZCodeMcpTelemetryEvent>;
   /** MCP 进程树资源事实，只供可信 Host 汇总上报。 */
@@ -1127,18 +1125,11 @@ export interface IZCodeAgentService {
    * 带 usage 与首内容时间；按 querySource 区分主轮与旁路。旧 CLI 不发。
    */
   onDynamicModelRequestMetrics?(target: ZCodeAgentWorkspaceTarget): Event<ModelRequestMetricsFact>;
-  /** Host 消费驻留 CLI 的闲时生命周期；不参与聊天快照恢复。 */
-  onDynamicOffPeakLifecycle(
-    params: ZCodeAgentWorkspaceTarget,
-  ): Event<import("@zcode/shared").OffPeakLifecycleNotification>;
-  controlOffPeakExecutionV4(
-    params: ZCodeAgentWorkspaceTarget & { control: import("@zcode/shared").OffPeakControlParams },
-  ): Promise<import("@zcode/shared").OffPeakControlResult>;
   /** 当前窗口全部本地 live task 的 CUA 权限观察；历史、远程与 replayable 不在此事件面。 */
   onDynamicCuaPermissionObservation(): Event<ZCodeAgentCuaPermissionObservation>;
   /** 本地桌面窗口创建插件页面，不依赖 conversation 订阅。 */
   onDynamicPluginUiToolResult(): Event<
-    PluginUiToolResultNotification & { workspacePath: string; workspaceIdentity?: string }
+    PluginUiToolResultNotification & { workspacePath: string; }
   >;
   /** 只读 CLI 持久事实；不恢复会话运行实例。旧远端可以不提供此能力。 */
   reconcileSessionsIndexV4?(

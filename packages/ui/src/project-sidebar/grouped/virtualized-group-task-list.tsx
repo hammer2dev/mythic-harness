@@ -46,16 +46,16 @@ export function VirtualizedGroupedTaskList({
   groupId,
   groups,
   activeWorkspacePath,
-  activeWorkspaceIdentity,
+  activeWorkspaceKey,
   activeTaskId,
-  mobileActiveTaskKey,
-  getTaskRemoteSessionId,
+  getTaskAttachmentSessionId,
   getTaskWorkspaceLabel,
   onSelectTask,
   onCloseTask,
   onOpenFileTree,
   onMoveTaskToGroup,
   onMoveTaskToTop,
+  onTogglePinTask,
   onStartRenameTask,
   onArchiveTask,
   onMarkTaskAsUnread,
@@ -66,16 +66,16 @@ export function VirtualizedGroupedTaskList({
   groupId: string;
   groups: TaskGroupMenuItem[];
   activeWorkspacePath: string;
-  activeWorkspaceIdentity?: string;
+  activeWorkspaceKey?: string;
   activeTaskId: string | null;
-  mobileActiveTaskKey?: string | null;
-  getTaskRemoteSessionId: (task: ZCodeTaskMeta) => string | undefined;
+  getTaskAttachmentSessionId: (task: ZCodeTaskMeta) => string | undefined;
   getTaskWorkspaceLabel: (task: ZCodeTaskMeta) => string;
-  onSelectTask: (workspacePath: string, taskId: string, workspaceIdentity?: string) => void;
+  onSelectTask: (workspacePath: string, taskId: string, _unused?: string) => void;
   onCloseTask: (task: ZCodeTaskMeta) => void;
   onOpenFileTree?: (task: ZCodeTaskMeta) => void;
   onMoveTaskToGroup: (task: ZCodeTaskMeta, groupId: string | null) => void;
   onMoveTaskToTop: (task: ZCodeTaskMeta) => void;
+  onTogglePinTask: (task: ZCodeTaskMeta) => void;
   onStartRenameTask: (task: ZCodeTaskMeta) => void;
   onArchiveTask: (task: ZCodeTaskMeta) => void;
   onMarkTaskAsUnread: (task: ZCodeTaskMeta) => void;
@@ -159,22 +159,19 @@ export function VirtualizedGroupedTaskList({
         task={task}
         groupId={groupId}
         groups={groups}
-        remoteSessionId={getTaskRemoteSessionId(task)}
+        attachmentSessionId={getTaskAttachmentSessionId(task)}
         workspaceLabel={getTaskWorkspaceLabel(task)}
         isActive={
           activeTaskId === task.taskId &&
-          buildTaskWorkspaceKey(activeWorkspacePath, activeWorkspaceIdentity) ===
-            buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity)
-        }
-        isMobileActive={
-          mobileActiveTaskKey ===
-          `${buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity)}:${task.taskId}`
+          buildTaskWorkspaceKey(activeWorkspacePath, activeWorkspaceKey) ===
+            buildTaskWorkspaceKey(task.workspacePath, undefined)
         }
         onSelectTask={onSelectTask}
         onCloseTask={onCloseTask}
         onOpenFileTree={onOpenFileTree}
         onMoveTaskToGroup={onMoveTaskToGroup}
         onMoveTaskToTop={onMoveTaskToTop}
+        onTogglePinTask={onTogglePinTask}
         onStartRenameTask={onStartRenameTask}
         onArchiveTask={onArchiveTask}
         onMarkTaskAsUnread={onMarkTaskAsUnread}
@@ -185,18 +182,18 @@ export function VirtualizedGroupedTaskList({
     ),
     [
       activeTaskId,
-      activeWorkspaceIdentity,
+      activeWorkspaceKey,
       activeWorkspacePath,
-      getTaskRemoteSessionId,
+      getTaskAttachmentSessionId,
       getTaskWorkspaceLabel,
       groupId,
       groups,
-      mobileActiveTaskKey,
       onArchiveTask,
       onCloseTask,
       onMarkTaskAsUnread,
       onMoveTaskToGroup,
       onMoveTaskToTop,
+      onTogglePinTask,
       onOpenFileTree,
       onSelectTask,
       onStartRenameTask,

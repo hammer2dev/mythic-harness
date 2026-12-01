@@ -387,6 +387,12 @@ describe("Hooks full-chain E2E", () => {
     // 截图只作为人工复盘 artifact；通过判定仍依赖上面的稳定 DOM 文本断言。
     await mkdir(HOOK_BLOCK_SCREENSHOT_DIR, { recursive: true });
     await browser.saveScreenshot(join(HOOK_BLOCK_SCREENSHOT_DIR, "HK-UP-01-chat-error.png"));
+    // 错误详情是模态弹窗；不关闭会让下一个用例的新建草稿点击被遮罩拦截。
+    await browser.keys("Escape");
+    await browser.waitUntil(async () => !(await $('[role="dialog"]').isExisting()), {
+      timeout: 10000,
+      timeoutMsg: "Hook block Chat Error details dialog did not close",
+    });
   });
 
   it("HK-UP-ERR-01: reports a UserPromptSubmit process failure before the model", async function () {
@@ -621,8 +627,11 @@ async function assertHookTurnDetails(
   expect(text).not.toContain("×");
   expect(text).not.toContain("已完成");
   expect(text).toMatch(/\b\d+(?:\.\d+)?(?:ms|s)\b/);
-  const detailRows = await details.$$("li");
-  const detailRowTexts = await detailRows.map((row) => row.getText());
+  const detailRowTexts = await browser.execute((element) => {
+    const content = element as unknown as HTMLElement;
+    if (!content?.isConnected) throw new Error("Missing Hook details content");
+    return Array.from(content.querySelectorAll<HTMLElement>("li"), (row) => row.innerText);
+  }, details);
   // 内置插件也会产生 SessionStart 摘要；只统计夹具的用户来源，避免把插件误判为重复执行。
   const userRowTexts = detailRowTexts.filter((row) => row.split("\n").includes("用户"));
   expect(userRowTexts).toHaveLength(expectedUserRowCount);

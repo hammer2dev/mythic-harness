@@ -1,6 +1,7 @@
 # Composer Skill Catalog 生命周期
 
-> 状态：2026-08-20 已实现并通过单元/协议回归。
+> 历史设计（2026-08-20）：当时的实现通过了单元/协议回归。
+> 本文记录当时的冻结目录和测试结果。现有会话现在读取实时 Skill 快照，新增 Skill 无需重启会话。见 [Skill 实时目录](../skills-live-catalog.md)。
 > 关联能力：`capability.session-skill-catalog`、`surface.composer-slash-capability-picker`。
 > 关联文档：[mention-panel-layout.md](./mention-panel-layout.md)、
 > [conversation-session-case-catalog.md](../conversation-session-case-catalog.md) S08。

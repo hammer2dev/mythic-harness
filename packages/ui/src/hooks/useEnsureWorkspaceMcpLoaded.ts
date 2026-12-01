@@ -4,7 +4,7 @@ import { useMcpStore } from "@/store/mcpStore.js";
 
 export function useEnsureWorkspaceMcpLoaded(
   workspaceAbsPath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   rpcReady: boolean,
 ) {
   const services = useServices();
@@ -21,6 +21,6 @@ export function useEnsureWorkspaceMcpLoaded(
     }
     void useMcpStore
       .getState()
-      .ensureLoadedForWorkspace(workspaceAbsPath, services.mcpSyncService, workspaceIdentity);
-  }, [rpcReady, services.mcpSyncService, workspaceAbsPath, workspaceIdentity]);
+      .ensureLoadedForWorkspace(workspaceAbsPath, services.mcpSyncService, undefined);
+  }, [rpcReady, services.mcpSyncService, workspaceAbsPath]);
 }

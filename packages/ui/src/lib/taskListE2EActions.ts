@@ -33,12 +33,10 @@ export interface TaskListE2EActions {
   getTaskMembershipRefreshHoldState: () => TaskListMembershipRefreshHoldState;
   getTaskListRefreshProbe: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }) => TaskListRefreshE2EProbe;
   getTaskListMembershipProbe: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
   }) => TaskListMembershipE2EProbe;
 }
@@ -51,11 +49,10 @@ export const taskListE2EActions: TaskListE2EActions = {
   },
   releaseTaskMembershipRefreshHold: releaseTaskListMembershipRefreshHoldForE2E,
   getTaskMembershipRefreshHoldState: getTaskListMembershipRefreshHoldStateForE2E,
-  getTaskListMembershipProbe: ({ workspacePath, workspaceIdentity, taskId }) => {
-    const workspaceKey = buildTaskWorkspaceKey(workspacePath, workspaceIdentity);
+  getTaskListMembershipProbe: ({ workspacePath, taskId }) => {
+    const workspaceKey = buildTaskWorkspaceKey(workspacePath, undefined);
     const entityKey = buildTaskEntityKey({
       workspacePath,
-      workspaceIdentity,
       taskId,
     });
     const state = useTaskQueryCacheStore.getState();
@@ -75,11 +72,10 @@ export const taskListE2EActions: TaskListE2EActions = {
       taskPresent: Boolean(state.taskMetaByEntityKey[entityKey]),
     };
   },
-  getTaskListRefreshProbe: ({ workspacePath, workspaceIdentity, taskId }) => {
-    const workspaceKey = buildTaskWorkspaceKey(workspacePath, workspaceIdentity);
+  getTaskListRefreshProbe: ({ workspacePath, taskId }) => {
+    const workspaceKey = buildTaskWorkspaceKey(workspacePath, undefined);
     const entityKey = buildTaskEntityKey({
       workspacePath,
-      workspaceIdentity,
       taskId,
     });
     const state = useTaskQueryCacheStore.getState();

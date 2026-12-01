@@ -12,7 +12,7 @@ export async function applyWorkspaceHookRevoke(input: {
   snapshot: WorkspaceHookBundleSnapshot;
   store: Promise<WorkspaceHookTrustStoreMutationPort>;
 }): Promise<WorkspaceHookReviewCommandResult> {
-  const policy = input.coordinator.getPolicy(input.snapshot.workspaceIdentity);
+  const policy = input.coordinator.getPolicy(input.snapshot.workspacePath);
   if (policy.mode !== "user_decides") {
     return {
       accepted: false,
@@ -26,12 +26,12 @@ export async function applyWorkspaceHookRevoke(input: {
     const file = await (
       await input.store
     ).revoke({
-      workspaceIdentity: input.snapshot.workspaceIdentity,
+      workspacePath: input.snapshot.workspacePath,
       hookDeclarationDigests: input.digests,
     });
     input.coordinator.replacePersistentTrustRecords(file.records, { status: "ok" });
     input.coordinator.revoke({
-      workspaceIdentity: input.snapshot.workspaceIdentity,
+      workspacePath: input.snapshot.workspacePath,
       hookDeclarationDigests: input.digests,
     });
     return { accepted: true, reviewItemIds: [...input.reviewItemIds] };

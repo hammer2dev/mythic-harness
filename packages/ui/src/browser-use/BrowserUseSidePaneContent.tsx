@@ -15,7 +15,6 @@ export interface BrowserUseSidePaneContentProps {
   initialUrl?: string;
   automaticRestoreUrl?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   residencyGeneration?: number;
   onUrlChange(url: string): void;
   onPageMetadataChange(metadata: BrowserSidePaneMetadata): void;
@@ -32,7 +31,6 @@ export function BrowserUseSidePaneContent({
   initialUrl,
   automaticRestoreUrl,
   workspacePath,
-  workspaceIdentity,
   residencyGeneration,
   onUrlChange,
   onPageMetadataChange,
@@ -89,9 +87,8 @@ export function BrowserUseSidePaneContent({
         automaticRestoreUrl={automaticRestoreUrl}
         faviconUrl={tab.faviconUrl}
         workspacePath={workspacePath}
-        workspaceIdentity={workspaceIdentity}
-        workspaceKey={tab.workspaceKey ?? (workspaceIdentity?.trim() || workspacePath)}
-        remoteSessionId={tab.remoteSessionId ?? undefined}
+        workspaceKey={tab.workspaceKey ?? (workspacePath)}
+        attachmentSessionId={tab.attachmentSessionId ?? undefined}
         sessionId={tab.sessionId}
         residencyGeneration={tab.residencyGeneration ?? residencyGeneration}
         browserUseOperationUntil={tab.browserUseOperationUntil}

@@ -186,10 +186,7 @@ export function createExtensionViewRelay(deps: {
             token: instanceId,
           },
           ...(workspace ? { workspacePath: workspace.workspacePath } : {}),
-          ...(workspace?.workspaceIdentity
-            ? { workspaceIdentity: workspace.workspaceIdentity }
-            : {}),
-          ownerWebContentsId: input.ownerWebContentsId,
+                    ownerWebContentsId: input.ownerWebContentsId,
           pluginId: view.pluginId,
           scopeId: `extension-view:${instanceId}`,
           html,

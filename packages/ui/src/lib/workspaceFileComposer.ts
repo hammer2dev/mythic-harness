@@ -11,13 +11,12 @@ export function appendWorkspaceFileMentionToComposer(params: {
   currentMarkdown: string;
   payload: WorkspaceFileDragPayload;
   workspacePath: string;
-  workspaceIdentity?: string;
   onTextChange: (text: string) => void;
 }) {
   const mention = createWorkspaceFileComposerMention(
     params.payload,
     params.workspacePath,
-    params.workspaceIdentity,
+    undefined,
   );
   const separator =
     params.currentMarkdown.length > 0 && !/\s$/.test(params.currentMarkdown) ? " " : "";

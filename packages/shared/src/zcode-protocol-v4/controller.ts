@@ -17,30 +17,19 @@ export type WindowHostControllerTopic = z.infer<typeof windowHostControllerTopic
 export const windowHostTaskAddressSchema = z
   .object({
     sourceServerId: z.string().trim().min(1).optional(),
-    remoteSessionId: z.string().trim().min(1).optional(),
+    attachmentSessionId: z.string().trim().min(1).optional(),
     workspacePath: z.string().trim().min(1),
-    workspaceIdentity: z.string().trim().min(1).optional(),
     taskId: z.string().trim().min(1),
   })
   .strict()
-  .superRefine((address, context) => {
-    if (address.remoteSessionId && !address.workspaceIdentity) {
-      context.addIssue({
-        code: "custom",
-        message: "remote task address requires workspaceIdentity",
-        path: ["workspaceIdentity"],
-      });
-    }
-  });
 export type WindowHostTaskAddress = z.infer<typeof windowHostTaskAddressSchema>;
 
 export const windowHostControllerWorkspaceFactSchema = z
   .object({
     sourceServerId: z.string().trim().min(1).optional(),
     serverDisplayName: z.string().trim().min(1).optional(),
-    remoteSessionId: z.string().trim().min(1).optional(),
+    attachmentSessionId: z.string().trim().min(1).optional(),
     workspacePath: z.string().trim().min(1),
-    workspaceIdentity: z.string().trim().min(1).optional(),
     sourceAvailability: z.enum(["online", "offline"]),
     connectionState: z.enum([
       "connecting",
@@ -53,13 +42,6 @@ export const windowHostControllerWorkspaceFactSchema = z
   })
   .strict()
   .superRefine((workspace, context) => {
-    if (workspace.remoteSessionId && !workspace.workspaceIdentity) {
-      context.addIssue({
-        code: "custom",
-        message: "remote workspace fact requires workspaceIdentity",
-        path: ["workspaceIdentity"],
-      });
-    }
     if (
       workspace.sourceAvailability === "offline" &&
       workspace.connectionState !== "disconnected" &&
@@ -110,8 +92,7 @@ export const windowHostControllerTaskRowSchema = z
   .superRefine((row, context) => {
     if (
       row.address.taskId !== row.meta.taskId ||
-      row.address.workspacePath !== row.meta.workspacePath ||
-      row.address.workspaceIdentity !== row.meta.workspaceIdentity
+      row.address.workspacePath !== row.meta.workspacePath
     ) {
       context.addIssue({
         code: "custom",
@@ -174,9 +155,8 @@ export const windowHostControllerWorkspaceDeltaSchema = z.discriminatedUnion("op
     .object({
       op: z.literal("workspace.removed"),
       sourceServerId: z.string().trim().min(1).optional(),
-      remoteSessionId: z.string().trim().min(1).optional(),
+      attachmentSessionId: z.string().trim().min(1).optional(),
       workspacePath: z.string().trim().min(1),
-      workspaceIdentity: z.string().trim().min(1).optional(),
     })
     .strict(),
 ]);

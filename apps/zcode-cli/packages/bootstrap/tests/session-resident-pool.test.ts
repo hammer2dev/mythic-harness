@@ -1139,28 +1139,22 @@ describe("session lifecycle protocol", () => {
   it.each([
     zcodeProtocolMethods.sessionLifecycleEnsureReady,
     zcodeProtocolMethods.sessionLifecycleRestart,
-  ])("rejects identity-only changes before touching a ready runtime (%s)", async (method) => {
-    const sessionId = "sess_remote_identity_guard" as SessionId;
-    const identity = `remote:ssh:host-a.example:22:dev:${WORKSPACE_PATH}`;
-    const workspace = {
-      workspacePath: WORKSPACE_PATH,
-      workspaceKey: identity,
-      workspaceIdentity: identity,
-      remoteSessionId: "route-a",
-    };
+  ])("rejects a mismatched workspace path before touching a ready runtime (%s)", async (method) => {
+    const sessionId = "sess_workspace_path_guard" as SessionId;
+    const workspace = { workspacePath: WORKSPACE_PATH, workspaceKey: WORKSPACE_PATH };
     await harness.store.createSession({
       id: sessionId,
-      projectID: "remote_identity" as ProjectId,
-      workspaceID: identity as WorkspaceId,
-      slug: "remote-identity",
+      projectID: "local_workspace" as ProjectId,
+      workspaceID: WORKSPACE_PATH as WorkspaceId,
+      slug: "workspace-path",
       directory: WORKSPACE_PATH,
       path: WORKSPACE_PATH,
-      title: "Remote identity",
+      title: "Workspace path",
       version: "test",
       time: { created: 1, updated: 2 },
     });
     await requestResult(harness.server, {
-      id: "start-remote",
+      id: "start-local",
       method: zcodeProtocolMethods.sessionLifecycleEnsureReady,
       params: { sessionId, workspace },
     });
@@ -1170,27 +1164,25 @@ describe("session lifecycle protocol", () => {
       (harness.server as unknown as { context: ZCodeProtocolAgentServerContext }).context,
     ).getState(sessionId);
     const appsBefore = harness.createdApps.length;
-    for (const workspaceIdentity of [
-      `remote:ssh:host-b.example:22:other:${WORKSPACE_PATH}`,
-      undefined,
-    ]) {
-      const response = await harness.server.handleMessage({
-        id: `wrong-${workspaceIdentity ?? "missing"}`,
-        method,
-        params: { sessionId, workspace: { ...workspace, workspaceIdentity } },
-      });
-      expect(response).toMatchObject({ error: { message: "project.session-lineage-invalid" } });
-      expect(close).not.toHaveBeenCalled();
-      expect(harness.createdApps).toHaveLength(appsBefore);
-      expect(harness.sessions.get(sessionId)).toBe(record);
-      expect(
-        await requestResult(harness.server, {
-          id: "state",
-          method: zcodeProtocolMethods.sessionLifecycleGetState,
-          params: { sessionId },
-        }),
-      ).toMatchObject({ state: "ready", generation: state.generation });
-    }
+    const response = await harness.server.handleMessage({
+      id: "wrong-path",
+      method,
+      params: {
+        sessionId,
+        workspace: { workspacePath: "/other", workspaceKey: "/other" },
+      },
+    });
+    expect(response).toHaveProperty("error");
+    expect(close).not.toHaveBeenCalled();
+    expect(harness.createdApps).toHaveLength(appsBefore);
+    expect(harness.sessions.get(sessionId)).toBe(record);
+    expect(
+      await requestResult(harness.server, {
+        id: "state",
+        method: zcodeProtocolMethods.sessionLifecycleGetState,
+        params: { sessionId },
+      }),
+    ).toMatchObject({ state: "ready", generation: state.generation });
     await requestResult(harness.server, {
       id: "correct",
       method,

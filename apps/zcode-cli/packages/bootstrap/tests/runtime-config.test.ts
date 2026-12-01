@@ -200,14 +200,12 @@ describe("resolveAppRuntimeConfig", () => {
       subagentOutputRootDir: "/tmp/zcode-cli/agents",
       subagentProfiles: [],
       workingDirectory,
-      workspaceIdentity: "  ssh:example:/workspace/app  ",
     });
 
     expect(resolved.runtimeConfig.memory).toEqual({
       cliStorageRoot: "/tmp/zcode-cli",
       enabled: false,
       use: false,
-      workspaceIdentity: "ssh:example:/workspace/app",
     });
   });
 
@@ -225,7 +223,6 @@ describe("resolveAppRuntimeConfig", () => {
       cliStorageRoot: "/tmp/zcode-cli",
       enabled: true,
       use: true,
-      workspaceIdentity: undefined,
     });
     expect(runtimeConfigLogContext(resolved.runtimeConfig, workingDirectory)).toMatchObject({
       memoryExtractionEnabled: true,

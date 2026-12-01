@@ -514,8 +514,8 @@ describe("NodePluginAdapter", () => {
     const request = {
       storageRoot,
       workingDirectory: directory,
-      workspaceIdentity: "workspace-a",
-      remoteSessionId: "attachment-a",
+      workspaceAnchor: "workspace-a",
+      attachmentSessionId: "attachment-a",
       config: {
         dirs: [root],
         enabled: true,
@@ -542,10 +542,10 @@ describe("NodePluginAdapter", () => {
       expect(
         vi.mocked(asyncFs.readdir).mock.calls.filter(([path]) => path === join(root, "skills")),
       ).toEqual([]);
-      await adapter.discoverPlugins({ ...request, workspaceIdentity: "workspace-b" });
+      await adapter.discoverPlugins({ ...request, workspaceAnchor: "workspace-b" });
       expect(sourceReads()).toBeGreaterThan(0);
       vi.mocked(asyncFs.readFile).mockClear();
-      await adapter.discoverPlugins({ ...request, remoteSessionId: "attachment-b" });
+      await adapter.discoverPlugins({ ...request, attachmentSessionId: "attachment-b" });
       expect(sourceReads()).toBeGreaterThan(0);
       const before = await asyncFs.stat(manifestPath);
       await writePluginManifest(root, { name: "material-fixture", version: "2.0.0" });

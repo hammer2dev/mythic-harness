@@ -1,7 +1,3 @@
-import {
-  RemoteConversationBanner,
-  RemoteConversationDisconnected,
-} from "@/project-sidebar/RemoteConversationDisconnected.js";
 import type { ReactNode } from "react";
 import type {
   GitChangeSourceId,
@@ -35,13 +31,11 @@ import type {
 
 export interface V4ChatPaneProps {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** Prompt 模板埋点当前仅覆盖 Desktop。 */
   isDesktop?: boolean;
   readOnly?: boolean;
   readOnlyReason?: string;
   allowEscapeStopOutsidePane?: boolean;
-  compactForRemoteControl?: boolean;
   /** CLI session id；null = draft 首发。 */
   sessionId: string | null;
   /** 当前 workspace 主 pane 的打开入口，未提供时按 sidebar 统计。 */
@@ -88,12 +82,10 @@ export interface V4ChatPaneProps {
  */
 export function V4ChatPane({
   workspacePath,
-  workspaceIdentity,
   isDesktop = false,
   readOnly = false,
   readOnlyReason,
   allowEscapeStopOutsidePane = false,
-  compactForRemoteControl = false,
   sessionId,
   openTrigger = "sidebar",
   provider,
@@ -133,21 +125,6 @@ export function V4ChatPane({
     <V4ConversationProvider
       sessionId={sessionId ?? null}
       workspacePath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
-      unavailableFallback={
-        <RemoteConversationDisconnected
-          workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
-          sessionId={sessionId}
-        />
-      }
-      disconnectedBanner={
-        <RemoteConversationBanner
-          workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
-          sessionId={sessionId}
-        />
-      }
     >
       <SessionPane
         paneId="workspace-main"
@@ -157,9 +134,7 @@ export function V4ChatPane({
         sessionId={sessionId}
         openTrigger={openTrigger}
         workspacePath={workspacePath}
-        workspaceIdentity={workspaceIdentity}
         isDesktop={isDesktop}
-        compactForRemoteControl={compactForRemoteControl}
         provider={provider}
         onSessionCreated={onSessionCreated}
         onSessionDeleted={onSessionDeleted}

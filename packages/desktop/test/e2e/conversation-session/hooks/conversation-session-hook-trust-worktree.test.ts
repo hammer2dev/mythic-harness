@@ -143,6 +143,11 @@ async function trustHookRow(): Promise<void> {
     timeout: 15_000,
     timeoutMsg: "待审核的 Hook 行没有「信任」按钮",
   });
+  // 审核绑定与服务权限异步就绪；按钮先渲染为禁用，就绪后才可点击。
+  await browser.waitUntil(async () => (await trustButton.getAttribute("disabled")) === null, {
+    timeout: 15_000,
+    timeoutMsg: "待审核的 Hook 行「信任」按钮一直禁用",
+  });
   await trustButton.click();
   await trustButton.waitForExist({ reverse: true, timeout: 15_000 });
 }
@@ -284,7 +289,7 @@ describe("Workspace Hook Trust：受管 worktree 审核入口（HK20）", () => 
       (items) => items.length === 2,
       "worktree 信任没有落盘第二条记录",
     );
-    expect(new Set(records.map((record) => record.workspaceIdentity)).size).toBe(1);
+    expect(new Set(records.map((record) => record.workspacePath)).size).toBe(1);
     expect(new Set(records.map((record) => record.hookDeclarationDigest)).size).toBe(2);
 
     expect(await readConfigs()).toEqual(configsBefore);

@@ -1,5 +1,7 @@
 # Composer 语音输入
 
+> 历史规格。桌面 Composer 语音输入及对应的 E2E 已退役。本文记录退役前的行为和测试范围。内嵌浏览器的摄像头、麦克风权限属于独立功能。
+
 在 Composer 中点击麦克风说话，识别出的文字直接写入输入框。识别由 zcode-server 的 ASR 接口完成，协议见 zcode-server 仓库 `docs/asr.md`。本功能不修改 zcode-server 代码，只依赖其现有能力。
 
 ## 范围
@@ -283,7 +285,7 @@ Renderer（packages/ui）                       Window Host（packages/services�
 
 ## 验收
 
-E2E：`packages/desktop/test/e2e/ui-shell/composer/composer-voice-input.test.ts`。麦克风使用 Chromium 假设备（wdio `--use-fake-device-for-media-stream`），zcode-server 由 `test/e2e/helpers/asr-mock-server.ts` 替身在 Electron 启动前接管。
+退役前的 E2E：`packages/desktop/test/e2e/ui-shell/composer/composer-voice-input.test.ts`。麦克风使用 Chromium 假设备（wdio `--use-fake-device-for-media-stream`），zcode-server 由 `test/e2e/helpers/asr-mock-server.ts` 替身在 Electron 启动前接管。
 
 | 用例  | 覆盖                                                                                                                                       |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |

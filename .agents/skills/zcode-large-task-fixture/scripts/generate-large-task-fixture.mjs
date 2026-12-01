@@ -111,7 +111,7 @@ function generateTask({ workspacePath, turnCount, title, backup }) {
       const searchable = repeatLine(`Performance Fixture Large Mixed Task ${sessionId}: toolcall thinking content diff permission ask user question patch compaction subagent retry todo usage`, 1800).slice(0, 200000);
       const meta = { taskId: sessionId, traceId, title, workspacePath, createdAt: baseTime, updatedAt: now, mode: "build", model, provider: "glm", status: "completed", changeSummary: { additions: 42000, deletions: 17000, files: 1300 } };
       idx.prepare("delete from tasks where workspace_key = ? and task_id = ?").run(workspaceKey, sessionId);
-      idx.prepare(`insert into tasks (workspace_key, workspace_path, workspace_identity, task_id, title, task_status, provider, mode, model, migration_source, forked_from_task_id, created_at, updated_at, unread_at, pinned, archived, deleted, title_overridden, searchable_text, meta_json) values (?, ?, null, ?, ?, ?, ?, ?, ?, null, null, ?, ?, null, 1, 0, 0, 1, ?, ?)`).run(workspaceKey, workspacePath, sessionId, title, "completed", "glm", "build", model, baseTime, now, searchable, json(meta));
+      idx.prepare(`insert into tasks (workspace_key, workspace_path, task_id, title, task_status, provider, mode, model, migration_source, forked_from_task_id, created_at, updated_at, unread_at, pinned, archived, deleted, title_overridden, searchable_text, meta_json) values (?, ?, ?, ?, ?, ?, ?, ?, null, null, ?, ?, null, 1, 0, 0, 1, ?, ?)`).run(workspaceKey, workspacePath, sessionId, title, "completed", "glm", "build", model, baseTime, now, searchable, json(meta));
     });
   } finally {
     cli.close();

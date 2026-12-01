@@ -238,7 +238,16 @@ export async function bindPrelaunchedElectronSession(
         const result = await original(...args);
         // attach会话删除只分离driver；通过既有main bridge请求正常退出，再交给真实退出屏障。
         await owner.closeSession(sessionId, () =>
-          this.electron.execute((electron) => electron.app.quit()),
+          this.electron.execute((electron) => {
+            // 先返回本次调试命令，再断开 inspector。否则 Electron 退出时会等待这条连接。
+            setImmediate(() => {
+              const inspector = process.getBuiltinModule(
+                "node:inspector",
+              ) as typeof import("node:inspector");
+              inspector.close();
+              electron.app.quit();
+            });
+          }),
         );
         return result;
       } as never,

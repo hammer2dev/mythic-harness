@@ -26,7 +26,7 @@ describe("Activity Subagent retention candidate", () => {
     await clearAppData();
   });
   it("保留停止和完成结果，下一轮切换历史入口", async function () {
-    this.timeout(240000);
+    this.timeout(300000);
     await prepareV4ConversationE2E();
     await ensureToolCrossProductFullAccessMode();
     const marker = "E2E_CAPSULE_FOREGROUND_STOP";
@@ -176,6 +176,9 @@ describe("Activity Subagent retention candidate", () => {
     await restartIntoWorkspacePreservingProfile(DEFAULT_WORKSPACE);
     await selectTaskById(sessionId);
     await $(trigger).waitForDisplayed({ timeout: 60000 });
-    expect(await $(`${trigger} [data-status-capsule-secondary]`).getText()).toBe("1");
+    // 先恢复历史，再由冷启动的运行时补齐权威计数。
+    await expect($(`${trigger} [data-status-capsule-secondary]`)).toHaveText("1", {
+      wait: 30000,
+    });
   });
 });

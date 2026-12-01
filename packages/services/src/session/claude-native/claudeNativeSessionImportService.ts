@@ -42,7 +42,6 @@ async function cleanupCreatedArtifacts(paths: readonly string[]): Promise<void> 
 export async function importClaudeNativeSessions(params: {
   taskIndexRepo: TaskIndexRepo;
   workspacePath?: string;
-  workspaceIdentity?: string;
   sessionIds: string[];
   createImportedSession: (source: ClaudeNativeImportedSessionSource) => Promise<ZCodeTaskMeta>;
   onTaskImported: (meta: ZCodeTaskMeta) => void;
@@ -106,7 +105,6 @@ export async function importClaudeNativeSessions(params: {
 
       const copiedArtifacts = await claudeNativeSessionImportRepo.copySessionFileToWorkspace({
         workspacePath: importedWorkspacePath,
-        workspaceIdentity: params.workspacePath ? params.workspaceIdentity : undefined,
         sourcePath: candidate.sourcePath,
       });
       createdOutputPaths = copiedArtifacts.createdOutputPaths;
@@ -120,7 +118,6 @@ export async function importClaudeNativeSessions(params: {
         fallbackUpdatedAt: candidate.updatedAt,
       });
 
-      const targetWorkspaceIdentity = params.workspacePath ? params.workspaceIdentity : undefined;
       // 导入只能由 CLI 创建持久会话；备份文件不能成为第二个会话事实写者。
       const created = await params.createImportedSession(importedSource);
       const sessionFile = buildImportedClaudeTaskFile(importedSource, undefined, created.taskId);
@@ -129,7 +126,6 @@ export async function importClaudeNativeSessions(params: {
           ...sessionFile,
           meta: {
             ...sessionFile.meta,
-            ...(targetWorkspaceIdentity ? { workspaceIdentity: targetWorkspaceIdentity } : {}),
           },
         },
       });

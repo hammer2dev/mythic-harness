@@ -133,11 +133,6 @@ export interface ComposerTextInsertRequest {
   mode?: "replace" | "prepend-if-missing";
 }
 
-export interface TimelineBottomRequest {
-  requestId: number;
-  taskId: string;
-}
-
 export type ComposerInitialConfig = Pick<
   Partial<SessionConfigState>,
   "planEnabled" | "modelSelection"
@@ -189,8 +184,6 @@ export interface WorkspaceZCodeUIState {
     | null;
   composerTextInsertVersion: number;
   composerTextInsertRequest: ComposerTextInsertRequest | null;
-  timelineBottomRequestVersion: number;
-  timelineBottomRequest: TimelineBottomRequest | null;
   /** 草稿态错误需要跨页面保留，避免切走再回来后提示被本地 state 一起卸载 */
   draftError: ZCodeUiError | null;
   /** 模型切换中的并发保护 requestId；只允许最新请求落库 */
@@ -235,76 +228,71 @@ export interface WorkspaceZCodeUIState {
 export interface ZCodeSessionStoreState {
   /** 按 workspace 维护聊天相关 UI 状态 */
   workspaces: Record<string, WorkspaceZCodeUIState>;
-  getWorkspaceState: (workspacePath: string, workspaceIdentity?: string) => WorkspaceZCodeUIState;
+  getWorkspaceState: (workspacePath: string, _unused?: string) => WorkspaceZCodeUIState;
 
   setActiveTaskId: (
     workspacePath: string,
     id: string | null,
-    workspaceIdentity?: string,
+    _unused?: string,
     composerConfig?: ComposerInitialConfig,
   ) => void;
   consumeComposerInitialization: (
     workspacePath: string,
     initialization: ComposerInitialization,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
-  invalidateDraftRuntime: (workspacePath: string, workspaceIdentity?: string) => void;
+  invalidateDraftRuntime: (workspacePath: string, _unused?: string) => void;
   requestPluginUiOpen: (request: DraftPluginUiOpenRequest) => void;
   clearPluginUiOpenRequest: (
     workspacePath: string,
     requestId: number,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   requestComposerTextInsert: (
     workspacePath: string,
     text: string,
-    workspaceIdentity?: string,
+    _unused?: string,
     mention?: ComposerMentionPrefill,
     mode?: "replace" | "prepend-if-missing",
   ) => number;
   clearComposerTextInsertRequest: (
     workspacePath: string,
     requestId: number,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
-  requestTimelineBottom: (
+  setDraftTaskGroup: (
     workspacePath: string,
-    taskId: string,
-    workspaceIdentity?: string,
-  ) => number;
-  clearTimelineBottomRequest: (
-    workspacePath: string,
-    requestId: number,
-    workspaceIdentity?: string,
+    taskGroupId: string | null | undefined,
+    _unused?: string,
   ) => void;
-  clearDraftTaskGroup: (workspacePath: string, workspaceIdentity?: string) => void;
+  clearDraftTaskGroup: (workspacePath: string, _unused?: string) => void;
   setDraftWorktree: (
     workspacePath: string,
     worktree: { ref: string | null } | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   /** 记录 worktree 创建成功后的交接（§3.3）。 */
   beginWorktreeHandoff: (
     workspacePath: string,
     handoff: { sessionId: string; creation: ManagedWorktreeCreation },
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   /** 会话时间线已出现内容（或订阅出错）时结束交接；只清除属于该会话的交接。 */
   finishWorktreeHandoff: (
     workspacePath: string,
     sessionId: string,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   /** 主区切到某条 worktree 创建记录（进入草稿态后再设置，草稿开关同时关闭）。 */
   viewWorktreeCreation: (
     workspacePath: string,
     creationId: string | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   startDraft: (
     workspacePath: string,
     provider?: ZCodeProvider,
-    workspaceIdentity?: string,
+    _unused?: string,
     options?: {
       projectId?: string | null;
       taskGroupId?: string | null;
@@ -314,7 +302,7 @@ export interface ZCodeSessionStoreState {
   bindRuntimeProvider: (
     workspacePath: string,
     provider: ZCodeProvider,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setModelSelectionResolution: (
     workspacePath: string,
@@ -322,118 +310,118 @@ export interface ZCodeSessionStoreState {
       ModelSelectionResolution,
       "selectedSupplierKey" | "isGhostSupplier" | "supplierMismatchReason"
     >,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setWorkspaceInitState: (
     workspacePath: string,
     status: ZCodeWorkspaceInitStatus,
     error?: string | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setWorkspaceInitAttempts: (
     workspacePath: string,
     attempts: number,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskState: (
     workspacePath: string,
     status: ZCodeTaskRuntimeStatus,
     error?: string | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskRuntimeState: (
     workspacePath: string,
     taskId: string,
     status: ZCodeTaskRuntimeStatus,
     error?: string | null,
-    workspaceIdentity?: string,
+    _unused?: string,
     provider?: ZCodeProvider,
   ) => void;
   setTaskUsage: (
     workspacePath: string,
     taskId: string,
     usage: TaskUsageState | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskContextWindow: (
     workspacePath: string,
     taskId: string,
     contextWindow: number | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskApiRetryStatus: (
     workspacePath: string,
     taskId: string,
     apiRetry: ZCodeApiRetryStatus | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskPermissionRequest: (
     workspacePath: string,
     taskId: string,
     request: ZCodePermissionRequest | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   removeTaskPermissionRequest: (
     workspacePath: string,
     taskId: string,
     requestId: string,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskElicitationRequest: (
     workspacePath: string,
     taskId: string,
     request: ZCodeElicitationRequest | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   removeTaskElicitationRequest: (
     workspacePath: string,
     taskId: string,
     requestId: string,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskElicitationFormDraft: (
     workspacePath: string,
     taskId: string,
     requestId: string,
     draft: ElicitationFormDraft,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   removeTaskElicitationFormDraft: (
     workspacePath: string,
     taskId: string,
     requestId: string,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setTaskError: (
     workspacePath: string,
     taskId: string,
     error: ZCodeUiError | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setDraftError: (
     workspacePath: string,
     error: ZCodeUiError | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   startModelSwitch: (
     workspacePath: string,
     requestId: string,
     stage?: ModelSwitchStage,
-    workspaceIdentity?: string,
+    _unused?: string,
     options?: { pending?: boolean },
   ) => void;
   updateModelSwitchStage: (
     workspacePath: string,
     requestId: string,
     stage: ModelSwitchStage,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
-  finishModelSwitch: (workspacePath: string, requestId: string, workspaceIdentity?: string) => void;
+  finishModelSwitch: (workspacePath: string, requestId: string, _unused?: string) => void;
   setTaskConfigOptions: (
     workspacePath: string,
     taskId: string,
     options: ZCodeConfigOption[],
-    workspaceIdentity?: string,
+    _unused?: string,
     status?: ConfigOptionsStatus,
   ) => void;
   initializeBackgroundTaskRuntime: (
@@ -442,56 +430,55 @@ export interface ZCodeSessionStoreState {
       task: ZCodeTaskMeta;
       provider: ZCodeProvider;
       activeInputId: InputId;
-      workspaceIdentity?: string;
     },
   ) => void;
   upsertOptimisticTaskListItem: (
     workspacePath: string,
     task: ZCodeTaskMeta,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   removeOptimisticTaskListItem: (
     workspacePath: string,
     taskId: string,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   /** 删除任务后同步回收选中态和乐观态，避免右侧继续展示已删除任务 */
-  removeTaskState: (workspacePath: string, taskId: string, workspaceIdentity?: string) => void;
+  removeTaskState: (workspacePath: string, taskId: string, _unused?: string) => void;
 
   setConfigOptions: (
     workspacePath: string,
     options: ZCodeConfigOption[],
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setConfigOptionsStatus: (
     workspacePath: string,
     status: "idle" | "loading" | "ready" | "error",
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setSlashCommands: (
     workspacePath: string,
     commands: ZCodeSlashCommand[],
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   setCurrentModeId: (
     workspacePath: string,
     modeId: string | null,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   /** 任务列表变更时调用（创建/删除任务），驱动 zcodeTaskMetaMerge 重新拉取列表 */
-  bumpTaskListVersion: (workspacePath: string, workspaceIdentity?: string) => void;
+  bumpTaskListVersion: (workspacePath: string, _unused?: string) => void;
   /** 更新已拉取的任务列表缓存 */
   setTaskListCache: (
     workspacePath: string,
     tasks: ZCodeTaskMeta[],
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
   /** 更新 task 的未读提示，控制左侧蓝点显示 */
   setTaskUnreadIndicator: (
     workspacePath: string,
     taskId: string,
     hasUnread: boolean,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => void;
 
   /** workspace 导航历史（全局、跨 workspace，包含 task 与 Automations） */
@@ -499,12 +486,12 @@ export interface ZCodeSessionStoreState {
   /** 记录 Automations 主视图或详情导航。 */
   taskNavPushAutomations: (
     workspacePath: string,
-    workspaceIdentity?: string,
+    _unused?: string,
     automationId?: string,
     automationTab?: AutomationsNavigationTab,
   ) => void;
   /** 记录插件市场主视图导航。 */
-  taskNavPushPluginStore: (workspacePath: string, workspaceIdentity?: string) => void;
+  taskNavPushPluginStore: (workspacePath: string, _unused?: string) => void;
   /** 后退，返回目标 entry；到头了返回 null */
   taskNavGoBack: () => WorkspaceNavEntry | null;
   /** 前进，返回目标 entry；到头了返回 null */
@@ -563,8 +550,6 @@ export function createDefaultWorkspaceState(
     pluginUiOpenRequest: null,
     composerTextInsertVersion: 0,
     composerTextInsertRequest: null,
-    timelineBottomRequestVersion: 0,
-    timelineBottomRequest: null,
     draftError: null,
     modelSwitchRequestId: null,
     modelSwitchPending: false,

@@ -6,7 +6,6 @@ import { useSessionDebug } from "@/hooks/useSessionDebug.js";
 
 interface DeveloperToolsPaneProps {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string | null;
   enabled?: boolean;
 }
@@ -93,12 +92,11 @@ function HeaderDetails({
 
 export function DeveloperToolsPane({
   workspacePath,
-  workspaceIdentity,
   taskId,
   enabled = true,
 }: DeveloperToolsPaneProps) {
   const { intl, locale } = useZCodeIntl();
-  const debugState = useSessionDebug({ workspacePath, workspaceIdentity, taskId, enabled });
+  const debugState = useSessionDebug({ workspacePath, taskId, enabled });
   const networkEntries = [...debugState.networkEntries].reverse();
 
   return (

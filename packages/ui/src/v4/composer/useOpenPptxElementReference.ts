@@ -7,11 +7,10 @@ import { createPptxElementReferencePreviewSource } from "@/lib/pptxElementRefere
 
 export function useOpenPptxElementReference(options: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
 }) {
-  const { workspacePath, workspaceIdentity, remoteSessionId, onOpenCodeViewer } = options;
+  const { workspacePath, attachmentSessionId, onOpenCodeViewer } = options;
   const { intl } = useZCodeIntl();
 
   return useCallback(
@@ -21,8 +20,7 @@ export function useOpenPptxElementReference(options: {
       }
       const source = createPptxElementReferencePreviewSource(reference, {
         workspacePath,
-        workspaceIdentity,
-        remoteSessionId,
+        attachmentSessionId,
       });
       if (!source) {
         toast(
@@ -34,6 +32,6 @@ export function useOpenPptxElementReference(options: {
       }
       onOpenCodeViewer(source);
     },
-    [intl, onOpenCodeViewer, remoteSessionId, workspaceIdentity, workspacePath],
+    [intl, onOpenCodeViewer, attachmentSessionId, workspacePath],
   );
 }

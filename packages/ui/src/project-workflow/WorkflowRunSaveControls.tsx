@@ -33,8 +33,7 @@ import {
 export interface WorkflowRunSaveSlotsHost {
   sessionId?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   runId: string;
   /** run 名：弹层用它预填说明，交给 ZCode 的那条消息用它指认「刚跑完的哪一个」。 */
   runName?: string;
@@ -74,8 +73,7 @@ export function useWorkflowRunSaveSlots(host: WorkflowRunSaveSlotsHost): Workflo
   const controller = useWorkflowRunSave({
     sessionId: host.sessionId,
     workspacePath: host.workspacePath,
-    ...(host.workspaceIdentity === undefined ? {} : { workspaceIdentity: host.workspaceIdentity }),
-    ...(host.remoteSessionId === undefined ? {} : { remoteSessionId: host.remoteSessionId }),
+    ...(host.attachmentSessionId === undefined ? {} : { attachmentSessionId: host.attachmentSessionId }),
     runId: host.runId,
     ...(host.candidates === undefined ? {} : { candidates: host.candidates }),
     ...(hub === null ? {} : { onNavigateToRun: hub.navigateToRun }),
@@ -86,16 +84,15 @@ export function useWorkflowRunSaveSlots(host: WorkflowRunSaveSlotsHost): Workflo
   // 自己的项目上——从一张卡上按「再次运行」，最自然的落点就是它跑过的那个项目。
   const projects = useSavedWorkflowProjectOptions();
   const localProjects = useMemo(
-    () => projects.filter((project) => !project.workspaceIdentity),
+    () => projects.filter((project) => true),
     [projects],
   );
   const runProjectKey = useMemo(
     () =>
       resolveWorkspaceKey({
         workspacePath: host.workspacePath,
-        ...(host.workspaceIdentity ? { workspaceIdentity: host.workspaceIdentity } : {}),
       }),
-    [host.workspacePath, host.workspaceIdentity],
+    [host.workspacePath],
   );
 
   const sendLead = host.sendLead;
@@ -146,7 +143,6 @@ export function useWorkflowRunSaveSlots(host: WorkflowRunSaveSlotsHost): Workflo
                   name: entry.name,
                   scope: entry.scope,
                   workspacePath: host.workspacePath,
-                  ...(host.workspaceIdentity ? { workspaceIdentity: host.workspaceIdentity } : {}),
                 }),
             })}
       />
@@ -235,9 +231,6 @@ export function useWorkflowRunSaveSlots(host: WorkflowRunSaveSlotsHost): Workflo
             (project) =>
               resolveWorkspaceKey({
                 workspacePath: project.workspacePath,
-                ...(project.workspaceIdentity
-                  ? { workspaceIdentity: project.workspaceIdentity }
-                  : {}),
               }) === runProjectKey,
           )?.label ?? host.workspacePath
         }
@@ -260,10 +253,7 @@ export function useWorkflowRunSaveSlots(host: WorkflowRunSaveSlotsHost): Workflo
                     projectId: target.projectId,
                     hostId: target.hostId,
                     workspacePath: target.workspacePath,
-                    ...(target.workspaceIdentity
-                      ? { workspaceIdentity: target.workspaceIdentity }
-                      : {}),
-                    ...(target.remoteSessionId ? { remoteSessionId: target.remoteSessionId } : {}),
+                    ...(target.attachmentSessionId ? { attachmentSessionId: target.attachmentSessionId } : {}),
                   },
             )
             .then((result) => {

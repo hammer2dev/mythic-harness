@@ -1,5 +1,7 @@
 # Rewards 奖励中心内嵌接入
 
+> 2026-11-30 已退役客户端内嵌奖励中心。以下保留专属 Webview 和账号桥的历史实现记录。
+
 ## 范围与归属
 
 Windows/Linux 的奖励页及其登录入口必须保留顶部窗口按钮，关闭网页与关闭窗口是独立操作。
@@ -32,7 +34,7 @@ Windows/Linux 的奖励页及其登录入口必须保留顶部窗口按钮，关
 
 - 本地显式开发联调：http://localhost:3000；测试：https://zcode.z.ai；正式：https://zcode.z.ai。
 - `pnpm dev:desktop:test` 默认使用测试域名；`pnpm dev:desktop` 默认使用正式域名，开发模式不自动切换到 localhost。
-- 本地 Website 联调显式启动：`VITE_REWARDS_WEBVIEW_ORIGIN=http://localhost:3000 pnpm dev:desktop:test`。仅覆盖奖励网页地址，App 接口仍使用测试环境；不改变语言、主题或鉴权协议。
+- 旧内嵌功能可用 `VITE_REWARDS_WEBVIEW_ORIGIN` 覆盖奖励网页地址。该 renderer 配置已随奖励中心退役。
 - URL：/{cn|en}/rewards?embedded=app&theme={zai-light|zai-dark}；zh-CN 映射 cn，en-US 映射 en。
 - 本地地址只允许开发/E2E；正式和测试部署校验 HTTPS origin、精确路径和 embedded 标识。拒绝用户信息、伪造子域及相似路径。
 - Desktop 使用隔离 WebView；Web/mobile 使用 HTTPS 外部网页和网站登录，不把 App token 放进 URL 或传给外部浏览器。不改 desktop-continuous / web-remote-replayable、host attachment、任务权威状态。

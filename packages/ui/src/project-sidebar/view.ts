@@ -1,13 +1,7 @@
-import {
-  buildRemoteHostWorkspaceIdentity,
-  parseRemoteWorkspaceIdentity,
-} from "@/project-sidebar/contract.js";
 import type {
   ProjectTask,
   ProjectTree,
   VirtualProject,
-  RemoteProjectDirectory,
-  RemoteProjectEntry,
   ProjectAvailability,
   WindowHostTaskAddress,
   WindowHostControllerTaskActivity,
@@ -15,7 +9,6 @@ import type {
 import { attachTaskListRowActivity } from "@/v4/taskListRowActivity.js";
 import { compareTaskListItemsByTime, compareZCodeTaskListItems } from "@/lib/taskListOrdering.js";
 import { buildTaskEntityKey } from "@/lib/taskQueryCache.js";
-import { LEGACY_SINGLE_ROOT_PROJECT_PREFIX } from "@/project-sidebar/contract.js";
 import {
   areStabilizedValuesEquivalent,
   stabilizeTaskListItems,
@@ -193,7 +186,7 @@ export function countUnreadTasksSinceBaseline(
 function unreadTaskKey(task: ProjectTask): string {
   return JSON.stringify([
     task.hostId,
-    task.workspaceIdentity?.trim() || task.workspacePath,
+    task.workspacePath,
     task.taskId,
   ]);
 }
@@ -237,102 +230,21 @@ export function projectKey(project: Pick<VirtualProject, "id" | "hostId">): stri
   return JSON.stringify([project.hostId, project.id]);
 }
 
-export function resolveEntryProject(
-  entry: RemoteProjectEntry,
-  tree: ProjectTree,
-): VirtualProject | undefined {
-  const exact = tree.projects.find(
-    (project) => project.hostId === entry.hostId && project.id === entry.projectId,
-  );
-  if (exact) return exact;
-  const legacyRoot =
-    entry.projectId?.startsWith(LEGACY_SINGLE_ROOT_PROJECT_PREFIX) && entry.roots.length === 1
-      ? entry.roots[0]!.rootPath
-      : entry.projectId
-        ? undefined
-        : entry.legacyWorkspace?.workspacePath;
-  const candidates = tree.projects.filter(
-    (project) =>
-      project.hostId === entry.hostId &&
-      !project.deleted &&
-      legacyRoot !== undefined &&
-      project.roots.some((root) => root.rootPath === legacyRoot),
-  );
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
-
-/** 聚合是展示投影，不复制远端事实；离线后只保留本机入口基础缓存。 */
-export function mergeProjectTrees(
-  local: ProjectTree,
-  directory: RemoteProjectDirectory,
-  remote: ReadonlyMap<string, ProjectTree>,
-): {
+/** 本地项目快照的展示投影；远程成员目录已下线。 */
+export function mergeProjectTrees(local: ProjectTree): {
   tree: ProjectTree;
   availability: Map<string, ProjectAvailability>;
-  /**
-   * 本轮成功取得权威快照的 host 集合（local + 读取成功的远端，含返回空树的 host）。
-   * 角标基线等消费方要用它判定「读取成功」，不能从 tree 推断：缓存项目行在远端
-   * 失败时仍进树（展示投影），任务只是成功的结果之一而非全部（空树 host 无任务）。
-   */
   onlineHostIds: Set<string>;
 } {
-  const projects = [...local.projects];
-  const tasks = [...local.tasks];
-  const deletedTasks = [...(local.deletedTasks ?? [])];
-  const availability = new Map(
-    local.projects.map((project) => [projectKey(project), { online: true } as ProjectAvailability]),
-  );
-  const retainedHosts = new Set(directory.hosts.map((host) => host.id));
-  for (const entry of directory.entries) {
-    if (!retainedHosts.has(entry.hostId)) continue;
-    const tree = remote.get(entry.hostId);
-    const resolved = tree && resolveEntryProject(entry, tree);
-    const source: VirtualProject = resolved ?? {
-      id: entry.projectId ?? `legacy:${entry.id}`,
-      hostId: entry.hostId,
-      name: entry.name,
-      roots: entry.roots,
-      pinned: false,
-      // Bug 原因：缓存行曾写死未删除，在线删除的项目在离线或远端读取失败时复现；改读刷新写入的删除态缓存。
-      deleted: entry.deleted === true,
-      nameOverridden: false,
-      position: projects.length,
-      createdAt: 0,
-      updatedAt: 0,
-    };
-    const project =
-      entry.initialPosition == null ? source : { ...source, position: entry.initialPosition };
-    const key = projectKey(project);
-    if (!availability.has(key)) projects.push(project);
-    availability.set(key, {
-      entryId: entry.id,
-      ...(entry.initialPosition == null ? {} : { upgradeEntryId: entry.id }),
-      online: Boolean(resolved),
-      ...(!resolved && tree ? { unresolved: true } : {}),
-    });
-  }
-  for (const [hostId, tree] of remote) {
-    if (!retainedHosts.has(hostId)) continue;
-    deletedTasks.push(...(tree.deletedTasks ?? []).filter((task) => task.hostId === hostId));
-    for (const task of tree.tasks) {
-      if (task.hostId !== hostId) continue;
-      if (
-        task.projectId == null ||
-        availability.get(projectKey({ hostId, id: task.projectId }))?.online
-      )
-        tasks.push(task);
-    }
-  }
-  // retainedHosts 之外成员实例的树已在读取层剔除，这里再按入口名单收敛一次；
-  // local 恒成功（走到合并即本地 readTree 已返回）。
-  const onlineHostIds = new Set<string>(["local"]);
-  for (const hostId of remote.keys()) {
-    if (retainedHosts.has(hostId)) onlineHostIds.add(hostId);
-  }
   return {
-    tree: { projects, tasks, ...(deletedTasks.length ? { deletedTasks } : {}) },
-    availability,
-    onlineHostIds,
+    tree: local,
+    availability: new Map(
+      local.projects.map((project) => [
+        projectKey(project),
+        { online: true } as ProjectAvailability,
+      ]),
+    ),
+    onlineHostIds: new Set(["local"]),
   };
 }
 
@@ -343,13 +255,6 @@ export function selectSortedProjects(tree: ProjectTree): VirtualProject[] {
     .sort((a, b) => a.position - b.position);
 }
 
-export function projectSourceServerId(project: VirtualProject): string | undefined {
-  return project.hostId === "local"
-    ? undefined
-    : parseRemoteWorkspaceIdentity(
-        buildRemoteHostWorkspaceIdentity(project.hostId, project.roots[0]?.rootPath ?? "/"),
-      )?.sourceServerId;
-}
 
 /** 内部错误码只用于判断；展示边界翻译已知状态，保留未知服务错误的诊断信息。 */
 export function formatProjectError(

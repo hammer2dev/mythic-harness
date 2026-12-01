@@ -1,5 +1,7 @@
 # R1 窗口级单 Host 进程重构规格
 
+> 历史规范。当前 Desktop 的本地 renderer 刷新通过 AttachServicePort 重新连接所在窗口的 Host，使用 desktop-continuous 和本地 scope。旧远控 attachment、主动 detach 与手机终端 owner 已退役。独立 Web 的 replayable 投影见[运行时边界](../agents/runtime-boundaries.md)。
+
 ## 1. 状态与范围
 
 - 状态：实施中
@@ -8,7 +10,7 @@
 - 核心目标：每个 `BrowserWindow` 只有一个 window-scoped Local Host，由该 Host 统一承载本地服务、远程连接、窗口级任务投影和各类客户端 attachment
 - 明确排除：独立 Server CLI、`sourceServerId`、Connection Profile、Transport Adapter、新的远端 wire contract、跨远程 Grouped 能力，分别留待 R2/R3/R4
 
-本文是 R1 的实现规格。当前 Web 远控事实仍以 `docs/web-remote-control/` 下的架构、实时同步和任务命令队列文档为准；本规格完成后同步更新这些事实文档。
+本文保留 R1 实施时的设计。旧 Web 远控架构与同步说明归档于 `docs/web-remote-control/`。
 
 ## 2. 决策
 

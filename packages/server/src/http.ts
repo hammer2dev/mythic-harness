@@ -39,11 +39,6 @@ import {
   type ServerRemoteInfo,
   type ServerRemoteWorkspaceInfo,
 } from "@zcode/shared";
-import {
-  SourceServerWorkspaceIdentityChannelServer,
-  type SourceServerWorkspaceIdentityMapper,
-} from "@zcode/services/node";
-import { createHostCapabilityStore } from "./hostCapability.js";
 
 function wrapWebSocket(ws: WebSocket): ISocket {
   const onData = new Emitter<VSBuffer>();
@@ -91,7 +86,6 @@ function setupChannelServer(
   ws: WebSocket,
   services: ServiceCollection,
   clientMode: "desktop-continuous" | "web-remote-replayable",
-  workspaceIdentityMapper?: SourceServerWorkspaceIdentityMapper,
   resourcePeers?: TopicResourcePeers,
 ) {
   const socket = wrapWebSocket(ws);
@@ -99,9 +93,7 @@ function setupChannelServer(
   const rawServer = new ChannelServer(protocol, "server");
   // 用日志中间件包装，统一记录所有 RPC 调用
   const loggedServer = new LoggingChannelServer(rawServer, log);
-  const server = workspaceIdentityMapper
-    ? new SourceServerWorkspaceIdentityChannelServer(loggedServer, workspaceIdentityMapper)
-    : loggedServer;
+  const server = loggedServer;
   const agentService = services.getOptional(IZCodeAgentService);
   const reverseClient =
     clientMode === "desktop-continuous" && resourcePeers ? new ChannelClient(protocol) : undefined;
@@ -145,7 +137,6 @@ export interface HttpServerOptions {
   serverId?: string;
   virtualProjects?: boolean;
   migrationFailedPathCount?: number;
-  workspaceIdentityMapper?: SourceServerWorkspaceIdentityMapper;
   name?: string;
   host?: string;
   authRequired?: boolean;
@@ -197,7 +188,6 @@ function createServerInfo(options: HttpServerOptions): ServerRemoteInfo {
       websocketRpc: true,
       ...(options.virtualProjects ? { virtualProjects: true } : {}),
       processResourceTelemetry: true,
-      remoteConversationTelemetry: true,
     },
   });
 }
@@ -348,7 +338,6 @@ export function createHttpServer(
 ) {
   const app = new Hono();
   const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
-  const hostCapabilities = createHostCapabilityStore();
 
   const authToken = options.authToken?.trim();
   if (authToken) {
@@ -364,7 +353,6 @@ export function createHttpServer(
   }
 
   app.get("/api/server-info", (c) => c.json(createServerInfo(options)));
-  app.post("/api/rpc-host-capability", (c) => c.json(hostCapabilities.issue()));
 
   // 普通 `/ws` 永远是 terminal-client；浏览器/任意客户端设置旧 mode header
   // 都不能再把自己提升为 trusted host。
@@ -376,31 +364,10 @@ export function createHttpServer(
           ws.raw as WebSocket,
           services,
           "web-remote-replayable",
-          options.workspaceIdentityMapper,
         );
       },
     })),
   );
-
-  const upgradeTrustedHostWebSocket = upgradeWebSocket(() => ({
-    onOpen(_event, ws) {
-      setupChannelServer(
-        ws.raw as WebSocket,
-        services,
-        "desktop-continuous",
-        options.workspaceIdentityMapper,
-        options.topicResourcePeers,
-      );
-    },
-  }));
-  app.use("/ws/host", async (c, next) => {
-    const capability = c.req.header(ZCODE_RPC_HOST_CAPABILITY_HEADER);
-    if (!hostCapabilities.consume(capability)) {
-      return c.json({ error: "Invalid or expired host capability" }, 401);
-    }
-    await next();
-  });
-  app.get("/ws/host", upgradeTrustedHostWebSocket);
 
   const handleBotCallback = async (c: Context) => {
     const provider = c.req.param("provider") as BotProvider;

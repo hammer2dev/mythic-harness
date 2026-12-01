@@ -150,7 +150,6 @@ const koKR: Record<string, string> = {
   "taskGroup.ungroup": "그룹 해제",
   "taskGroup.empty": "작업을 이 그룹으로 드래그하세요",
   "taskGroup.cron": "예약된 작업",
-  "taskGroup.offPeak": "유휴 시간 작업",
   "taskGroup.color.gray": "회색",
   "taskGroup.color.red": "빨간색",
   "taskGroup.color.orange": "주황색",
@@ -161,6 +160,7 @@ const koKR: Record<string, string> = {
   "project.viewByProject": "프로젝트별",
   "project.viewRecentlyUpdated": "최근 업데이트",
   "project.viewUnread": "읽지 않음",
+  "project.viewGrouped": "그룹별",
   "project.archived": "보관됨",
   "project.sort": "프로젝트 정렬",
   "project.manual": "프로젝트 순서",
@@ -206,166 +206,12 @@ const koKR: Record<string, string> = {
   "settings.source.clearUnfinished": "모두 지우기",
   "settings.source.clearUnfinishedDescription":
     "완료되지 않은 모든 연결 기록을 삭제합니다. 이전에 연결된 기기는 유지됩니다.",
-  "remote.chooseLater": "나중에 선택",
-  "remote.conversation.unavailable": "계속 작업하려면 다시 연결하세요.",
-  "remote.conversation.tasksContinue": "기기에서 이미 실행 중인 작업은 계속 진행됩니다.",
-  "remote.conversation.reconnect": "다시 연결",
-  "remote.conversation.placeholder":
-    "기기 연결이 끊어졌습니다. 이 대화를 계속하려면 다시 연결하세요.",
-  "remote.conversation.sendUnavailable": "기기 연결이 끊어져 보낼 수 없습니다.",
-  "remote.conversation.draft": "보내지 않은 초안",
-  "remote.status.online": "연결됨",
-  "remote.status.connecting": "연결 중",
-  "remote.status.offline": "연결되지 않음",
-  "remote.status.pending": "확인 필요",
-  "remote.status.failed": "연결 실패",
-  "remote.status.updating": "업데이트 중",
-  "remote.status.needsInstall": "설치 필요",
-  "remote.status.needsUpdate": "업데이트 필요",
-  "remote.status.needsIdentity": "새 기기 확인",
-  "remote.status.needsCredentials": "비밀번호 필요",
-  "remote.action.connect": "연결",
-  "remote.action.disconnect": "연결 해제",
-  "remote.action.cancel": "연결 취소",
-  "remote.action.update-server": "원격 기기 업데이트",
-  "remote.action.update-desktop": "데스크톱 앱 업데이트",
-  "remote.action.downgrade-server": "원격을 {version}(으)로 전환",
-  "remote.downgradeConfirmTitle": "원격을 {version}(으)로 전환하시겠습니까?",
-  "remote.downgradeConfirmDescription":
-    "원격 ZCode 서비스가 {current}에서 이 데스크톱 앱과 같은 버전인 {version}(으)로 전환됩니다. 여전히 최신 데스크톱 앱을 사용하는 기기는 연결할 때 원격을 다시 업데이트해야 합니다. 이전 버전에서는 최신 버전이 기록한 콘텐츠가 완전히 표시되지 않을 수 있습니다.",
-  "remote.downgradeConfirm": "전환",
-  "remote.downgradedHint":
-    "이전 데스크톱 앱이 이 원격을 {from}에서 현재 버전으로 전환했습니다. 원격은 확인한 후에만 업데이트됩니다.",
-  "remote.action.install": "설치 및 연결",
-  "remote.action.confirm-identity": "새 기기로 사용",
-  "remote.reusedConnection":
-    "이 기기는 이미 {connection}을(를) 통해 연결되어 있습니다. 기존 연결을 사용합니다.",
-  "remote.connectionCancelled": "취소됨",
-  "remote.cancelConnection": "연결 취소",
-  "remote.action.credentials": "비밀번호 입력",
-  "remote.action.edit-auth": "비밀번호 또는 키 편집",
-  "remote.action.edit-host": "호스트 편집",
-  "remote.action.security": "보안 정보 보기",
-  "remote.action.details": "세부 정보 보기",
-  "remote.action.retry": "다시 시도",
-  "remote.action.none": "",
-  "remote.error.authentication": "SSH 인증 실패",
-  "remote.error.authenticationUnsupported": "서버에서 추가 인증을 요구합니다",
-  "remote.error.details": "세부 정보",
-  "remote.error.hostUnreachable.reason":
-    "기기 주소와 포트를 확인하고, 기기가 실행 중이며 접속 가능한지 확인하세요.",
-  "remote.error.connectionTimeout.reason":
-    "기기가 제시간에 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요.",
-  "remote.error.hostNotFound.reason": "호스트 이름을 확인하거나 IP 주소를 사용해 보세요.",
-  "remote.error.hostKeyChanged.reason":
-    "기기 ID가 저장된 기록과 다릅니다. known hosts를 업데이트하기 전에 관리자에게 확인하세요.",
-  "remote.error.downloadFailed.reason":
-    "설치 패키지를 다운로드할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
-  "remote.error.uploadFailed.reason":
-    "설치 패키지를 기기로 전송할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
-  "remote.error.preflightFailed.reason":
-    "기기가 설치 요구 사항을 충족하지 않습니다. 세부 정보를 확인하세요.",
-  "remote.error.installFailed.reason":
-    "설치가 완료되지 않았습니다. 세부 정보를 확인하고 다시 시도하세요.",
-  "remote.error.spaceInsufficient.reason": "기기의 디스크 공간을 확보한 후 다시 시도하세요.",
-  "remote.error.permissionDenied.reason":
-    "현재 사용자는 설치 디렉터리에 쓸 수 없습니다. 디렉터리 권한을 확인하세요.",
-  "remote.error.platformUnsupported.reason":
-    "원격 연결은 x64 및 arm64의 Linux와 macOS를 지원합니다. Windows에서는 WSL을 통해 연결하거나 Linux 기기를 사용하세요.",
-  "remote.error.connectionCanceled.reason":
-    "연결이 취소되었습니다. 언제든지 다시 연결할 수 있습니다.",
-  "remote.error.credentialsRequired.reason": "이 연결의 비밀번호 또는 키 암호를 입력하세요.",
-  "remote.error.authentication.reason":
-    "SSH 사용자 이름, 비밀번호 또는 개인 키를 확인하고 다시 시도하세요.",
-  "remote.error.authenticationUnsupported.reason":
-    "이 서버는 비밀번호 입력 후 추가 인증(예: 일회용 코드)을 요구합니다. 비밀번호, 개인 키, SSH agent 로그인만 지원됩니다. 대신 개인 키를 사용하세요.",
-  "remote.error.unknown.reason": "연결할 수 없습니다. 다시 시도하거나 세부 정보를 확인하세요.",
-  "remote.error.hostUnreachable.wsl": "WSL 배포판에 액세스할 수 없습니다",
-  "remote.error.hostUnreachable.wsl.reason": "배포판이 설치되어 있고 시작할 수 있는지 확인하세요.",
-  "remote.error.hostUnreachable.docker": "컨테이너에 액세스할 수 없습니다",
-  "remote.error.hostUnreachable.docker.reason": "컨테이너가 존재하고 실행 중인지 확인하세요.",
-  "remote.error.connectionTimeout.wsl": "WSL 연결 시간 초과",
-  "remote.error.connectionTimeout.wsl.reason":
-    "배포판이 설치되어 있고 시작할 수 있는지 확인하세요.",
-  "remote.error.connectionTimeout.docker": "컨테이너 연결 시간 초과",
-  "remote.error.connectionTimeout.docker.reason": "컨테이너가 존재하고 실행 중인지 확인하세요.",
-  "remote.error.hostNotFound.wsl": "배포판을 찾을 수 없습니다",
-  "remote.error.hostNotFound.wsl.reason": "배포판이 설치되어 있고 시작할 수 있는지 확인하세요.",
-  "remote.error.hostNotFound.docker": "컨테이너를 찾을 수 없습니다",
-  "remote.error.hostNotFound.docker.reason": "컨테이너가 존재하고 실행 중인지 확인하세요.",
-  "remote.error.preflightFailed.wsl": "배포판 환경 확인 실패",
-  "remote.error.preflightFailed.wsl.reason": "배포판이 설치되어 있고 시작할 수 있는지 확인하세요.",
-  "remote.error.preflightFailed.docker": "컨테이너 환경 확인 실패",
-  "remote.error.preflightFailed.docker.reason": "컨테이너가 존재하고 실행 중인지 확인하세요.",
-  "remote.error.installFailed.wsl": "배포판 설치 실패",
-  "remote.error.installFailed.wsl.reason": "배포판이 설치되어 있고 시작할 수 있는지 확인하세요.",
-  "remote.error.installFailed.docker": "컨테이너 설치 실패",
-  "remote.error.installFailed.docker.reason": "컨테이너가 존재하고 실행 중인지 확인하세요.",
-  "remote.error.spaceInsufficient.wsl": "배포판의 공간이 부족합니다",
-  "remote.error.spaceInsufficient.wsl.reason":
-    "배포판이 설치되어 있고 시작할 수 있는지 확인하세요.",
-  "remote.error.spaceInsufficient.docker": "컨테이너의 공간이 부족합니다",
-  "remote.error.spaceInsufficient.docker.reason": "컨테이너가 존재하고 실행 중인지 확인하세요.",
-  "remote.error.permissionDenied.wsl": "배포판에 쓰기 권한이 없습니다",
-  "remote.error.permissionDenied.wsl.reason": "배포판이 설치되어 있고 시작할 수 있는지 확인하세요.",
-  "remote.error.permissionDenied.docker": "컨테이너에 쓰기 권한이 없습니다",
-  "remote.error.permissionDenied.docker.reason": "컨테이너가 존재하고 실행 중인지 확인하세요.",
-  "remote.error.sourceServerInstallRequired.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.sourceServerIdentityChangePending.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.sourceServerUpgradeRequired.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.sourceServerRunningTasks.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.sourceServerDowngradeUnconfirmed.reason":
-    "다시 연결하여 원격 기기의 최신 버전을 읽어 오세요.",
-  "remote.error.workspaceTaskIdentityConflict.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.workspaceConfigConflict.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.bindCanceled.reason": "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.bindSessionMissing.reason": "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.workspaceDirectoryUnavailable.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.workspaceDirectoryUnresponsive.reason":
-    "원격 기기가 Mac이라면 Mac에 폴더 액세스 프롬프트가 표시되었는지 확인하세요. 폴더가 네트워크 또는 외장 드라이브에 있다면 드라이브를 사용할 수 있는지 확인한 후 다시 시도하세요.",
-  "remote.error.recoveryBudgetExhausted.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.sourceServerStopFailed.reason":
-    "원격 서비스가 정상적으로 종료되지 않았습니다. 나중에 다시 시도하거나 기기에 로그인하여 확인하세요.",
-  "remote.error.sourceServerControlUnresponsive.reason":
-    "원격 서비스가 요청에 응답하지 않았습니다. 기기에 로그인하여 확인한 후 다시 시도하세요.",
-  "remote.error.workspaceMigrationPlanDiverged.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.workspaceSessionGenerationChanged.reason":
-    "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.retryableHint.reason": "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.error.connectionClosed.reason": "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
   "settings.source.error.source-server-remove-callback-missing.reason":
     "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
   "settings.source.error.source-server-remove-callback-failed.reason":
     "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
   "settings.source.error.source-server-remove-persist-failed.reason":
     "세부 정보를 확인하고 안내에 따라 다시 시도하세요.",
-  "remote.continueInBackground": "백그라운드에서 계속",
-  "remote.copyLog": "로그 복사",
-  "remote.phaseSub.downloading": "설치 패키지 다운로드 중",
-  "remote.renameSaved": "저장됨",
-  "remote.renameFailed": "저장할 수 없습니다. 다시 시도하세요.",
-  "remote.boundaryHint": "이 컴퓨터가 오프라인이어도 원격 작업은 계속 실행됩니다.",
-  "remote.dismissBoundaryHint": "힌트 닫기",
-  "remote.recentDirectories": "최근",
-  "remote.status.connected": "연결됨",
-  "remote.infoUnavailable": "사용할 수 없음",
-  "remote.installSize": "설치 패키지 크기",
-  "remote.runningTasksUnavailable":
-    "기기에서 작업 목록을 제공하지 않았습니다. 강제로 업데이트하면 실행 중인 작업이 중단됩니다.",
-  "remote.transferTimeUnknown": "남은 시간 계산 중",
-  "remote.transferTimeRemaining": "약 {seconds}초 남음",
-  "remote.phase.channel.ssh": "SSH 호스트에 연결 중",
-  "remote.phase.channel.wsl": "배포판을 시작하고 연결하는 중",
-  "remote.phase.channel.docker": "컨테이너에 연결 중",
   "startPlan.recommendation.subagentDescription":
     "Start Plan에 {model}에 사용할 수 있는 할당량이 있습니다. 이 하위 에이전트의 모델을 Start Plan으로 전환하시겠습니까?",
   "startPlan.recommendation.preferenceSaveFailed":
@@ -496,11 +342,6 @@ const koKR: Record<string, string> = {
   "startup.database.elapsed": "경과 시간: {minutes}분 {seconds}초",
   "startup.database.longRunning":
     "기록이 많으면 시간이 더 걸릴 수 있습니다. 앱이 아직 데이터베이스 작업이 끝나기를 기다리고 있습니다.",
-  "rewards.title": "리워드",
-  "rewards.menuTitle": "친구 추천",
-  "rewards.menuBadge": "리워드",
-  "rewards.loadFailed": "이 페이지를 불러올 수 없습니다. 다시 시도하세요.",
-  "rewards.openWebsite": "웹사이트 열기",
   "bashOutput.open": "{title}의 출력 보기",
   "bashOutput.fullFile": "전체 출력 파일",
   "bashOutput.retry": "다시 시도",
@@ -532,10 +373,6 @@ const koKR: Record<string, string> = {
   "chat.composer.attachment": "첨부 파일",
   "chat.permission.feedback.ariaLabel": "거부 시 모델에 전달할 피드백(선택 사항)",
   "chat.permission.feedback.placeholder": "대신 무엇을 해야 할지 모델에 알려 주세요...",
-  "offPeak.chatCreated.defaultTitle": "유휴 시간 작업",
-  "offPeak.chatCreated.queued": "유휴 시간 컴퓨팅 대기열에 추가됨",
-  "offPeak.chatCreated.queuedAt": "대기열 #{position}번",
-  "offPeak.chatCreated.open": "유휴 시간 작업으로 이동",
   "settings.computerUse.disabledToast":
     "Computer Use가 비활성화되었습니다. 기존 대화에 적용하려면 ZCode를 다시 시작해야 합니다.",
   "settings.modelProvider.connectionUnavailableNotice": "현재 플랜을 사용할 수 없습니다.",
@@ -548,14 +385,6 @@ const koKR: Record<string, string> = {
     "선택한 연결을 사용할 수 없습니다. 다른 연결을 선택하세요.",
   "settings.modelProvider.navigationUnavailable":
     "요청한 공급자를 사용할 수 없습니다. 다른 공급자를 선택하세요.",
-  "marketingTouch.idle": "준비됨",
-  "marketingTouch.verifying": "확인 중…",
-  "marketingTouch.submitting": "처리 중…",
-  "marketingTouch.preparing": "성공했습니다. 결과를 준비하는 중…",
-  "marketingTouch.failed": "작업에 실패했습니다. 나중에 다시 시도하세요.",
-  "marketingTouch.uncertain":
-    "결과를 확인할 수 없습니다. 나중에 혜택을 확인하세요. 중복 제출을 막기 위해 이번 세션에서는 이 작업을 다시 시도하지 않습니다.",
-  "marketingTouch.succeeded": "작업 성공",
   "workspace.context.lastActivity": "마지막 활동 {time}",
   "bots.privateDelivery.retry": "응답 다시 보내기",
   "bots.privateDelivery.retryHint":
@@ -668,15 +497,6 @@ const koKR: Record<string, string> = {
   "common.saveChanges": "변경 사항 저장",
   "common.saving": "저장 중...",
   "common.delete": "삭제",
-  "conversationShare.popover.title": "대화 공유",
-  "conversationShare.range.label": "공유 콘텐츠",
-  "conversationShare.range.all": "완료된 모든 턴 · {count}",
-  "conversationShare.range.selected": "{count}개 선택됨",
-  "conversationShare.range.exceeded": "한도 초과 {count}행",
-  "conversationShare.range.locate": "대화 위치 찾기",
-  "conversationShare.range.adjust": "조정",
-  "conversationShare.range.confirm": "확인",
-  "conversationShare.trigger": "공유",
   "conversationShare.artifact.notIncluded": "이 산출물은 포함되지 않았습니다",
   "conversationShare.artifact.sourceUnavailable": "소스를 사용할 수 없음",
   "conversationShare.artifact.unsupported": "이 공유에서 지원되지 않음",
@@ -691,279 +511,11 @@ const koKR: Record<string, string> = {
   "conversationShare.workflowUnavailable": "워크플로 스냅샷을 사용할 수 없음",
   "conversationShare.workflowPartial": "이 스냅샷에서는 일부 워크플로 데이터를 사용할 수 없습니다",
   "conversationShare.capturedSnapshot": "공유 시점의 스냅샷",
-  "conversationShare.readonly.computerUse": "Computer Use",
-  "conversationShare.readonly.explore": "탐색",
-  "conversationShare.readonly.execute": "실행",
-  "conversationShare.readonly.changes": "변경 사항",
   "conversationShare.readonly.artifactPreview": "파일 다운로드",
   "conversation.row.unreadable": "이 내용을 보려면 최신 버전의 ZCode가 필요합니다",
   "conversationShare.readonly.unsupportedRows": "일부 콘텐츠는 최신 버전의 ZCode가 필요합니다",
   "conversationShare.workflowSnapshot":
     "도구 실행 시점의 스냅샷이며 실시간으로 업데이트되지 않습니다",
-  "conversationShare.shareTitle": "공유 제목",
-  "conversationShare.permissionLabel": "액세스",
-  "conversationShare.permission.private": "나만",
-  "conversationShare.permission.linkViewer": "링크: 보기 전용",
-  "conversationShare.permission.linkViewerSummary": "링크: 보기 전용",
-  "conversationShare.permission.linkEditor": "링크: 가져오기 및 이어서 작업",
-  "conversationShare.permission.linkEditorSummary": "링크: 가져오기 및 이어서 작업",
-  "conversationShare.permission.privateSummary": "나만",
-  "conversationShare.openLink": "공유 페이지 열기",
-  "conversationShare.result.title": "공유가 생성되었습니다",
-  "conversationShare.result.openInBrowser": "브라우저에서 보기",
-  "conversationShare.result.dismiss": "공유 결과 닫기",
-  "conversationShare.generatingLink": "공유 링크 생성 중",
-  "conversationShare.copyLink": "링크 복사",
-  "conversationShare.copySucceeded": "공유 링크가 복사되었습니다",
-  "conversationShare.publishSucceeded": "공유 링크가 생성되었습니다",
-  "conversationShare.publishSucceededWithSkips":
-    "공유 링크가 생성되었습니다. 파일 {count}개를 건너뛰었습니다",
-  "conversationShare.copyFailed": "공유 링크를 복사할 수 없습니다",
-  "conversationShare.error.serviceUnavailable":
-    "공유 서비스를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.",
-  "conversationShare.error.safetyCheckRejected":
-    "콘텐츠가 안전 검사를 통과하지 못했습니다. 선택한 대화나 파일을 조정하세요.",
-  "conversationShare.error.safetyCheckUnavailable":
-    "안전 검사 서비스를 사용할 수 없습니다. 나중에 다시 시도하세요.",
-  "conversationShare.error.preparationNotFound":
-    "공유 준비 정보를 더 이상 사용할 수 없습니다. 새 링크를 생성하세요.",
-  "conversationShare.error.preparationExpired": "공유 준비가 만료되었습니다. 새 링크를 생성하세요.",
-  "conversationShare.import.notAllowed":
-    "이 공유는 보기 전용입니다. 작성자에게 가져오기를 허용해 달라고 요청하세요.",
-  "conversationShare.import.unsupportedVersion":
-    "지원되지 않는 공유 형식입니다. ZCode를 업데이트하세요.",
-  "conversationShare.issue.ruleLabel": "검증 규칙",
-  "conversationShare.issue.pathLabel": "필드 경로",
-  "conversationShare.issue.fieldLabel": "필드",
-  "conversationShare.issue.rowLabel": "콘텐츠 행(1부터 시작)",
-  "conversationShare.issue.rowKindLabel": "콘텐츠 유형",
-  "conversationShare.publishFailed": "공유 링크를 생성할 수 없습니다. 다시 시도하세요.",
-  "conversationShare.error.authenticationRequired":
-    "공유하기 전에 ZCode에 로그인하세요. 이미 로그인되어 있다면 다시 로그인한 후 시도하세요.",
-  "conversationShare.error.featureDisabled":
-    "현재 공유를 사용할 수 없습니다. 나중에 다시 시도하세요.",
-  "conversationShare.error.artifactNotAllowed":
-    "미리 본 파일 유형 중 공유가 지원되지 않는 것이 있습니다. 해당 대화를 선택 해제하고 다시 시도하세요.",
-  "conversationShare.error.limitExceeded":
-    "선택한 대화 또는 파일이 공유 한도를 초과합니다. 대화를 더 적게 선택하세요.",
-  "conversationShare.error.rateLimited":
-    "공유 시도가 너무 많습니다. 잠시 기다린 후 다시 시도하세요.",
-  "conversationShare.error.invalidContractHttp":
-    "공유 서비스가 HTTP {status}을(를) 반환했습니다. 다시 시도하고, 문제가 계속되면 오류 세부 정보를 제공하세요.",
-  "conversationShare.error.invalidContract":
-    "ZCode가 공유 서비스의 응답을 읽을 수 없어 공유를 완료하지 못했습니다. 나중에 다시 시도하세요. 계속 실패하면 오류 세부 정보에서 요청 ID를 복사하여 지원팀에 문의하세요.",
-  "conversationShare.issue.clientRequestIdLabel": "클라이언트 요청 ID",
-  "conversationShare.issue.codeLabel": "오류 코드",
-  "conversationShare.error.network":
-    "공유 연결이 끊어졌거나 시간이 초과되었습니다. 네트워크를 확인하고 다시 시도하세요.",
-  "conversationShare.error.safetyCheckTimeout":
-    "공유 안전 검사가 너무 오래 걸렸습니다. 나중에 다시 시도하세요.",
-  "conversationShare.error.invalidSelection":
-    "선택한 대화가 변경되었습니다. 공유 패널을 다시 열고 다시 선택하세요.",
-  "conversationShare.error.invalidConversation":
-    "선택한 대화를 게시할 수 없습니다. 최근 선택한 턴을 선택 해제하고 다시 시도하세요. 계속 실패하면 오류 세부 정보에서 요청 ID를 복사해 신고하세요.",
-  "conversationShare.error.runningTurn":
-    "선택한 턴이 아직 실행 중입니다. 선택을 해제하고 완료될 때까지 기다린 후 공유하세요.",
-  "conversationShare.error.streamingRow":
-    "선택한 응답이 아직 스트리밍 중입니다. 턴이 끝날 때까지 기다린 후 공유하세요.",
-  "conversationShare.error.activeToolCall":
-    "선택한 도구 호출이 아직 진행 중입니다. 완료될 때까지 기다린 후 공유하세요.",
-  "conversationShare.error.activeSubagent":
-    "선택한 하위 작업이 아직 실행 중입니다. 완료될 때까지 기다린 후 공유하세요.",
-  "conversationShare.error.inputAttachment":
-    "사용자 입력 첨부 파일을 공유할 수 없습니다. 파일이 아직 존재하는지 확인하고 다시 시도하세요.",
-  "conversationShare.error.inlineToolImage":
-    "선택한 턴에 지원되지 않는 인라인 도구 이미지가 있습니다. 해당 턴을 선택 해제하고 다시 시도하세요.",
-  "conversationShare.error.unsupportedTimeline":
-    "선택한 턴에 지원되지 않는 분기 또는 복원 기록이 있습니다. 해당 턴을 선택 해제하고 다시 시도하세요.",
-  "conversationShare.error.unsafeUrl":
-    "선택한 콘텐츠에 로컬 또는 인라인 파일 URL이 있습니다. 공유하기 전에 제거하세요.",
-  "conversationShare.error.missingProductTurn":
-    "선택한 대화가 불완전합니다. 공유 패널을 다시 열고 턴을 다시 선택하세요.",
-  "conversationShare.error.artifactTypeNotAllowed":
-    "미리 본 파일 유형 중 공유가 허용되지 않는 것이 있습니다. 해당 턴을 선택 해제하고 다시 시도하세요.",
-  "conversationShare.error.artifactExtensionMissing":
-    "미리 본 파일에 올바른 확장자가 없습니다. 파일을 확인하고 다시 시도하세요.",
-  "conversationShare.error.artifactOutsideWorkspace":
-    "미리 본 파일이 현재 워크스페이스 밖에 있습니다. 다시 생성하거나 이동한 후 다시 시도하세요.",
-  "conversationShare.error.artifactChanged":
-    "공유 전에 미리 본 파일이 변경되었습니다. 미리 보기 파일을 다시 생성하고 다시 시도하세요.",
-  "conversationShare.error.artifactReadFailed":
-    "미리 본 파일을 읽을 수 없습니다. 파일이 아직 존재하고 액세스할 수 있는지 확인한 후 다시 시도하세요.",
-  "conversationShare.error.artifactSizeLimit":
-    "파일이 파일당 크기 한도를 초과합니다. 해당 턴을 선택 해제하거나 더 작은 파일을 사용한 후 다시 시도하세요.",
-  "conversationShare.error.artifactManifest":
-    "미리 보기 파일 매니페스트가 불완전합니다. 파일을 다시 생성하고 공유 패널을 새로고침하세요.",
-  "conversationShare.error.payloadLimit":
-    "선택한 대화 또는 파일이 공유 한도를 초과합니다. 더 적게 선택하고 다시 시도하세요.",
-  "conversationShare.error.disclosureRequired":
-    "링크를 만들기 전에 공유 콘텐츠를 검토하고 확인하세요.",
-  "conversationShare.error.uploadFailed":
-    "업로드가 완료되지 않았거나 공유 상태가 변경되었습니다. 다시 시도하세요.",
-  "conversationShare.error.connectionUnavailable":
-    "데스크톱 연결이 준비되지 않았습니다. 공유 패널을 다시 열고 다시 시도하세요.",
-  "conversationShare.error.noShareableContent":
-    "현재 선택 항목에 공유할 수 있는 콘텐츠가 없습니다. 다른 턴을 선택하세요.",
-  "conversationShare.error.summary":
-    "공유 실패: 문제 {count}개가 발견되었습니다. 자세한 내용은 공유 패널을 확인하세요.",
-  "conversationShare.issue.artifactTypeNotAllowed":
-    "{turnOrdinal}번째 턴: {artifactDisplayName}({artifactType})은(는) 공유할 수 없어 건너뜁니다. 지원 유형: {allowedFormats}.",
-  "conversationShare.issue.artifactExtensionMissing":
-    "{turnOrdinal}번째 턴: 미리 보기 파일에 올바른 확장자가 없습니다. 파일 이름을 확인하고 다시 시도하세요.",
-  "conversationShare.issue.artifactOutsideWorkspace":
-    "{turnOrdinal}번째 턴: 미리 보기 파일이 현재 워크스페이스 밖에 있습니다. 이동하거나 다시 생성한 후 다시 시도하세요.",
-  "conversationShare.issue.artifactChanged":
-    "{turnOrdinal}번째 턴: {artifactDisplayName}이(가) 읽는 도중 변경되었습니다. 파일을 다시 생성하고 다시 시도하세요.",
-  "conversationShare.issue.contentUnavailable":
-    "일부 워크플로 콘텐츠는 요약으로 공유됩니다. 공유의 사용 가능 여부 안내를 확인하세요.",
-  "conversationShare.issue.artifactReadFailed":
-    "{turnOrdinal}번째 턴: {artifactDisplayName}을(를) 읽을 수 없습니다. 파일이 아직 존재하고 액세스할 수 있는지 확인하세요.",
-  "conversationShare.issue.inputAttachment":
-    "{turnOrdinal}번째 턴에 이 버전에서 지원되지 않는 사용자 입력 첨부 파일이 있습니다. 이 턴을 선택 해제하세요.",
-  "conversationShare.issue.inputAttachmentUnavailable":
-    "{turnOrdinal}번째 턴에 더 이상 존재하지 않거나 읽을 수 없는 사용자 입력 첨부 파일이 있습니다.",
-  "conversationShare.issue.inlineToolImage":
-    "{turnOrdinal}번째 턴에 공개 공유에 포함할 수 없는 인라인 도구 이미지가 있습니다.",
-  "conversationShare.issue.runningTurn":
-    "{turnOrdinal}번째 턴이 아직 실행 중입니다. 완료될 때까지 기다리거나 선택을 해제하세요.",
-  "conversationShare.issue.streamingRow":
-    "{turnOrdinal}번째 턴이 아직 생성 중입니다. 완료될 때까지 기다리거나 선택을 해제하세요.",
-  "conversationShare.issue.activeToolCall":
-    "{turnOrdinal}번째 턴에 완료되지 않은 도구 호출이 있습니다. 이 턴을 선택 해제하세요.",
-  "conversationShare.issue.activeSubagent":
-    "{turnOrdinal}번째 턴에 실행 중인 하위 작업이 있습니다. 완료될 때까지 기다리거나 선택을 해제하세요.",
-  "conversationShare.issue.unsupportedTimeline":
-    "{turnOrdinal}번째 턴에 공개 공유에 포함할 수 없는 타임라인 기록이 있습니다.",
-  "conversationShare.issue.noShareableContent":
-    "현재 선택 항목에 공유할 수 있는 콘텐츠가 없습니다. 다른 턴을 선택하세요.",
-  "conversationShare.issue.unsafeUrl":
-    "{turnOrdinal}번째 턴에 지원되지 않는 로컬 또는 인라인 파일 주소가 있습니다. 제거한 후 다시 시도하세요.",
-  "conversationShare.issue.missingProductTurn":
-    "선택 항목에 완전한 턴 ID가 없습니다. 대화를 다시 선택하세요.",
-  "conversationShare.issue.invalidSelection":
-    "선택한 턴이 변경되었습니다. 선택 화면으로 돌아가 다시 선택하세요.",
-  "conversationShare.issue.invalidConversation":
-    "선택한 대화가 불완전합니다. 영향을 받는 턴을 선택 해제하고 다시 시도하세요.",
-  "conversationShare.issue.staleConversation":
-    "공유를 준비하는 동안 대화가 변경되었습니다. 선택 화면으로 돌아가 다시 시도하세요.",
-  "conversationShare.issue.rowsLimit":
-    "대화가 {actual}행으로 한도 {limit}행을 초과합니다. 선택한 턴을 줄이세요.",
-  "conversationShare.issue.artifactCountLimit":
-    "대화의 산출물이 {actual}개로 한도 {limit}개를 초과합니다. 선택한 턴을 줄이세요.",
-  "conversationShare.issue.artifactSizeLimit":
-    "{artifactDisplayName}의 크기가 {actual}(으)로 파일당 한도 {limit}을(를) 초과합니다. 해당 턴을 선택 해제하거나 더 작은 파일을 다시 생성하세요.",
-  "conversationShare.issue.artifactTotalSizeLimit":
-    "산출물 총 크기가 {actual}(으)로 한도 {limit}을(를) 초과합니다. 산출물을 줄이거나 영향을 받는 턴을 선택 해제하세요.",
-  "conversationShare.issue.payloadSizeLimit":
-    "공유 요청 크기가 {actual}(으)로 한도 {limit}을(를) 초과합니다. 선택한 턴이나 산출물을 줄이세요.",
-  "conversationShare.issue.artifactManifest":
-    "미리 보기 산출물 매니페스트가 중복되었거나 불완전합니다. 파일을 다시 생성하고 공유 패널을 새로고침하세요.",
-  "conversationShare.issue.uploadIncomplete":
-    "{artifactDisplayName}의 업로드 확인 정보가 파일과 일치하지 않습니다. 파일이 변경되지 않았는지 확인하고 다시 시도하세요.",
-  "conversationShare.issue.invalidServiceResponse":
-    "공유 서비스가 읽을 수 없는 응답을 반환했습니다. 나중에 다시 시도하세요.",
-  "conversationShare.issue.unknown":
-    "공유에 실패했으며 원인을 확인할 수 없습니다. 다시 시도하고, 문제가 계속되면 오류 세부 정보를 제공하세요.",
-  "conversationShare.issue.details": "오류 세부 정보",
-  "conversationShare.issue.requestIdLabel": "서버 요청 ID",
-  "conversationShare.issue.requestId": "서버 요청 ID: {requestId}",
-  "conversationShare.issue.requestIdMissing": "서버 요청 ID를 받지 못했습니다.",
-  "conversationShare.issue.copyRequestId": "요청 ID 복사",
-  "conversationShare.issue.deselectTurn": "이 턴 선택 해제",
-  "conversationShare.issue.retryPreflight": "다시 확인",
-  "conversationShare.issue.more": "표시되지 않은 문제 {count}개가 더 있습니다.",
-  "conversationShare.warning.summary":
-    "공유되었습니다. 파일 {count}개를 건너뛰어 링크에 포함되지 않았습니다.",
-  "conversationShare.warning.artifactSkipped":
-    "{turnOrdinal}번째 턴: {artifactDisplayName}을(를) 읽을 수 없어 건너뛰었습니다. 공유해야 하는 파일이라면 파일을 다시 생성하고 다시 공유하세요.",
-  "conversationShare.warning.inputAttachmentSkipped":
-    "{turnOrdinal}번째 턴: 입력 첨부 파일은 공유에 포함되지 않으며, 턴의 텍스트는 그대로 공유됩니다.",
-  "conversationShare.warning.inputAttachmentUnavailable":
-    "{turnOrdinal}번째 턴: {artifactDisplayName}이(가) 더 이상 존재하지 않거나 읽을 수 없어 건너뛰었습니다.",
-  "conversationShare.warning.artifactTypeSkipped":
-    "{turnOrdinal}번째 턴: {artifactDisplayName}({artifactType})은(는) 지원되지 않아 건너뛰었습니다. 지원 유형: {allowedFormats}.",
-  "conversationShare.warning.artifactChangedSkipped":
-    "{turnOrdinal}번째 턴: {artifactDisplayName}이(가) 공유 전에 변경되어 건너뛰었습니다.",
-  "conversationShare.partial.panelLabel": "공유할 대화 선택",
-  "conversationShare.partial.empty": "공유할 완료된 대화가 없습니다",
-  "conversationShare.preflight.reviewIssues": "공유 문제 검토",
-  "conversationShare.preflight.reviewSkipped": "건너뛸 파일 있음 · 세부 정보",
-  "conversationShare.preflight.reviewDeferred": "확인이 필요한 파일 있음 · 세부 정보",
-  "conversationShare.partial.preflightChecking": "공유 콘텐츠 확인 중…",
-  "conversationShare.partial.preflightUnavailable":
-    "이 공유를 확인할 수 없습니다. 아래 안내를 따르세요.",
-  "conversationShare.partial.preflightBlocked":
-    "일부 콘텐츠를 공유할 수 없습니다. 먼저 아래 문제를 해결하세요.",
-  "conversationShare.partial.preflightSkipped":
-    "파일 {count}개가 공유에 포함되지 않습니다. 계속하면 건너뜁니다.",
-  "conversationShare.partial.preflightDeferred":
-    "일부 파일은 아직 확인할 수 없습니다. 게시할 때 다시 검증합니다.",
-  "conversationShare.publish.failedTitle": "공유 게시 실패",
-  "conversationShare.publish.failedDescription": "아래 실패 원인과 오류 세부 정보를 확인하세요.",
-  "conversationShare.publish.retry": "다시 생성",
-  "conversationShare.publish.footerMeta": "대화 턴 {selected}개 공유, {access}",
-  "conversationShare.publish.failedFooter":
-    "선택 항목은 유지됩니다. 오류를 확인하고 다시 시도하세요.",
-  "conversationShare.partial.selectAll": "모두 선택",
-  "conversationShare.partial.selectionCount": "{selected}/{total}",
-  "conversationShare.partial.cancel": "취소",
-  "conversationShare.partial.confirm": "공유 링크 만들기",
-  "conversationShare.partial.publishing": "생성 중…",
-  "conversationShare.progress.collecting": "대화와 산출물 수집 중…",
-  "conversationShare.progress.uploading": "산출물 업로드 중…",
-  "conversationShare.progress.checking": "게시 확인 중…",
-  "conversationShare.progress.collectingFailed": "대화와 산출물 수집 실패",
-  "conversationShare.progress.uploadingFailed": "산출물 업로드 실패",
-  "conversationShare.progress.checkingFailed": "게시 확인 실패",
-  "conversationShare.phase.collecting": "콘텐츠 준비",
-  "conversationShare.phase.uploading": "산출물 업로드",
-  "conversationShare.phase.checking": "게시 확인",
-  "conversationShare.phase.collectingComplete": "대화와 산출물 준비 완료",
-  "conversationShare.phase.uploadingComplete": "산출물 업로드 완료",
-  "conversationShare.phase.uploadingActive": "업로드 중 {completed} / {total}",
-  "conversationShare.phase.collectingPending": "시작 대기 중",
-  "conversationShare.phase.uploadingPending": "준비 대기 중",
-  "conversationShare.phase.checkingPending": "업로드 대기 중",
-  "conversationShare.phase.failed": "실패",
-  "conversationShare.disclosure.description": "자동 검사는 없습니다.",
-  "conversationShare.disclosure.checkbox": "민감한 정보가 없음을 확인했습니다.",
-  "conversationShare.disclosure.scope.trigger": "확인할 항목",
-  "conversationShare.disclosure.scope.title": "검토 범위",
-  "conversationShare.disclosure.scope.reviewLabel": "다음 항목을 검토하세요",
-  "conversationShare.disclosure.scope.conversation":
-    "대화 내용: 사용자 메시지, 어시스턴트 응답, 작업 제목",
-  "conversationShare.disclosure.scope.tools": "도구 입력 및 출력: 명령, 매개변수, 결과",
-  "conversationShare.disclosure.scope.generated": "생성된 콘텐츠: 코드, 파일, 미리 보기 콘텐츠",
-  "conversationShare.disclosure.scope.sensitiveLabel": "주의 깊게 확인",
-  "conversationShare.disclosure.scope.sensitive":
-    "자격 증명, 토큰, 비밀번호, 개인 키, 내부 주소, 개인 정보",
-  "conversationShare.disclosure.scope.note":
-    "시스템은 이 콘텐츠를 자동으로 검사하거나 가리지 않습니다. 공유하기 전에 각 항목을 검토하세요.",
-  "conversationShare.import.source": "공유에서 가져옴: {title}",
-  "conversationShare.import.dividerLabel": "공유에서 가져옴",
-  "conversationShare.import.fallbackRemoteWorkspace":
-    "공유에서 가져옴: {title}. 현재 워크스페이스는 원격이며 아직 가져오기를 지원하지 않아 로컬 워크스페이스 {workspacePath}에 세션을 만들었습니다.",
-  "conversationShare.import.fallbackDefaultWorkspace":
-    "공유에서 가져옴: {title}. 사용할 수 있는 대상 워크스페이스가 없어 기본 워크스페이스 {workspacePath}에 세션을 만들었습니다.",
-  "conversationShare.import.downloading": "공유 파일 다운로드 중: {completed}/{total}",
-  "conversationShare.import.installing": "공유 파일 설치 중",
-  "conversationShare.import.committing": "공유된 대화 생성 중",
-  "conversationShare.import.complete": "공유 가져오기 완료",
-  "conversationShare.import.loginRequired":
-    "이 공유는 익명으로 가져올 수 없습니다. ZCode에 로그인한 후 다시 시도하세요",
-  "conversationShare.import.notFound":
-    "공유를 찾을 수 없거나 액세스가 거부되었습니다. 링크와 계정을 확인하세요.",
-  "conversationShare.import.expired":
-    "공유가 만료되었습니다. 작성자에게 새로 만들어 달라고 요청하세요",
-  "conversationShare.import.integrityFailed":
-    "공유 검증에 실패했습니다. 작성자에게 새 링크를 만들어 달라고 요청하세요.",
-  "conversationShare.import.failed":
-    "공유를 가져오지 못했습니다. 나중에 다시 시도하고, 문제가 계속되면 지원팀에 문의하세요.",
-  "conversationShare.import.integrityFailedWithArtifact":
-    "공유 파일 {artifactDisplayName}의 검증에 실패하여 가져오기가 중지되었습니다. 작성자에게 새 링크를 만들어 달라고 요청하세요.",
-  "conversationShare.import.failedWithArtifact":
-    "공유 파일 {artifactDisplayName}을(를) 다운로드하지 못했습니다. 네트워크를 확인하고 다시 시도하세요.",
-  "conversationShare.import.retry": "다시 시도",
   "settings.resourceGroup.item.one": "{count}개 항목",
   "settings.resourceGroup.item.other": "{count}개 항목",
   "pluginCreator.add": "추가",
@@ -1029,8 +581,6 @@ const koKR: Record<string, string> = {
   "quickPick.command.toggleBrowserPanel": "브라우저 패널 표시/숨기기",
   "quickPick.command.toggleDiffPanel": "Diff 패널로 전환",
   "quickPick.command.myTickets": "내 피드백",
-  "quickPick.command.login": "연결",
-  "quickPick.command.logout": "연결 해제",
   "commandCenter.placeholder": "동작, 작업 또는 파일 검색",
   "commandCenter.open": "검색",
   "commandCenter.noResults": "관련 결과가 없습니다",
@@ -1637,7 +1187,6 @@ const koKR: Record<string, string> = {
   "sidePane.subagent": "하위 에이전트",
   "sidePane.subagentDirectory": "하위 에이전트",
   "sidePane.selectionChat": "사이드 대화",
-  "sidePane.sites": "사이트",
   "sidePane.workflowRun": "워크플로 실행",
   "sidePane.workflowDirectory": "워크플로 실행",
   "sidePane.workflowActor": "워크플로 하위 에이전트",
@@ -1693,7 +1242,6 @@ const koKR: Record<string, string> = {
   "chat.selections.limit.count": "주석은 최대 8개까지 추가할 수 있습니다.",
   "chat.selections.limit.total": "주석 원문은 합계 최대 16,000자까지 인용할 수 있습니다.",
   "sidePane.launcher.selection-side-conversation": "사이드 패널에서 대화를 이어 갑니다.",
-  "sidePane.launcher.sites": "사이트, 배포, 사용량을 확인합니다.",
   "sidePane.launcher.review": "코드 변경 사항과 Diff를 리뷰합니다.",
   "sidePane.launcher.terminal": "명령을 실행하고 출력을 확인합니다.",
   "sidePane.launcher.browser": "웹사이트를 탐색하고 앱을 미리 봅니다.",
@@ -2270,7 +1818,6 @@ const koKR: Record<string, string> = {
   // Directory browser
   "directoryBrowser.errorUnavailable":
     "이 폴더를 열 수 없습니다. 폴더가 존재하고 액세스 권한이 있는지 확인하거나 다른 폴더를 선택하세요.",
-  "remote.directory.willOpen": "{path}을(를) 엽니다",
   "directoryBrowser.title": "디렉터리 선택",
   "directoryBrowser.pathPlaceholder": "경로 입력",
   "directoryBrowser.go": "이동",
@@ -2397,53 +1944,7 @@ const koKR: Record<string, string> = {
   "workspaceSidebar.recoveringAutomaticAttempt": "자동으로 연결 복구 중({attempt}/{limit})",
   "workspaceSidebar.reconnectingManual": "수동으로 다시 연결 중",
   "workspaceSidebar.notConnected": "연결되지 않음",
-  "remote.error.sourceServerInstallRequired":
-    "원격 기기에 설치되어 있지 않습니다. 계속하려면 설치를 확인하세요.",
-  "remote.error.sourceServerIdentityChangePending":
-    "연결 대상 ID가 변경되었습니다. 새 기기로 사용할지 확인하세요.",
-  "remote.error.credentialsRequired":
-    "사용할 수 있는 SSH 비밀번호나 개인 키 자격 증명이 없습니다. 설정으로 돌아가 추가하세요.",
-  "remote.error.sourceServerUpgradeRequired":
-    "원격 기기가 이 ZCode Desktop 버전과 호환되지 않아 업그레이드해야 합니다.",
-  "remote.error.sourceServerRunningTasks":
-    "원격 기기에 아직 실행 중인 작업이 있습니다. 완료될 때까지 기다리거나 강제 업데이트를 확인하세요.",
-  "remote.error.sourceServerDowngradeUnconfirmed":
-    "원격 기기가 최신 버전으로 업데이트되었습니다. 이 작업으로 다운그레이드되지 않았습니다.",
-  "remote.error.workspaceTaskIdentityConflict":
-    "이 원격 디렉터리에 자동으로 병합할 수 없는 작업 ID 충돌이 있습니다.",
-  "remote.error.workspaceConfigConflict":
-    "이 원격 디렉터리에 자동으로 병합할 수 없는 구성 충돌이 있습니다.",
-  "remote.error.bindCanceled": "원격 워크스페이스 연결이 취소되었습니다.",
-  "remote.error.bindSessionMissing":
-    "원격 워크스페이스 세션을 더 이상 사용할 수 없습니다. 다시 연결한 후 시도하세요.",
-  "remote.error.workspaceDirectoryUnavailable":
-    "원격 프로젝트 디렉터리가 없거나, 폴더가 아니거나, 액세스할 수 없습니다. 디렉터리와 권한을 확인한 후 다시 시도하세요.",
-  "remote.error.workspaceDirectoryUnresponsive":
-    "프로젝트 폴더를 읽는 동안 원격 기기가 30초 동안 응답하지 않았습니다",
-  "remote.error.recoveryBudgetExhausted":
-    "{attempt}/{limit}회 시도 후 자동 복구가 중지되었습니다. 다시 시도하려면 수동으로 다시 연결하세요.",
-  "remote.error.sourceServerStopFailed": "원격 서비스가 중지되지 않았습니다",
-  "remote.error.sourceServerControlUnresponsive": "원격 서비스가 응답하지 않습니다",
-  "remote.error.workspaceMigrationPlanDiverged":
-    "마이그레이션이 일시 중지된 동안 새 워크스페이스 ID가 나타났습니다. 다시 시도하기 전에 마이그레이션 보고서를 검토하세요.",
-  "remote.error.workspaceSessionGenerationChanged":
-    "마이그레이션이 일시 중지된 동안 세션 데이터베이스가 변경되었습니다. 다시 시도하기 전에 기록된 세대를 복원하세요.",
-  "remote.error.hostUnreachable": "호스트에 연결할 수 없습니다",
-  "remote.error.connectionTimeout": "연결 시간 초과",
-  "remote.error.hostNotFound": "호스트를 찾을 수 없습니다",
-  "remote.error.hostKeyChanged": "호스트 ID가 변경되었습니다",
-  "remote.error.downloadFailed": "다운로드 실패",
-  "remote.error.uploadFailed": "업로드 실패",
-  "remote.error.preflightFailed": "원격 환경 확인 실패",
-  "remote.error.installFailed": "원격 설치 실패",
-  "remote.error.spaceInsufficient": "원격 기기의 공간이 부족합니다",
-  "remote.error.permissionDenied": "원격 쓰기 권한이 거부되었습니다",
-  "remote.error.platformUnsupported": "이 기기의 시스템은 지원되지 않습니다",
-  "remote.error.connectionCanceled": "연결 취소됨",
-  "remote.error.unknown": "연결 실패",
   "settings.source.recentLog": "최근 로그 보기",
-  "remote.error.retryableHint": "나중에 다시 시도할 수 있습니다.",
-  "remote.error.connectionClosed": "원격 연결이 닫혔습니다",
   "workspaceSidebar.unavailableLocalDirectory":
     "워크스페이스 디렉터리가 존재하지 않거나 액세스할 수 없습니다. 지금은 기록만 볼 수 있습니다. 계속하려면 디렉터리를 복원하고 ZCode를 다시 시작하세요.",
   "workspaceSidebar.toggleSidebar": "사이드바 전환",
@@ -2513,149 +2014,12 @@ const koKR: Record<string, string> = {
   "ssh.validation.privateKeyRequired": "개인 키 경로는 필수입니다",
   "common.back": "뒤로",
   "common.next": "다음",
-  "remote.selection.step": "기기 선택",
-  "remote.selection.connect": "연결",
-  "remote.selection.search": "기기, Host 또는 컨테이너 검색",
-  "remote.selection.saved": "저장된 기기",
-  "remote.selection.aliases": "SSH config의 Host",
-  "remote.selection.wsl": "WSL 배포판",
-  "remote.selection.docker": "실행 중인 컨테이너",
-  "remote.selection.empty": "일치하는 기기가 없습니다. 아래에서 연결을 만드세요.",
-  "remote.selection.new.ssh": "새 SSH 연결",
-  "remote.selection.new.wsl": "WSL 직접 입력",
-  "remote.selection.new.docker": "Docker 직접 입력",
-  "remote.selection.new.server": "개발 서버",
-  "remote.selection.keyboard": "Tab / ↑↓로 선택 · Enter로 연결 · 최근 디렉터리를 클릭하여 열기",
-  "remote.selection.back": "목록으로 돌아가기",
-  "remote.background.ready": "연결 완료",
-  "remote.background.continue": "계속",
-  "remote.background.review": "보기 또는 해결",
-  "remote.background.cancel": "연결 취소",
-  "remote.minimized.device": "기기 선택 계속하기",
-  "remote.minimized.kind": "기기 선택 계속하기",
-  "remote.minimized.settings": "연결 설정 계속하기",
-  "remote.minimized.directory": "{device}에서 디렉터리 선택",
-  "remote.minimized.resume": "클릭하여 연결 마법사 재개",
-  "remote.minimized.connecting": "{device}에 연결 중…",
-  "remote.minimized.failed": "{device} 연결 실패",
-  "remote.minimized.waiting": "확인 또는 정보 입력 대기 중",
   "ssh.validation.port": "포트는 1에서 65535 사이의 정수여야 합니다",
   "ssh.showPassword": "비밀번호 표시",
   "ssh.hidePassword": "비밀번호 숨기기",
   "docker.inputMode.select": "실행 중인 컨테이너 선택",
   "docker.inputMode.manual": "컨테이너 직접 입력",
-  "remote.trigger": "원격 연결",
-  "remote.wizard": "원격 연결",
   "remoteConnection.feedback": "피드백",
-  "remote.step.directory": "디렉터리 선택",
-  "remote.deviceStepTitle": "원격 연결",
-  "remote.deviceStepDescription": "저장된 연결을 선택하거나 새 연결을 추가하세요.",
-  "remote.deviceChat": "이 기기에서 채팅",
-  "remote.deviceConnectChat": "연결 후 채팅",
-  "remote.deviceReconnect": "연결",
-  "remote.deviceReinstall": "다시 설치 후 연결",
-  "remote.deviceIdentify": "연결",
-  "remote.directServer": "직접 연결 서버",
-  "remote.manage": "관리",
-  "remote.settingsStepTitle": "새 연결",
-  "remote.history.empty": "일치하는 저장된 연결이 없습니다",
-  "remote.connectingStepTitle": "링크 설정",
-  "remote.connectingStepDescription": "{method}(으)로 연결 중…",
-  "remote.connectingSubtitleConnected": "{device}에 연결됨 · 디렉터리를 선택할 수 있습니다",
-  "remote.connectingSubtitleUpdating": "원격 서버 업데이트 중",
-  "remote.phaseSub.uploading": "아카이브 업로드 중",
-  "remote.phaseSub.extracting": "서버 파일 압축 해제 중",
-  "remote.phaseSub.verifyingArchive": "아카이브 확인 중",
-  "remote.phaseSub.verifyingFiles": "서버 파일 확인 중",
-  "remote.phaseSub.restarting": "원격 서버 다시 시작 중",
-  "remote.connectingSubtitleFailed": "연결 실패 · 다시 시도하거나 구성을 조정한 후 시도하세요",
-  "remote.phase.channel": "기기에 연결",
-  "remote.phase.identify": "기기 식별",
-  "remote.phase.deploy": "ZCode Server 설치",
-  "remote.phase.handshake": "시작 및 호환성 확인",
-  "remote.phase.workspace": "프로젝트 폴더 열기",
-  "remote.phaseSub.workspaceReading": "{path} 읽는 중",
-  "remote.progress.step": "{current}/{total}단계",
-  "remote.progress.elapsedSeconds": "{seconds}초 경과",
-  "remote.progress.elapsedMinutesSeconds": "{minutes}분 {seconds}초 경과",
-  "remote.progress.copyError": "오류 세부 정보 복사",
-  "remote.progress.copied": "복사됨",
-  "remote.link.local": "이 기기",
-  "remote.link.localVersion": "ZCode v{version}",
-  "remote.link.deviceHint": "연결 후 기기 세부 정보가 표시됩니다",
-  "remote.link.devicePending": "원격 기기",
-  "remote.recognizedDevice": "{device} 기기에 연결됨",
-  "remote.recognizedDeviceBody":
-    "이 연결({profile})이 준비되었습니다. 작업 및 워크스페이스 기록은 변경되지 않습니다.",
-  "remote.connectedBanner": "{device} 연결됨 · {profile} · {version}",
-  "remote.connectedSummary": "연결 준비 완료: {device}",
-  "remote.remoteRecord": "원격 기록",
-  "remote.quickOpenWithHistory": "빠르게 열기 — 최근 및 알려진 원격 워크스페이스",
-  "remote.syncAll": "모두 동기화",
-  "remote.syncSkills": "이 기기에 스킬 동기화",
-  "remote.syncMcp": "MCP 구성 동기화",
-  "remote.syncPlugins": "플러그인 동기화",
-  "remote.collapseContinues": "접어도 백그라운드에서 연결이 계속됩니다",
-  "remote.goToDirectory": "디렉터리 선택으로 이동",
-  "remote.openWorkspaceHere": "여기에서 워크스페이스 열기",
-  "remote.useRemoteDownload": "기기에서 직접 다운로드",
-  "remote.errorRetry": "다시 시도",
-  "remote.renameDevice": "기기 이름",
-  "remote.renameDeviceHint":
-    "처음 연결할 때 기억하기 쉬운 이름을 지정하세요. 설정 · 원격 기기에서 언제든지 변경할 수 있습니다",
-  "remote.quickOpen": "빠르게 열기",
-  "remote.connectionLogLines": "{count}줄",
-  "remote.errorPanel.uploadFailedTitle": "리소스 업로드 실패",
-  "remote.errorPanel.uploadFailedHint":
-    '대상 서버가 인터넷에 접속할 수 있다면 "원격 서버에서 다운로드"가 보통 더 빠릅니다.',
-  "remote.phaseSub.channelEstablished.ssh": "SSH 호스트에 연결됨",
-  "remote.phaseSub.channelEstablished.wsl": "배포판에 연결됨",
-  "remote.phaseSub.channelEstablished.docker": "컨테이너에 연결됨",
-  "remote.phaseSub.channelEstablished": "기기에 연결됨",
-  "remote.phaseSub.identifyExisting": "{device} 기기에 연결됨",
-  "remote.phaseSub.identifyNew": "새 기기 · ZCode Server 미설치",
-  "remote.phaseSub.deploySkipped": "원격이 이미 v{version} · 배포 건너뜀",
-  "remote.phaseSub.deployWaitingConfirm": "설치 확인 대기 중…",
-  "remote.phaseSub.deployUploading": "{file} 업로드 중 · {sent} / {total}",
-  "remote.phaseSub.installed": "설치 완료, 연결 시작 중",
-  "remote.phaseSub.uploadFailed": "설치 실패: {reason}",
-  "remote.phaseSub.handshakeDone": "systemd --user · 포트 {port}",
-  "remote.phaseSub.readyOnline": "기기 온라인, 워크스페이스 기록 준비 완료",
-  "remote.sourceServerInstallCancelled": "설치가 취소되었습니다. 준비되면 다시 시도할 수 있습니다.",
-  "webRemoteControl.trigger": "모바일 원격 제어",
-  "webRemoteControl.triggerStatus.idle": "원격 제어가 꺼져 있습니다",
-  "webRemoteControl.triggerStatus.starting": "원격 제어를 시작하는 중입니다",
-  "webRemoteControl.triggerStatus.waiting": "휴대폰 대기 중",
-  "webRemoteControl.triggerStatus.connecting": "휴대폰 연결 중",
-  "webRemoteControl.triggerStatus.connected": "휴대폰 연결됨",
-  "webRemoteControl.triggerStatus.error": "원격 제어 실패",
-  "webRemoteControl.authRequired.title": "로그인 필요",
-  "webRemoteControl.authRequired.description":
-    "휴대폰에서 이 컴퓨터를 제어하려면 로그인하세요. 두 기기에서 같은 계정을 사용하세요.",
-  "webRemoteControl.authRequired.login": "로그인",
-  "webRemoteControl.title": "모바일 원격 제어",
-  "webRemoteControl.description":
-    "휴대폰에서 QR 코드를 스캔하거나 링크를 열어 이 워크스페이스를 제어하세요.",
-  "webRemoteControl.statusLabel": "세션 상태",
-  "webRemoteControl.status.idle": "유휴",
-  "webRemoteControl.status.starting": "시작 중",
-  "webRemoteControl.status.running": "휴대폰 대기 중",
-  "webRemoteControl.status.connecting": "휴대폰 연결 중",
-  "webRemoteControl.status.active": "휴대폰 연결됨",
-  "webRemoteControl.status.error": "연결 실패",
-  "webRemoteControl.themeMenu.trigger": "테마 선택",
-  "webRemoteControl.statusDetail.idle": "연결할 준비가 되었습니다.",
-  "webRemoteControl.statusDetail.starting": "원격 제어 시작 중...",
-  "webRemoteControl.statusDetail.running": "휴대폰에서 QR 코드를 스캔하거나 링크를 여세요.",
-  "webRemoteControl.statusDetail.connecting": "휴대폰 연결 중...",
-  "webRemoteControl.statusDetail.active": "휴대폰에서 이 워크스페이스를 제어할 수 있습니다.",
-  "webRemoteControl.statusDetail.error": "모바일 원격 제어를 시작할 수 없습니다.",
-  "webRemoteControl.generating": "QR 코드 준비 중...",
-  "webRemoteControl.qrAlt": "웹 원격 제어 QR 코드",
-  "webRemoteControl.mobileQr.title": "휴대폰으로 스캔",
-  "webRemoteControl.mobileQr.description": "휴대폰 카메라로 이 워크스페이스를 원격으로 여세요.",
-  "webRemoteControl.statusTag.phone": "휴대폰",
-  "webRemoteControl.statusTag.ready": "준비됨",
   "webRemoteControl.botChannel.dialogDescription":
     "채팅 봇으로 ZCode 작업 공간을 제어할 수 있습니다.",
   "webRemoteControl.botChannel.title": "봇 채널 사용",
@@ -2670,102 +2034,6 @@ const koKR: Record<string, string> = {
   "webRemoteControl.botChannel.telegram.description": "Telegram에서 이 워크스페이스를 엽니다.",
   "webRemoteControl.botChannel.configure": "봇 채널에서 구성",
   "webRemoteControl.botChannel.manageBots": "봇 관리",
-  "webRemoteControl.linkLabel": "원격 제어 링크",
-  "webRemoteControl.linkPending": "준비되면 원격 제어 링크가 여기에 표시됩니다.",
-  "webRemoteControl.singlePageNote":
-    "이 릴레이 페어링은 한 번에 하나의 휴대폰 페이지만 지원합니다. 다른 곳에서 이미 열려 있다면 먼저 이전 페이지를 닫으세요.",
-  "webRemoteControl.copyLink.description": "스캔할 수 없나요? 휴대폰에서 링크를 여세요.",
-  "webRemoteControl.failure.sessionNotFound":
-    "이 웹 원격 제어 링크는 더 이상 유효하지 않습니다. 데스크톱에서 다시 시작하세요.",
-  "webRemoteControl.failure.sessionExpired":
-    "이 웹 원격 제어 세션은 이미 종료되었습니다. 계속하려면 데스크톱에서 새 링크를 생성하세요.",
-  "webRemoteControl.failure.sessionConflict":
-    "이 링크는 이미 다른 페이지에서 사용 중입니다. 다른 페이지를 닫고 다시 스캔하세요.",
-  "webRemoteControl.failure.kicked":
-    "릴레이에서 이 페어링을 끊었습니다. 다른 페이지를 닫고 데스크톱에서 새 QR 코드를 생성하세요.",
-  "webRemoteControl.failure.workspaceClosed":
-    "공유된 데스크톱 창이 닫혔습니다. 데스크톱으로 돌아가 웹 원격 제어를 다시 시작하세요.",
-  "webRemoteControl.failure.desktopDisconnected":
-    "데스크톱 쪽 연결이 끊어져 이 웹 원격 제어 세션을 더 이상 계속할 수 없습니다.",
-  "webRemoteControl.failure.invalidMobileConnection":
-    "현재 모바일 연결이 더 이상 유효하지 않습니다. 페이지를 다시 로드하고 다시 연결하세요.",
-  "webRemoteControl.failure.desktopBootstrapTimeout":
-    "데스크톱 창이 제시간에 응답하지 않았습니다. 데스크톱 창이 실행 중인지 확인한 후 다시 로드하세요.",
-  "webRemoteControl.failure.connectionRecoveryTimeout":
-    "모바일 연결이 제시간에 복구되지 않아 웹 원격 제어를 아직 동기화할 수 없습니다.",
-  "webRemoteControl.failure.relayUnavailable":
-    "외부 릴레이 연결을 사용할 수 없습니다. 데스크톱이 온라인 상태인지 확인한 후 다시 시도하세요.",
-  "webRemoteControl.failure.unsupportedAction":
-    "웹 원격 제어 모드에서는 현재 데스크톱 창에 이미 열려 있는 워크스페이스만 열 수 있습니다.",
-  "webRemoteControl.failure.unexpectedError":
-    "모바일 원격 제어를 시작할 수 없습니다. 데스크톱에서 다시 시도하세요.",
-  "webRemoteControl.copyLink": "링크 복사",
-  "webRemoteControl.copyLink.copied": "원격 제어 링크가 복사되었습니다",
-  "webRemoteControl.copyLinkFailed": "원격 제어 링크를 복사할 수 없습니다: {error}",
-  "webRemoteControl.refreshQr": "QR 새로고침",
-  "webRemoteControl.refreshQr.confirmTitle": "QR 코드를 새로고침하시겠습니까?",
-  "webRemoteControl.refreshQr.confirmDescription":
-    "새로고침하면 이전에 복사하거나 스캔한 원격 제어 링크가 모두 무효화됩니다. 연결된 휴대폰은 새 QR 코드를 스캔해야 합니다.",
-  "webRemoteControl.refreshQr.success": "원격 제어 QR을 새로고침했습니다",
-  "webRemoteControl.refreshQr.failed": "원격 제어 QR을 새로고침할 수 없습니다: {error}",
-  "webRemoteControl.stop": "중지",
-  "webRemoteControl.pullMobileLogs": "모바일 로그 가져오기",
-  "webRemoteControl.switchWorkspace": "워크스페이스 전환",
-  "webRemoteControl.expandNavigation": "작업 및 워크스페이스 펼치기",
-  "webRemoteControl.collapseNavigation": "작업 및 워크스페이스 접기",
-  "webRemoteControl.homeOnlyWorkspaces": "워크스페이스",
-  "webRemoteControl.noSwitchableWorkspaces": "전환할 수 있는 워크스페이스가 없습니다",
-  "webRemoteControl.noTasks": "현재 데스크톱 창에 사용할 수 있는 작업이 없습니다",
-  "webRemoteControl.openTask": "작업 {title} 열기",
-  "webRemoteControl.taskStatus.idle": "유휴",
-  "webRemoteControl.taskStatus.running": "실행 중",
-  "webRemoteControl.taskStatus.completed": "완료",
-  "webRemoteControl.taskStatus.error": "오류",
-  "webRemoteControl.switchDevice": "기기 전환",
-  "webRemoteControl.unnamedDevice": "이름 없는 기기",
-  "webRemoteControl.mobileShell.backHome": "작업 홈으로 돌아가기",
-  "webRemoteControl.mobileShell.chatTitle": "작업 채팅",
-  "webRemoteControl.mobileShell.reconnecting": "자동으로 다시 연결하는 중...",
-  "webRemoteControl.stopSuccess": "웹 원격 제어가 중지되었습니다",
-  "webRemoteControl.startFailed": "웹 원격 제어를 시작하지 못했습니다: {error}",
-  "webRemoteControl.stopFailed": "웹 원격 제어를 중지하지 못했습니다: {error}",
-  "remote.selectDirectoryTitle": "디렉터리 선택",
-  "remote.selectDirectoryDescription": "{method}에서 워크스페이스로 사용할 디렉터리를 선택하세요.",
-  "remote.backToConnection": "구성으로 돌아가기",
-  "remote.selectedMethod": "선택한 방식",
-  "remote.methods": "연결 방식",
-  "remote.connectionType": "연결 유형",
-  "remote.kind.ssh": "SSH",
-  "remote.kind.server": "Server",
-  "remote.kind.wsl": "WSL",
-  "remote.kind.docker": "Docker",
-  "remote.kind.server.note":
-    "Server(실행 중인 ZCode 서비스에 직접 연결)는 개발 빌드에서만 표시됩니다.",
-  "remote.addAndConnect": "추가 후 연결",
-  "remote.connect": "연결",
-  "remote.connecting": "연결 중...",
-  "remote.minimize": "접기 — 연결은 계속됩니다",
-  "remote.startConnection": "링크 설정",
-  "remote.retryConnection": "연결 다시 시도",
-  "remote.connectingHint": "{method}(으)로 연결하는 중입니다.",
-  "remote.connectionLog": "연결 로그",
-  "remote.connectionLogEmpty": "연결 출력을 기다리는 중...",
-  "remote.connectingConfirmTitle": "현재 연결을 중지하시겠습니까?",
-  "remote.sourceServerInstallTitle": "ZCode Server 설치 필요",
-  "remote.sourceServerInstallDescription":
-    "ZCode가 일치하는 릴리스를 업로드하여 ~/.zcode/server에 설치하고 원격 서비스를 시작합니다. 기존 레거시 원격 파일은 보존됩니다.",
-  "remote.sourceServerInstallConfirm": "설치 후 계속",
-  "remote.installTarget": "대상 계정",
-  "remote.installVersion": "설치 버전",
-  "remote.installLocation": "설치 위치",
-  "remote.sourceServerBoundaryTitle": "로컬이 오프라인이어도 작업은 계속 실행됩니다",
-  "remote.sourceServerBoundaryDescription":
-    "ZCode를 닫거나 컴퓨터를 절전 모드로 전환해도 원격 작업은 계속 실행됩니다.",
-  "remote.sourceServerBoundaryEyebrow": "새 원격 연결",
-  "remote.sourceServerBoundaryLocalDevice": "이 컴퓨터",
-  "remote.sourceServerBoundaryLocalStatus": "절전 / 종료됨",
-  "remote.sourceServerBoundaryRemoteTask": "원격 작업",
-  "remote.sourceServerBoundaryRemoteStatus": "계속 실행 중",
   "settings.source.label": "소스",
   "settings.source.offline": "연결되지 않음",
   "settings.source.uninstalled": "제거됨",
@@ -2993,20 +2261,6 @@ const koKR: Record<string, string> = {
   "settings.source.migrationPhase.configDirsMerged": "구성 디렉터리 병합됨",
   "settings.source.migrationPhase.aliasPublished": "워크스페이스 별칭 게시됨",
   "settings.source.migrationPhase.completed": "마이그레이션 완료",
-  "remote.connectingConfirmDescription":
-    "원격 연결이 아직 진행 중입니다. 지금 뒤로 가거나 이 창을 닫으면 현재 연결 시도가 취소됩니다.",
-  "remote.stopConnecting": "연결 중지",
-  "remote.connectedConfirmTitle": "연결된 이 세션을 떠나시겠습니까?",
-  "remote.connectedConfirmDescription":
-    "원격 연결은 준비되었지만 아직 디렉터리를 열지 않았습니다. 지금 뒤로 가거나 이 창을 닫으면 현재 원격 세션이 삭제됩니다.",
-  "remote.leaveConnectedSession": "세션 떠나기",
-  "remote.optionsLoadFailed":
-    "로컬 런타임 옵션을 불러오지 못했습니다. 값을 직접 입력할 수 있습니다.",
-  "remote.log.prepare": "마법사 매개변수 검증 완료. 연결 요청을 준비하는 중입니다.",
-  "remote.log.sshTarget": "SSH 대상: {username}@{host}:{port}",
-  "remote.log.dockerTarget": "Docker 컨테이너 대상: {container}",
-  "remote.log.requestingSession": "호스트 프로세스에 원격 세션 생성을 요청하는 중...",
-  "remote.log.sessionReady": "원격 세션이 생성되었습니다. 이제 디렉터리를 선택할 수 있습니다.",
   "server.description": "이미 실행 중인 ZCode 서버에 연결합니다.",
   "server.url": "서버 URL",
   "server.urlPlaceholder": "예: https://studio.example.com:3030",
@@ -3141,7 +2395,6 @@ const koKR: Record<string, string> = {
   "taskList.userInputTag": "승인 대기 중",
   "taskList.stopCountdown": "타이머 중지",
   "taskList.attentionCount": "{label} · {count}",
-  "taskList.mobileActive": "휴대폰에서 이 작업을 사용 중입니다",
   "taskList.changeStats": "+{added} -{removed}",
   "taskSearch.button": "검색",
   "taskSearch.title": "작업 검색",
@@ -3320,7 +2573,6 @@ const koKR: Record<string, string> = {
   "settings.shortcuts.command.switchTheme": "라이트/다크 테마 전환",
   "settings.shortcuts.command.toggleSidePane": "사이드 패널 전환",
   "settings.shortcuts.command.toggleSidePaneFullView": "전체 보기 전환/종료",
-  "settings.shortcuts.command.toggleVoiceInput": "음성 입력 시작/종료",
   "settings.shortcuts.command.toggleTerminal": "터미널 전환",
   "settings.shortcuts.command.previousConversation": "이전 작업",
   "settings.shortcuts.command.nextConversation": "다음 작업",
@@ -3481,9 +2733,6 @@ const koKR: Record<string, string> = {
   "settings.notificationSound": "알림 소리",
   "settings.notificationSoundDescription":
     "알림이 켜져 있을 때 작업 알림 소리만 따로 끌 수 있습니다.",
-  "settings.mobilePush": "모바일 푸시 알림",
-  "settings.mobilePushDescription":
-    "데스크톱에서 떨어져 있을 때 작업 완료, 실패 또는 확인 대기를 로그인된 ZCode App으로 푸시합니다.",
   "notification.taskWithTitle": "작업: {title}",
   "notification.taskWaiting": "작업이 확인을 기다리고 있습니다",
   "notification.completed": "작업 완료",
@@ -5885,7 +5134,7 @@ const koKR: Record<string, string> = {
   "chat.empty.selectProject": "프로젝트 선택",
   "chat.empty.workOutsideProject": "프로젝트 밖에서 작업",
   "chat.empty.detachProject": "현재 프로젝트 선택 해제",
-  "chat.empty.workspaceSearchPlaceholder": "프로젝트 또는 기기 검색",
+  "chat.empty.workspaceSearchPlaceholder": "프로젝트 검색",
   "chat.empty.workspaceSearchEmpty": "일치하는 프로젝트가 없습니다",
   "chat.empty.cliMenu": "CLI 선택",
   "chat.empty.home": "홈",
@@ -7478,12 +6727,6 @@ const koKR: Record<string, string> = {
     "시스템이 혼잡합니다. 모델을 전환하거나, Coding Plan 구독으로 전환하거나, 잠시 후 다시 시도하세요.",
   "zcode.error.providerBusiness.3010":
     "시스템이 혼잡합니다. 모델을 전환하거나, Coding Plan 구독으로 전환하거나, 잠시 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.3102":
-    "이 작업이 대기열 맨 앞에 도달했을 때 기기가 오프라인 상태였습니다. 할당량은 반환되었습니다. 기기를 온라인 상태로 유지하고 새 유휴 시간 작업을 만드세요.",
-  "zcode.error.providerBusiness.3106":
-    "이번 실행이 1회 최대 실행 시간을 초과했습니다. 계속하려면 새 유휴 시간 작업을 만드세요.",
-  "zcode.error.offPeakTicketExpired":
-    "이 유휴 시간 작업은 더 이상 계속할 수 없습니다. 새 유휴 시간 작업을 만드세요.",
   "zcode.error.providerBusiness.2007":
     "업스트림 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
   "zcode.error.providerBusiness.429":
@@ -7862,7 +7105,6 @@ const koKR: Record<string, string> = {
   "forms.validation.fileExists": "파일 {fileName}이(가) 이미 있습니다",
   // ---- Scheduled tasks / Automations ----
   "taskList.cronTaskLabel": "예약된 작업",
-  "taskList.offPeakTaskLabel": "유휴 시간 작업",
   "taskList.workflowRun.ariaLabel": "워크플로 실행 {name}: {status}",
   "taskList.workflowRun.moreRuns": "+{count}개 더",
   "taskList.workflowRun.moreStations": "+{count}",
@@ -7883,116 +7125,17 @@ const koKR: Record<string, string> = {
   "automations.createManually": "예약된 작업 만들기",
   "automations.list.title": "예약된 작업",
   "automations.createdLabel": "작업이 생성되었습니다",
-  "offPeak.notify.completed.title": "유휴 시간 작업 완료",
-  "offPeak.notify.completed.body": '"{title}"이(가) 성공적으로 완료되었습니다.',
-  "offPeak.notify.failed.title": "유휴 시간 작업 실패",
-  "offPeak.notify.failed.body": '"{title}"이(가) 오류로 중지되었습니다.',
-  "offPeak.sidebar.groupTitle": "유휴 시간 작업",
-  "offPeak.newTask.bannerText":
-    '구독자 전용 새 기능: "유휴 시간 작업"을 만들면 컴퓨팅 자원에 여유가 있는 시간대에 배정된 작업을 무료로 완료해 드립니다.',
-  "offPeak.newTask.bannerTipText":
-    "이 기능은 구독 플랜 할당량을 소모하지 않으며 구독자만 사용할 수 있습니다.",
-  "offPeak.newTask.carousel.goToSlide": "유휴 시간 작업 템플릿 {index}(으)로 이동",
-  "offPeak.newTask.template.customize.title": "사용자 지정",
-  "offPeak.newTask.template.customize.description":
-    "템플릿을 건너뛰고 원하는 작업을 직접 알려 주세요.",
-  "offPeak.tabs.scheduled": "예약된 작업",
-  "offPeak.tabs.idle": "유휴 시간 작업",
   "automations.statusFilter.all": "전체",
   "automations.statusFilter.inProgress": "진행 중",
   "automations.statusFilter.completed": "완료됨",
   "automations.statusFilter.failed": "실패",
   "automations.statusFilter.empty": "이 필터와 일치하는 작업이 없습니다",
-  "offPeak.keepAwakeBanner":
+  "automations.keepAwakeBanner":
     "ZCode가 채팅을 실행하는 동안 컴퓨터가 절전 모드로 전환되지 않도록 하세요.",
-  "offPeak.sectionTitle": "유휴 시간 작업",
-  "offPeak.createButton": "유휴 시간 작업 만들기",
-  "offPeak.templates.sectionTitle": "유휴 시간 작업 템플릿",
-  "offPeak.list.empty":
-    "아직 유휴 시간 작업이 없습니다. 작업을 만들면 비피크 시간대에 추가 비용 없이 실행됩니다.",
-  "offPeak.badge.pausedPosition": "#{position} 일시 중지됨",
-  "offPeak.action.pauseHint": "대기열 대기 시간을 넘겨 일시 중지된 작업은 대기열로 다시 돌아갑니다",
-  "offPeak.action.continueHint":
-    "대기열 티켓이 만료된 경우 계속을 누르면 작업이 대기열 맨 뒤에 다시 추가됩니다.",
-  "offPeak.badge.queuePosition": "대기열 #{position}번째",
-  "offPeak.status.queued": "유휴 컴퓨팅 자원 대기 중",
-  "offPeak.status.paused": "일시 중지됨",
-  "offPeak.status.running": "실행 중",
-  "offPeak.status.completed": "성공",
-  "offPeak.status.failed": "실패",
-  "offPeak.status.cancelled": "취소됨",
-  "offPeak.goToSession": "세션으로 이동",
-  "offPeak.boundSession.label": "실행 위치: {title}",
-  "offPeak.nav.listUnavailable":
-    "유휴 시간 작업 목록을 불러오지 못했습니다. 새로고침한 후 다시 시도하세요.",
-  "offPeak.boundSession.hint":
-    "해당 세션에서 실행됩니다. 작업 실행 중에 세션을 중지하면 작업이 취소됩니다.",
-  "offPeak.chatCreated.boundHint": "이 세션에서 실행됩니다",
-  "offPeak.action.pause": "일시 중지",
-  "offPeak.action.continue": "계속",
-  "offPeak.action.cancel": "작업 취소",
-  "offPeak.cancel.title": "유휴 시간 작업을 취소하시겠습니까?",
-  "offPeak.cancel.description": '"{title}"의 실행이 중지됩니다. 이미 변경된 파일은 유지됩니다.',
-  "offPeak.delete.title": "이 유휴 시간 작업을 삭제하시겠습니까?",
-  "offPeak.delete.description":
-    "이 작업은 되돌릴 수 없습니다. 작업이 현재 대기 중이거나 실행 중이면 즉시 중지됩니다.",
-  "offPeak.delete.confirm": "유휴 시간 작업 삭제",
-  "offPeak.error.quota": "무료 이용 한도에 도달했습니다. 잠시 후 다시 시도하세요.",
-  "offPeak.error.unavailable":
-    "유휴 시간 작업 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
-  "offPeak.error.generic": "유휴 시간 작업을 처리하지 못했습니다.",
-  "offPeak.create.title": "새 유휴 시간 작업",
-  "offPeak.create.subtitle": "이 작업의 지시 사항과 유휴 시간 실행 방식을 구성합니다.",
-  "offPeak.create.defaultTitle": "제목 없음",
-  "offPeak.edit.title": "유휴 시간 작업 편집",
-  "offPeak.edit.subtitle": "이 작업의 지시 사항과 유휴 시간 실행 방식을 업데이트합니다.",
-  "offPeak.modelSelection.repairRequired":
-    "모델 구성을 업데이트해야 합니다. 모델을 다시 선택한 후 저장하세요.",
   "modelSelection.invalidated.fallback":
     "이전에 선택한 모델을 더 이상 사용할 수 없습니다. 현재 기본값으로 전환했으니 계속하기 전에 확인하세요.",
   "modelSelection.invalidated.reselect":
     "이전에 선택한 모델을 더 이상 사용할 수 없습니다. 모델을 다시 선택하세요.",
-  "offPeak.create.submit": "유휴 시간 작업 만들기",
-  "offPeak.edit.save": "저장",
-  "offPeak.edit.peakHoursWarning": "이 작업은 피크 시간대에 실행되므로 오류가 발생할 수 있습니다.",
-  "offPeak.form.soonestAvailable": "가능한 가장 빠른 시간",
-  "offPeak.form.titleLabel": "작업 제목",
-  "offPeak.form.titlePlaceholder": "예: 야간 리팩터링",
-  "offPeak.form.instructionsLabel": "지시 사항",
-  "offPeak.form.instructionsPlaceholder":
-    "ZCode가 백그라운드에서 처리할 수 있는 작업을 기대 결과 및 제약 조건과 함께 설명하세요…",
-  "offPeak.form.permissionWarning":
-    "유휴 시간 실행은 무인으로 진행됩니다. 확인이 필요한 작업은 응답할 때까지 작업을 일시 중지합니다.",
-  "offPeak.form.modelLabel": "모델",
-  "offPeak.thought.max": "최대",
-  "offPeak.thought.high": "높음",
-  "offPeak.thought.low": "낮음",
-  "offPeak.thought.enabled": "사용",
-  "offPeak.thought.off": "끄기",
-  "offPeak.thought.nothink": "생각 안 함",
-  "offPeak.form.keepAwakeLabel": "컴퓨터 계속 실행",
-  "offPeak.form.keepAwakeHint":
-    "유휴 절전 방지(데스크톱 전체 설정이며 설정 → 일반에서도 변경할 수 있습니다).",
-  "offPeak.tab.settings": "설정",
-  "offPeak.tab.history": "기록",
-  "offPeak.history.empty": "아직 기록이 없습니다.",
-  "offPeak.history.col.instructions": "지시 사항",
-  "offPeak.history.delete": "기록 삭제",
-  "offPeak.history.durationMinutes": "{count}분",
-  "offPeak.form.fullAccessHint": "작업 실패를 줄이려면 권한을 전체 액세스로 전환하세요",
-  "offPeak.discard.title": "유휴 시간 작업 초안을 삭제하시겠습니까?",
-  "offPeak.discard.description": "현재 유휴 시간 작업의 변경 사항이 사라집니다.",
-  "offPeak.discard.confirm": "삭제",
-  "offPeak.create.codingPlanOnly": "Coding Plan 사용자 전용",
-  "offPeak.create.availabilityUnavailable":
-    "사용 가능 여부를 확인할 수 없습니다. 새로고침한 후 다시 시도하세요.",
-  "offPeak.create.limitReachedAt":
-    "무료 이용 한도에 도달했습니다. {time} 후에 다른 작업을 만들 수 있습니다.",
-  "offPeak.create.remaining.hoursMinutes": "{hours}시간 {minutes}분",
-  "offPeak.create.remaining.hours": "{hours}시간",
-  "offPeak.create.remaining.minutes": "{minutes}분",
-  "offPeak.create.remaining.lessThanMinute": "1분 미만",
-  "offPeak.create.codingPlanToast": "유휴 시간 작업은 Coding Plan 구독자만 사용할 수 있습니다.",
   "automations.moreIdeas": "예약된 작업 템플릿",
   "automations.templates.unavailable": "사용 가능한 템플릿이 없습니다",
   "automations.runNow": "지금 실행",

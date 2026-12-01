@@ -6,13 +6,15 @@ import { useTaskNativeSessionLogFile } from "@/hooks/useTaskNativeSessionLogFile
 import { useTaskSessionFilePath } from "@/hooks/useTaskSessionFilePath.js";
 import { logger } from "@/logger.js";
 import { resolveWorkspaceHeaderProvider } from "@/lib/workspaceHeaderProvider.js";
-import { selectWorkspaceZCodeState, useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import {
+  selectWorkspaceZCodeState,
+  useZCodeSessionStore,
+} from "@/store/zcodeSessionStore.js";
 
 interface UseWorkspaceActiveTaskStateParams {
   workspaceAbsPath: string;
   activeTaskId: string | null;
-  workspaceRemoteSessionId?: string | null;
-  workspaceIdentity?: string;
+  workspaceAttachmentSessionId?: string | null;
   selectedProvider: ZCodeProvider;
   intl: {
     formatMessage(descriptor: { id: string }): string;
@@ -38,7 +40,6 @@ function areResolvedTaskMetasEqual(left: ZCodeTaskMeta | null, right: ZCodeTaskM
     left.title === right.title &&
     left.titleOverridden === right.titleOverridden &&
     left.workspacePath === right.workspacePath &&
-    left.workspaceIdentity === right.workspaceIdentity &&
     left.createdAt === right.createdAt &&
     left.updatedAt === right.updatedAt &&
     left.mode === right.mode &&
@@ -63,29 +64,27 @@ function areResolvedTaskMetasEqual(left: ZCodeTaskMeta | null, right: ZCodeTaskM
  */
 export function useIndexedTaskMeta({
   workspacePath: workspaceAbsPath,
-  workspaceIdentity,
-  remoteSessionId: workspaceRemoteSessionId,
+  attachmentSessionId: workspaceAttachmentSessionId,
   taskId: activeTaskId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   taskId: string | null;
 }): ZCodeTaskMeta | null {
   const service = useZCodeTaskService(
     workspaceAbsPath,
-    workspaceRemoteSessionId,
-    workspaceIdentity,
+    workspaceAttachmentSessionId,
+    undefined,
   );
   const { broadcastService } = useBaseWorkspaceServices();
   const version = useZCodeSessionStore(
     (state) =>
-      selectWorkspaceZCodeState(state, workspaceAbsPath, workspaceIdentity).taskListVersion,
+      selectWorkspaceZCodeState(state, workspaceAbsPath, undefined).taskListVersion,
   );
   const targetKey = JSON.stringify([
-    workspaceIdentity?.trim() || workspaceAbsPath,
+    workspaceAbsPath,
     activeTaskId,
-    workspaceRemoteSessionId ?? null,
+    workspaceAttachmentSessionId ?? null,
   ]);
   const [indexed, setIndexed] = useState<{
     service: typeof service;
@@ -96,7 +95,7 @@ export function useIndexedTaskMeta({
     if (!activeTaskId) return;
     let disposed = false;
     let serial = 0;
-    const target = { workspacePath: workspaceAbsPath, workspaceIdentity, taskId: activeTaskId };
+    const target = { workspacePath: workspaceAbsPath, taskId: activeTaskId };
     const refresh = async () => {
       const request = ++serial;
       try {
@@ -126,7 +125,6 @@ export function useIndexedTaskMeta({
     service,
     broadcastService,
     workspaceAbsPath,
-    workspaceIdentity,
     activeTaskId,
     targetKey,
     version,
@@ -151,19 +149,17 @@ export function useStableResolvedActiveTaskMeta(taskMeta: ZCodeTaskMeta | null) 
 export function useWorkspaceActiveTaskState({
   workspaceAbsPath,
   activeTaskId,
-  workspaceRemoteSessionId,
-  workspaceIdentity,
+  workspaceAttachmentSessionId,
   selectedProvider,
   intl,
 }: UseWorkspaceActiveTaskStateParams) {
   const optimisticMeta = useZCodeSessionStore((state) => {
-    const workspace = selectWorkspaceZCodeState(state, workspaceAbsPath, workspaceIdentity);
+    const workspace = selectWorkspaceZCodeState(state, workspaceAbsPath, undefined);
     return activeTaskId ? (workspace.optimisticTaskListByTaskId[activeTaskId] ?? null) : null;
   });
   const indexedMeta = useIndexedTaskMeta({
     workspacePath: workspaceAbsPath,
-    workspaceIdentity,
-    remoteSessionId: workspaceRemoteSessionId,
+    attachmentSessionId: workspaceAttachmentSessionId,
     taskId: activeTaskId,
   });
   const activeTaskMeta = indexedMeta ?? optimisticMeta;
@@ -189,9 +185,9 @@ export function useWorkspaceActiveTaskState({
     workspaceAbsPath,
     activeTaskId,
     activeTaskProvider,
-    workspaceIdentity,
+    undefined,
   );
-  const taskSessionFile = useTaskSessionFilePath(workspaceAbsPath, activeTaskId, workspaceIdentity);
+  const taskSessionFile = useTaskSessionFilePath(workspaceAbsPath, activeTaskId, undefined);
 
   return {
     activeTaskMeta,

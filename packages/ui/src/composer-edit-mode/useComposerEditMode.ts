@@ -101,14 +101,12 @@ export interface ComposerEditMode {
 // 预置操作跨渲染复用，但不能与 dispatch/releaseLock 共享作用域；否则旧命令回调仍持有旧 pane。
 function createEnterEditScope({
   readAttachment,
-  remoteSessionId,
-  workspaceIdentity,
+  attachmentSessionId,
   workspaceKey,
   workspacePath,
 }: {
   readAttachment?: ConversationTransport["attachmentRead"];
-  remoteSessionId?: string;
-  workspaceIdentity?: string;
+  attachmentSessionId?: string;
   workspaceKey: string;
   workspacePath: string;
 }) {
@@ -121,16 +119,15 @@ function createEnterEditScope({
     const scopeId = createComposerEditScopeId(targetSessionId);
     const parsed = parseComposerPromptContexts(content.text, {
       workspacePath,
-      workspaceIdentity,
     });
     const visibleText = parseConversationShareContext(parsed.visibleContent).visibleContent;
-    persistV4ComposerDraft(workspacePath, workspaceIdentity, scopeId, {
+    persistV4ComposerDraft(workspacePath, undefined, scopeId, {
       text: visibleText,
       ...content.config,
     });
     const attachmentItems = replaceComposerAttachmentsForScope(
       workspacePath,
-      workspaceIdentity,
+      undefined,
       scopeId,
       content.attachments,
     );
@@ -163,7 +160,7 @@ function createEnterEditScope({
                   );
             const applied = setComposerAttachmentPreviewUrlForScope(
               workspacePath,
-              workspaceIdentity,
+              undefined,
               scopeId,
               item.id,
               url,
@@ -176,9 +173,9 @@ function createEnterEditScope({
       });
     }
     seedCodeCommentContextsForScope(`${workspaceKey}\0${scopeId}`, parsed.codeComments);
-    seedWebElementContextsForScope(workspacePath, workspaceIdentity, scopeId, parsed.webElements);
+    seedWebElementContextsForScope(workspacePath, undefined, scopeId, parsed.webElements);
     seedPptxElementReferencesForScope(
-      { workspacePath, workspaceIdentity, remoteSessionId },
+      { workspacePath, attachmentSessionId },
       scopeId,
       parsed.pptxElements,
     );
@@ -296,9 +293,8 @@ function useComposerEditProjection({
 export function useComposerEditMode(params: {
   sessionId: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   snapshot: ConversationSnapshot | null;
   snapshotRef: RefObject<ConversationSnapshot | null>;
   composerDraftStateRef: RefObject<{ hasContent: boolean; busy: boolean }>;
@@ -314,9 +310,8 @@ export function useComposerEditMode(params: {
   const {
     sessionId,
     workspacePath,
-    workspaceIdentity,
     workspaceKey,
-    remoteSessionId,
+    attachmentSessionId,
     snapshot,
     snapshotRef,
     composerDraftStateRef,
@@ -355,12 +350,11 @@ export function useComposerEditMode(params: {
     () =>
       createEnterEditScope({
         readAttachment,
-        remoteSessionId,
-        workspaceIdentity,
+        attachmentSessionId,
         workspaceKey,
         workspacePath,
       }),
-    [readAttachment, remoteSessionId, workspaceIdentity, workspaceKey, workspacePath],
+    [readAttachment, attachmentSessionId, workspaceKey, workspacePath],
   );
 
   /**
@@ -451,8 +445,10 @@ export function useComposerEditMode(params: {
       const item = current?.queue.items.find((candidate) => candidate.queueItemId === queueItemId);
       if (!item || item.kind === "compact") return;
       const proceed = async () => {
-        setPendingLockQueueItemId(queueItemId);
+        // 同一轮点击可能早于 React 更新 pending，第二份 ACK 会重新载入编辑草稿。
+        if (lockRequestsInFlight.has(queueItemId)) return;
         lockRequestsInFlight.add(queueItemId);
+        setPendingLockQueueItemId(queueItemId);
         try {
           // 身份确认前不加锁：复制出的 Web 标签页会在确认时换新 id。
           const confirmedEditorId = await ensureEditorIdentity();

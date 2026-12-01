@@ -25,7 +25,7 @@ function snapshot(
 ): WorkspaceHookBundleSnapshot {
   return createWorkspaceHookBundleSnapshot({
     schemaVersion: 1,
-    workspaceIdentity: WORKSPACE,
+    workspacePath: WORKSPACE,
     discoveredAt: "2026-08-06T00:00:00.000Z",
     sourceFiles: [
       {
@@ -65,7 +65,7 @@ function snapshot(
 
 function record(digest = DIGEST_A): WorkspaceHookTrustRecord {
   return {
-    workspaceIdentity: WORKSPACE,
+    workspacePath: WORKSPACE,
     hookDeclarationDigest: digest,
     digestAlgorithm: "sha256",
     decision: "trusted",
@@ -153,7 +153,7 @@ describe("WorkspaceHookTrustCoordinator", () => {
     expect(coordinator.validateSecurityRevision(WORKSPACE, granted)).toBe(true);
 
     coordinator.revoke({
-      workspaceIdentity: WORKSPACE,
+      workspacePath: WORKSPACE,
       hookDeclarationDigests: [DIGEST_A],
     });
     const revoked = coordinator.getSecurityRevision(WORKSPACE);
@@ -183,7 +183,7 @@ describe("WorkspaceHookTrustCoordinator", () => {
     });
     expect(records).toEqual([
       expect.objectContaining({
-        workspaceIdentity: WORKSPACE,
+        workspacePath: WORKSPACE,
         hookDeclarationDigest: DIGEST_A,
         sourceDiscoveryOrderAtGrant: 0,
         matcherAtGrant: "startup",

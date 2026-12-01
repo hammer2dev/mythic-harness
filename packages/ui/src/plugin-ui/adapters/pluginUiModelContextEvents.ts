@@ -55,7 +55,7 @@ export function usePluginUiModelContexts(
   const key = input.sessionId
     ? buildPluginUiSessionKey({ ...input, sessionId: input.sessionId })
     : null;
-  const { sessionId, workspacePath, workspaceIdentity } = input;
+  const { sessionId, workspacePath} = input;
   const contexts = useSyncExternalStore(
     subscribe,
     () => (key ? (pending.get(key) ?? empty) : empty),
@@ -64,7 +64,7 @@ export function usePluginUiModelContexts(
   useEffect(() => {
     if (!sessionId) return;
     return registerPluginUiModelContextReceiver(
-      { workspacePath, workspaceIdentity, sessionId },
+      { workspacePath, sessionId },
       (context) => {
         if (!key) return;
         const items = pending.get(key) ?? empty;
@@ -77,7 +77,7 @@ export function usePluginUiModelContexts(
         );
       },
     );
-  }, [key, sessionId, workspacePath, workspaceIdentity]);
+  }, [key, sessionId, workspacePath]);
   const removeContext = useCallback(
     (id: string) => {
       if (key)

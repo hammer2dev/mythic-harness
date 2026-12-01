@@ -5,6 +5,7 @@ import type {
   E2ENetworkCaptureRecord,
 } from "./network-capture-proxy.js";
 
+export const TOOLSEARCH_REPLAY_HOST = "toolsearch.e2e.invalid";
 export const TOOLSEARCH_CALL_ID = "toolu_e2e_toolsearch";
 export const TOOLSEARCH_TODO_CALL_ID = "toolu_e2e_toolsearch_todo";
 export const TOOLSEARCH_DONE = "E2E_TOOLSEARCH_DONE";

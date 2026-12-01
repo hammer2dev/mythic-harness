@@ -6,9 +6,8 @@ import { buildSessionPluginIconMap } from "@/v4/pluginReferenceIconProjection.js
 interface SessionPluginReferenceIconProviderProps {
   children: ReactNode;
   enabled: boolean;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   sessionId: string | null;
-  workspaceIdentity?: string;
   workspacePath: string;
 }
 
@@ -21,14 +20,13 @@ interface ActiveSessionPluginReferenceIconProviderProps extends Omit<
 
 function ActiveSessionPluginReferenceIconProvider({
   children,
-  remoteSessionId,
+  attachmentSessionId,
   sessionId,
-  workspaceIdentity,
   workspacePath,
 }: ActiveSessionPluginReferenceIconProviderProps) {
-  const catalog = usePluginReferenceCatalog(workspacePath, workspaceIdentity, sessionId, true, {
+  const catalog = usePluginReferenceCatalog(workspacePath, undefined, sessionId, true, {
     dedupeSessionRequest: true,
-    preferredRemoteSessionId: remoteSessionId ?? undefined,
+    preferredAttachmentSessionId: attachmentSessionId ?? undefined,
     // Timeline 图标是可选展示；Session 尚未就绪或 remote 暂不可用时安静回退 Cable。
     suppressErrorLog: true,
   });
@@ -61,9 +59,8 @@ function ActiveSessionPluginReferenceIconProvider({
 export function SessionPluginReferenceIconBoundary({
   children,
   enabled,
-  remoteSessionId,
+  attachmentSessionId,
   sessionId,
-  workspaceIdentity,
   workspacePath,
 }: SessionPluginReferenceIconProviderProps) {
   if (!enabled || !sessionId) {
@@ -72,9 +69,8 @@ export function SessionPluginReferenceIconBoundary({
 
   return (
     <ActiveSessionPluginReferenceIconProvider
-      remoteSessionId={remoteSessionId}
+      attachmentSessionId={attachmentSessionId}
       sessionId={sessionId}
-      workspaceIdentity={workspaceIdentity}
       workspacePath={workspacePath}
     >
       {children}

@@ -4,16 +4,12 @@ import {
   startClientScenesMockServer,
 } from "./e2e/helpers/client-scenes-mock-server.js";
 
-describe("off-peak automations Client Scenes E2E fixture", () => {
-  it("为布局 case 固定提供三张闲时与四张定时模板", () => {
-    const idleScene = AUTOMATIONS_HOME_CLIENT_SCENES_FIXTURE.data.find(
-      (scene) => scene.scene === "off-peak-task",
-    );
+describe("automations Client Scenes E2E fixture", () => {
+  it("为布局 case 固定提供四张定时模板", () => {
     const scheduledScene = AUTOMATIONS_HOME_CLIENT_SCENES_FIXTURE.data.find(
       (scene) => scene.scene === "scheduled-task",
     );
 
-    expect(idleScene?.options.prompts?.items).toHaveLength(3);
     expect(scheduledScene?.options.prompts?.items).toHaveLength(4);
     expect(scheduledScene?.options.cronExpr?.items).toHaveLength(4);
   });

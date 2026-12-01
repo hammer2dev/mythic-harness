@@ -124,8 +124,7 @@ export const channelReplyHostRequestSchema = channelReplyRequestSchema
   .extend({
     trace: zcodeProtocolTraceSchema.optional(),
     workspacePath: z.string().min(1),
-    workspaceIdentity: z.string().optional(),
-    remoteSessionId: z.string().optional(),
+    attachmentSessionId: z.string().optional(),
   })
   .strict();
 export type ChannelReplyHostRequest = z.infer<typeof channelReplyHostRequestSchema>;

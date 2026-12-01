@@ -65,7 +65,6 @@ function savedWorkflowStoreKey(target: ZCodeAgentSavedWorkflowTarget): string {
   if (target.scope === "global" && !target.workspacePath) return "global";
   return resolveWorkspaceKey({
     workspacePath: target.workspacePath ?? "",
-    ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
   });
 }
 

@@ -19,7 +19,6 @@
       // 首次扫描的 20 条存量调用位置诊断仍告警；逐文件修复后删除例外，不扩大到目录。
       // 依赖诊断与其他规则不降级，详见 docs/testing/react-hooks-lint.md。
       "files": [
-        "**/packages/desktop/test/e2e/helpers/web-remote-visibility-browser.ts",
         "**/packages/ui/src/ToolCallBlocks/renderers/resume-workflow-run.tsx",
         "**/packages/ui/src/hooks/useOnboardingRecordService.ts",
         "**/packages/ui/src/hooks/useZCodeAgentService.ts",
@@ -163,8 +162,7 @@
         "src/runtime/methods/turn-model-step.ts",
         "src/runtime/agent-runtime.ts",
         "src/tool/executor/call-runner.ts",
-        "src/runtime/methods/compact-active.ts",
-        "**/packages/ui/src/remote-connection-flow/index.ts"
+        "src/runtime/methods/compact-active.ts"
       ],
       "rules": {
         "max-lines": ["warn", { "max": 800, "skipBlankLines": true, "skipComments": true }]

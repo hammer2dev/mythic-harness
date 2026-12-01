@@ -5,11 +5,11 @@ import {
   clickV4Stop,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
   waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import {
   getUpstreamRequestRecordCount,
@@ -42,11 +42,11 @@ describe("会话区 Goal Interruptions E2E", () => {
     const nextMarker = `E2E_GOAL_VERIFIER_STOP_NEXT_${runId}`;
     const requestCountBefore = await getUpstreamRequestRecordCount();
 
-    await sendV4Prompt(
+    await sendV4PromptAndWaitAccepted(
       `/goal ${goalMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`,
+      goalMarker,
+      "goal verifier stop /goal 未被接受",
     );
-    await waitForV4ComposerText("", "goal verifier stop /goal 发送后输入框没有清空");
-    await waitForV4UserMessageContaining(goalMarker);
     await waitForUpstreamRequest(
       {
         includes: [goalMarker, "Verify whether the active session goal"],
@@ -68,8 +68,11 @@ describe("会话区 Goal Interruptions E2E", () => {
       30000,
     );
 
-    await sendV4Prompt(`${nextMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`);
-    await waitForV4ComposerText("", "goal verifier stop 后下一轮发送没有清空输入框");
+    await sendV4PromptAndWaitAccepted(
+      `${nextMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`,
+      nextMarker,
+      "goal verifier stop 后下一轮普通消息未被接受",
+    );
     await waitForUpstreamRequestContaining(nextMarker, 30000);
     await waitForV4AssistantMessageContaining(E2E_REPLY_TOKEN);
     await waitForV4ConversationState(

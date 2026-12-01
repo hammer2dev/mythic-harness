@@ -69,7 +69,7 @@ type Root = {
 type RequestReceipt = { fingerprint: string; result: Promise<unknown> };
 
 function scopeKey(scope: CliScope): string {
-  return scope.workspaceIdentity?.trim() || resolve(scope.workspacePath);
+  return resolve(scope.workspacePath);
 }
 function digest(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -263,7 +263,6 @@ export function createCliSessionControlRuntime(
     return {
       kind: "cli",
       workspacePath: stored.directory,
-      ...(stored.workspaceID ? { workspaceIdentity: stored.workspaceID } : {}),
       sessionId: stored.id,
     };
   }

@@ -97,12 +97,9 @@ export function ConversationWorkflowCompletion({
   const saveHost: WorkflowRunSaveSlotsHost = {
     sessionId: sessionId ?? undefined,
     workspacePath: context.workspacePath,
-    ...(context.workspaceIdentity === undefined
+    ...(context.workspaceAttachmentSessionId === undefined
       ? {}
-      : { workspaceIdentity: context.workspaceIdentity }),
-    ...(context.workspaceRemoteSessionId === undefined
-      ? {}
-      : { remoteSessionId: context.workspaceRemoteSessionId }),
+      : { attachmentSessionId: context.workspaceAttachmentSessionId }),
     runId: completion.runId,
     runName: completion.name,
     ...(candidates === undefined ? {} : { candidates }),

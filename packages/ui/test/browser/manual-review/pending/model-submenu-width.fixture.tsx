@@ -37,11 +37,6 @@ function Fixture() {
           isItemLocked={() => false}
           onValueChange={setSelected}
           focusSelectorOnClose={null}
-          providerSubmenuClassName={
-            innerWidth < 600
-              ? "w-40 min-w-0 max-w-(--radix-dropdown-menu-content-available-width)"
-              : undefined
-          }
         />
         <output data-testid="selected">{selected}</output>
       </div>

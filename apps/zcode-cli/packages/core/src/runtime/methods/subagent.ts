@@ -320,9 +320,6 @@ export function createDefaultSubagentPort(
             additionalDirectories: this.config.additionalDirectories,
             // Bash cd 只改变执行 cwd；若丢失绑定身份，child 会落到另一个 workspace，重启后无法打开。
             workspacePath: this.config.workspacePath ?? request.workspaceRoot,
-            workspaceIdentity:
-              this.config.workspaceIdentity ??
-              (this.config.memory?.workspaceIdentity?.trim() as WorkspaceId | undefined),
             workspaceKey: this.config.workspaceKey,
             // 执行模型只由 child Active Model 投影进 Context；envInfo 不保存第二份模型事实。
             envInfo: childRuntimeEnvInfo,

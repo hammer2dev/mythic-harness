@@ -19,7 +19,6 @@ export interface ManagedWorktreeGroup {
 export interface ManagedWorktreeWorkspace {
   /** 任务所属 workspace（项目主目录）。 */
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 /** 启动创建的结果：成功时创建在后台进行，进度经 onDidChangeCreations 推送。 */

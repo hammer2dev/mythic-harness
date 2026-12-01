@@ -110,7 +110,7 @@ export async function seedSessionPaneRetentionFixture(options: {
       providerFamilyDomainUpdatedAt: Date.now(),
       providerFamilyConnectionSelections: {},
       recentProjects: [workspacePath],
-      lastWorkspaceSession: [{ kind: "local", workspacePath, workspacePurpose: "project" }],
+      lastActiveWorkspace: { kind: "local", workspacePath, workspacePurpose: "project" },
       lastActiveTabIndex: 0,
     }),
   );

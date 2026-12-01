@@ -25,7 +25,6 @@ type DesktopBrowserPlatformBridge = Pick<
   | "getPathForFile"
   | "saveFile"
   | "printPageToPdf"
-  | "microphone"
   | "captureBrowserGuestPage"
 >;
 
@@ -37,17 +36,6 @@ export const desktopBrowserPlatformBridge = {
     window.zcode.saveFile?.(payload) ?? Promise.resolve({ success: false, error: "not_supported" }),
   // 条件定义而非兜底返回失败：UI 靠方法是否存在做能力检测，旧 preload 下必须保持 undefined
   printPageToPdf: window.zcode.printPageToPdf ? () => window.zcode.printPageToPdf!() : undefined,
-  // 与 printPageToPdf 一样按 preload 是否提供决定能力是否存在，UI 据此决定是否显示语音输入。
-  microphone:
-    window.zcode.ensureMicrophoneAccess &&
-    window.zcode.resetMicrophoneAccess &&
-    window.zcode.openMicrophoneSettings
-      ? {
-          ensureAccess: () => window.zcode.ensureMicrophoneAccess!(),
-          resetAccess: () => window.zcode.resetMicrophoneAccess!(),
-          openSettings: (target) => window.zcode.openMicrophoneSettings!(target),
-        }
-      : undefined,
   onBrowserViewDownloadStarted: (handler) =>
     window.zcode.onBrowserViewDownloadStarted?.(handler) ?? (() => {}),
   captureBrowserGuestPage: window.zcode.captureBrowserGuestPage

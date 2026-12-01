@@ -34,7 +34,6 @@ export interface PluginDescribeEntry {
 // 与已 retired 的 marketplace pluginStore 无关, 故单独建一个精简 store。
 export interface PluginManagementState {
   workspacePath: string | null;
-  workspaceIdentity: string | null;
   /** Source 缓存权威：同一 home 路径下不同 Source 的投影不能互相复用。 */
   authorityKey: string | null;
   configScope: ZCodePluginScope | null;
@@ -61,7 +60,6 @@ export interface PluginManagementState {
   describeCache: Record<string, PluginDescribeEntry>;
   initialize: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     authorityKey?: string;
     configScope?: ZCodePluginScope;
     pluginService: IPluginManagementService;
@@ -144,7 +142,6 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
   let lastService = initialService;
   return create<PluginManagementState>((set, get) => ({
     workspacePath: null,
-    workspaceIdentity: null,
     authorityKey: null,
     configScope: null,
     plugins: [],
@@ -164,30 +161,25 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
 
     async initialize({
       workspacePath,
-      workspaceIdentity,
       authorityKey,
       configScope,
       pluginService,
     }) {
       lastService = pluginService;
-      const normalizedIdentity = workspaceIdentity?.trim() || null;
       const normalizedAuthorityKey = authorityKey?.trim() || null;
       const normalizedConfigScope = configScope ?? null;
       const current = get();
       const contextChanged =
         current.workspacePath !== workspacePath ||
-        current.workspaceIdentity !== normalizedIdentity ||
         current.authorityKey !== normalizedAuthorityKey ||
         current.configScope !== normalizedConfigScope;
       const hasCache =
         current.plugins.length > 0 &&
         current.workspacePath === workspacePath &&
-        current.workspaceIdentity === normalizedIdentity &&
         current.authorityKey === normalizedAuthorityKey &&
         current.configScope === normalizedConfigScope;
       set({
         workspacePath,
-        workspaceIdentity: normalizedIdentity,
         authorityKey: normalizedAuthorityKey,
         configScope: normalizedConfigScope,
         // 有缓存时后台刷新、保留列表, 避免切换 workspace 时闪烁; 无缓存才显示阻塞 loading。
@@ -216,7 +208,6 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
       });
       await loadInto(set, get, {
         workspacePath,
-        workspaceIdentity: normalizedIdentity,
         authorityKey: normalizedAuthorityKey,
         configScope: normalizedConfigScope,
         pluginService,
@@ -224,13 +215,12 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
     },
 
     async refresh(pluginService = lastService, options = {}) {
-      const { workspacePath, workspaceIdentity, authorityKey, configScope } = get();
+      const { workspacePath, authorityKey, configScope } = get();
       if (!workspacePath || !pluginService) return;
       lastService = pluginService;
       if (!options.background) set({ error: null, lastFailedPluginId: null });
       await loadInto(set, get, {
         workspacePath,
-        workspaceIdentity,
         authorityKey,
         configScope,
         pluginService,
@@ -241,7 +231,6 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
         notifyPluginManagementChange({
           owner: get,
           workspacePath,
-          workspaceIdentity,
           authorityKey,
           scope: "user",
         });
@@ -415,14 +404,13 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
     },
 
     async validateSource(source, pluginService) {
-      const { workspacePath, workspaceIdentity } = get();
+      const { workspacePath} = get();
       if (!workspacePath) return;
       const finish = beginPluginOperation(set, get, `marketplace:validate:${source}`);
       const version = get().operationVersion;
       try {
         const result = await pluginService.validatePlugin({
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
           source,
         });
         if (get().operationVersion === version) set({ diagnostics: result.diagnostics });
@@ -441,14 +429,13 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
     },
 
     async trustWorkspacePlugin(pluginId, pluginService) {
-      const { workspacePath, workspaceIdentity, authorityKey, configScope } = get();
+      const { workspacePath, authorityKey, configScope } = get();
       const trust = get().plugins.find((plugin) => plugin.id === pluginId)?.workspaceTrust;
       if (!workspacePath || !trust) return "failed";
       set({ togglingPluginId: pluginId, error: null, lastFailedPluginId: null });
       try {
         const result = await pluginService.setWorkspacePluginTrust({
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
           pluginRoot: trust.pluginRoot,
           declarationDigest: trust.declarationDigest,
           trusted: true,
@@ -461,7 +448,6 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
         // 无论成败都重新拉取：声明变了时要展示新的待信任摘要，成功时展示已信任状态。
         await loadInto(set, get, {
           workspacePath,
-          workspaceIdentity,
           authorityKey,
           configScope,
           pluginService,
@@ -475,7 +461,6 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
         notifyPluginManagementChange({
           owner: get,
           workspacePath,
-          workspaceIdentity,
           authorityKey,
           scope: "workspace",
         });
@@ -493,7 +478,7 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
     },
 
     async describePlugin(pluginId, pluginName, marketplace, pluginService, force = false) {
-      const { workspacePath, workspaceIdentity, describeCache } = get();
+      const { workspacePath, describeCache } = get();
       if (!workspacePath) return;
       const cached = describeCache[pluginId];
       // 已加载或正在加载时命中缓存，不重复请求；force 时强制重试。
@@ -503,7 +488,6 @@ export const createPluginManagementStore = (initialService?: IPluginManagementSe
       try {
         const data = await pluginService.describePlugin({
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
           marketplace,
           pluginName,
         });

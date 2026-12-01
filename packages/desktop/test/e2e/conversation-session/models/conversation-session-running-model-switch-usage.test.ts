@@ -16,10 +16,9 @@ import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
   getV4ConversationState,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4ConversationState,
-  waitForV4ComposerText,
 } from "#e2e/helpers/v4-conversation";
 
 const CASE_TIMEOUT_MS = 120_000;
@@ -53,8 +52,11 @@ describe("N16：普通流式响应中切模型的 usage 归属", () => {
     await selectUpstreamModelById(UPSTREAM_MODEL);
 
     const marker = `${MAIN_MARKER}_${Date.now()}`;
-    await sendV4Prompt(`${marker}: Reply with exactly "upstream-e2e-ok" and no other text.`);
-    await waitForV4ComposerText("", "N16 首轮发送后输入框没有清空");
+    await sendV4PromptAndWaitAccepted(
+      `${marker}: Reply with exactly "upstream-e2e-ok" and no other text.`,
+      marker,
+      "N16 首轮未被接受",
+    );
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "N16 首轮没有进入 streaming",

@@ -1,6 +1,5 @@
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import { useOptionalServices } from "@/hooks/useServices.js";
-import { isRemoteWorkspaceIdentity } from "@zcode/shared";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { buildPluginUiSurfaceKey, PLUGIN_UI_CARD_DEFAULT_HEIGHT_PX } from "../contract.js";
 import { resolvePluginUiLogicalScope } from "../domain/pluginUiLogicalScope.js";
@@ -19,7 +18,7 @@ export function usePluginUiHost(input: UsePluginUiHostInput): UsePluginUiHostRes
   const platform = useOptionalPlatform();
   const services = useOptionalServices();
   const local =
-    !input.scope.remoteSessionId && !isRemoteWorkspaceIdentity(input.scope.workspaceIdentity ?? "");
+    !input.scope.attachmentSessionId && !false;
   const identified = pageIdentity(input);
   const key = identified.key;
   const [failure, setFailure] = useState<{ key: string; error: string } | null>(null);

@@ -62,14 +62,15 @@
   - B 状态：`plugins.enabledPlugins["e2e-plugin-mcp-ping@e2e-fixture"] = true`（必须显式 true，因为安装型 plugin 在 `NodePluginAdapter.resolveCandidates` 里 `defaultEnabled = false`）
   - C 状态：`plugins.enabledPlugins["e2e-plugin-mcp-ping@e2e-fixture"] = false`
 
-### deepseek replay fixture
+### 当前回放夹具
 
-- `fixtures/upstream/plugin-mcp-skill/conversation-session-plugin-mcp-skill-baselines.json`：A 与 C 共享，匹配 `E2E_PLUGIN_MCP_PING_{NOT_INSTALLED,DISABLED}`，回纯文本 `deepseek-e2e-ok`
-- `fixtures/upstream/plugin-mcp-skill/conversation-session-plugin-mcp-skill-installed-enabled.json`：B 专用，匹配 `E2E_PLUGIN_MCP_PING_INSTALLED_ENABLED`，先回 `toolUse.name="mcp__plugin_e2e-plugin-mcp-ping_ping__ping"`，再在工具结果轮回纯文本 `deepseek-e2e-ok`
+- A 和 C 分别使用 `fixtures/upstream/conversation-session/conversation-session-plugin-mcp-skill-not-installed.json` 和 `conversation-session-plugin-mcp-skill-disabled.json`，匹配各自的提示标记，返回文本 `upstream-e2e-ok`。
+- B 使用 `fixtures/upstream/conversation-session/conversation-session-plugin-mcp-skill-installed-enabled.json`。回放先请求调用 `mcp__plugin_e2e-plugin-mcp-ping_ping__ping`，收到真实工具结果后返回 `upstream-e2e-ok`。用例等待同一提示对模型真实声明该工具，并确认工具卡片执行完成。
 
 ## 复用现有 helper
 
-- `prepareConversationE2E()` / `startNewTask()` / `sendPrompt()` / `waitForUserMessageContaining()` / `waitForUpstreamRequestContaining()` / `waitForAssistantMessageContaining()` / `waitForChatState()` —— `helpers/conversation-session.ts`
+- `prepareV4ConversationE2E()`、`startNewV4Draft()`、`sendV4PromptAndWaitAccepted()`、`waitForV4AssistantMessageContaining()`、`waitForV4ConversationState()` 由 `helpers/v4-conversation.ts` 提供。
+- `findUpstreamRequestContaining()` 在 `helpers/plugin-mcp-skill.ts`，用于核对真实的模型请求。
 - `ensureToolCrossProductFullAccessMode()` / `respondToToolCrossProductBlockers()` —— `helpers/conversation-session-tool-cross-product.ts`（仅 B 状态使用，避免 Full access / permission 弹窗把 tool-call 拦截）
 - `getToolCallBlockByToolName()` —— 同上
 - 新增 `helpers/plugin-mcp-skill.ts`：`PLUGIN_MCP_TOOL_NAME`、`captureArtifactAdvertisesToolName`、`findUpstreamRequestContaining`

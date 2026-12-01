@@ -97,7 +97,7 @@ Subagent directory（桌面 / 普通 Web）
   终态，另一侧不得覆盖或重复通知。
 - `stopControl` 是当前 runtime 能力，不持久化为历史权限。冷恢复仅重建成员和展示；旧事件、
   失效 child、已结束任务及没有活 runtime 证明的 running 行不提供 Stop。桌面 continuous 和
-  手机 replayable 消费同一投影，命令执行时仍做 runtime 校验。
+  独立 Web replayable 消费同一投影，命令执行时仍做 runtime 校验。
 - 目录项使用 20px `WorkflowAgentFace`（完成徽标随同一 SVG 等比例缩放），沿用代理配置颜色（缺席按类型名取色）。running 使用运行表情，waiting／blocked 使用等待表情，success 使用完成徽标，failed 使用失败表情，cancelled／lost 静态显示；完成状态仅显示头像完成徽标，不重复显示状态文字；其他状态保留本地化文字。
 - 头像与第一行内容垂直居中，按实际行高对齐，不使用固定顶部偏移。标题、状态和相对时间在第一行，摘要或错误在第二行；标题 `text-ui-base`，状态、摘要和时间 `text-ui-sm`。移除页内重复标题；无运行项时隐藏运行中分组和其空状态，已结束列表直接置顶。目录只读，不新增 stop/cancel 控件；数据、排序、分页和原会话导航不变。
 - live completion 由 V4 投影把同一项移出 running 并更新 `endedTotal`；目录随后按 ended-only
@@ -114,13 +114,9 @@ Subagent directory（桌面 / 普通 Web）
 
 ## 多端边界
 
-- 桌面端与普通 Web 提供目录及分页。
-- 手机 `/remote` 不提供目录；Agent/Task 和 Running 行仍可在现有右侧抽屉打开 child 详情。
-- 桌面继续使用 `desktop-continuous`，手机继续使用 `web-remote-replayable`；两端消费同一 V4
-  `snapshot.subagents`，手机重连仍由既有 snapshot/gap 恢复。ended-only 查询通过当前 trusted host
-  attachment 到同一 CLI/runtime，不在 relay、desktop main 或 Host 增加状态。
-- remote workspace 贯穿 `workspaceIdentity` 和 `remoteSessionId`；身份 key 始终为
-  `workspaceIdentity?.trim() || workspacePath`。
+- 桌面与独立 Web 提供目录及分页，两端消费同一 V4 `snapshot.subagents` 投影。
+- 桌面使用 `desktop-continuous`，独立 Web 使用 `web-remote-replayable`，通过 snapshot/gap 恢复订阅。
+- ended-only 查询经当前 Host attachment 路由至对应 CLI/runtime。
 
 ## 可访问性、主题和国际化
 
@@ -128,9 +124,9 @@ Subagent directory（桌面 / 普通 Web）
 - 使用 `DESIGN.md` 的 surface/text/border/semantic token，兼容 Zai Light/Dark。
 - 文案通过 zh-CN/en-US locale；标题和摘要允许长文本换行或截断，不依赖中文长度。
 
-## 持久化 workspace 与执行目录（2026-10-26）
+## 工作区归属与执行目录
 
-- Bash `cd` 只修改执行 cwd。Agent 子运行时继承父运行时稳定的 workspacePath / workspaceIdentity，正文和父子关系仍由 CLI 持久化。
-- 历史辅助会话若缺 workspace identity，允许沿持久化 parentID 找到目录 owner，旧 cwd 可以与 owner 不同。只有最终 owner 的路径和身份均匹配请求 workspace 才允许打开；显式外部身份、删除、断链、环一律拒绝。不得把 child 写成 Host 普通任务。
-- 元数据查询、显式 resume、桌面 continuous 和手机 replayable 冷订阅使用同一父链判定。Host 反向回调只消费 CLI 已验证的 directorySessionId，不反向查询阻塞中的 CLI 队列。
-- 回归须实际执行 Bash cd 后创建 Agent、检查 SQLite 身份，再重启打开历史正文；历史错误 cwd 单独覆盖，不以新数据测试替代。
+- Bash `cd` 只修改执行 cwd。Agent 子会话沿用父会话的工作区归属，CLI 持久化正文、执行目录和父子关系。
+- CLI 沿辅助会话持久化的 `parentID` 找到最近的独立任务作为目录所有者。该任务必须归属请求工作区。父链断开、存在环或指向已删除任务时，CLI 拒绝打开。
+- 元数据查询、显式 resume、桌面 continuous 和独立 Web replayable 冷订阅使用同一父链校验。恢复出的 runtime 沿用持久化 cwd。Host 读取偏好时使用已验证的工作区和 `directorySessionId`。
+- 回归覆盖四类辅助会话在执行 cwd 与工作区不同的情况下重启、恢复正文、再次校验已启动会话的归属，以及拒绝外部工作区。

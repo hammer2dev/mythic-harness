@@ -1,15 +1,13 @@
 import { expect, it, vi } from "vitest";
+import { resolve } from "node:path";
 // 大型工厂模块在准备阶段加载，避免转换开销占用端口行为用例的超时预算。
 import { createWorkspaceZCodeApp } from "../src/zcode-protocol/workspace-model-runtime.js";
 import { createProviderRuntimeHeadersPort } from "../src/zcode-protocol/provider-runtime-headers.js";
+import { buildWorkspaceRef } from "../src/zcode-protocol/workspace.js";
 import type { ZCodeProtocolAgentServerContext } from "../src/zcode-protocol/server-types.js";
 import type { ZCodeAppOptions } from "../src/app/types.js";
 import type { ZCodeProviderRuntimeHeadersRequestParams } from "@zcode/shared";
-const workspace = {
-  workspacePath: "/work",
-  workspaceIdentity: "ssh:host:/work",
-  workspaceKey: "ssh:host:/work",
-};
+const workspace = buildWorkspaceRef({ workspacePath: resolve(import.meta.dirname, "..") });
 it("真实工厂同样装配唯一请求端口，完整账号事实透传而不写旧 ModelRef", async () => {
   const requestAuth = { apiKey: "team-key", headers: { "X-Team": "team-a" } };
   const requestClient = vi.fn(
@@ -180,7 +178,7 @@ it("无人应答在总时限后失败并取消，迟到响应失效且下一请�
   }
 });
 
-it("闲时 scope 经过执行投影和私有反向 RPC 保留，SSH workspace 身份不变", async () => {
+it("执行凭据的 scope 与本机 workspace 通过私有反向 RPC 保留", async () => {
   const { createModelExecutionContext } = await import("../src/zcode-protocol/model-execution.js");
   const {
     zcodeSessionSendParamsSchema,
@@ -192,16 +190,16 @@ it("闲时 scope 经过执行投影和私有反向 RPC 保留，SSH workspace �
     zcodeSessionSendParamsSchema.parse({
       sessionId: "session",
       content: "continue",
-      modelSelection: { providerId: "idle", modelId: "glm" },
+      modelSelection: { providerId: "account:zai-team-coding-plan", modelId: "glm" },
       modelExecution: {
         selectionScope: "execution",
-        requestAuth: { apiKey: "jwt", accountScope, headers: { "X-Off-Peak-Ticket-ID": "ticket" } },
+        requestAuth: { apiKey: "team-key", accountScope },
       },
     }).modelExecution!,
   );
   const auth = await execution.requestDependencies!.requestAuth!.source!.resolve({
     attempt: 1,
-    providerId: "idle",
+    providerId: "account:zai-team-coding-plan",
     modelId: "glm",
   });
   expect(auth?.accountScope).toBe(accountScope);
@@ -223,7 +221,7 @@ it("闲时 scope 经过执行投影和私有反向 RPC 保留，SSH workspace �
   await expect(
     port.refreshBeforeModelRequest({
       sessionId: "session",
-      providerId: "account:bigmodel-off-peak",
+      providerId: "account:zai-team-coding-plan",
       modelId: "glm",
       reason: "model-request",
       traceContext: { traceId: "test-trace" },
@@ -231,8 +229,8 @@ it("闲时 scope 经过执行投影和私有反向 RPC 保留，SSH workspace �
       rejectedProjectTokenFingerprint: "b".repeat(64),
       accountAccess: {
         type: "zhipu-account",
-        accountType: "bigmodel",
-        mode: "off-peak",
+        accountType: "zai",
+        mode: "team-coding-plan",
         entitled: true,
       },
     }),

@@ -53,12 +53,10 @@ export function GitPane({
   onClose: _onClose,
   onRefresh,
   onRevealFileInTree,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   gitState: GitPaneRepositoryState;
   isDesktop?: boolean;
   selectedSourceId: GitChangeSourceId;
@@ -77,16 +75,13 @@ export function GitPane({
   const codePreviewSettings = useZCodeStore((state) => state.codePreviewSettings);
   const workspaceOpenTarget = useWorkspaceOpenInEditorTarget({
     workspacePath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
   });
   const fileActions = useFileContextActions({
     canOpenLocalFileManager: Boolean(isDesktop),
     isRemoteWorkspace:
-      Boolean(workspaceRemoteSessionId || workspaceIdentity?.trim()) ||
+      Boolean(workspaceAttachmentSessionId || undefined) ||
       workspaceOpenTarget.isRemoteWorkspace,
-    remoteTarget: workspaceOpenTarget.remoteTarget,
-    workspaceIdentity,
   });
   const resolvedTheme = resolveTheme(theme);
   const [expandedPath, setExpandedPath] = useState<string | null>(null);

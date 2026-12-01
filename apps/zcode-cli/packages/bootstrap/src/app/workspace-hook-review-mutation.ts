@@ -3,7 +3,7 @@ import {
   createWorkspaceHookBundleSnapshot,
   type WorkspaceHookBundleSnapshot,
 } from "@zcode/contracts";
-import { digestSummary, workspaceIdentitySummary } from "@zcode/core";
+import { digestSummary, workspaceAnchorSummary } from "@zcode/core";
 import {
   buildWorkspaceHookBundleSnapshot,
   readWorkspaceHookProjectSources,
@@ -18,7 +18,8 @@ import type { WorkspaceHookReviewMutationPort } from "./workspace-hook-review-co
 
 export interface WorkspaceHookReviewMutationPortOptions {
   workingDirectory: string;
-  workspaceIdentity: string;
+  /** Trust identity；受管 worktree 中与执行目录不同。 */
+  workspacePath?: string;
   projectConfigPath?: string;
   runtimeRoot: WorkspaceHookRuntimeRoot;
 }
@@ -38,14 +39,14 @@ export function createWorkspaceHookReviewMutationPort(
         const current = await rebuildSnapshot(options);
         // 这三种失败必须区分：共用 workspace_hooks_snapshot_mismatch
         // 会让用户无法区分「换了 workspace」「配置真的变了」「配置读不出来」。
-        if (current.workspaceIdentity !== input.snapshot.workspaceIdentity) {
+        if (current.workspacePath !== input.snapshot.workspacePath) {
           throw new WorkspaceHookMutationError(
             "workspace_hooks_snapshot_mismatch",
             // 消息会经 controller 进入 telemetry.errorMessage，故此处即脱敏：
             // identity 本身是绝对路径，禁止上报完整 workspace path。
-            `Workspace Hook identity changed after review (expected ${workspaceIdentitySummary(
-              input.snapshot.workspaceIdentity,
-            )}, got ${workspaceIdentitySummary(current.workspaceIdentity)})`,
+            `Workspace Hook identity changed after review (expected ${workspaceAnchorSummary(
+              input.snapshot.workspacePath,
+            )}, got ${workspaceAnchorSummary(current.workspacePath)})`,
           );
         }
         if (current.bundleDigest !== input.snapshot.bundleDigest) {
@@ -88,8 +89,8 @@ async function rebuildSnapshot(
     );
   }
   const snapshot = buildWorkspaceHookBundleSnapshot({
-    workspaceIdentity: options.workspaceIdentity,
-    workspacePath: options.workingDirectory,
+    workspacePath: options.workspacePath ?? options.workingDirectory,
+    sourceRootPath: options.workingDirectory,
     sources: discovery.sources,
     runtimeRoot: options.runtimeRoot,
     // 重建后的 snapshot 会替换 Runtime 当前 snapshot，必须与 Runtime 入口同样绑定脚本内容（D24）。

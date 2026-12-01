@@ -3,10 +3,11 @@
 `packages/desktop/test/e2e/infrastructure/smoke/upstream-provider.test.ts` 是 E2E 上游供应商的固定回归 case。
 供应商的地址、API key 与模型名都由环境变量控制，仓库不写死任何供应商。
 
-它会通过桌面端设置页写入 E2E 供应商，添加主模型，回到工作区后选择该模型并发送请求。默认模式不访问真实网络，而是启动本地 fixture replay server，把已采集过的真实响应作为 HTTP 内容回放，保证固定 case 可以稳定复现。
-
+WDIO 启动前会在隔离的测试目录预置供应商和模型。用例通过桌面会话发送请求，核对模型响应、请求字段和用量。
+直接选择该用例时默认使用 capture。指定 replay 后，WDIO 会启动本地回放服务。
+## 固定回放
 ## 环境变量
-
+显式设置 replay 后运行指定 spec：
 | 变量 | 作用 | 未设置时 |
 | --- | --- | --- |
 | `E2E_PROVIDER_BASE_URL` | 上游供应商地址 | capture 模式报错；回放不需要 |
@@ -24,9 +25,10 @@
 直接运行指定 spec 即可：
 
 ```bash
+E2E_PROVIDER_HTTP_MODE=replay \
 pnpm --filter @zcode/desktop test:e2e -- --spec ./test/e2e/infrastructure/smoke/upstream-provider.test.ts
 ```
-
+回放模式的行为：
 默认回放模式的行为：
 
 - WDIO 启动本地 replay server，并把 E2E 供应商的地址指到该 server。

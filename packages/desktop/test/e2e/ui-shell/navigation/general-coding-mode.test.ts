@@ -18,9 +18,6 @@ describe("办公与编程模式 M1", () => {
   let telemetryFetch: Awaited<ReturnType<typeof browser.electron.mock>>;
   before(async () => {
     await prepareV4ConversationE2E({ skipProvider: true });
-    await switchMode("coding");
-    telemetryFetch = await browser.electron.mock("net", "fetch");
-    await telemetryFetch.mockResolvedValue({ ok: true, status: 204 });
   });
 
   after(async () => {
@@ -28,7 +25,11 @@ describe("办公与编程模式 M1", () => {
     await clearAppData();
   });
 
-  it("MODE-01 设置页与头像菜单共用偏好，刷新后保留", async () => {
+  // 当前产品固定使用编程界面，保留旧切换及埋点断言作为历史记录。
+  it.skip("MODE-01 设置页与头像菜单共用偏好，刷新后保留", async () => {
+    await switchMode("coding");
+    telemetryFetch = await browser.electron.mock("net", "fetch");
+    await telemetryFetch.mockResolvedValue({ ok: true, status: 204 });
     await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
     await $(`[data-testid="${TID_SETTINGS_PAGE}"]`).waitForDisplayed();
     // 界面模式已迁到常规设置并更名 office，旧 appearance/general 断言无法进入待测交互。
@@ -99,15 +100,10 @@ describe("办公与编程模式 M1", () => {
     ]);
   });
 
-  it("MODE-02/03 隐藏新建入口，保留已打开审查、终端和 PTY", async () => {
-    await switchMode("office");
-    await clickTestIdByDom(TID_SIDE_PANE_TOGGLE);
-    await $('[data-side-pane-open-tab-item="browser"]').waitForDisplayed();
-    expect(await $('[data-side-pane-open-tab-item="review"]').isExisting()).toBe(false);
-    expect(await $('[data-side-pane-open-tab-item="terminal"]').isExisting()).toBe(false);
-    expect(await $(`[data-testid="${TID_TERMINAL_TOGGLE}"]`).isExisting()).toBe(false);
+  it.skip("MODE-02/03 历史：切换到办公界面时隐藏新建入口并保留已有审查和终端");
 
-    await switchMode("coding");
+  it("编程界面可以打开审查和终端，关闭非活动终端后保留审查", async () => {
+    await clickTestIdByDom(TID_SIDE_PANE_TOGGLE);
     await $('[data-side-pane-open-tab-item="review"]').click();
     await $('[data-side-pane-tab-id="git"]').waitForDisplayed();
     await $("[data-side-pane-add-tab-trigger]").click();
@@ -115,19 +111,9 @@ describe("办公与编程模式 M1", () => {
     await $('[data-side-pane-tab-id^="terminal:"]').waitForDisplayed();
     await clickTestIdByDom(TID_TERMINAL_TOGGLE);
     await browser.waitUntil(async () => (await terminalHeight()) > 50);
-    const before = await readTabs();
-    const terminalId = before.find((tab) => tab.id.startsWith("terminal:"))!.id;
-
-    await switchMode("office");
-    expect(await readTabs()).toEqual(before);
-    expect(await terminalHeight()).toBeGreaterThan(50);
-    expect(await $(`[data-testid="${TID_TERMINAL_TOGGLE}"]`).isExisting()).toBe(false);
-    expect(await $('button[aria-label="新建终端"]').isExisting()).toBe(false);
-    await $("[data-side-pane-add-tab-trigger]").click();
-    expect(
-      await $('[data-state="active"] [data-side-pane-open-tab-item="terminal"]').isExisting(),
-    ).toBe(false);
-    expect(await visibleTexts('[role="menuitem"]')).not.toContain("审查");
+    const terminal = (await readTabs()).find((tab) => tab.id.startsWith("terminal:"));
+    if (!terminal) throw new Error("未找到侧栏终端标签页");
+    const terminalId = terminal.id;
     await $(`[data-side-pane-tab-id="${terminalId}"]`).click();
 
     const terminalInput = $("[data-workspace-side-frame] .xterm-helper-textarea");
@@ -143,7 +129,12 @@ describe("办公与编程模式 M1", () => {
     // xterm 的输入 textarea 位于负 z-index，不能作为真实点击目标；点击可见终端后校验焦点。
     await $("[data-workspace-side-frame] .xterm-screen").click();
     await browser.waitUntil(async () => terminalInput.isFocused());
-    await browser.keys("printf 'MODE_%s\\n' PTY_ALIVE");
+    // WDIO keys() holds the entire string down at once, including repeated letters.
+    const typing = browser.action("key");
+    for (const character of "echo MODE_PTY_ALIVE") {
+      typing.down(character).up(character);
+    }
+    await typing.perform();
     await browser.keys("Enter");
     try {
       await browser.waitUntil(async () =>
@@ -165,9 +156,6 @@ describe("办公与编程模式 M1", () => {
     await browser.waitUntil(
       async () => (await readTabs()).find((tab) => tab.id === "git")?.active === true,
     );
-    await switchMode("coding");
-    await switchMode("office");
-    expect((await readTabs()).find((tab) => tab.id === "git")?.active).toBe(true);
     expect((await readTabs()).map((tab) => tab.id)).toContain(terminalId);
 
     await browser.execute((id) => {
@@ -277,15 +265,5 @@ async function terminalHeight() {
     () =>
       document.querySelector("[data-workspace-terminal-frame]")?.getBoundingClientRect().height ??
       0,
-  );
-}
-
-async function visibleTexts(selector: string) {
-  return browser.execute(
-    (query) =>
-      [...document.querySelectorAll<HTMLElement>(query)]
-        .filter((item) => item.getBoundingClientRect().width > 0)
-        .map((item) => item.textContent?.trim()),
-    selector,
   );
 }

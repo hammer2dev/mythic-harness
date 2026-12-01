@@ -92,10 +92,10 @@ const WorkflowRunContent = memo(function WorkflowRunContent({
   const state = useConversationProjection(lease);
   const snapshot = state.snapshot;
   // 打开请求里的 workspace 作用域（actor / 脚本 / 产物 / 后继 tab 都带同一份）。
-  const { remoteSessionId, workspaceIdentity, workspacePath } = tab;
+  const { attachmentSessionId, workspacePath } = tab;
   const tabScope = useMemo(
-    () => workflowRunTabScope({ remoteSessionId, workspaceIdentity, workspacePath }),
-    [remoteSessionId, workspaceIdentity, workspacePath],
+    () => workflowRunTabScope({ attachmentSessionId, workspacePath }),
+    [attachmentSessionId, workspacePath],
   );
 
   const run = useMemo(
@@ -152,7 +152,7 @@ const WorkflowRunContent = memo(function WorkflowRunContent({
   // 模型名成了摘要行的第一段——这一行本来就是「这条 run 的几个数」。强度与规范串进 tooltip。
   const subagentModelProviderName = useWorkflowSubagentModelProviderName(
     tab.workspacePath,
-    tab.workspaceIdentity,
+    undefined,
   );
   const subagentModel = useMemo(
     () =>
@@ -468,10 +468,9 @@ export const WorkflowRunSidePane = memo(function WorkflowRunSidePane({
   const scope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-      ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+      ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     }),
-    [tab.remoteSessionId, tab.workspaceIdentity, tab.workspacePath],
+    [tab.attachmentSessionId, tab.workspacePath],
   );
 
   return (

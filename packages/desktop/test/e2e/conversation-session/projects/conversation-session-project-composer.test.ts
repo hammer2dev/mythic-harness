@@ -1,7 +1,18 @@
 import { join } from "node:path";
-import { waitForWorkspaceApp, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
+import { ServiceChannels } from "@zcode/shared";
+import type { VirtualProject } from "@zcode/services";
+import { DEFAULT_WORKSPACE, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
+import {
+  callHandoffHost,
+  installHandoffRpcProbe,
+  restoreHandoffProbes,
+} from "#e2e/helpers/remote-project-handoff-probe";
 
 describe("输入框项目选择器", () => {
+  after(async () => {
+    await restoreHandoffProbes();
+  });
+
   it("VP30：未打开项目与侧栏一致、搜索项目、零 root 选择与改名同步", async function () {
     this.timeout(120_000);
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 45_000);
@@ -11,23 +22,29 @@ describe("输入框项目选择器", () => {
       ).__testActions!.setLocale("zh-CN");
     });
     const names = Array.from({ length: 7 }, (_, i) => `E2E_PROJECT_PICKER_${i}`);
+    // 当前编辑器要求主目录。通过真实 Host 创建空根目录项目，保留 Composer 的这一覆盖分支。
+    await installHandoffRpcProbe();
     for (const name of names) {
-      await $('[data-testid="virtual-project-add"]').click();
-      await $('[data-testid="virtual-project-name"]').setValue(name);
-      await $('[data-testid="virtual-project-save"]').click();
-      await $(`[data-project-name="${name}"]`).waitForExist();
-      // 列表先收到保存结果，编辑器遮罩在退出动画结束后才卸载；不能先点击下一个创建入口。
-      await $('[data-slot="dialog-overlay"]').waitForExist({ reverse: true });
+      const project = await callHandoffHost<VirtualProject>(ServiceChannels.Project, "saveProject", [
+        { name, roots: [] },
+      ]);
+      expect(project.roots).toEqual([]);
+      await $(`[data-project-name="${name}"]`).waitForDisplayed();
     }
     const sidebarNames = await browser.execute(() =>
       [...document.querySelectorAll("aside [data-project-name]")].map((n) =>
         n.getAttribute("data-project-name"),
       ),
     );
-    await $('[data-testid="composer-workspace-trigger"]').click();
+    const trigger = $('[data-testid="composer-workspace-trigger"]');
     const menu = $('[data-testid="composer-project-menu"]');
-    await menu.waitForDisplayed();
-    expect(await menu.$('input[placeholder="搜索项目或设备"]').isExisting()).toBe(true);
+    const openMenu = async () => {
+      await trigger.waitForClickable();
+      await trigger.$('[data-testid="composer-project-menu-indicator"]').click();
+      await menu.waitForDisplayed();
+    };
+    await openMenu();
+    expect(await menu.$('input[placeholder="搜索项目"]').isExisting()).toBe(true);
     // 原生拖拽命中不受 DOM 层级影响；CDP 点击可绕过它，必须同时检查菜单的 no-drag。
     expect(
       await browser.execute(() =>
@@ -51,33 +68,41 @@ describe("输入框项目选择器", () => {
         ].map((n) => n.getAttribute("data-project-name")),
       );
     expect(await menuNames()).toEqual(sidebarNames);
-    await menu.$("input").setValue(names[6]!);
+    const search = menu.$("input");
+    await search.setValue(names[6]!);
+    expect(await search.getValue()).toBe(names[6]);
+    await browser.waitUntil(async () => (await menuNames()).length === 1, {
+      timeoutMsg: "项目菜单没有按实际输入收窄列表",
+    });
     expect(await menuNames()).toEqual([names[6]]);
     await browser.saveScreenshot(
       join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "project-composer-search.png"),
     );
     await menu.$("[data-project-id]").click();
-    const trigger = $('[data-testid="composer-workspace-trigger"]');
     await browser.waitUntil(async () => (await trigger.getText()).includes(names[6]!));
-    const project = $(`[data-project-name="${names[6]}"]`);
-    await project.$('[data-testid="virtual-project-row"]').click({ button: "right" });
-    await $('[data-testid="virtual-project-edit"]').click();
-    await $('[data-testid="virtual-project-name"]').setValue("E2E_PROJECT_PICKER_RENAMED");
-    await $('[data-testid="virtual-project-save"]').click();
+    const projectId = await $(`[data-project-name="${names[6]}"]`).getAttribute("data-project-id");
+    if (!projectId) throw new Error("VP30: selected project id missing");
+    const projects = await callHandoffHost<VirtualProject[]>(ServiceChannels.Project, "readProjects");
+    const selected = projects.find((project) => project.id === projectId);
+    expect(selected?.roots).toEqual([
+      expect.objectContaining({ isPrimary: true, rootPath: expect.stringContaining(projectId) }),
+    ]);
+    const renamed = await callHandoffHost<VirtualProject>(ServiceChannels.Project, "saveProject", [
+      { id: projectId, name: "E2E_PROJECT_PICKER_RENAMED" },
+    ]);
+    expect(renamed.roots).toEqual(selected?.roots);
     await browser.waitUntil(async () =>
       (await trigger.getText()).includes("E2E_PROJECT_PICKER_RENAMED"),
     );
-    await trigger.click();
+    await openMenu();
     // WebDriver clearValue 不保证触发 React input；用真实键盘清空受控搜索框。
     await menu.$("input").click();
     await browser.keys([process.platform === "darwin" ? "Meta" : "Control", "a"]);
     await browser.keys("Backspace");
     await browser.waitUntil(async () => (await menuNames()).length === sidebarNames.length);
-    await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "project-composer-directory.png"),
-    );
-    const checked = menu.$('[data-project-id][aria-checked="true"]');
-    expect(await checked.getAttribute("data-project-name")).toBe("E2E_PROJECT_PICKER_RENAMED");
+    const selectedRow = menu.$(`[data-project-id="${projectId}"]`);
+    await expect(selectedRow).toHaveAttribute("aria-checked", "true");
+    await expect(selectedRow).toHaveAttribute("data-project-name", "E2E_PROJECT_PICKER_RENAMED");
     expect((await menuNames()).includes(names[6]!)).toBe(false);
     await browser.saveScreenshot(
       join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "project-composer-directory.png"),
@@ -88,7 +113,7 @@ describe("输入框项目选择器", () => {
     ).click({ button: "right" });
     await $('[data-testid="virtual-project-delete"]').click();
     await $('[data-project-name="E2E_PROJECT_PICKER_RENAMED"]').waitForExist({ reverse: true });
-    await trigger.click();
+    await openMenu();
     expect(await menuNames()).not.toContain("E2E_PROJECT_PICKER_RENAMED");
     await captureMenuLayouts();
     await browser.keys("Escape");

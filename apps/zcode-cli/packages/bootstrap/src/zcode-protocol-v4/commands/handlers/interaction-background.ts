@@ -146,7 +146,6 @@ async function requestWorkspaceHookReview(
   const payload = envelope.payload as CommandPayloadMap["requestWorkspaceHookReview"];
   const record = requireWorkspaceHookReviewRecord(host, envelope, payload.sessionId);
   const result = await record.app.requestWorkspaceHookReview({
-    workspaceIdentity: payload.workspaceIdentity,
     bundleDigest: payload.bundleDigest,
   });
   if (!result.accepted) throw new V4WorkspaceHookReviewRejectedError(result.reasonCode);

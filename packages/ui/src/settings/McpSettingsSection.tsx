@@ -13,7 +13,6 @@ import {
   testId,
 } from "@zcode/shared/test-ids";
 import type {
-  RemoteTarget,
   WorkspaceMcpTrustDecision,
   ZCodeWorkspaceMcpTrustResult,
   ZCodeAvailablePluginSummary,
@@ -30,7 +29,6 @@ import {
 } from "@zcode/services";
 import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
-import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { logger } from "@/logger.js";
@@ -66,18 +64,13 @@ import {
   SettingsResourceList,
 } from "@/settings/SettingsResourceGroup.js";
 import { McpServersImportDialog } from "@/settings/ExternalAgentImportDialog.js";
-import {
-  formatRemoteSyncTargetLabel,
-  shouldShowRemoteSyncActions,
-  useSettingsDataSyncEntry,
-} from "@/data-sync/index.js";
 import { useMcpStore } from "@/store/mcpStore.js";
 import { usePluginManagementStore } from "@/store/pluginManagementStore.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useConfigWorkspaceServices as useWorkspaceServices } from "@/workspace-config-catalog/index.js";
 import type { ConfigWorkspaceTarget } from "@/workspace-config-catalog/index.js";
 import { getPluginWorkspaceKey } from "@/settings/PluginScopeMenu.js";
-import { ExternalLink, Import, Plus, UploadCloud } from "lucide-react";
+import { ExternalLink, Import, Plus } from "lucide-react";
 import { SettingsSegmentedTabs } from "@/settings/SettingsSegmentedTabs.js";
 import { selectPluginsForScope } from "@/settings/pluginCapabilityProjection.js";
 
@@ -123,7 +116,6 @@ export async function refreshMcpServerStatusList({
   mode,
   mcpServers,
   requestedWorkspaceKey,
-  workspaceIdentity,
   workspacePath,
   mcpSyncService,
 }: {
@@ -142,7 +134,6 @@ export async function refreshMcpServerStatusList({
   mode?: ZCodeMcpListMode;
   mcpServers?: ZCodeAgentMcpServer[];
   requestedWorkspaceKey: string;
-  workspaceIdentity?: string;
   workspacePath: string;
   // mcp/list 收敛到 IMcpSyncService——UI 不直接触达 zcodeAgentService。
   mcpSyncService: Pick<IMcpSyncService, "listWorkspaceMcpServerStatuses">;
@@ -155,7 +146,6 @@ export async function refreshMcpServerStatusList({
   try {
     const result = await mcpSyncService.listWorkspaceMcpServerStatuses({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
       ...(mcpServers !== undefined ? { mcpServers } : {}),
       ...(mode ? { mode } : {}),
     });
@@ -546,10 +536,6 @@ function PluginMcpServerList({
 
 interface McpSettingsSectionProps {
   workspacePath?: string | null;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
-  remoteTarget?: RemoteTarget;
-  isWebRemoteControl?: boolean;
   scopeFilter: "user" | "workspace";
   parentScopeKey: string;
   workspaceTabs: ConfigWorkspaceTarget[];
@@ -560,17 +546,12 @@ interface McpSettingsSectionProps {
   onOpenPluginStore?: () => void;
   showMarketplaceBreadcrumb?: boolean;
   /** Scope 选中在线远端设备的「用户」时为该设备；同步按钮只在此时显示。 */
-  dataSyncSourceServerId?: string | null;
   unscopedServices?: IServiceAccessor;
   cacheAuthorityKey?: string;
 }
 
 export function McpSettingsSection({
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
-  remoteTarget,
-  isWebRemoteControl = false,
   scopeFilter,
   parentScopeKey,
   workspaceTabs,
@@ -580,19 +561,11 @@ export function McpSettingsSection({
   onFormScopeKeyChange,
   onOpenPluginStore,
   showMarketplaceBreadcrumb = false,
-  dataSyncSourceServerId,
-  unscopedServices,
   cacheAuthorityKey,
 }: McpSettingsSectionProps) {
   const { intl, locale } = useZCodeIntl();
   const confirmDialog = useConfirmDialog();
-  const services = useWorkspaceServices(
-    workspacePath,
-    remoteSessionId,
-    workspaceIdentity,
-    remoteTarget,
-    { unscopedServices, forceUnscoped: Boolean(cacheAuthorityKey || unscopedServices) },
-  );
+  const services = useWorkspaceServices(workspacePath, undefined);
   const platform = usePlatform();
 
   const storedServers = useMcpStore((s) => s.servers);
@@ -601,20 +574,17 @@ export function McpSettingsSection({
   const availablePlugins = usePluginManagementStore((state) => state.availablePlugins);
   const installedPlugins = usePluginManagementStore((state) => state.installedPlugins);
   const pluginStoreWorkspacePath = usePluginManagementStore((state) => state.workspacePath);
-  const pluginStoreWorkspaceIdentity = usePluginManagementStore((state) => state.workspaceIdentity);
   const pluginStoreAuthorityKey = usePluginManagementStore((state) => state.authorityKey);
   const pluginConfigScope = usePluginManagementStore((state) => state.configScope);
   const initializePlugins = usePluginManagementStore((state) => state.initialize);
   const currentProjectPath = useMcpStore((s) => s.currentProjectPath);
-  const currentWorkspaceIdentity = useMcpStore((s) => s.currentWorkspaceIdentity);
   const currentAuthorityKey = useMcpStore((s) => s.currentAuthorityKey);
   // Bug 原因：props 缺省时曾回退到当前 tab 的路径和 identity。远端「用户」本来就没有 identity，
   // 回退后混入当前 tab 的 identity，读写落到当前 tab 所在设备。
   // 修法：只用 Scope 目标（props）这一组绑定；唯一调用方 PluginsSection 总会传入目标路径。
   const activeWorkspacePath = workspacePath ?? undefined;
-  const activeWorkspaceIdentity = workspaceIdentity;
-  const activeWorkspaceKey = `${cacheAuthorityKey?.trim() || "workspace"}\0${activeWorkspaceIdentity?.trim() || activeWorkspacePath || ""}`;
-  const currentMcpStoreWorkspaceKey = `${currentAuthorityKey?.trim() || "workspace"}\0${currentWorkspaceIdentity?.trim() || currentProjectPath}`;
+  const activeWorkspaceKey = `${cacheAuthorityKey?.trim() || "workspace"}\0${activeWorkspacePath || ""}`;
+  const currentMcpStoreWorkspaceKey = `${currentAuthorityKey?.trim() || "workspace"}\0${currentProjectPath}`;
   // 修复原因：active tab 会先于异步 MCP 目录加载切换；过渡帧不能把 A 的配置和
   // snapshot 投影到 B，更不能让后续 effect 把这些敏感配置发送给 B 的 Agent。
   const mcpStoreMatchesActiveWorkspace =
@@ -666,7 +636,6 @@ export function McpSettingsSection({
     statusListRefreshQueueRef.current = createMcpStatusListRefreshQueue();
   }
   const latestStatusListRefreshInputRef = useRef<{
-    activeWorkspaceIdentity?: string;
     activeWorkspaceKey: string;
     activeWorkspacePath?: string;
     configReadyWorkspaceKey: string;
@@ -674,7 +643,6 @@ export function McpSettingsSection({
     isConfigLoaded: boolean;
     serverStatusListKey: string;
   }>({
-    activeWorkspaceIdentity,
     activeWorkspaceKey,
     activeWorkspacePath: activeWorkspacePath ?? undefined,
     configReadyWorkspaceKey: mcpConfigReadyWorkspaceKey,
@@ -683,7 +651,6 @@ export function McpSettingsSection({
     storeWorkspaceKey: currentMcpStoreWorkspaceKey,
   });
   latestStatusListRefreshInputRef.current = {
-    activeWorkspaceIdentity,
     activeWorkspaceKey,
     activeWorkspacePath: activeWorkspacePath ?? undefined,
     configReadyWorkspaceKey: mcpConfigReadyWorkspaceKey,
@@ -701,9 +668,8 @@ export function McpSettingsSection({
     ) {
       return "";
     }
-    return [activeWorkspaceIdentity ?? "", activeWorkspacePath, serverStatusListKey].join("\n");
+    return [activeWorkspaceKey ?? "", activeWorkspacePath, serverStatusListKey].join("\n");
   }, [
-    activeWorkspaceIdentity,
     activeWorkspaceKey,
     activeWorkspacePath,
     isConfigLoaded,
@@ -791,7 +757,6 @@ export function McpSettingsSection({
           mcpServers: requestedMcpServers,
           mode: options?.mode,
           requestedWorkspaceKey,
-          workspaceIdentity: requestedInput.activeWorkspaceIdentity,
           workspacePath: requestedWorkspacePath,
           mcpSyncService: services.mcpSyncService,
         }).catch((error) => {
@@ -852,11 +817,11 @@ export function McpSettingsSection({
         const loaded = await ensureLoadedForWorkspace(
           activeWorkspacePath,
           services.mcpSyncService,
-          activeWorkspaceIdentity,
+          activeWorkspaceKey,
           cacheAuthorityKey,
         );
         const state = useMcpStore.getState();
-        const loadedWorkspaceKey = `${state.currentAuthorityKey?.trim() || "workspace"}\0${state.currentWorkspaceIdentity?.trim() || state.currentProjectPath}`;
+        const loadedWorkspaceKey = `${state.currentAuthorityKey?.trim() || "workspace"}\0${state.currentWorkspaceKey?.trim() || state.currentProjectPath}`;
         if (loaded && loadedWorkspaceKey === activeWorkspaceKey) {
           setMcpConfigReadyWorkspaceKey(activeWorkspaceKey);
           // ref 只在 render 时同步；这里补写一次，否则同一 tick 内紧接着的请求仍会
@@ -872,7 +837,6 @@ export function McpSettingsSection({
       setRefreshingStatusList(false);
     }
   }, [
-    activeWorkspaceIdentity,
     activeWorkspaceKey,
     activeWorkspacePath,
     cacheAuthorityKey,
@@ -901,7 +865,7 @@ export function McpSettingsSection({
     void ensureLoadedForWorkspace(
       activeWorkspacePath,
       services.mcpSyncService,
-      activeWorkspaceIdentity,
+      activeWorkspaceKey,
       cacheAuthorityKey,
     )
       .then((loaded) => {
@@ -909,7 +873,7 @@ export function McpSettingsSection({
           return;
         }
         const state = useMcpStore.getState();
-        const loadedWorkspaceKey = `${state.currentAuthorityKey?.trim() || "workspace"}\0${state.currentWorkspaceIdentity?.trim() || state.currentProjectPath}`;
+        const loadedWorkspaceKey = `${state.currentAuthorityKey?.trim() || "workspace"}\0${state.currentWorkspaceKey?.trim() || state.currentProjectPath}`;
         if (loadedWorkspaceKey === activeWorkspaceKey) {
           setMcpConfigReadyWorkspaceKey(activeWorkspaceKey);
         }
@@ -925,7 +889,6 @@ export function McpSettingsSection({
       cancelled = true;
     };
   }, [
-    activeWorkspaceIdentity,
     activeWorkspaceKey,
     activeWorkspacePath,
     cacheAuthorityKey,
@@ -939,13 +902,12 @@ export function McpSettingsSection({
     }
     void initializePlugins({
       pluginService: services.pluginManagementService,
-      workspaceIdentity: activeWorkspaceIdentity,
       workspacePath: activeWorkspacePath,
       authorityKey: cacheAuthorityKey,
       configScope: scopeFilter,
     });
   }, [
-    activeWorkspaceIdentity,
+    activeWorkspaceKey,
     activeWorkspacePath,
     cacheAuthorityKey,
     initializePlugins,
@@ -1164,12 +1126,7 @@ export function McpSettingsSection({
     () => filterLocalMcpServers(scopedServers, query),
     [query, scopedServers],
   );
-  const connectedRemoteSyncTarget =
-    shouldShowRemoteSyncActions({ remoteSessionId, remoteTarget, isWebRemoteControl }) &&
-    activeWorkspacePath
-      ? remoteTarget
-      : null;
-  const isRemoteSyncContext = Boolean(connectedRemoteSyncTarget);
+  const isRemoteSyncContext = false;
   const pluginMcpServers = useMemo(() => {
     if (!shouldShowPluginMcpServersInMcpSettings(isRemoteSyncContext)) {
       // 插件 MCP 列表来自本机插件管理 store，不是当前远端目标。
@@ -1179,7 +1136,7 @@ export function McpSettingsSection({
     // 插件 store 的 key 必须与 pluginManagementStoreLoading.buildWorkspaceKey 同格式
     // （authority\0identity|path），否则带 Source authority 的 activeWorkspaceKey 永远匹配不上。
     const pluginStoreWorkspaceKey = `${pluginStoreAuthorityKey?.trim() || "workspace"}\0${
-      pluginStoreWorkspaceIdentity?.trim() || pluginStoreWorkspacePath || ""
+      pluginStoreWorkspacePath || ""
     }`;
     const pluginStoreMatchesTarget =
       pluginStoreWorkspaceKey === activeWorkspaceKey && pluginConfigScope === scopeFilter;
@@ -1196,7 +1153,6 @@ export function McpSettingsSection({
     isRemoteSyncContext,
     pluginConfigScope,
     pluginStoreAuthorityKey,
-    pluginStoreWorkspaceIdentity,
     pluginStoreWorkspacePath,
     plugins,
     query,
@@ -1238,20 +1194,7 @@ export function McpSettingsSection({
   useEffect(() => {
     onVisibleCountChange?.(filteredMcpCount);
   }, [filteredMcpCount, onVisibleCountChange]);
-  const remoteMcpSyncTargetLabel = connectedRemoteSyncTarget
-    ? formatRemoteSyncTargetLabel(connectedRemoteSyncTarget, activeWorkspacePath ?? "")
-    : "";
   // 同步按钮打开数据同步弹窗的 MCP 分类。设置页入口不传 workspace 映射：MCP 只做 home 改写。
-  const dataSync = useSettingsDataSyncEntry({
-    category: "mcp",
-    sourceServerId: dataSyncSourceServerId,
-    onPushFinished: async () => {
-      const loaded = await loadMcpFromUserDirectory();
-      if (loaded) {
-        await requestMcpServerStatusList();
-      }
-    },
-  });
 
   async function handleToggle(id: string, enabled: boolean) {
     await toggleServer(id, enabled);
@@ -1337,7 +1280,6 @@ export function McpSettingsSection({
       const current = await applyWorkspaceMcpTrustDecision(
         {
           workspacePath,
-          ...(activeWorkspaceIdentity ? { workspaceIdentity: activeWorkspaceIdentity } : {}),
           serverName: server.name,
           declarationDigest: review.declarationDigest,
           trusted,
@@ -1360,7 +1302,7 @@ export function McpSettingsSection({
     const loaded = await ensureLoadedForWorkspace(
       activeWorkspacePath,
       services.mcpSyncService,
-      activeWorkspaceIdentity,
+      activeWorkspaceKey,
       cacheAuthorityKey,
     );
     if (!loaded) {
@@ -1531,35 +1473,6 @@ export function McpSettingsSection({
 
   return (
     <div className="space-y-4">
-      {dataSync.visible ? (
-        <div className="flex justify-end">
-          <ControlHintTooltip title={intl.formatMessage({ id: "settings.mcp.remoteSync.open" })}>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-lg"
-              data-testid="data-sync-entry-mcp"
-              disabled={dataSync.disabled}
-              aria-label={intl.formatMessage({
-                id: "settings.mcp.remoteSync.open",
-              })}
-              onClick={dataSync.open}
-            >
-              <UploadCloud className="size-3.5" aria-hidden="true" />
-            </Button>
-          </ControlHintTooltip>
-        </div>
-      ) : null}
-
-      {connectedRemoteSyncTarget ? (
-        <div className="rounded-lg border border-border bg-card px-3 py-2 text-ui-base text-foreground-subtle">
-          {intl.formatMessage(
-            { id: "settings.mcp.remoteContext" },
-            { target: remoteMcpSyncTargetLabel },
-          )}
-        </div>
-      ) : null}
-
       {!mcpProjectionReady ? (
         <PluginLoadingState label={intl.formatMessage({ id: "common.loading" })} />
       ) : hasEmptySearchResult ? (
@@ -1676,14 +1589,12 @@ export function McpSettingsSection({
         // 一致时才和 services 的 host 同源；不一致的过渡帧不能让导入按 A 的 host 落盘 B 的路径。
         open={importDialogOpen && mcpStoreMatchesActiveWorkspace}
         workspacePath={currentProjectPath}
-        workspaceIdentity={activeWorkspaceIdentity}
         settingsSyncService={services.settingsSyncService}
         onOpenChange={setImportDialogOpen}
         onImported={async () => {
           await loadMcpFromUserDirectory();
         }}
       />
-      {dataSync.dialog}
     </div>
   );
 }

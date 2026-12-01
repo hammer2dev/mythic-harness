@@ -162,7 +162,7 @@ function workspaceHookReviewRequest(input: {
     sessionId: "s1",
     taskId: "task-1",
     runId: "run-1",
-    workspaceIdentity: "/w",
+    workspaceAnchor: "/w",
     workspaceLabel: "w",
     bundleDigest: "a".repeat(64),
     createdAt: input.createdAt ?? Date.now(),
@@ -316,8 +316,6 @@ describe("v4 原生 sendText", () => {
 
     await facade.sendInput("hi", {
       inputId: "cmd-1",
-      offPeakTaskId: "off-peak-task-1",
-      offPeakRunType: "init",
       modelExecution,
     });
 
@@ -326,8 +324,6 @@ describe("v4 原生 sendText", () => {
       "hi",
       undefined,
       expect.objectContaining({
-        offPeakTaskId: "off-peak-task-1",
-        offPeakRunType: "init",
         modelExecution,
       }),
     );
@@ -984,41 +980,18 @@ describe("v4 原生 sendText", () => {
     expect(record.activeBotDeliveryTarget).toBeUndefined();
   });
 
-  it("off-peak sendText 保留本轮归因与独立创建限制，普通后续轮不继承", async () => {
+  it("rejects retired idle-time requests before admission and accepts ordinary input", async () => {
     const app = makeApp();
-    const record = makeRecord({ app });
-    const host = makeHost(record);
+    const executor = new V4CommandExecutor(makeHost(makeRecord({ app })));
+    await expect(
+      executor.execute(
+        envelope("sendText", { text: "idle-time prompt", offPeakTaskId: "off-peak-task-1" }),
+      ),
+    ).rejects.toMatchObject({ reasonCode: "offPeakUnavailable" });
+    expect(app.sendInput).not.toHaveBeenCalled();
 
-    await new V4CommandExecutor(host).execute(
-      envelope("sendText", {
-        text: "off-peak prompt",
-        offPeakTaskId: "off-peak-task-1",
-        offPeakRunType: "resume",
-      }),
-    );
-    await settle();
-    await new V4CommandExecutor(host).execute(envelope("sendText", { text: "manual follow-up" }));
-    await settle();
-
-    expect(app.sendInput.mock.calls[0]?.[1]).toEqual(
-      expect.objectContaining({
-        offPeakTaskId: "off-peak-task-1",
-        offPeakRunType: "resume",
-      }),
-    );
-    // 闲时支持 SendMessage；独立工作流无法继承票据，执行与修改入口继续限制。
-    // Host 的额外 denylist 另行合并。
-    expect(app.sendInput.mock.calls[0]?.[1].toolDisallowlist).toEqual([
-      "OffPeakCreate",
-      "Workflow",
-      "CreateWorkflow",
-      "AmendWorkflow",
-      "ResumeWorkflowRun",
-      "EvalWorkflowSnippet",
-    ]);
-    expect(app.sendInput.mock.calls[1]?.[1]).not.toHaveProperty("offPeakTaskId");
-    expect(app.sendInput.mock.calls[1]?.[1]).not.toHaveProperty("offPeakRunType");
-    expect(app.sendInput.mock.calls[1]?.[1]).not.toHaveProperty("toolDisallowlist");
+    await executor.execute(envelope("sendText", { text: "manual follow-up" }));
+    expect(app.sendInput).toHaveBeenCalledTimes(1);
   });
 
   it("调用方伪造 automation inputId 时不恢复任务身份", async () => {

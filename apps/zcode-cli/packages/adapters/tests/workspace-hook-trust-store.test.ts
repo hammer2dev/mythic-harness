@@ -19,12 +19,12 @@ async function root(): Promise<string> {
 }
 
 function record(
-  workspaceIdentity: string,
+  workspacePath: string,
   digest: string,
   grantedAt = "2026-08-06T00:00:00.000Z",
 ): WorkspaceHookTrustRecord {
   return {
-    workspaceIdentity,
+    workspacePath,
     hookDeclarationDigest: digest,
     digestAlgorithm: "sha256",
     decision: "trusted",
@@ -67,8 +67,11 @@ describe("FileWorkspaceHookTrustStore", () => {
     const loaded = await store.load();
     expect(loaded.status).toBe("ok");
     expect(loaded.records).toHaveLength(2);
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
-    expect((await stat(join(base, "security"))).mode & 0o777).toBe(0o700);
+    // Windows stat exposes synthetic mode bits; these assertions require POSIX permissions.
+    if (process.platform !== "win32") {
+      expect((await stat(path)).mode & 0o777).toBe(0o600);
+      expect((await stat(join(base, "security"))).mode & 0o777).toBe(0o700);
+    }
     expect((await readdir(join(base, "security"))).filter((name) => name.endsWith(".tmp"))).toEqual(
       [],
     );
@@ -85,7 +88,7 @@ describe("FileWorkspaceHookTrustStore", () => {
       second.grant([record("workspace:b", DIGEST_B)]),
     ]);
     const loaded = await first.load();
-    expect(loaded.records.map((item) => item.workspaceIdentity).sort()).toEqual([
+    expect(loaded.records.map((item) => item.workspacePath).sort()).toEqual([
       "workspace:a",
       "workspace:b",
     ]);
@@ -107,7 +110,7 @@ describe("FileWorkspaceHookTrustStore", () => {
     );
     await expect(healthy.load()).resolves.toMatchObject({
       status: "ok",
-      records: [{ workspaceIdentity: "workspace:a" }],
+      records: [{ workspacePath: "workspace:a" }],
     });
     expect(await readdir(join(base, "security"))).toEqual(["workspace-hook-trust-v1.json"]);
   });
@@ -133,7 +136,7 @@ describe("FileWorkspaceHookTrustStore", () => {
       status: "ok",
       records: [
         {
-          workspaceIdentity: "workspace:a",
+          workspacePath: "workspace:a",
         },
       ],
     });
@@ -147,9 +150,9 @@ describe("FileWorkspaceHookTrustStore", () => {
       record("workspace:a", DIGEST_A, "2025-01-01T00:00:00.000Z"),
       record("workspace:a", DIGEST_B, "2026-08-06T00:00:00.000Z"),
     ]);
-    await store.revoke({ workspaceIdentity: "workspace:a", hookDeclarationDigests: [DIGEST_A] });
+    await store.revoke({ workspacePath: "workspace:a", hookDeclarationDigests: [DIGEST_A] });
     await store.compact({
-      current: [{ workspaceIdentity: "workspace:a", hookDeclarationDigest: DIGEST_B }],
+      current: [{ workspacePath: "workspace:a", hookDeclarationDigest: DIGEST_B }],
       maxAgeMs: 1,
       maxRecords: 1,
       now: Date.parse("2026-08-06T01:00:00.000Z"),
@@ -165,12 +168,12 @@ describe("FileWorkspaceHookTrustStore", () => {
     await store.grant([record("workspace:a", DIGEST_A), record("workspace:a", DIGEST_B)]);
 
     await expect(
-      store.revoke({ workspaceIdentity: "workspace:a", hookDeclarationDigests: [] }),
+      store.revoke({ workspacePath: "workspace:a", hookDeclarationDigests: [] }),
     ).rejects.toThrow("hookDeclarationDigests must be undefined or non-empty");
     await expect(store.load()).resolves.toMatchObject({ status: "ok", records: expect.any(Array) });
     expect((await store.load()).records).toHaveLength(2);
 
-    await store.revoke({ workspaceIdentity: "workspace:a" });
+    await store.revoke({ workspacePath: "workspace:a" });
     expect((await store.load()).records).toHaveLength(0);
   });
 

@@ -241,20 +241,44 @@ export async function openProjectFileTree(
 }
 
 /** 从项目行发起新建任务草稿（cwd = 项目主要目录）。 */
-export async function startDraftFromProject(
-  workspacePath: string,
-  options: { workspaceIdentity?: string } = {},
-): Promise<void> {
-  let workspaceIdentity = options.workspaceIdentity?.trim();
-  let projectName = projectNameForWorkspace(workspacePath);
-  if (!workspaceIdentity) {
-    const project = $(projectSectionSelector(workspacePath));
-    await project.waitForDisplayed({ timeout: 30_000 });
-    workspaceIdentity =
-      (await project.getAttribute("data-project-workspace-identity")) || undefined;
+export async function startDraftFromProject(workspacePath: string): Promise<void> {
+  // 完整视图 host 在普通布局下也常驻挂载，只能读 mode；否则每次都会误按快捷键切进完整视图。
+  const fullViewMode = await browser.execute(
+    () =>
+      document
+        .querySelector('[data-testid="side-pane-full-view-host"]')
+        ?.getAttribute("data-side-pane-full-view-host") ?? "normal",
+  );
+  if (fullViewMode !== "normal") {
+    // 快捷键是 CmdOrCtrl+Shift+F；macOS 必须发 Command，发 Control 不会命中。
+    await browser.keys([process.platform === "darwin" ? "Command" : "Control", "Shift", "f"]);
+    await browser.waitUntil(
+      () =>
+        browser.execute(
+          () =>
+            (document
+              .querySelector('[data-testid="side-pane-full-view-host"]')
+              ?.getAttribute("data-side-pane-full-view-host") ?? "normal") === "normal",
+        ),
+      { timeout: 10_000, timeoutMsg: "需要退出完整视图时没有回到普通布局" },
+    );
   }
-  // 远端草稿按 Source identity 存储；只传目录时也从目标项目读取身份，不能一直等待不存在的路径键。
-  const draftKey = workspaceIdentity || workspacePath;
+  let projectName = projectNameForWorkspace(workspacePath);
+  const project = $(projectSectionSelector(workspacePath));
+  // 窄屏用例会把工作区侧栏折起，恢复桌面宽度后不会自动展开；点产品自己的
+  // 侧栏开关后再等项目行，不能等一个被折起容器隐藏的节点。
+  if (!(await project.isDisplayed())) {
+    const sidebarToggle = $('[data-testid="desktop-top-sidebar-toggle"]');
+    if (await sidebarToggle.isExisting()) {
+      await sidebarToggle.click();
+      await browser.waitUntil(() => project.isDisplayed(), {
+        timeout: 10_000,
+        timeoutMsg: "侧栏展开后项目行仍不可见",
+      });
+    }
+  }
+  await project.waitForDisplayed({ timeout: 30_000 });
+  projectName = (await project.getAttribute("data-project-name")) || projectName;
   const previousDraftVersion = await browser.execute((key) => {
     const bridge = (
       window as unknown as {
@@ -264,23 +288,8 @@ export async function startDraftFromProject(
       }
     ).__zcodeSessionStoreE2E;
     return bridge?.getState().workspaces[key]?.draftFocusVersion ?? 0;
-  }, draftKey);
-  if (workspaceIdentity) {
-    // 跨 Source 可以有同名同路径项目；显式 identity 时不能落到名称匹配的第一行。
-    const project = $(`[data-project-workspace-identity=${JSON.stringify(workspaceIdentity)}]`);
-    await project.waitForDisplayed({ timeout: 30_000 });
-    // 复用远端服务器时项目名可能自动追加重名后缀；导航由 identity 定位，展示断言须读取真实名称。
-    const actualProjectName = await project.getAttribute("data-project-name");
-    if (!actualProjectName) throw new Error(`远端项目缺少显示名: ${workspaceIdentity}`);
-    projectName = actualProjectName;
-    await project.moveTo();
-    await project.$(`[data-testid="${TID_VIRTUAL_PROJECT_CREATE_TASK}"]`).click();
-  } else {
-    await hoverProjectRow(workspacePath);
-    await clickProjectAction(workspacePath, TID_VIRTUAL_PROJECT_CREATE_TASK, {
-      timeoutMsg: `项目 ${workspacePath} 没有可用的新建任务入口`,
-    });
-  }
+  }, workspacePath);
+  await clickProjectAction(workspacePath, TID_VIRTUAL_PROJECT_CREATE_TASK);
   await leaveProjectRowHover();
   // 合并适配：切换项目时退场动画会短暂保留旧输入框；只等导航路径会向旧会话发送。
   // 只统计主 pane；side chat 合法保留自己的输入框，不能要求整个页面只剩一个输入框。
@@ -288,7 +297,14 @@ export async function startDraftFromProject(
   await browser.waitUntil(
     () =>
       browser.execute(
-        (inputId, panePrefix, workspaceTriggerId, projectName, identity, key, previousVersion) => {
+        (
+          inputId,
+          panePrefix,
+          workspaceTriggerId,
+          expectedProjectName,
+          expectedPath,
+          previousVersion,
+        ) => {
           const inputs = document.querySelectorAll(
             `[data-testid="${panePrefix}-workspace-main"] [data-testid="${inputId}"]`,
           );
@@ -296,15 +312,13 @@ export async function startDraftFromProject(
           const trigger = document.querySelector<HTMLElement>(
             `[data-testid="${workspaceTriggerId}"]`,
           );
-          const activeIdentity = identity
-            ? (
-                window as Window & {
-                  __zcodeTabStoreE2E?: {
-                    getState(): { activeWorkspaceIdentity?: string | null };
-                  };
-                }
-              ).__zcodeTabStoreE2E?.getState().activeWorkspaceIdentity
-            : undefined;
+          const activeWorkspacePath = (
+            window as Window & {
+              __zcodeTabStoreE2E?: {
+                getState(): { activeWorkspacePath?: string | null };
+              };
+            }
+          ).__zcodeTabStoreE2E?.getState().activeWorkspacePath;
           return (
             // 目录准备是异步的；同项目已经显示草稿时，旧 DOM 不能证明本次新建已提交。
             ((
@@ -313,20 +327,19 @@ export async function startDraftFromProject(
                   getState(): { workspaces: Record<string, { draftFocusVersion?: number }> };
                 };
               }
-            ).__zcodeSessionStoreE2E?.getState().workspaces[key]?.draftFocusVersion ?? 0) >
+            ).__zcodeSessionStoreE2E?.getState().workspaces[expectedPath]?.draftFocusVersion ?? 0) >
               previousVersion &&
-            (!identity || activeIdentity === identity) &&
+            activeWorkspacePath === expectedPath &&
             inputs.length === 1 &&
             pane?.dataset.sessionId === "draft" &&
-            trigger?.innerText.trim() === projectName
+            trigger?.innerText.trim() === expectedProjectName
           );
         },
         TID_V4_COMPOSER_INPUT,
         TID_V4_SESSION_PANE,
         TID_COMPOSER_WORKSPACE_TRIGGER,
         projectName,
-        workspaceIdentity,
-        draftKey,
+        workspacePath,
         previousDraftVersion,
       ),
     { timeout: 30_000, timeoutMsg: `项目 ${workspacePath} 的新任务输入框尚未就绪` },
@@ -395,7 +408,6 @@ export interface ProjectTaskRowState {
 export async function readProjectTaskRowState(
   taskId: string,
   workspacePath: string,
-  workspaceIdentity?: string,
 ): Promise<ProjectTaskRowState> {
   return browser.execute(
     (taskTestId, sectionSelector) => {
@@ -412,10 +424,7 @@ export async function readProjectTaskRowState(
       };
     },
     testId(TID_TASK_ITEM, taskId),
-    // 远端项目显示名可以包含设备信息，不能用目录 basename 推断归属；优先匹配稳定 identity。
-    workspaceIdentity
-      ? `[data-project-id][data-project-workspace-identity=${JSON.stringify(workspaceIdentity)}]`
-      : projectSectionSelector(workspacePath),
+    projectSectionSelector(workspacePath),
   );
 }
 

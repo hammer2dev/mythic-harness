@@ -70,7 +70,6 @@ type ImportItemResult =
 interface ExternalAgentImportDialogProps {
   open: boolean;
   workspacePath: string | null | undefined;
-  workspaceIdentity?: string;
   // detect/importSelected 携带调用方传入的 target 路径，但 service 曾取自
   // useServices()（当前激活 workspace）。跨 host 时会在 A 的主机上按 B 的路径解析并做
   // symlink/copy 落盘。改为必传，由调用方按 Scope target 解析后注入。
@@ -363,14 +362,12 @@ export function useExternalAgentImportCategoryState({
   category,
   enabled,
   settingsSyncService,
-  workspaceIdentity,
   workspacePath,
 }: {
   category: ImportResourceCategory;
   enabled: boolean;
   settingsSyncService: ISettingsSyncService;
   workspacePath: string | null | undefined;
-  workspaceIdentity?: string;
 }): ExternalAgentImportCategoryState {
   const [loading, setLoading] = useState(false);
   const [discovery, setDiscovery] = useState<SettingsSyncDiscoveryResult | null>(null);
@@ -401,7 +398,6 @@ export function useExternalAgentImportCategoryState({
     try {
       const nextDiscovery = await settingsSyncService.detect({
         workspacePath: workspacePath ?? undefined,
-        workspaceIdentity,
         categories: [category],
         intent: "manualImport",
       });
@@ -419,7 +415,7 @@ export function useExternalAgentImportCategoryState({
     } finally {
       setLoading(false);
     }
-  }, [category, settingsSyncService, workspaceIdentity, workspacePath]);
+  }, [category, settingsSyncService, workspacePath]);
 
   useEffect(() => {
     if (!enabled || discovery || loading) {
@@ -496,7 +492,6 @@ function ExternalAgentImportDialog({
   category,
   open,
   workspacePath,
-  workspaceIdentity,
   settingsSyncService,
   onOpenChange,
   onImported,
@@ -511,7 +506,6 @@ function ExternalAgentImportDialog({
     enabled: open,
     settingsSyncService,
     workspacePath,
-    workspaceIdentity,
   });
   const {
     activeScope,
@@ -556,7 +550,6 @@ function ExternalAgentImportDialog({
         });
         const importResult = await settingsSyncService.importSelected({
           workspacePath: workspacePath ?? undefined,
-          workspaceIdentity,
           selections: buildExternalAgentImportSelections(selectedKeys, targetScope, importMode),
         });
         setResult(importResult);
@@ -577,7 +570,6 @@ function ExternalAgentImportDialog({
       importMode,
       selectedKeys,
       settingsSyncService,
-      workspaceIdentity,
       workspacePath,
     ],
   );

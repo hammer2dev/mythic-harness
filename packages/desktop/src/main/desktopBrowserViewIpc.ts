@@ -21,7 +21,7 @@ export type AttachBrowserGuest = (
     active?: boolean;
     windowId?: number;
     workspaceKey?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId?: string;
     residencyGeneration?: number;
   },
@@ -84,7 +84,7 @@ export function registerBrowserViewIpcHandlers(
         webContentsId: number;
         active?: boolean;
         workspaceKey?: string;
-        remoteSessionId?: string;
+        attachmentSessionId?: string;
         sessionId?: string;
         residencyGeneration?: number;
       },
@@ -110,16 +110,16 @@ export function registerBrowserViewIpcHandlers(
         payload.workspaceKey === undefined
           ? undefined
           : nonEmptyStringSchema.parse(payload.workspaceKey);
-      const remoteSessionId =
-        payload.remoteSessionId === undefined
+      const attachmentSessionId =
+        payload.attachmentSessionId === undefined
           ? undefined
-          : nonEmptyStringSchema.parse(payload.remoteSessionId);
+          : nonEmptyStringSchema.parse(payload.attachmentSessionId);
       const sessionId =
         payload.sessionId === undefined ? undefined : nonEmptyStringSchema.parse(payload.sessionId);
       return ((await attachBrowserGuest?.(key, payload.webContentsId, {
         ...(payload.active === undefined ? {} : { active: payload.active }),
         ...(workspaceKey === undefined ? {} : { workspaceKey }),
-        ...(remoteSessionId === undefined ? {} : { remoteSessionId }),
+        ...(attachmentSessionId === undefined ? {} : { attachmentSessionId }),
         ...(sessionId === undefined ? {} : { sessionId }),
         ...(payload.residencyGeneration === undefined
           ? {}
@@ -215,8 +215,8 @@ export function registerBrowserViewIpcHandlers(
           tabIds: payload.tabIds.map((tabId) => nonEmptyStringSchema.parse(tabId)),
           workspaceKey: nonEmptyStringSchema.parse(payload.workspaceKey),
           sessionId: nonEmptyStringSchema.parse(payload.sessionId),
-          ...(payload.remoteSessionId
-            ? { remoteSessionId: nonEmptyStringSchema.parse(payload.remoteSessionId) }
+          ...(payload.attachmentSessionId
+            ? { attachmentSessionId: nonEmptyStringSchema.parse(payload.attachmentSessionId) }
             : {}),
           windowId: win.id,
         }) ?? []
@@ -257,9 +257,9 @@ export function registerBrowserViewIpcHandlers(
       return (
         (await residencyHandlers.restoreBrowserTabs?.({
           workspaceKey: nonEmptyStringSchema.parse(payload.workspaceKey),
-          ...(payload.remoteSessionId
+          ...(payload.attachmentSessionId
             ? {
-                remoteSessionId: nonEmptyStringSchema.parse(payload.remoteSessionId),
+                attachmentSessionId: nonEmptyStringSchema.parse(payload.attachmentSessionId),
               }
             : {}),
           ...(payload.sessionId
@@ -296,8 +296,8 @@ function parseBrowserTabScope(payload: BrowserViewCloseTabRequest): BrowserViewC
     tabId: nonEmptyStringSchema.parse(payload.tabId),
     workspaceKey: nonEmptyStringSchema.parse(payload.workspaceKey),
     sessionId: nonEmptyStringSchema.parse(payload.sessionId),
-    ...(payload.remoteSessionId
-      ? { remoteSessionId: nonEmptyStringSchema.parse(payload.remoteSessionId) }
+    ...(payload.attachmentSessionId
+      ? { attachmentSessionId: nonEmptyStringSchema.parse(payload.attachmentSessionId) }
       : {}),
   };
 }

@@ -31,7 +31,7 @@ export function createWorkflowRunTransportMethods(input: {
     | "conversationWorkflowRunNodeResultV4"
   >;
   ensureHandshake: () => Promise<unknown>;
-  workspace: { workspacePath: string; workspaceIdentity?: string };
+  workspace: { workspacePath: string; };
 }) {
   const { agentService, ensureHandshake, workspace } = input;
   return {

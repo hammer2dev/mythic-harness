@@ -377,8 +377,7 @@ export type MessageResponseProps = {
   streaming?: boolean;
   workspacePath?: string;
   workspaceHomePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   sessionId?: string;
   readAttachment?: (params: {
     sessionId: string;
@@ -408,8 +407,7 @@ export interface MessageFileLinkTarget {
   pathKind?: NonNullable<OpenInEditorOptions["pathKind"]>;
   relativePath?: string;
   workspacePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   /**
    * 链接里的行号段（`a.ts:42`、`a.ts#L30-L35`、`a.ts:30-35,40-42`）；打开预览时定位并高亮。
    * 原样保留解析结果，校验与截断在打开预览时做（docs/ui/preview-pane.md「带行号的文件链接」）。
@@ -1395,8 +1393,7 @@ export function buildMessageStreamdownRenderKey(params: {
   sessionId?: string;
   workspacePath?: string;
   workspaceHomePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   wrapLongLines: boolean;
 }): string {
   // streaming/static 只是解析模式，不应参与 React key；否则流式状态抖动会卸载
@@ -1410,8 +1407,8 @@ export function buildMessageStreamdownRenderKey(params: {
     params.renderZCodeFileCitations ? "citations" : "plain",
     params.workspacePath ?? "",
     params.workspaceHomePath ?? "",
-    params.workspaceIdentity ?? "",
-    params.workspaceRemoteSessionId ?? "",
+    "",
+    params.workspaceAttachmentSessionId ?? "",
   ].join(":");
 }
 
@@ -1469,8 +1466,7 @@ export function buildMessageFileLinkTarget(input: {
   path: string;
   lineRanges?: readonly MarkdownFileLinkLineRange[];
   workspacePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
 }): MessageFileLinkTarget {
   // 文件名是否带扩展名不能代表文件系统类型；env、hosts、config 等无扩展名文件
   // 过去会被误判为目录。这里只保留显式尾随斜杠作为图标提示，打开方式必须再 stat。
@@ -1485,8 +1481,7 @@ export function buildMessageFileLinkTarget(input: {
       ? getWorkspaceFileRelativePath(input.workspacePath, input.path)
       : input.label,
     workspacePath: input.workspacePath,
-    workspaceIdentity: input.workspaceIdentity,
-    workspaceRemoteSessionId: input.workspaceRemoteSessionId,
+    workspaceAttachmentSessionId: input.workspaceAttachmentSessionId,
     // Bugfix：resolveMarkdownFileLink 已解析出行号，但这里曾只保留 path，
     // 打开预览时行号丢失、总停在第 1 行。保留全部行号段交给打开预览的入口去定位。
     lineRanges: input.lineRanges?.length ? input.lineRanges : undefined,
@@ -1497,7 +1492,6 @@ export async function openMessageFileLinkInEditor({
   editorId,
   fileLink,
   openInEditor,
-  remoteTarget,
   statFile,
 }: {
   editorId: string;
@@ -1507,7 +1501,6 @@ export async function openMessageFileLinkInEditor({
     path: string,
     options: OpenInEditorOptions,
   ) => Promise<{ success: boolean; error?: string }>;
-  remoteTarget?: OpenInEditorOptions["remoteTarget"];
   statFile: (params: { path: string }) => Promise<Pick<FileStat, "type">>;
 }) {
   // Markdown 渲染层无法从名称可靠判断文件/目录。这里在动作发生时通过
@@ -1515,8 +1508,6 @@ export async function openMessageFileLinkInEditor({
   const fileStat = await statFile({ path: fileLink.path });
   return openInEditor(editorId, fileLink.path, {
     pathKind: fileStat.type,
-    remoteTarget,
-    workspaceIdentity: fileLink.workspaceIdentity,
   });
 }
 
@@ -1680,49 +1671,34 @@ function ScopedMessageFileLink({ className, fileIconSrc, fileLink, onOpen }: Mes
   const platform = usePlatform();
   const services = useWorkspaceServices(
     fileLink.workspacePath,
-    fileLink.workspaceRemoteSessionId,
-    fileLink.workspaceIdentity,
+    fileLink.workspaceAttachmentSessionId,
+    undefined,
   );
   const [pathKind, setPathKind] = useState<"file" | "directory" | null>(null);
-  const openInEditorContext = useWorkspaceOpenInEditorTarget({
-    workspacePath: fileLink.workspacePath,
-    workspaceIdentity: fileLink.workspaceIdentity,
-    workspaceRemoteSessionId: fileLink.workspaceRemoteSessionId,
-  });
-  const isRemote = Boolean(
-    fileLink.workspaceIdentity ||
-    fileLink.workspaceRemoteSessionId ||
-    openInEditorContext.isRemoteWorkspace,
-  );
+  const isRemote = false;
   // 与 OpenSplitButton 的「在 Finder / 资源管理器中打开」同源：本机或 WSL 才能定位，SSH 等远程不显示。
   const fileActions = useFileContextActions({
     canOpenLocalFileManager: Boolean(platform.canOpenLocalFiles),
-    isRemoteWorkspace: isRemote,
-    remoteTarget: openInEditorContext.remoteTarget,
-    workspaceIdentity: fileLink.workspaceIdentity,
   });
   const canReveal = fileActions.canRevealInFileManager({ path: fileLink.path });
   const fileApplications = useFileApplications(
-    { path: fileLink.path, pathKind: "file", workspaceIdentity: fileLink.workspaceIdentity },
+    { path: fileLink.path, pathKind: "file"},
     isRemote,
   );
   const [editors, setEditors] = useState<EditorInfo[]>([]);
   const [loadingEditors, setLoadingEditors] = useState(false);
   const sortedEditors: Array<EditorInfo & { isDefault?: boolean }> = useMemo(
     () =>
-      pathKind === "file" && !isRemote
+      pathKind === "file"
         ? fileApplications.apps.map((app) => ({ ...app, iconDataUrl: app.iconDataUrl ?? "" }))
-        : isRemote && !openInEditorContext.remoteTarget
-          ? []
-          : resolveWorkspaceEditorSelection({
-              installedEditors: editors,
-              selectedEditorId: null,
-              remoteTarget: openInEditorContext.remoteTarget,
-            }).availableEditors,
-    [editors, openInEditorContext, pathKind, isRemote, fileApplications.apps],
+        : resolveWorkspaceEditorSelection({
+            installedEditors: editors,
+            selectedEditorId: null,
+          }).availableEditors,
+    [editors, pathKind, fileApplications.apps],
   );
   const query = useRef(0);
-  const queryKey = `${fileLink.path}\u0000${fileLink.workspaceIdentity ?? ""}\u0000${fileLink.workspaceRemoteSessionId ?? ""}`;
+  const queryKey = `${fileLink.path}\u0000${""}\u0000${fileLink.workspaceAttachmentSessionId ?? ""}`;
   const currentQueryKey = useRef(queryKey);
   currentQueryKey.current = queryKey;
   useEffect(() => {
@@ -1792,7 +1768,6 @@ function ScopedMessageFileLink({ className, fileIconSrc, fileLink, onOpen }: Mes
       editorId: editor.id,
       fileLink,
       openInEditor: (editorId, path, options) => platform.openInEditor(editorId, path, options),
-      remoteTarget: openInEditorContext.remoteTarget,
       statFile: (params) => services.fileService.stat(params),
     })
       .then((result) => {
@@ -1832,7 +1807,7 @@ function ScopedMessageFileLink({ className, fileIconSrc, fileLink, onOpen }: Mes
           <PanelRightIcon aria-hidden="true" className="size-4" />
           {intl.formatMessage({ id: "common.open" })}
         </ContextMenuItem>
-        {platform.canOpenLocalFiles && (!isRemote || openInEditorContext.remoteTarget) && (
+        {sortedEditors.length > 0 && (
           <FileApplicationChoices
             variant="context"
             applications={sortedEditors}
@@ -1863,8 +1838,7 @@ function ScopedMessageFileLink({ className, fileIconSrc, fileLink, onOpen }: Mes
             variant="context"
             path={fileLink.path}
             workspacePath={fileLink.workspacePath}
-            workspaceIdentity={fileLink.workspaceIdentity}
-            workspaceRemoteSessionId={fileLink.workspaceRemoteSessionId}
+            workspaceAttachmentSessionId={fileLink.workspaceAttachmentSessionId}
           />
         )}
         <ContextMenuSeparator />
@@ -1933,8 +1907,7 @@ export const messageResponsePropsAreEqual = (
   nextProps.streaming === prevProps.streaming &&
   nextProps.workspacePath === prevProps.workspacePath &&
   nextProps.workspaceHomePath === prevProps.workspaceHomePath &&
-  nextProps.workspaceIdentity === prevProps.workspaceIdentity &&
-  nextProps.workspaceRemoteSessionId === prevProps.workspaceRemoteSessionId &&
+  nextProps.workspaceAttachmentSessionId === prevProps.workspaceAttachmentSessionId &&
   nextProps.sessionId === prevProps.sessionId &&
   nextProps.readAttachment === prevProps.readAttachment &&
   nextProps.renderZCodeFileCitations === prevProps.renderZCodeFileCitations &&
@@ -1955,8 +1928,7 @@ export const MessageResponse = memo(
     renderZCodeFileCitations = false,
     workspacePath,
     workspaceHomePath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
     sessionId,
     readAttachment,
     theme = "system",
@@ -2063,8 +2035,7 @@ export const MessageResponse = memo(
           sessionId,
           workspacePath,
           workspaceHomePath,
-          workspaceIdentity,
-          workspaceRemoteSessionId,
+          workspaceAttachmentSessionId,
           wrapLongLines,
         }) + (forceCodeWrap ? ":wrap-locked" : "")
       );
@@ -2078,8 +2049,8 @@ export const MessageResponse = memo(
       sessionId,
       workspaceHomePath,
       workspacePath,
-      workspaceIdentity,
-      workspaceRemoteSessionId,
+      undefined,
+      workspaceAttachmentSessionId,
     ]);
     const messageComponents = useMemo(
       () => ({
@@ -2105,8 +2076,7 @@ export const MessageResponse = memo(
               lineRanges: fileLink.lineRanges,
               label: labelText,
               workspacePath,
-              workspaceIdentity,
-              workspaceRemoteSessionId,
+              workspaceAttachmentSessionId,
             });
             const fileIconSrc =
               fileLinkTarget.pathKind === "directory"
@@ -2128,8 +2098,7 @@ export const MessageResponse = memo(
                     path: fileLink.path,
                     ...buildFileLinkLineFocus(fileLink.lineRanges),
                     workspacePath,
-                    workspaceIdentity,
-                    workspaceRemoteSessionId,
+                    workspaceAttachmentSessionId,
                   });
                 }}
               />
@@ -2264,8 +2233,8 @@ export const MessageResponse = memo(
         theme,
         workspaceHomePath,
         workspacePath,
-        workspaceIdentity,
-        workspaceRemoteSessionId,
+        undefined,
+        workspaceAttachmentSessionId,
       ],
     );
 

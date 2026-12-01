@@ -8,7 +8,6 @@ afterEach(() => {
 });
 
 function installV4SnapshotBrowser(options: {
-  activeWorkspaceIdentity?: string | null;
   activeWorkspacePath: string;
   paneSessionId?: string;
   stopVisible?: boolean;
@@ -43,8 +42,7 @@ function installV4SnapshotBrowser(options: {
     },
     __zcodeTabStoreE2E: {
       getState: () => ({
-        activeWorkspaceIdentity: options.activeWorkspaceIdentity ?? null,
-        activeWorkspacePath: options.activeWorkspacePath,
+        activeWorkspacePath: options.activeWorkspacePath ?? null,
       }),
     },
   });
@@ -84,19 +82,12 @@ describe("V4 ChatRootSnapshot workspace isolation", () => {
     });
   });
 
-  it("prefers workspaceIdentity when two draft workspaces share one path", () => {
+  it("uses the active workspacePath as the draft key", () => {
     const workspacePath = "/home/dev/project";
-    const workspaceIdentityA = "ssh://host-a/home/dev/project";
-    const workspaceIdentityB = "ssh://host-b/home/dev/project";
     installV4SnapshotBrowser({
-      activeWorkspaceIdentity: `  ${workspaceIdentityB}  `,
-      activeWorkspacePath: workspacePath,
+      activeWorkspacePath: `  ${workspacePath}  `,
       workspaces: {
-        [workspaceIdentityA]: {
-          draftRuntime: { status: "idle" },
-          modelSwitchPending: false,
-        },
-        [workspaceIdentityB]: {
+        [workspacePath]: {
           draftRuntime: { status: "streaming" },
           modelSwitchPending: true,
         },
@@ -108,7 +99,7 @@ describe("V4 ChatRootSnapshot workspace isolation", () => {
       canStop: false,
       modelSwitchPending: true,
       runtimeStatus: "streaming",
-      workspaceKey: workspaceIdentityB,
+      workspaceKey: workspacePath,
     });
   });
 

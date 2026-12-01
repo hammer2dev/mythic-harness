@@ -29,8 +29,6 @@ export const sessionCreateTelemetrySchema = z
   })
   .strict();
 
-export type MobileSessionCreateTelemetry = z.infer<typeof sessionCreateTelemetrySchema>;
-
 /** 自动化由执行 Host 报告；手机不得冒充无人值守派发来源。 */
 export const automationSessionCreateTelemetrySchema = sessionCreateTelemetrySchema.extend({
   eventExtraDetail: sessionCreateTelemetrySchema.shape.eventExtraDetail.extend({

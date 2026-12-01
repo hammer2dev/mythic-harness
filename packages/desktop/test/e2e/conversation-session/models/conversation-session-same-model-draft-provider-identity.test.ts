@@ -2,13 +2,11 @@ import {
   TID_CHAT_MODEL_SELECT_GROUP,
   TID_CHAT_MODEL_SELECT_ITEM,
   TID_CHAT_MODEL_SELECT_TRIGGER,
-  TID_SETTINGS_BACK_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
-  clickTestIdByDom,
   waitForWorkspaceApp,
   type E2EModelProviderSnapshot,
 } from "#e2e/helpers/desktop-app";
@@ -40,6 +38,7 @@ import {
 import { createCustomOpenAIChatCompletionsProvider } from "#e2e/helpers/custom-openai-provider";
 import { startConversationModelProviderReplayServer } from "#e2e/helpers/model-provider-replay";
 import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
+import { leaveModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 const CASE_NAME = "conversation-session-same-model-draft-provider-identity";
 const GLM52_MODEL = "glm-5.2";
@@ -237,10 +236,7 @@ function buildProviderBaseURL(
 }
 
 async function returnFromSettings() {
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "设置页返回按钮没有出现",
-  });
+  await leaveModelProviderSettings();
   await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 }
 

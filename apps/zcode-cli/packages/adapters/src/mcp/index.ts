@@ -166,7 +166,6 @@ export interface CreateMcpAdapterOptions {
      * 与 trustedOrigins 的 `resolveZCodeApiOrigin` 必须同源，否则两侧判定会分叉。
      */
     resolveZCodeApiOrigin?: () => string;
-    workspaceIdentity?: string;
   };
   workingDirectory?: string;
   /**
@@ -1449,9 +1448,6 @@ class NodeMcpAdapter implements McpPort {
       mcpKey: official.mcpKey,
       pluginId: official.pluginId,
       targetOrigin,
-      ...(this.officialMcpAuth?.workspaceIdentity
-        ? { workspaceIdentity: this.officialMcpAuth.workspaceIdentity }
-        : {}),
       ...(this.workingDirectory ? { workspacePath: this.workingDirectory } : {}),
       ...(this.workspaceKey ? { workspaceKey: this.workspaceKey } : {}),
       ...(signal ? { signal } : {}),
@@ -2426,9 +2422,6 @@ class NodeMcpAdapter implements McpPort {
       url: config.url,
       ...(authHeadersPort ? { authHeadersPort } : {}),
       ...(this.logger ? { logger: this.logger } : {}),
-      ...(this.officialMcpAuth?.workspaceIdentity
-        ? { workspaceIdentity: this.officialMcpAuth.workspaceIdentity }
-        : {}),
       ...(this.workingDirectory ? { workspacePath: this.workingDirectory } : {}),
       ...(this.workspaceKey ? { workspaceKey: this.workspaceKey } : {}),
     });
@@ -2790,9 +2783,8 @@ function mcpRequestMeta(request: McpCallToolRequest): Record<string, unknown> {
     ...(request.trace?.turnId ? { turn_id: request.trace.turnId } : {}),
     ...(request.runtimeScope ? { runtime_scope: request.runtimeScope } : {}),
     ...(request.workspacePath ? { workspace_path: request.workspacePath } : {}),
-    ...(request.workspaceIdentity ? { workspace_identity: request.workspaceIdentity } : {}),
     ...(request.workspaceKey ? { workspace_key: request.workspaceKey } : {}),
-    ...(request.remoteSessionId ? { remote_session_id: request.remoteSessionId } : {}),
+    ...(request.attachmentSessionId ? { attachment_session_id: request.attachmentSessionId } : {}),
     ...(request.clientMode ? { client_mode: request.clientMode } : {}),
     ...(request.deliveryKind ? { delivery_kind: request.deliveryKind } : {}),
     ...(request.turnId && !request.trace?.turnId ? { turn_id: request.turnId } : {}),

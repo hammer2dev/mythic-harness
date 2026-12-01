@@ -1,16 +1,14 @@
 # 进程、工作区与实时链路边界
 
-修改 main/host/services 的进程职责、工作区隔离、session/task、输入队列、stream、snapshot 或远控链路前读取。这里只保留跨模块约束；具体实现以对应当前事实文档和契约为依据。
+修改 main、host、services 的进程职责、工作区隔离、session/task、输入队列、stream 或 snapshot 前阅读。具体实现以当前源码与模块契约为依据。
 
 ## 进程归属
 
 - App 通过子进程 stdio 与 Agent 通信，协议为 `@zcode/protocol`。
-- Main 只负责窗口/native dialog、进程 fork、广播中转、日志接收，以及远控鉴权/配对/心跳、payload 透传和 host attachment 调度；session/task、stream、queue、snapshot 业务状态保留在业务 owner。
+- Main 负责窗口、原生对话框、子进程启动、广播和日志中转。业务 owner 持有 session/task、stream、queue 和 snapshot 状态。
 - 每个 BrowserWindow 有且只有一个 window-scoped Local Host，通过 MessagePort 直连 renderer。同一窗口的多个本地 workspace tab 共用该 Host，服务按 workspaceKey 隔离；不要把 workspace service scope 变成独立 Host 进程。
-- Local Host 通过 `createLocalServices({ parentPort })` 承载 file/system/terminal/setting/credential/broadcast。Agent 选择统一由 ProcessManager 管理：本地无项目 workspace 共用 chat CLI，项目与远端继续独立；workspaceKey 仍用于业务隔离。活跃归属固定到进程退出，详见[共享 CLI](../shared-task-cli.md)。
-- SSH/WSL/Docker/Server 工作区由同一 Local Host 的 `RemoteConnectionRegistry` 创建或复用连接，作为逻辑 tab/session 打开；不创建独立 Desktop Remote Host，broadcast 仍属桌面本地行为。
-- 手机 `/remote` 通过 shared-host attachment 连接桌面已有 local host 或 remote workspace session host。为手机另建独立 runtime、local host 或 SSH/WSL/Docker session 属于架构变化，需先沟通、更新架构文档并完成桌面/手机回归。
-- 外部 relay 仅承担鉴权、配对、心跳和 `rpc-frame`/app payload 透传，不持有业务状态。
+- Local Host 通过 `createLocalServices({ parentPort })` 承载 file/system/terminal/setting/credential/broadcast。ProcessManager 统一选择 Agent。本地无项目工作区共用 chat CLI，项目按本地目录隔离。活跃归属固定到进程退出。[共享 CLI](../shared-task-cli.md)
+- 手机 `/remote` 和原桌面远程工作区入口已下线。独立 Web 使用同源 Server 连接。
 
 ## 并发启动与释放
 
@@ -28,48 +26,35 @@ warmup / createSession / sendText → workspace startup Promise → ready → �
                             disposeWorkspace → cancelled → 旧调用失败
 ```
 
-此状态只控制 runtime 启动，不接管 CLI CommandInbox；桌面 continuous 与手机 replayable
-继续使用各自可信 clientMode、原有 owner/lease 和同一个 shared-host runtime。
+该状态控制 runtime 启动。CLI CommandInbox 保持已提交输入的执行边界。
 
 共享 CLI 的进程启动在物理进程层合并；配置快照、能力初始化与消息归属仍按逻辑工作区准备，
 只读订阅与发送共用准备屏障。释放预热草稿仅关闭对应 deferred session，不回收共享进程。
 显式进程重建或进程退出对全部绑定工作区发布失效，进程树清理完成后才允许下一次分配。
 
-## 工作区身份
+## 工作区目录
 
-- `workspaceIdentity` 是身份/隔离，`workspacePath` 是真实文件路径。所有身份判断统一使用 `workspaceKey = workspaceIdentity?.trim() || workspacePath`。
-- 身份语义包括 tab 去重、session 绑定、缓存/队列/持久化 key、跨进程请求关联、工作区配置目录隔离和远程历史匹配。
-- 文件读写、命令 cwd、Git 操作、路径展示和用户路径输入继续用 `workspacePath`。
-- 远程工作区必须传递 `workspaceIdentity`；构造/解析复用统一工具，如 `buildRemoteWorkspaceIdentity`，不在业务代码中手写拼接规则。
-- 本地继续允许不传 identity，走 path fallback，不新增本地 identity 格式。工作区隔离接口支持可选 identity，保持旧调用兼容。
-- 远控链路贯穿 `workspaceIdentity` 和 `remoteSessionId`；bridge、snapshot、queue、owner command、缓存/去重 key 不能只按 path 匹配。
+- 本地工作区按 `workspacePath` 绑定窗口标签、会话目录、缓存和配置。跨进程请求沿用同一工作区归属。
+- 会话恢复保留目录归属与执行 cwd。会话目录用于恢复项目配置与父子关系，真实 cwd 用于文件、命令和 Git 工具。
 
 ## 输入与实时消息
 
 ```text
-桌面 desktop-continuous ─ direct continuous 实时链路 ─┐
-                                                    ├─ 同一 task owner
-手机 web-remote-replayable ─ snapshot + gap 恢复 ──────┘
-
-桌面/手机提交输入 → 可信 attachment 注入 clientMode → owner/lease 路由
-                 → CLI/runtime CommandInbox 串行 admission → FIFO 执行
+桌面 desktop-continuous → 实时链路
+独立 Web web-remote-replayable → snapshot + gap 恢复
+已提交输入 → CLI/runtime CommandInbox 串行 admission → FIFO 执行
 Renderer：未提交草稿 + pending optimistic overlay
 ```
 
-- 桌面默认 direct continuous；手机远控默认 replayable。桌面不拼接手机的运行态恢复消息，手机不绕过 replayable gap/snapshot 恢复。
 - 修改 `getTaskSnapshot`、dynamic task event、stream mirror、runtime snapshot、queued prompt、task command、permission/elicitation、stop generation 或重连恢复时，显式传递/核对 `clientMode`、`deliveryKind`。
-- 已提交的 busy/running 输入统一由 CLI/runtime `CommandInbox` 接收，FIFO 以 CLI 串行 admission 顺序为准。Host 的 owner/lease 仅路由，不重新保存第二份 accepted input queue；command 保留可信 attachment 注入的 clientMode。
-- owner/lease/owner command 仍负责运行中 task 单 owner、跨 host 路由、阻塞请求响应、stale run 防护。不能仅因 shared-host 主路径存在就删除判断；变更需证明 remote workspace、bot/proxy、跨 host fallback 的依赖均已处理。
+- 已提交的 busy/running 输入统一由 CLI/runtime `CommandInbox` 接收。FIFO 以 CLI 串行 admission 顺序为准。Host 的 owner/lease 负责路由。
+- 变更运行中任务的 owner、阻塞请求响应或旧运行清理时，覆盖仍在使用的桌面、Bot 和独立 Web 路径。
 
-修改上述远控/实时行为前，按问题读取以下当前事实文档；历史 plan/spec 仅作背景：
-
-- [远控架构](../web-remote-control/web-remote-control-architecture.md)：attachment、进程职责与远程工作区。
-- [实时同步](../web-remote-control/task-realtime-sync.md)：continuous/replayable、snapshot、gap 和重连。
-- [输入队列](../web-remote-control-task-command-queue.md)：CommandInbox、admission 与跨端 command 路由。
+原配对、relay 和远程工作区 attachment 的设计保留在远控历史文档。 [远控架构历史](../web-remote-control/web-remote-control-architecture.md)
 
 ## 运行时证据
 
 - RPC 通道使用 [LoggingChannelServer / LoggingChannelClient](../../packages/rpc/src/logging-middleware.ts) 记录频道、命令和耗时；优先利用已有日志定位调用链。
 - Agent session 轨迹在 `~/.zcode/cli/rollout` 或 `~/.zcode/cli/debug`，CLI 日志在 `~/.zcode/cli/log`。
 - 界面复现优先使用 agent-browser；失败时可直接 CDP 调试，开发默认端口为 9229，连接前核实实际监听端口。
-- 验证分别覆盖受影响的桌面本地和手机远控路径，记录 owner、事件顺序、identity 和 delivery 边界证据；必要环境缺失按根 AGENTS.md 的阻塞规则处理。
+- 验证覆盖实际受影响的桌面或独立 Web 入口，记录 owner、事件顺序、工作区和投递方式。

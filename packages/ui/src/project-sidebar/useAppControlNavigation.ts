@@ -7,9 +7,9 @@ import type {
   ProjectTree,
 } from "@/project-sidebar/contract.js";
 
-/** 桌面只登记既有导航 owner；手机共享目录/事件不会因此接收桌面导航。 */
+/** 桌面在既有项目导航 owner 登记 App Control 入口。 */
 export function useAppControlNavigation(
-  props: Pick<ProjectSidebarProps, "isDesktop" | "isWebRemoteControl">,
+  props: Pick<ProjectSidebarProps, "isDesktop">,
   tree: ProjectTree,
   navigate: ProjectTaskNavigation,
 ): void {
@@ -19,7 +19,7 @@ export function useAppControlNavigation(
     latest.current = { tree, navigate };
   });
   useEffect(() => {
-    if (!props.isDesktop || props.isWebRemoteControl || !platform?.onAppControlNavigation) return;
+    if (!props.isDesktop || !platform?.onAppControlNavigation) return;
     const lifetime = new AbortController();
     const handler: AppNavigationHandler = async (target, signal) => {
       const activeSignal = AbortSignal.any([signal, lifetime.signal]);
@@ -29,15 +29,12 @@ export function useAppControlNavigation(
       const task = tree.tasks.find(
         (task) =>
           task.taskId === target.taskId &&
-          (task.workspaceIdentity || task.workspacePath) ===
-            (target.workspaceIdentity || target.workspacePath),
+          task.workspacePath === target.workspacePath,
       );
       if (!task) return { status: "unavailable", reason: "project.task-not-found" };
       const result = await navigate(
         target.workspacePath,
         target.taskId,
-        target.workspaceIdentity,
-        undefined,
         task.unreadAt,
         { signal: activeSignal },
       );
@@ -50,5 +47,5 @@ export function useAppControlNavigation(
       lifetime.abort();
       unregister();
     };
-  }, [platform, props.isDesktop, props.isWebRemoteControl]);
+  }, [platform, props.isDesktop]);
 }

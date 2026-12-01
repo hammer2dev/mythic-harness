@@ -78,7 +78,7 @@ export function resolveUpstreamE2EHttpModeForWorker({
       const normalized = spec.replaceAll("\\", "/");
       return (
         (normalized.includes("/manual-review/") && !caseLocalReplayFixtureAvailable) ||
-        normalized.endsWith("/upstream-provider.test.ts")
+        (normalized.endsWith("/upstream-provider.test.ts") && requestedMode !== "replay")
       );
     }),
   );

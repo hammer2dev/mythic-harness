@@ -1,14 +1,7 @@
-import type { RemoteTarget } from "@zcode/shared";
-import { isRemoteWorkspaceIdentity } from "@zcode/shared";
-
 export type ComputerUseAvailabilityKind =
   | "local-macos"
   | "local-windows"
   | "local-linux"
-  | "remote-ssh"
-  | "remote-wsl"
-  | "remote-docker"
-  | "remote-server"
   | "web";
 
 export interface ComputerUseAvailability {
@@ -20,38 +13,13 @@ export interface ComputerUseAvailabilityInput {
   isDesktop?: boolean;
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
-  remoteSessionId?: string | null;
-  remoteTarget?: RemoteTarget | null;
-  workspaceIdentity?: string | null;
 }
 
 export function resolveComputerUseAvailability({
   isDesktop = false,
   isMacDesktop = false,
   isWindowsDesktop = false,
-  remoteSessionId,
-  remoteTarget,
-  workspaceIdentity,
 }: ComputerUseAvailabilityInput = {}): ComputerUseAvailability {
-  const isRemote = Boolean(
-    remoteSessionId ||
-    remoteTarget ||
-    (workspaceIdentity?.trim() && isRemoteWorkspaceIdentity(workspaceIdentity.trim())),
-  );
-  if (isRemote) {
-    const remoteKind: ComputerUseAvailabilityKind =
-      remoteTarget?.kind === "ssh"
-        ? "remote-ssh"
-        : remoteTarget?.kind === "wsl"
-          ? "remote-wsl"
-          : remoteTarget?.kind === "docker"
-            ? "remote-docker"
-            : "remote-server";
-    return {
-      kind: remoteKind,
-      supported: false,
-    };
-  }
   if (!isDesktop) return { kind: "web", supported: false };
   if (isMacDesktop) return { kind: "local-macos", supported: true };
   if (isWindowsDesktop) return { kind: "local-windows", supported: true };

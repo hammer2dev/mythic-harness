@@ -52,8 +52,8 @@
       "description": "手动 /compact 的 streaming summary 请求成功。",
       "kind": "main",
       "source": "synthetic",
-      "timingPolicy": "fast-text",
-      "syntheticReason": "本 case 关注 compact 后 plan_file_reference 重新注入；summary 文案只需稳定完成 compact。"
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "等待用例看到真实的 manual compact started 后才完成摘要，随后验证同一命令完成和 plan_file_reference 重新注入。"
     },
     {
       "id": "upstream-plan-file-compact-post-compact-final",

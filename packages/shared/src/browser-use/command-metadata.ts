@@ -144,7 +144,7 @@ export type BrowserClientMode = z.infer<typeof browserClientModeSchema>;
 /** 每条命令携带的会话上下文。 */
 export const browserCommandContextSchema = z
   .object({
-    /** workspaceIdentity?.trim() || workspacePath，用于隔离与受控 tab 复用。 */
+    /** workspacePath，用于隔离与受控 tab 复用。 */
     workspaceKey: z.string().min(1),
     sessionId: z.string().min(1),
     /** 受控 tab id；缺省表示该 session 的活动受控 tab。 */

@@ -18,17 +18,20 @@ import {
   getPluginOverview,
   hasPluginControl,
   installPluginThroughUi,
+  leavePluginManagementSettings,
   openPluginManagementSettings,
   openPluginSettings,
+  removeMarketplaceSourceThroughUi,
   requirePluginManualReview,
-  setPluginPresentation,
+  setPluginAppearance,
   waitForPluginControl,
   waitUntilPluginOverview,
 } from "#e2e/helpers/plugin-management-lifecycle";
 
 describe("PLM-LC-018/019/020 本地化与插件创建入口", () => {
+  afterEach(clearRendererViewport);
+
   after(async () => {
-    await clearRendererViewport();
     await browser.electron.restoreAllMocks();
     await clearAppData();
   });
@@ -37,7 +40,7 @@ describe("PLM-LC-018/019/020 本地化与插件创建入口", () => {
     requirePluginManualReview();
     const fixture = await createPluginLifecycleFixture();
     await openPluginSettings();
-    await setPluginPresentation({ locale: "zh-CN", theme: "zai-light", width: 1440, height: 800 });
+    await setPluginAppearance({ locale: "zh-CN", theme: "zai-light" });
     await setRendererViewport(1440, 1000);
     await addLifecycleMarketplaceThroughUi(fixture);
     const countMarketCards = () =>
@@ -68,7 +71,7 @@ describe("PLM-LC-018/019/020 本地化与插件创建入口", () => {
     await expectCreatorDraft();
     await capturePluginManualReview("PLM-LC-019", "store-creator-draft");
     await openPluginManagementSettings();
-    await clickPluginControl("settings-back-button");
+    await leavePluginManagementSettings();
     await expectCreatorDraft(false);
     await openPluginManagementSettings();
     await waitForPluginControl("plugin-settings-plugin-row", { pluginId: PLUGIN_LIFECYCLE_ID });
@@ -103,8 +106,7 @@ describe("PLM-LC-018/019/020 本地化与插件创建入口", () => {
       ),
     ).toBe(invalidSource);
     await browser.keys("Escape");
-    await clearRendererViewport();
-    await setPluginPresentation({ locale: "en-US", theme: "zai-dark", width: 480, height: 800 });
+    await setPluginAppearance({ locale: "en-US", theme: "zai-dark" });
     await setRendererViewport(390, 844);
     // 添加来源失败后仍停留在默认公开分段；本地 fixture 属于个人来源，搜索只覆盖当前分段。
     await clickPluginControl("plugin-store-segment-personal");
@@ -122,15 +124,12 @@ describe("PLM-LC-018/019/020 本地化与插件创建入口", () => {
       { locale: "en-US" as const, theme: "zai-dark" as const, width: 1280 },
       { locale: "zh-CN" as const, theme: "zai-light" as const, width: 1280 },
     ]) {
-      await clearRendererViewport();
-      await setPluginPresentation({
-        ...presentation,
-        width: Math.max(480, presentation.width),
-        height: 844,
-      });
+      await setPluginAppearance(presentation);
       await setRendererViewport(presentation.width, 844);
       // 长路径必须完整保留并换行，不能用截断或隐藏溢出来通过窄屏验收。
-      expect(await getPluginControlText("plugin-store-error")).toContain(invalidSource);
+      expect((await getPluginControlText("plugin-store-error")).replaceAll("\\", "/")).toContain(
+        invalidSource.replaceAll("\\", "/"),
+      );
       await assertPluginStoreFitsViewport();
       await capturePluginManualReview(
         "PLM-LC-020",
@@ -144,7 +143,16 @@ describe("PLM-LC-018/019/020 本地化与插件创建入口", () => {
     requirePluginManualReview();
     const fixture = await createPluginLifecycleFixture();
     await openPluginSettings();
-    await setPluginPresentation({ locale: "zh-CN", theme: "zai-light", width: 1200, height: 800 });
+    await setPluginAppearance({ locale: "zh-CN", theme: "zai-light" });
+    await setRendererViewport(1200, 800);
+    const hasFixtureMarketplace = async () =>
+      (await getPluginOverview()).marketplaces.some(
+        (marketplace) => marketplace.id === PLUGIN_LIFECYCLE_MARKETPLACE_ID,
+      );
+    if (await hasFixtureMarketplace()) {
+      await removeMarketplaceSourceThroughUi(PLUGIN_LIFECYCLE_MARKETPLACE_ID);
+    }
+    expect(await hasFixtureMarketplace()).toBe(false);
     await openAddMenu("plugin-store-create");
     await clickPluginControl("plugin-store-add-source-menu-item");
     await waitForPluginControl("plugin-store-add-source-dialog");
@@ -160,11 +168,7 @@ describe("PLM-LC-018/019/020 本地化与插件创建入口", () => {
     );
     await browser.$('[data-testid="plugin-store-add-source-input"]').click();
     await browser.keys("Enter");
-    expect(
-      (await getPluginOverview()).marketplaces.some(
-        (marketplace) => marketplace.id === PLUGIN_LIFECYCLE_MARKETPLACE_ID,
-      ),
-    ).toBe(false);
+    expect(await hasFixtureMarketplace()).toBe(false);
     await clickPluginControl("plugin-store-add-source-risk-acknowledgement");
     expect(await submit.isEnabled()).toBe(true);
     await capturePluginManualReview("PLM-LC-020", "zh-light-risk-confirmation");
@@ -220,7 +224,7 @@ async function expectCreatorDraft(checkFocus = true) {
     { timeout: 30000 },
   );
   const text = await getV4ComposerText();
-  expect(text).toContain("/SKILL.md)");
+  expect(text?.replace(/\\+/g, "/")).toContain("/SKILL.md)");
   expect(text?.endsWith(" ")).toBe(true);
   if (checkFocus)
     await browser.waitUntil(isV4ComposerFocused, {

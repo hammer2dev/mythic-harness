@@ -17,7 +17,6 @@ const logger = createServiceLogger("subagentRuntimeConfig");
 const INITIAL_LOAD_WAIT_MS = 5000;
 interface Workspace {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 interface ConfigReader {
   readUserRoot(): Promise<string>;
@@ -93,7 +92,7 @@ export function createSubagentRuntimeConfigCache(reader: ConfigReader) {
   const workspaces = new Map<string, Scope<Profiles>>();
   const snapshots = new Map<string, SubagentRuntimeConfig>();
   const key = (workspace: Workspace) =>
-    workspace.workspaceIdentity?.trim() || workspace.workspacePath;
+    workspace.workspacePath;
   const assertActive = () => {
     if (disposed) throw new Error("Subagent runtime configuration cache is disposed");
   };

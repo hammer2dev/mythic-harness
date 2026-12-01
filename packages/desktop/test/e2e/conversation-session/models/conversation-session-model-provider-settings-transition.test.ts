@@ -2,10 +2,6 @@ import {
   TID_MODEL_PROVIDER_CONNECTION_MODE_ITEM,
   TID_MODEL_PROVIDER_CONNECTION_MODE_TRIGGER,
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
 import {
@@ -40,6 +36,10 @@ import {
   setV4ComposerText,
   waitForV4TimelineContaining,
 } from "#e2e/helpers/v4-conversation";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 
 const BIGMODEL_ACCOUNT_NAV_KEY = `preset:${E2E_BIGMODEL_START_PROVIDER_ID}`;
 const TEAM_PLAN_KEY = "team:bigmodel:product-team-a:org-team-a:proj-team-a";
@@ -48,6 +48,11 @@ describe("Model Settings Provider connection transition E2E", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
+  });
+
+  // 官方账号 Provider 随第一方账号功能退役，Team Plan 设置入口不存在。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
   });
 
   beforeEach(async () => {
@@ -161,9 +166,7 @@ async function visitTeamPlanSettingsAndReturn() {
 }
 
 async function openTeamPlanSettings() {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 15000 });
-  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), { timeout: 15000 });
+  await openModelProviderSettings();
   // Bug 根因：按量 API 已在 Provider Template 切换中退出 Family 导航，旧 E2E
   // 仍把已删除的 bigmodel-api Concrete Provider 当作账号连接入口。Family 的设置
   // 身份始终由 Account Provider 承载，连接方式切换必须从该正式导航项进入。
@@ -174,7 +177,7 @@ async function openTeamPlanSettings() {
 }
 
 async function returnFromModelProviderSettings() {
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, { timeout: 15000 });
+  await leaveModelProviderSettings();
   await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 }
 

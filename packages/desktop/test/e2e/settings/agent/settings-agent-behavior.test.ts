@@ -53,8 +53,8 @@ describe("Agent 行为与工具设置", () => {
   it("SAB01：常规移除重复标签和 Agent 配置，新分类归属 Agent 能力", async () => {
     await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "general"));
     await $(`[data-testid="${TID_SETTINGS_LOCALE_SELECT_TRIGGER}"]`).waitForDisplayed();
-    const heading = await page().$("h2");
-    expect(await heading.$("../..").getText()).toBe("常规");
+    const heading = await page().$('//h2[normalize-space()="常规"]');
+    expect(await heading.getText()).toBe("常规");
     for (const label of labels) expect(await page().getText()).not.toContain(label);
     const navigation = await $(`[data-testid="${agentNav}"]`);
     expect(

@@ -47,7 +47,7 @@ interface Running {
 }
 
 const refKey = (ref: AppSessionRef) =>
-  `${ref.sourceServerId ?? ""}\0${ref.workspaceIdentity?.trim() || ref.workspacePath}\0${ref.sessionId}`;
+  `${ref.sourceServerId ?? ""}\0${ref.workspacePath}\0${ref.sessionId}`;
 
 /** 控制器的 liveStatus → session-control 摘要的 status。 */
 function statusOf(liveStatus: WindowHostControllerTaskRow["liveStatus"]): SessionListRow["status"] {
@@ -64,8 +64,7 @@ function toRow(task: WindowHostControllerTaskRow, localSourceServerId: string): 
       kind: "app",
       sourceServerId: address.sourceServerId ?? localSourceServerId,
       workspacePath: address.workspacePath,
-      ...(address.workspaceIdentity ? { workspaceIdentity: address.workspaceIdentity } : {}),
-      sessionId: address.taskId,
+            sessionId: address.taskId,
     },
     title: meta.title,
     status: statusOf(task.liveStatus),

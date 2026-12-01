@@ -18,7 +18,7 @@ export type WorkspaceHookTelemetryEvent =
   | "workspace_hook.stale_response";
 
 export interface WorkspaceHookTelemetryFields {
-  workspaceIdentity?: string;
+  workspacePath?: string;
   bundleDigest?: string;
   declarationDigest?: string;
   reasonCode?: WorkspaceHookReasonCode;
@@ -60,8 +60,8 @@ export function emitWorkspaceHookTelemetry(
   logger.info("Workspace Hook Trust telemetry", {
     event,
     module: "workspace_hook_trust",
-    ...(fields.workspaceIdentity
-      ? { workspaceIdentityDigest: workspaceIdentitySummary(fields.workspaceIdentity) }
+    ...(fields.workspacePath
+      ? { workspaceAnchorDigest: workspaceAnchorSummary(fields.workspacePath) }
       : {}),
     ...(fields.bundleDigest ? { bundleDigest: digestSummary(fields.bundleDigest) } : {}),
     ...(fields.declarationDigest
@@ -96,6 +96,6 @@ export function digestSummary(value: string): string {
  * 完整 workspace path、不记录 source path，因此任何要进入 telemetry 的文本
  * （含领域错误的 message）都必须先经此脱敏，而不是依赖下游过滤。
  */
-export function workspaceIdentitySummary(value: string): string {
+export function workspaceAnchorSummary(value: string): string {
   return createHash("sha256").update(value).digest("hex").slice(0, 12);
 }

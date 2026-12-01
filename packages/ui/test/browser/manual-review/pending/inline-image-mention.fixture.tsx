@@ -76,8 +76,7 @@ function App() {
       theme: params.has("dark") ? "dark" : "light",
       sessionId: "inline-image-session",
       workspacePath: mode === "windows" ? "C:\\work" : "/workspace",
-      workspaceIdentity: owner === "local" ? undefined : `ssh:${owner}:/workspace`,
-      workspaceRemoteSessionId: owner === "local" ? undefined : `session-${owner}`,
+      workspaceAttachmentSessionId: owner === "local" ? undefined : `session-${owner}`,
     }),
     [owner],
   );

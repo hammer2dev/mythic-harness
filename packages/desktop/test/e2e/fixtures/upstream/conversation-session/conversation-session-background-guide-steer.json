@@ -31,7 +31,7 @@
       "description": "BG20: main agent launches a background Agent before the user sends guide text.",
       "metadata": {
         "kind": "main",
-        "timingPolicy": "controlled-tool-use",
+        "timingPolicy": "controlled-stream",
         "source": "synthetic",
         "syntheticReason": "延迟 Agent tool_use 响应，稳定覆盖 background Agent 创建过程中发送 guide 的窗口。"
       },
@@ -51,16 +51,20 @@
       },
       "response": {
         "statusCode": 200,
-        "delayMs": 5000,
-        "toolUse": {
-          "id": "toolu_e2e_background_guide_steer_agent",
-          "name": "Agent",
-          "input": {
-            "description": "E2E background guide steer agent",
-            "prompt": "E2E_BACKGROUND_GUIDE_STEER_CHILD: Reply exactly E2E_BACKGROUND_GUIDE_STEER_CHILD_DONE.",
-            "run_in_background": true
+        "headers": {
+          "content-type": "text/event-stream; charset=utf-8"
+        },
+        "releaseAfterChunks": 1,
+        "chunks": [
+          {
+            "text": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"upstream-e2e-background-guide-steer-agent-launch\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"deepseek-v4-flash\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":128,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":0}}}\n\n",
+            "delayMs": 0
+          },
+          {
+            "text": "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_e2e_background_guide_steer_agent\",\"name\":\"Agent\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"description\\\":\\\"E2E background guide steer agent\\\",\\\"prompt\\\":\\\"E2E_BACKGROUND_GUIDE_STEER_CHILD: Reply exactly E2E_BACKGROUND_GUIDE_STEER_CHILD_DONE.\\\",\\\"run_in_background\\\":true}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":18}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+            "delayMs": 0
           }
-        }
+        ]
       }
     },
     {

@@ -39,15 +39,13 @@ export function selectProjectDreamSessions(input: {
   currentSessionId: AgentRuntimeInternal["sessionId"];
   sessions: readonly SessionInfo[];
   workspacePath: string;
-  workspaceIdentity?: string;
 }): SessionInfo[] {
-  const workspaceIdentity = input.workspaceIdentity?.trim();
-  const workspacePath = workspaceIdentity ? undefined : resolve(input.workspacePath);
+  const workspacePath = resolve(input.workspacePath);
 
   return input.sessions.filter((session) => {
     if (session.id === input.currentSessionId) return false;
     if (!isMainMemoryTaskType(session.taskType)) return false;
-    if (workspaceIdentity) return session.workspaceID === workspaceIdentity;
+
     return resolve(session.directory) === workspacePath;
   });
 }
@@ -114,7 +112,6 @@ async function executeProjectMemoryDream(
         currentSessionId: runtime.sessionId,
         sessions: await runtime.sessionStore!.listSessions(),
         workspacePath: context.workspaceRoot,
-        workspaceIdentity: runtime.config.memory?.workspaceIdentity,
       });
       const transcriptSessionIds = await recentModelIoSessionIds(
         runtime,

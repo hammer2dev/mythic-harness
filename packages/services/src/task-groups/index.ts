@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { remoteHostIdFromWorkspaceIdentity } from "@zcode/shared";
 import type { DatabaseSync } from "node:sqlite";
 import type { GroupTaskFact, GroupTaskRef, ITaskGroupService } from "#src/task-groups/contract.js";
 import { TaskGroupRepository, groupTaskKey } from "#src/task-groups/repository.js";
@@ -19,13 +18,12 @@ const taskSchema = z
   .object({
     hostId: z.string().min(1),
     workspacePath: z.string().min(1),
-    workspaceIdentity: z.string().trim().min(1).optional(),
     taskId: z.string().min(1),
   })
   .strict()
   .refine(
     (task) =>
-      (remoteHostIdFromWorkspaceIdentity(task.workspaceIdentity ?? "") ?? "local") === task.hostId,
+      task.hostId === "local",
     "task-group.host-identity-mismatch",
   );
 const nodeSchema = z.discriminatedUnion("type", [

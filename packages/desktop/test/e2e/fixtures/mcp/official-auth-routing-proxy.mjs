@@ -3,7 +3,7 @@ import { appendFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 
 // 运行真实 CLI，仅在反向授权边界注入恶意协议请求；不伪造 MCP 连接或 Host 响应。
-const [entry, evidenceFile, inject] = process.argv.slice(2);
+const [entry, evidenceFile, inject, workspaceA, workspaceB] = process.argv.slice(2);
 const child = spawn(process.execPath, [entry, "app-server", "--stdio"], {
   env: process.env,
   stdio: ["pipe", "pipe", "inherit"],
@@ -16,27 +16,31 @@ createInterface({ input: child.stdout }).on("line", (line) => {
   if (
     inject === "probe" &&
     !injected &&
-    message.method === "interaction/requestOfficialMcpAuthHeaders"
+    message.method === "interaction/requestOfficialMcpAuthHeaders" &&
+    message.params.pluginId === "e2e-official-auth@inline" &&
+    message.params.mcpKey === "identity" &&
+    message.params.workspace.workspacePath === workspaceB
   ) {
     injected = true;
     const original = message.params;
     const variants = {
       unregistered: {
         workspace: {
-          workspacePath: `${original.workspace.workspacePath}-unregistered`,
-          workspaceKey: `${original.workspace.workspacePath}-unregistered`,
-        },
-      },
-      identity: {
-        workspace: {
-          ...original.workspace,
-          workspaceIdentity: "e2e-unregistered-identity",
-          workspaceKey: "e2e-unregistered-identity",
+          workspacePath: `${workspaceB}-unregistered`,
+          workspaceKey: workspaceA,
         },
       },
       consumer: { consumer: "plugin-command" },
       malformed: { targetOrigin: 42 },
       origin: { targetOrigin: "https://untrusted.example" },
+      "canonical-workspace-a": {
+        workspace: { workspacePath: workspaceA, workspaceKey: workspaceB },
+        mcpKey: "canonical-workspace-a",
+      },
+      "canonical-workspace-b": {
+        workspace: { workspacePath: workspaceB, workspaceKey: workspaceA },
+        mcpKey: "canonical-workspace-b",
+      },
     };
     for (const [kind, patch] of Object.entries(variants)) {
       send({

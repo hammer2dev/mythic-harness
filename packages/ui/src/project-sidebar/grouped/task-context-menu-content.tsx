@@ -23,6 +23,7 @@ export function GroupedTaskContextMenuContent({
   providerConfigFile,
   onMoveTaskToGroup,
   onMoveTaskToTop,
+  onTogglePinTask,
   onStartRenameTask,
   onArchiveTask,
   onMarkTaskAsUnread,
@@ -45,6 +46,7 @@ export function GroupedTaskContextMenuContent({
   providerConfigFile: { loading: boolean; path: string | null };
   onMoveTaskToGroup: (task: ZCodeTaskMeta, groupId: string | null) => void;
   onMoveTaskToTop: (task: ZCodeTaskMeta) => void;
+  onTogglePinTask: (task: ZCodeTaskMeta) => void;
   onStartRenameTask: (task: ZCodeTaskMeta) => void;
   onArchiveTask: (task: ZCodeTaskMeta) => void;
   onMarkTaskAsUnread: (task: ZCodeTaskMeta) => void;
@@ -114,6 +116,17 @@ export function GroupedTaskContextMenuContent({
           }}
         >
           {intl.formatMessage({ id: "taskGroup.moveToTop" })}
+        </ContextMenuItem>
+      </SidebarNativeTooltip>
+      <SidebarNativeTooltip>
+        <ContextMenuItem
+          disabled={Boolean(disabledReason)}
+          title={disabledReason}
+          onSelect={() => {
+            if (!disabledReason) onTogglePinTask(task);
+          }}
+        >
+          {intl.formatMessage({ id: task.pinned ? "taskList.unpin" : "taskList.pin" })}
         </ContextMenuItem>
       </SidebarNativeTooltip>
       <ContextMenuSeparator />

@@ -20,8 +20,7 @@ export const GenUiMessageResponse = memo(function GenUiMessageResponse({
         part.kind === "ui" && props.workspacePath && props.sessionId
           ? {
               workspacePath: props.workspacePath,
-              workspaceIdentity: props.workspaceIdentity,
-              remoteSessionId: props.workspaceRemoteSessionId,
+              attachmentSessionId: props.workspaceAttachmentSessionId,
               sessionId: props.sessionId,
               path: part.reference.path,
               instanceKey: `${messageKey}:${part.offset}`,
@@ -31,8 +30,7 @@ export const GenUiMessageResponse = memo(function GenUiMessageResponse({
     [
       parts,
       props.workspacePath,
-      props.workspaceIdentity,
-      props.workspaceRemoteSessionId,
+      props.workspaceAttachmentSessionId,
       props.sessionId,
       messageKey,
     ],

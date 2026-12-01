@@ -20,9 +20,9 @@ function compareSessionTasks(
 ) {
   if (currentWorkspaceKey) {
     const leftCurrent =
-      buildTaskWorkspaceKey(left.workspacePath, left.workspaceIdentity) === currentWorkspaceKey;
+      buildTaskWorkspaceKey(left.workspacePath, undefined) === currentWorkspaceKey;
     const rightCurrent =
-      buildTaskWorkspaceKey(right.workspacePath, right.workspaceIdentity) === currentWorkspaceKey;
+      buildTaskWorkspaceKey(right.workspacePath, undefined) === currentWorkspaceKey;
     if (leftCurrent !== rightCurrent) return leftCurrent ? -1 : 1;
   }
   if (right.updatedAt !== left.updatedAt) return right.updatedAt - left.updatedAt;
@@ -36,7 +36,7 @@ function getSessionLabel(task: ZCodeTaskMeta): string {
 }
 
 function getWorkspaceLabel(task: ZCodeTaskMeta): string {
-  const raw = task.workspacePath.trim() || task.workspaceIdentity?.trim() || "";
+  const raw = task.workspacePath.trim() || "";
   return raw.split(/[\\/]/).filter(Boolean).at(-1) ?? raw;
 }
 
@@ -54,11 +54,11 @@ function mapTaskToMentionItem(task: ZCodeTaskMeta, provider: ZCodeProvider): Ses
       task.title,
       task.taskId,
       task.workspacePath,
-      task.workspaceIdentity ?? "",
+      "",
       task.model ?? "",
       itemProvider,
     ],
-    workspaceKey: buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity),
+    workspaceKey: buildTaskWorkspaceKey(task.workspacePath, undefined),
   };
 }
 
@@ -67,11 +67,10 @@ export function collectSessionMentionItems(
   provider: ZCodeProvider,
   options: {
     workspacePath?: string;
-    workspaceIdentity?: string;
   } = {},
 ): SessionMentionItem[] {
   const currentWorkspaceKey = options.workspacePath
-    ? buildTaskWorkspaceKey(options.workspacePath, options.workspaceIdentity)
+    ? buildTaskWorkspaceKey(options.workspacePath, undefined)
     : undefined;
   const taskBySessionId = new Map<string, ZCodeTaskMeta>();
   for (const task of tasks) {
@@ -93,7 +92,7 @@ export function collectSessionMentionItems(
 export function useSessionsMentionProvider(
   provider: ZCodeProvider,
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   query: string,
   enabled: boolean,
   workspaceScope: SessionMentionWorkspaceScope,
@@ -101,7 +100,7 @@ export function useSessionsMentionProvider(
   title: string,
   unclassifiedTitle = title,
 ): MentionCategoryResult {
-  const { services } = useWorkspaceServicesResolution(workspacePath, undefined, workspaceIdentity);
+  const { services } = useWorkspaceServicesResolution(workspacePath, undefined, undefined);
   const [snapshot, setSnapshot] = useState<{
     services: typeof services;
     tree: ProjectTree;
@@ -153,11 +152,11 @@ export function useSessionsMentionProvider(
   const tree = snapshot?.services === services ? snapshot.tree : null;
   const groups = useMemo(() => {
     if (!tree) return [];
-    const currentKey = buildTaskWorkspaceKey(workspacePath, workspaceIdentity);
+    const currentKey = buildTaskWorkspaceKey(workspacePath, undefined);
     const visibleTasks = tree.tasks.filter(
       (task) =>
         workspaceScope !== "current-workspace" ||
-        buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity) === currentKey,
+        buildTaskWorkspaceKey(task.workspacePath, undefined) === currentKey,
     );
     const buckets = new Map<string, { id: string; title: string; tasks: ZCodeTaskMeta[] }>();
     for (const task of visibleTasks) {
@@ -192,7 +191,6 @@ export function useSessionsMentionProvider(
   }, [
     tree,
     workspacePath,
-    workspaceIdentity,
     workspaceScope,
     title,
     unclassifiedTitle,

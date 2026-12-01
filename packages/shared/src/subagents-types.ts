@@ -116,7 +116,6 @@ export interface AgentCreateParams {
   provider: ZCodeProvider;
   scope?: "user" | "workspace";
   workspacePath?: string;
-  workspaceIdentity?: string;
 }
 
 /** Agent 更新参数 */
@@ -127,7 +126,6 @@ export interface AgentUpdateParams {
   provider: ZCodeProvider;
   scope?: "user" | "workspace";
   workspacePath?: string;
-  workspaceIdentity?: string;
 }
 
 /** Agent 删除参数 */

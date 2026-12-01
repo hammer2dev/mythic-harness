@@ -21,7 +21,6 @@ export const workspacePathSchema = z
 export const cliScopeSchema = z.strictObject({
   kind: z.literal("cli"),
   workspacePath: workspacePathSchema,
-  workspaceIdentity: identifierSchema.optional(),
 });
 export const appProjectRefSchema = z.strictObject({
   kind: z.literal("app"),
@@ -31,7 +30,6 @@ export const appProjectRefSchema = z.strictObject({
 export const appWorkspaceRefSchema = z.strictObject({
   kind: z.literal("app"),
   workspacePath: workspacePathSchema,
-  workspaceIdentity: identifierSchema.optional(),
   sourceServerId: identifierSchema.optional(),
 });
 export const appScopeSchema = z.discriminatedUnion("scope", [

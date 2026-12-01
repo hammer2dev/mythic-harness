@@ -13,19 +13,17 @@ import { BotGroupMemberNamesContext } from "@/v4/BotGroupMemberNamesContext.js";
 export function BotGroupDeliveryProvider({
   taskId,
   workspacePath,
-  workspaceIdentity,
   children,
 }: {
   taskId: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
   children: ReactNode;
 }) {
   // 同一任务只订阅一次群状态，历史回复不各自请求全量 Bot 状态。
   const { context, provider, busyId, retry, reconcile, retryPreparation } = useBotGroupTask(
     taskId,
     workspacePath,
-    workspaceIdentity,
+    undefined,
   );
   const memberNames = useBotGroupMemberNames(context);
   const value = useMemo(

@@ -132,7 +132,7 @@ describe("workspace hook trust contracts", () => {
 
     const snapshot = createWorkspaceHookBundleSnapshot({
       schemaVersion: 1,
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       discoveredAt: "2026-08-06T00:00:00.000Z",
       sourceFiles: [
         {
@@ -163,7 +163,7 @@ describe("workspace hook trust contracts", () => {
         generation: 1,
         interactionId: "interaction-1",
         sessionId: "session-1",
-        workspaceIdentity: "local:/workspace",
+        workspacePath: "local:/workspace",
         bundleDigest: DIGEST_B,
         state: "superseded",
         createdAt: 1,
@@ -177,7 +177,7 @@ describe("workspace hook trust contracts", () => {
         generation: 1,
         interactionId: "interaction-1",
         sessionId: "session-1",
-        workspaceIdentity: "local:/workspace",
+        workspacePath: "local:/workspace",
         bundleDigest: DIGEST_B,
         state: "superseded",
         supersededByInteractionId: "interaction-2",
@@ -196,7 +196,7 @@ describe("workspace hook trust phase 2 contracts", () => {
       workspaceHookTrustStoreFileSchema,
     } = await import("../src/hooks/index.js");
     const record = workspaceHookTrustRecordSchema.parse({
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       hookDeclarationDigest: DIGEST_A,
       digestAlgorithm: "sha256",
       decision: "trusted",
@@ -254,7 +254,7 @@ describe("workspace hook trust phase 2 contracts", () => {
         interactionId: "interaction-1",
         sessionId: "session-1",
         sessionFamilyId: "legacy-family",
-        workspaceIdentity: "local:/workspace",
+        workspacePath: "local:/workspace",
         bundleDigest: DIGEST_B,
         state: "pending",
         createdAt: 1,

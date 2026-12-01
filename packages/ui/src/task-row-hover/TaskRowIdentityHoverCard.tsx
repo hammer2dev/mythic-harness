@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { Cloud, Folder, FolderGit2, GitBranch } from "lucide-react";
+import { Folder, FolderGit2, GitBranch } from "lucide-react";
 import type { GitRepositorySummary, ZCodeTaskMeta } from "@zcode/shared";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card.js";
 import { cn } from "@/components/lib/utils.js";
 import { resolveGitBranchTriggerLabel } from "@/git-branch-switcher/display.js";
 import {
   useBaseWorkspaceServices,
-  useWorkspaceServicesResolution,
 } from "@/hooks/useWorkspaceServices.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { getTaskChangeSummary } from "@/lib/taskChangeSummary.js";
 import { formatWorktreeLabel } from "@/managed-worktrees/index.js";
-import { RemoteTaskDeviceLabel } from "@/remote-connection/RemoteTaskDeviceLabel.js";
 import type { TaskRowIdentityHoverCardProps } from "@/task-row-hover/contract.js";
-import { WorkspaceContextPath } from "@/WorkspaceHeaderSections/WorkspaceContextPath.js";
 import { WorkspaceLastActivity } from "@/WorkspaceHeaderSections/WorkspaceLastActivity.js";
 import { formatWorkspaceContextPath } from "@/WorkspaceHeaderSections/workspaceContextPathFormat.js";
 
@@ -23,16 +20,14 @@ const CHANGE_PARTS_EMPTY: string[] = [];
 type WorkspaceServiceAccessor = ReturnType<typeof useBaseWorkspaceServices>;
 
 /**
- * 会话行悬停卡片：本地和远程任务都显示任务自己的目录、最近活动和 HEAD。
+ * 会话行悬停卡片显示任务自己的目录、最近活动和 HEAD。
  *
- * 打开后才挂载内容，Git/远程 home 查询因此只在用户真实停留时发生；关闭即丢弃快照，
+ * 打开后才查询 home 和 Git。关闭即丢弃快照，
  * 不把行的悬停状态写进任务或 workspace store。
  */
 export function TaskRowIdentityHoverCard({
   task,
   workspaceLabel,
-  remoteSessionId,
-  disabled = false,
   children,
 }: TaskRowIdentityHoverCardProps) {
   const [open, setOpen] = useState(false);
@@ -64,9 +59,7 @@ export function TaskRowIdentityHoverCard({
     setOpen(false);
     overDetails.current = false;
     return () => clearTimeout(openTimer.current);
-  }, [disabled, task.taskId, task.workspaceIdentity, task.workspacePath]);
-
-  if (disabled) return children;
+  }, [task.taskId, task.workspacePath]);
 
   return (
     <HoverCard open={open} onOpenChange={changeOpen}>
@@ -120,42 +113,14 @@ export function TaskRowIdentityHoverCard({
             "before:absolute before:inset-y-0 before:w-1 data-[side=right]:before:-left-1",
           )}
         >
-          <TaskRowIdentityDetails
-            task={task}
-            workspaceLabel={workspaceLabel}
-            remoteSessionId={remoteSessionId}
-          />
+          <TaskRowIdentityDetails task={task} workspaceLabel={workspaceLabel} />
         </HoverCardContent>
       ) : null}
     </HoverCard>
   );
 }
 
-/**
- * 本地任务和远程任务使用不同的服务来源：本地任务必须固定到 base services，
- * 不能因为同路径的远程标签页处于活动状态而继承 remote session。
- */
 function TaskRowIdentityDetails({
-  task,
-  workspaceLabel,
-  remoteSessionId,
-}: {
-  task: ZCodeTaskMeta;
-  workspaceLabel: string;
-  remoteSessionId?: string;
-}) {
-  return task.workspaceIdentity?.trim() ? (
-    <RemoteTaskRowIdentityDetails
-      task={task}
-      workspaceLabel={workspaceLabel}
-      remoteSessionId={remoteSessionId}
-    />
-  ) : (
-    <LocalTaskRowIdentityDetails task={task} workspaceLabel={workspaceLabel} />
-  );
-}
-
-function LocalTaskRowIdentityDetails({
   task,
   workspaceLabel,
 }: {
@@ -163,53 +128,13 @@ function LocalTaskRowIdentityDetails({
   workspaceLabel: string;
 }) {
   const services = useBaseWorkspaceServices();
-  const branchLabel = useGitBranchLabel(task, services, true);
+  const branchLabel = useGitBranchLabel(task, services);
   const taskCwd = task.cwd ?? task.workspacePath;
   return (
     <TaskRowIdentityDetailsBody
       task={task}
       workspaceLabel={workspaceLabel}
-      isRemote={false}
       pathNode={<LocalWorkspaceContextPath path={taskCwd} services={services} />}
-      branchLabel={branchLabel}
-    />
-  );
-}
-
-function RemoteTaskRowIdentityDetails({
-  task,
-  workspaceLabel,
-  remoteSessionId,
-}: {
-  task: ZCodeTaskMeta;
-  workspaceLabel: string;
-  remoteSessionId?: string;
-}) {
-  const { services, rpcReady } = useWorkspaceServicesResolution(
-    task.workspacePath,
-    remoteSessionId,
-    task.workspaceIdentity,
-  );
-  const branchLabel = useGitBranchLabel(task, services, rpcReady);
-  const taskCwd = task.cwd ?? task.workspacePath;
-  return (
-    <TaskRowIdentityDetailsBody
-      task={task}
-      workspaceLabel={workspaceLabel}
-      isRemote
-      pathNode={
-        rpcReady ? (
-          <WorkspaceContextPath
-            // worktree 任务显示自己的 cwd，不使用项目主目录。
-            workspacePath={taskCwd}
-            workspaceIdentity={task.workspaceIdentity}
-            remoteSessionId={remoteSessionId}
-          />
-        ) : (
-          // 断连时不做 home 缩写，避免向断连代理发 system.info。
-          <RawWorkspaceContextPath path={taskCwd} />
-        )
-      }
       branchLabel={branchLabel}
     />
   );
@@ -218,13 +143,11 @@ function RemoteTaskRowIdentityDetails({
 function TaskRowIdentityDetailsBody({
   task,
   workspaceLabel,
-  isRemote,
   pathNode,
   branchLabel,
 }: {
   task: ZCodeTaskMeta;
   workspaceLabel: string;
-  isRemote: boolean;
   pathNode: ReactNode;
   branchLabel: string | null;
 }) {
@@ -239,7 +162,6 @@ function TaskRowIdentityDetailsBody({
           <span className="min-w-0 break-words [overflow-wrap:anywhere]">
             {formatWorktreeLabel(intl, task.worktreeRoot) ?? workspaceLabel}
           </span>
-          {isRemote ? <RemoteTaskDeviceLabel task={task} /> : null}
           {pathNode}
         </span>
       </div>
@@ -309,28 +231,25 @@ function RawWorkspaceContextPath({ path }: { path: string }) {
 function useGitBranchLabel(
   task: ZCodeTaskMeta,
   services: WorkspaceServiceAccessor,
-  enabled: boolean,
 ): string | null {
   const { intl } = useZCodeIntl();
   const [summary, setSummary] = useState<GitRepositorySummary | null>(null);
   const gitWorkspacePath = task.cwd ?? task.workspacePath;
   useEffect(() => {
     setSummary(null);
-    // 远程未连接时不查询 Git，也不主动建立连接；卡片保留已知的标签、路径和活动时间。
-    if (!enabled) return;
     let disposed = false;
     void services.gitService.getRepositorySummary({ workspacePath: gitWorkspacePath }).then(
       (next) => {
         if (!disposed) setSummary(next);
       },
       () => {
-        // Git 不可用、目录已删除或远程断开都走空态；悬停提示不能把只读查询失败放大成报错。
+        // Git 查询失败时隐藏分支行，卡片仍保留其他信息。
       },
     );
     return () => {
       disposed = true;
     };
-  }, [enabled, gitWorkspacePath, services]);
+  }, [gitWorkspacePath, services]);
 
   if (!summary?.isGitAvailable || !summary.isRepository) return null;
   return resolveGitBranchTriggerLabel({
@@ -342,9 +261,6 @@ function useGitBranchLabel(
 }
 
 function TaskRowIdentityIcon({ task }: { task: ZCodeTaskMeta }) {
-  if (task.workspaceIdentity?.trim()) {
-    return <Cloud aria-hidden="true" className="mt-0.5 size-4 shrink-0" />;
-  }
   if (task.worktreeRoot) {
     return <FolderGit2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />;
   }

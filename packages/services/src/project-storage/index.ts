@@ -9,17 +9,12 @@ import {
 } from "#src/project-storage/legacy-tasks.js";
 import { migrateProjects } from "#src/project-storage/migrate-projects.js";
 import {
-  INITIAL_WORKSPACE_ORDER_SQL,
-  migrateInitialWorkspaceOrder,
-} from "#src/project-storage/migration-order/migration.js";
-import {
   DEFAULT_WORKSPACE_CANDIDATES_SQL,
   migrateDefaultWorkspaceTasks,
 } from "#src/project-storage/default-workspace/migration.js";
 import {
   PROJECT_MIGRATION_TABLES,
   PROJECT_SCHEMA_SQL,
-  REMOTE_ENTRY_DELETED_CACHE_SQL,
   SESSION_CREATION_COMMANDS_SQL,
   TASK_PROJECT_COLUMNS,
   TASK_WORKTREE_ROOT_SQL,
@@ -52,22 +47,6 @@ export const projectStorage: ProjectStorageContract = {
           touchedTables: ["tasks", "projects"],
           sql: `${DEFAULT_WORKSPACE_CANDIDATES_SQL}\n-- v1 clear project ownership and soft-delete the unedited system container; preserve task facts`,
           apply: (database) => migrateDefaultWorkspaceTasks(database, context),
-        },
-        {
-          id: "0007_initial_workspace_order",
-          appVersion: "3.16.2",
-          touchedTables: ["projects", "remote_project_entries"],
-          sql: `${INITIAL_WORKSPACE_ORDER_SQL}\n-- seed mixed order only when 0005 runs in this transaction`,
-          apply: (database) => {
-            database.exec(INITIAL_WORKSPACE_ORDER_SQL);
-            if (firstProjectMigration) migrateInitialWorkspaceOrder(database, context);
-          },
-        },
-        {
-          id: "0008_remote_entry_deleted_cache",
-          appVersion: "3.16.3",
-          touchedTables: ["remote_project_entries"],
-          sql: REMOTE_ENTRY_DELETED_CACHE_SQL,
         },
         {
           id: "0009_session_creation_commands",

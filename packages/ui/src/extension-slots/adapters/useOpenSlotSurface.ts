@@ -1,5 +1,4 @@
 import { useCallback, useRef } from "react";
-import { isRemoteWorkspaceIdentity } from "@zcode/shared";
 import { toast } from "@/components/ui/toast.js";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import { useOptionalServices } from "@/hooks/useServices.js";
@@ -30,8 +29,7 @@ export function useOpenSlotSurface(
   const { intl, locale } = useZCodeIntl();
   const paneTarget = usePluginUiPaneTarget({
     workspacePath: shell.workspacePath,
-    workspaceIdentity: shell.workspaceIdentity,
-    remoteSessionId: shell.workspaceRemoteSessionId,
+    attachmentSessionId: shell.workspaceAttachmentSessionId,
     sessionId: shell.sessionId,
   });
   // 点击时读最新值：打开入口保持稳定，不随窗格或会话变化重建。
@@ -47,11 +45,9 @@ export function useOpenSlotSurface(
       ? current.paneTarget
       : {
           workspacePath: current.shell.workspacePath,
-          workspaceIdentity: current.shell.workspaceIdentity,
-          remoteSessionId: current.shell.workspaceRemoteSessionId,
+          attachmentSessionId: current.shell.workspaceAttachmentSessionId,
         };
-    const remote =
-      Boolean(scope.remoteSessionId) || isRemoteWorkspaceIdentity(scope.workspaceIdentity ?? "");
+    const remote = Boolean(scope.attachmentSessionId);
     const message = (id: string) => current.intl.formatMessage({ id });
     if (!current.platform?.pluginSandbox || !current.bridge || remote) {
       logger.lifecycle.info("[extension-slots] open surface unsupported", {
@@ -72,7 +68,6 @@ export function useOpenSlotSurface(
       try {
         const surfaces = await bridge.listSurfaces({
           workspacePath: scope.workspacePath,
-          ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
         });
         const surface = surfaces.find(
           (item) => item.pluginId === target.pluginId && item.id === target.surfaceId,
@@ -87,8 +82,7 @@ export function useOpenSlotSurface(
         }
         const request: DraftPluginUiOpenRequest = {
           workspacePath: scope.workspacePath,
-          ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
-          remoteSessionId: null,
+          attachmentSessionId: null,
           pluginId: surface.pluginId,
           surfaceId: surface.id,
           serverName: surface.server,

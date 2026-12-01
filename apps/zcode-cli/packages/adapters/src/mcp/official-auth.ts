@@ -64,7 +64,6 @@ export interface CreateOfficialMcpAuthFetchInput {
   trustedOrigins: OfficialMcpTrustedOriginRegistry;
   /** MCP endpoint URL；Origin 校验以每次请求的实际 URL 为准，不只在连接时校验一次。 */
   url: string;
-  workspaceIdentity?: string;
   workspacePath?: string;
   workspaceKey?: string;
 }
@@ -161,7 +160,6 @@ export function createOfficialMcpAuthFetch(
           mcpKey: input.official.mcpKey,
           pluginId: input.official.pluginId,
           targetOrigin: origin,
-          ...(input.workspaceIdentity ? { workspaceIdentity: input.workspaceIdentity } : {}),
           ...(input.workspacePath ? { workspacePath: input.workspacePath } : {}),
           ...(input.workspaceKey ? { workspaceKey: input.workspaceKey } : {}),
           ...(init?.signal ? { signal: init.signal } : {}),

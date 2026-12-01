@@ -18,7 +18,6 @@ import {
 } from "@zcode/contracts";
 import { createConfigWithPluginMigrations } from "@zcode/adapters/config";
 import { InMemoryWorkspaceHookPolicyProvider, createConfiguredHookRunner } from "@zcode/core";
-import { buildRemoteWorkspaceIdentity } from "@zcode/shared";
 import { createWorkspaceHookRuntimeSecurity } from "../src/app/workspace-hook-trust.js";
 import { grantWorkspaceHookTrust } from "../src/workspace-hook-trust-cli.js";
 import { grantWorkspaceHookTrustForProtocol } from "../src/zcode-protocol/workspace-hook-trust.js";
@@ -31,7 +30,6 @@ const logger: Logger = {
   error: () => undefined,
   child: () => logger,
 };
-const SSH = { kind: "ssh", host: "example.test", port: 22, username: "coder" } as const;
 const roots: string[] = [];
 
 afterEach(async () => {
@@ -71,7 +69,7 @@ async function session(input: {
     env: {},
     userConfigPath: input.userConfigPath,
     workingDirectory: input.workspace,
-    ...(input.workspaceKey ? { workspaceIdentity: input.workspaceKey } : {}),
+    ...(input.workspaceKey ? { workspacePath: input.workspaceKey } : {}),
   });
   const snapshot = config.sources.project.workspaceHookSnapshot;
   if (!snapshot) throw new Error("expected workspace hook snapshot");
@@ -145,86 +143,6 @@ function hookInput(event: HookEventName, cwd: string): HookInput {
 function lastErrorCode(events: SessionEvent[]): string | undefined {
   return (events.at(-1)?.payload as HookRunLifecyclePayload | undefined)?.errorCode;
 }
-
-describe("远程工作区：Settings 预信任 → 活跃会话重载 → Hook 执行 → revoke 后阻断", () => {
-  it("全链路使用 host + 执行目录作为 Trust identity，其他 host 的会话不被通知", async () => {
-    const value = await fixture("SessionStart", {
-      type: "process",
-      command: "sh",
-      args: ["hook.sh"],
-    });
-    const workspaceKey = buildRemoteWorkspaceIdentity(value.workspace, SSH);
-    const live = await session({ ...value, workspaceKey });
-    const entry = live.snapshot.hooks[0]!;
-    expect(live.snapshot.workspaceIdentity).toBe(workspaceKey);
-    expect(entry.scriptEntry?.state.kind).toBe("file");
-
-    // 未信任：阻断，不创建进程。
-    await live.runner.run(hookInput(HookEventName.SessionStart, value.workspace), {
-      matchValue: "startup",
-    });
-    expect(live.commands).toEqual([]);
-    expect(lastErrorCode(live.events)).toBe("workspace_hooks_pending_trust");
-
-    // Settings 预信任（无 task 的协议入口），store 写在测试 HOME。
-    const ref = { workspacePath: value.workspace, workspaceIdentity: workspaceKey, workspaceKey };
-    await expect(
-      grantWorkspaceHookTrustForProtocol(
-        {
-          workspace: ref,
-          bundleDigest: live.snapshot.bundleDigest,
-          hookDeclarationDigest: entry.hookDeclarationDigest,
-        },
-        {
-          grant: (input) => grantWorkspaceHookTrust({ ...input, userConfigPath: value.userConfigPath }),
-          policyProvider: new InMemoryWorkspaceHookPolicyProvider(),
-        },
-      ),
-    ).resolves.toEqual({ accepted: true });
-
-    // 授权落盘后按 Trust identity 通知活跃会话重载；其他 host 的同路径会话不受影响。
-    const otherReload = vi.fn(async () => undefined);
-    const otherKey = buildRemoteWorkspaceIdentity(value.workspace, {
-      ...SSH,
-      host: "other.example.test",
-    });
-    await notifyWorkspaceHookTrustGrantSessions({
-      grantedWorkspace: ref,
-      sessions: new Map([
-        ["live", { workspace: ref, app: { reloadWorkspaceHookTrust: () => live.security.reloadTrust() } }],
-        [
-          "other",
-          {
-            workspace: { workspacePath: value.workspace, workspaceIdentity: otherKey, workspaceKey: otherKey },
-            app: { reloadWorkspaceHookTrust: otherReload },
-          },
-        ],
-      ]) as never,
-    });
-    expect(otherReload).not.toHaveBeenCalled();
-
-    await live.runner.run(hookInput(HookEventName.SessionStart, value.workspace), {
-      matchValue: "startup",
-    });
-    expect(live.commands).toEqual(["sh hook.sh"]);
-    expect(live.events.at(-1)?.type).toBe(SessionEventType.HookRunCompleted);
-
-    // revoke 后下一次 dispatch 阻断，不再创建进程。
-    await expect(
-      live.security.revokeCurrent({
-        sessionId: "sess-flow",
-        workspaceIdentity: workspaceKey,
-        bundleDigest: live.snapshot.bundleDigest,
-        hookDeclarationDigests: [entry.hookDeclarationDigest],
-      }),
-    ).resolves.toMatchObject({ accepted: true });
-    await live.runner.run(hookInput(HookEventName.SessionStart, value.workspace), {
-      matchValue: "startup",
-    });
-    expect(live.commands).toEqual(["sh hook.sh"]);
-    expect(live.events.at(-1)?.type).toBe(SessionEventType.HookRunBlocked);
-  });
-});
 
 describe("会话中替换或删除已信任脚本（真实文件系统）", () => {
   async function trustedGuard() {

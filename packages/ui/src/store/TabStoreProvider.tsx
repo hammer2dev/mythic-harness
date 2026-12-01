@@ -32,7 +32,7 @@ export function TabStoreProvider({ children }: { children: ReactNode }) {
     const store = storeRef.current;
     // V4 draft 没有 taskId，E2E 若按 activeTaskId=null 反查 workspace，
     // 多 workspace 会命中任意草稿桶。只在 E2E 构建暴露当前窗口导航 store，供 helper
-    // 按 workspaceIdentity?.trim() || workspacePath 精确读取当前草稿。
+    // 按 workspacePath 精确读取当前草稿。
     window.__zcodeTabStoreE2E = store;
     return () => {
       if (window.__zcodeTabStoreE2E === store) {

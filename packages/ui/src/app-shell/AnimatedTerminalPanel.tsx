@@ -11,7 +11,6 @@ import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable.js";
 export function AnimatedTerminalPanel({
   services,
   workspaceAbsPath,
-  workspaceIdentity,
   openWorkspaceKeys,
   isVisible,
   isWindowsDesktop,
@@ -23,7 +22,6 @@ export function AnimatedTerminalPanel({
 }: {
   services: IServiceAccessor;
   workspaceAbsPath: string;
-  workspaceIdentity?: string;
   openWorkspaceKeys?: string[];
   isVisible: boolean;
   isWindowsDesktop?: boolean;
@@ -37,7 +35,7 @@ export function AnimatedTerminalPanel({
   const [isTerminalPanelResizing, setIsTerminalPanelResizing] = useState(false);
   const isDragCollapsible = !isVisible;
   const isResizeDisabled = !isVisible;
-  const workspaceKey = workspaceIdentity?.trim() || workspaceAbsPath;
+  const workspaceKey = workspaceAbsPath;
 
   const finishTerminalPanelResize = useCallback(() => {
     setIsTerminalPanelResizing(false);
@@ -136,7 +134,6 @@ export function AnimatedTerminalPanel({
                 <Terminal
                   services={services}
                   cwd={workspaceAbsPath}
-                  workspaceIdentity={workspaceIdentity}
                   openWorkspaceKeys={openWorkspaceKeys}
                   isVisible={isVisible}
                   isPanelResizing={isTerminalPanelResizing}

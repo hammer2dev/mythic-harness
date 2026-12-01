@@ -289,8 +289,7 @@ export function createGitService(options?: {
 
       return await options.commitMessageGenerator.generate({
         workspacePath: params.workspacePath,
-        ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-        ...(params.locale ? { locale: params.locale } : {}),
+                ...(params.locale ? { locale: params.locale } : {}),
         branchName: status.summary.branchName,
         files,
         diffs,

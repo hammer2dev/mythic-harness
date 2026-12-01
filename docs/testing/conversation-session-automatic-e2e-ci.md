@@ -266,23 +266,26 @@ CI 工具启动路径，不改变 pnpm store、workspace、E2E HOME、artifact �
 
 ## 官方插件缓存预热
 
-每个 spec 的 `beforeSession` 都会重置 HOME。CLI 首次解析插件时会同步 seed 全部官方插件缓存，
-Windows 上会阻塞 CLI 8–15 秒，首发用例的“输入框清空”等待因此超时（根因见
-[官方插件首次 seed 同步阻塞](../issues/official-plugin-seed/01-sync-seed-blocks-cli-event-loop.md)）。
+每个 spec 的 `beforeSession` 都会重置 HOME。早期 Windows 首次同步写入官方插件缓存曾阻塞
+CLI 8–15 秒，导致首发用例的“输入框清空”等待超时。当前写入为异步，目录请求仍需等待缓存准备。
+同一 HOME 内的 Agent 会争用插件写锁，尤其是模板中的 manifest 尚未绑定到当前 worker 时。
+[官方插件首次 seed 同步阻塞记录](../issues/official-plugin-seed/01-sync-seed-blocks-cli-event-loop.md)
 
 - `onPrepare` 构建完成后，用 E2E 实际启动的 `apps/zcode-cli/packages/cli/dist/zcode.cjs` 在
   `.e2e-cache/<runId>/official-plugin-cache-home` 执行一次 `plugin list`，生成模板缓存。
 - `resetE2EHome` 在写入各 spec fixture 之前，把模板的 `.zcode/cli/plugins/cache/zcode-plugins-official`
-  拷入新 HOME。CLI 的 seed marker 校验命中后不再重写，只刷新 runtime manifest 与 marketplace。
+  拷入新 HOME。Windows 复用共享构建时，拷入后先用本轮 Electron 的 Node 模式与同一 CLI
+  在 worker HOME 运行一次 `plugin list`，把 runtime manifest 和 marketplace 指向该 HOME。
+  随后的 spec fixture 可按用例需要修改插件状态，产品仍通过真实 Agent 读取目录。
 - 正式包（`E2E_PACKAGED_APP_BINARY_PATH`）使用随包 CLI，不预热；模板缺失时 HOME 照常冷 seed。
 
 ## 复用构建时的共享快照
 
-复用构建（`ZCODE_E2E_SKIP_BUILD=1` 且 `ZCODE_E2E_SKIP_AGENT_BUILD=1`，即测试池和 CI 子 shard）时，桌面产物和 CLI 在整轮里不变，但每个 WDIO 进程原来都按 runId 再准备一遍：复制整份 `out`、重新 seed 官方插件缓存模板。macOS 的写时复制几乎不花时间；Windows 没有写时复制，复制 `out`（约 6700 个文件、157MB，其中 renderer 占 6650 个）要约 11 秒，seed 模板要 8–16 秒，每一批都要再付一遍。
+复用构建时（`ZCODE_E2E_SKIP_BUILD=1` 且 `ZCODE_E2E_SKIP_AGENT_BUILD=1`），桌面产物和 CLI 在整轮不变。官方插件缓存模板按 CLI 签名复用，renderer 按 run 保留隔离副本。
 
-- 官方插件缓存模板放在 `.e2e-cache/shared/official-plugin-cache/<CLI 入口签名>`（签名 = 文件大小 + 修改时间），同一个 CLI 只 seed 一次；launcher 和 worker 用同一组环境变量算出同一个路径。各 HOME 照旧从模板拷入。
-- Windows 上 renderer 放在 `.e2e-cache/shared/renderer/<目录签名>`（签名 = 相对路径 + 大小 + 修改时间），每个运行目录的 `renderer` 是指向它的 junction；`main` 等小目录照常复制，用例往 `main` 写的启动文件（如 `subagent-e2e.mjs`）仍然各自一份。递归删除运行目录只删 junction，不删共享快照。macOS 维持写时复制。
-- 快照先建在临时目录，写入完成标记后原子改名；多个进程同时建时只留一份，没有完成标记的残留不会被使用。每类只保留最近 3 份，正被使用、删不掉的跳过。
+- 官方插件缓存模板放在 `.e2e-cache/shared/official-plugin-cache/<CLI 入口签名>`（签名 = 文件大小 + 修改时间）。同一份 CLI 共用一份插件资产模板，每个 HOME 拷入后再按上述规则准备本地缓存。
+- Windows 先按目录签名（相对路径、大小、修改时间）从 `.e2e-cache/shared/renderer/<目录签名>` 取得共享快照，再把它复制到每个 run 的 `app/renderer`。现有构建锁覆盖复制阶段。快照回收后，已启动 run 仍可读取自己的 renderer。文件系统支持写时复制时使用克隆，否则使用普通复制。`main` 等小目录保持每个 run 单独复制。
+- 快照先建在临时目录，写入完成标记后原子更名。多个进程同时建时复用先完成的快照。共享缓存保留最近 3 份，renderer 的运行副本随 run 缓存清理。
 - 现场构建、源码证据（`ZCODE_E2E_SOURCE_EVIDENCE=1`，它要逐文件校验运行目录）、正式包、或设置 `ZCODE_E2E_SHARED_STAGE=0` 时，维持按 runId 各备一份。
 - 实现：`packages/desktop/test/e2e/helpers/e2e-shared-stage-cache.ts`；测试：`packages/desktop/test/e2eSharedStageCache.test.ts`。
 

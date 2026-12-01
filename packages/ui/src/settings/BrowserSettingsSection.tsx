@@ -34,7 +34,6 @@ interface BrowserSettingsSectionProps {
   isDesktop: boolean;
   isWindowsDesktop?: boolean;
   workspacePath?: string | null;
-  workspaceIdentity?: string;
   embeddedBrowserAllowInsecureCertificates?: boolean;
   onEmbeddedBrowserAllowInsecureCertificatesChange?: (enabled: boolean) => Promise<void>;
 }
@@ -76,7 +75,6 @@ export function BrowserSettingsSection({
   isDesktop,
   isWindowsDesktop = false,
   workspacePath,
-  workspaceIdentity,
   embeddedBrowserAllowInsecureCertificates = false,
   onEmbeddedBrowserAllowInsecureCertificatesChange = async () => {},
 }: BrowserSettingsSectionProps) {
@@ -93,13 +91,11 @@ export function BrowserSettingsSection({
   const setPluginEnabled = usePluginManagementStore((state) => state.setEnabled);
   const refreshSkills = useSkillStore((state) => state.refresh);
   const skillStoreWorkspacePath = useSkillStore((state) => state.workspacePath);
-  const skillStoreWorkspaceIdentity = useSkillStore((state) => state.workspaceIdentity);
   const [pendingOperation, setPendingOperation] = useState<BrowserDataOperation>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [lastImportResult, setLastImportResult] = useState<ChromeBrowserDataImportResult | null>(
     null,
   );
-  const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || null;
   const nativeActionsAvailable =
     isDesktop &&
     typeof platform.importChromeBrowserData === "function" &&
@@ -109,28 +105,23 @@ export function BrowserSettingsSection({
     if (!workspacePath) return;
     void initializePlugins({
       workspacePath,
-      workspaceIdentity,
       pluginService: pluginManagementService,
     });
-  }, [initializePlugins, pluginManagementService, workspaceIdentity, workspacePath]);
+  }, [initializePlugins, pluginManagementService, workspacePath]);
 
   const refreshAfterPluginChange = useCallback(async () => {
     await invalidateDeferredDraftSessionForSkillChange({
       workspacePath,
-      workspaceIdentity: normalizedWorkspaceIdentity ?? undefined,
       reason: "settings-browser-use-plugin-enabled",
     });
     if (
       workspacePath &&
-      skillStoreWorkspacePath === workspacePath &&
-      skillStoreWorkspaceIdentity === normalizedWorkspaceIdentity
+      skillStoreWorkspacePath === workspacePath
     ) {
-      await refreshSkills(skillsService, normalizedWorkspaceIdentity ?? undefined);
+      await refreshSkills(skillsService, undefined);
     }
   }, [
-    normalizedWorkspaceIdentity,
     refreshSkills,
-    skillStoreWorkspaceIdentity,
     skillStoreWorkspacePath,
     skillsService,
     workspacePath,

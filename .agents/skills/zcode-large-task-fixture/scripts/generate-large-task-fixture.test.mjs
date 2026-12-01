@@ -17,7 +17,7 @@ afterEach(async () => {
   if (fixture.home) await rm(fixture.home, { recursive: true, force: true });
 });
 
-it("生成的本地 fixture 使用路径归属，不把目录哈希写成显式身份", async () => {
+it("生成的本地 fixture 只使用路径归属", async () => {
   fixture.home = await mkdtemp(join(tmpdir(), "large-task-fixture-"));
   const workspace = join(fixture.home, "workspace");
   await mkdir(workspace);
@@ -63,11 +63,10 @@ it("生成的本地 fixture 使用路径归属，不把目录哈希写成显式�
     expect(
       index
         .prepare(
-          "select workspace_identity, workspace_key, workspace_path from tasks where task_id = ?",
+          "select workspace_key, workspace_path from tasks where task_id = ?",
         )
         .get(manifest.sessionId),
     ).toEqual({
-      workspace_identity: null,
       workspace_key: workspace,
       workspace_path: workspace,
     });

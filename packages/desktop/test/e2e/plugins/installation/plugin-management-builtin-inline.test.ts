@@ -9,6 +9,8 @@ import {
   capturePluginManualReview,
   clickPluginControl,
   getPluginList,
+  getPluginOverview,
+  leavePluginManagementSettings,
   openManageView,
   openPluginCard,
   openPluginSettings,
@@ -32,27 +34,41 @@ describe("PLM-LC-006/009 Builtin 抑制恢复与 inline smoke E2E", () => {
     await clearAppData();
   });
 
-  it("Builtin 卸载跨重启抑制并干净恢复，inline 在 Personal/Detail/Manage 可见", async function () {
+  it("Builtin 卸载跨重启抑制并干净恢复", async function () {
     this.timeout(BUILTIN_TIMEOUT_MS);
     requirePluginManualReview();
 
     await openPluginSettings();
     await waitForPluginCard(BUILTIN_ID, 60000);
+    const { availablePlugins, installedPlugins, restorableBuiltins } = await getPluginOverview();
+    const { plugins } = await getPluginList();
+    const desktopPluginIds = [
+      ...availablePlugins,
+      ...installedPlugins,
+      ...restorableBuiltins,
+      ...plugins,
+    ].map(({ id }) => id);
+    expect(desktopPluginIds).toContain(BUILTIN_ID);
+    expect(desktopPluginIds).not.toContain("image-search@zcode-plugins-official");
+    expect(desktopPluginIds).not.toContain("zcode-site@zcode-plugins-official");
     await openPluginCard(BUILTIN_ID);
-    const builtinCachePath = (await getPluginList()).plugins.find(
-      (plugin) => plugin.id === BUILTIN_ID,
-    )?.rootPath;
+    const builtinCachePath = plugins.find((plugin) => plugin.id === BUILTIN_ID)?.rootPath;
     expect(builtinCachePath).toBeTruthy();
     expect(pluginPathExists(builtinCachePath!)).toBe(true);
     await seedBuiltinUserState();
+    const builtinDataPath = pluginDataPath(BUILTIN_ID);
+    const builtinStatePath = join(builtinDataPath, "state.json");
+    expect(pluginPathExists(builtinStatePath)).toBe(true);
+    expect(await builtinOptionsExist()).toBe(true);
     await uninstallPluginThroughUi(BUILTIN_ID, true);
-    // 内置插件原本就不在 installedPlugins；等待真正的抑制状态，避免卸载 RPC 尚未完成就检查清理。
+    // 内置插件在卸载前也不在 installedPlugins，完成后另外验证抑制状态。
     await waitUntilPluginOverview(
       (overview) => overview.restorableBuiltins.some((plugin) => plugin.id === BUILTIN_ID),
       "Builtin uninstall did not become restorable",
       120000,
     );
-    expect(pluginPathExists(pluginDataPath(BUILTIN_ID))).toBe(false);
+    expect(pluginPathExists(builtinStatePath)).toBe(false);
+    expect(pluginPathExists(builtinDataPath)).toBe(false);
     // 内置 cache 是详情与恢复所需的不可变 Catalog 资产，卸载只抑制 Runtime 并清理 data/config。
     expect(pluginPathExists(builtinCachePath!)).toBe(true);
     expect(await builtinOptionsExist()).toBe(false);
@@ -74,8 +90,12 @@ describe("PLM-LC-006/009 Builtin 抑制恢复与 inline smoke E2E", () => {
       120000,
     );
     expect(await builtinOptionsExist()).toBe(false);
-    expect(pluginPathExists(join(pluginDataPath(BUILTIN_ID), "state.json"))).toBe(false);
+    expect(pluginPathExists(builtinStatePath)).toBe(false);
+  });
 
+  it("Inline 插件在 Personal、详情和管理页可见且可被会话执行", async function () {
+    this.timeout(BUILTIN_TIMEOUT_MS);
+    requirePluginManualReview();
     await seedInlineLifecyclePlugin();
     await restartPluginLifecycleApp();
     await openPluginSettings();
@@ -88,6 +108,7 @@ describe("PLM-LC-006/009 Builtin 抑制恢复与 inline smoke E2E", () => {
     ).toBe(true);
 
     // 市场详情是主视图，没有设置页返回按钮；准备会话会从项目入口进入真实草稿。
+    await leavePluginManagementSettings();
     await prepareV4ConversationE2E();
     const inlineRuntimeRequest = `E2E_PLUGIN_INLINE_REQUEST_${Date.now()}`;
     await sendV4Prompt(

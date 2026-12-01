@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ZCodeProtocolClient } from "../../../services/src/zcode-agent/zcodeProtocolClient.js";
 import { ZCodeStdioTransport } from "../../../services/src/zcode-agent/zcodeStdioTransport.js";
+import { spawnWindowsRuntimeHost } from "../../../services/src/windows-runtime-host/index.js";
 
 export class Events<T> {
   readonly history: T[] = [];
@@ -37,13 +38,19 @@ export async function startAgent(
   const sockets = new Map<string, Socket>();
   const socketSources = new Map<Socket, string>();
   const control = createServer((socket) => {
-    createInterface({ input: socket }).on("line", (line) => {
+    const lines = createInterface({ input: socket });
+    lines.on("line", (line) => {
       const event = JSON.parse(line);
       socketSources.set(socket, event.source);
       sockets.set(event.source, socket);
       events.emit(event);
     });
+    lines.on("error", (error: NodeJS.ErrnoException) => {
+      // Windows 回收 MCP 子进程时可能重置控制连接，socket close 会清理对应的会话映射。
+      if (error.code !== "ECONNRESET") throw error;
+    });
     socket.on("close", () => {
+      lines.close();
       const source = socketSources.get(socket);
       socketSources.delete(socket);
       if (source && sockets.get(source) === socket) {
@@ -55,32 +62,40 @@ export async function startAgent(
       }
     });
   });
-  await new Promise<void>((resolve) => control.listen(0, "127.0.0.1", resolve));
-  const port = (control.address() as { port: number }).port;
   const data = join(root, "agent-data");
   await mkdir(data, { recursive: true });
   // 不继承 API key、真实用户认证及 Electron Node 标志，模型测试也只通过显式传入的隔离配置访问本地 fixture。
-  const child = spawn(node, [cli, "app-server"], {
-    cwd: data,
-    env: {
-      PATH: process.env.PATH,
-      SystemRoot: process.env.SystemRoot,
-      COMSPEC: process.env.COMSPEC,
-      TEMP: process.env.TEMP,
-      TMP: process.env.TMP,
-      // 正式回归隔离用户配置，不能读取本机 MCP、认证或把日志写入真实用户目录。
-      HOME: data,
-      USERPROFILE: data,
-      ZCODE_LOG_DIR: join(data, "logs"),
-      ZCODE_DATA_BASE_DIR: data,
-      ZCODE_SESSION_DB: join(data, "session.sqlite"),
-      ZCODE_STORAGE_DIR: data,
-      LANG: "en_US.UTF-8",
-      ...providerEnv,
-    },
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  const args = [cli, "app-server"];
+  const env = {
+    PATH: process.env.PATH,
+    SystemRoot: process.env.SystemRoot,
+    COMSPEC: process.env.COMSPEC,
+    TEMP: process.env.TEMP,
+    TMP: process.env.TMP,
+    // 正式回归隔离用户配置，不能读取本机 MCP、认证或把日志写入真实用户目录。
+    HOME: data,
+    USERPROFILE: data,
+    ZCODE_LOG_DIR: join(data, "logs"),
+    ZCODE_DATA_BASE_DIR: data,
+    ZCODE_SESSION_DB: join(data, "session.sqlite"),
+    ZCODE_STORAGE_DIR: data,
+    LANG: "en_US.UTF-8",
+    ...providerEnv,
+  };
+  const windowsRuntime =
+    process.platform === "win32"
+      ? await spawnWindowsRuntimeHost({
+          command: node,
+          args,
+          cwd: data,
+          env,
+          signal: new AbortController().signal,
+        })
+      : undefined;
+  const child =
+    windowsRuntime?.child ?? spawn(node, args, { cwd: data, env, stdio: ["pipe", "pipe", "pipe"] });
   const transport = new ZCodeStdioTransport(child, {
+    windowsRuntime,
     onStderrLine: (line) => process.stderr.write(line + "\n"),
   });
   const client = new ZCodeProtocolClient(transport, {
@@ -102,6 +117,27 @@ export async function startAgent(
     else
       void client.respondError(request.id, -32601, `Unexpected fixture request: ${request.method}`);
   });
+  try {
+    if (windowsRuntime) {
+      // 先接好 stdio 与反向请求监听，再启动 Job 内暂停的 Agent。
+      await windowsRuntime.ready();
+      await windowsRuntime.start();
+    }
+    await new Promise<void>((resolve, reject) => {
+      control.once("error", reject);
+      control.listen(0, "127.0.0.1", resolve);
+    });
+  } catch (error) {
+    try {
+      await transport.disposeAndWait();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], "MCP fixture Agent startup and cleanup failed");
+    } finally {
+      client.dispose();
+    }
+    throw error;
+  }
+  const port = (control.address() as { port: number }).port;
   // 真实编辑器的长轮询为 20 秒，不能套夹具普通 RPC 的 15 秒期限。
   const call = (method: string, params: unknown) =>
     client.request<any>(
@@ -142,14 +178,13 @@ export async function startAgent(
       workspacePath: string,
       source: string,
       serverName = "fixture",
-      workspaceIdentity?: string,
       demo?: { serverScript: string; resourceUri: string },
     ) {
       await mkdir(workspacePath, { recursive: true });
       const workspace = {
         workspacePath,
-        workspaceKey: workspaceIdentity ?? workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
+        workspaceKey: workspacePath ?? workspacePath,
+        ...(workspacePath ? { workspacePath } : {}),
       };
       const response = await call("session/create", {
         workspace,
@@ -207,10 +242,13 @@ export async function startAgent(
       };
     },
     async close() {
-      await transport.disposeAndWait();
-      client.dispose();
-      for (const socket of sockets.values()) socket.destroy();
-      await new Promise<void>((resolve) => control.close(() => resolve()));
+      try {
+        await transport.disposeAndWait();
+      } finally {
+        client.dispose();
+        for (const socket of sockets.values()) socket.destroy();
+        await new Promise<void>((resolve) => control.close(() => resolve()));
+      }
     },
   };
 }

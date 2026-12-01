@@ -37,8 +37,7 @@ export function createWorktreeRemoval(deps: WorktreeRemovalDeps) {
     for (const workspace of workspacesInUse)
       workspaces.set(workspace.workspacePath, {
         workspacePath: workspace.workspacePath,
-        ...(workspace.workspaceIdentity ? { workspaceIdentity: workspace.workspaceIdentity } : {}),
-      });
+              });
     for (const root of project.roots)
       if (!workspaces.has(root.rootPath))
         workspaces.set(root.rootPath, { workspacePath: root.rootPath });

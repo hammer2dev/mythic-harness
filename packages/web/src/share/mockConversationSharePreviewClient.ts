@@ -1,13 +1,13 @@
-import type { ConversationShareAccessMode, ConversationSharePreview } from "@zcode/shared";
+import type { ConversationSharePreview } from "@zcode/shared";
 import { ConversationSharePreviewClientError } from "./conversationSharePreviewClient.js";
 
-function previewFor(accessMode: ConversationShareAccessMode): ConversationSharePreview {
+function previewFor(accessMode: "public_readonly" | "public_importable"): ConversationSharePreview {
   const createdAt = Date.now() - 60_000;
   return {
     schema_version: 1,
     unsupportedRowCount: 0,
     share: {
-      title: accessMode === "private" ? "Private share" : "Conversation share preview",
+      title: "Conversation share preview",
       access_mode: accessMode,
       created_at: createdAt,
       expires_at: createdAt + 24 * 60 * 60 * 1_000,
@@ -79,7 +79,15 @@ function previewFor(accessMode: ConversationShareAccessMode): ConversationShareP
 }
 
 export class MockConversationSharePreviewClient {
-  async getPreview(shareCode: string, accessToken?: string): Promise<ConversationSharePreview> {
+  async getPreview(shareCode: string): Promise<ConversationSharePreview> {
+    if (shareCode === "mock-auth-required") {
+      throw new ConversationSharePreviewClientError({
+        kind: "authentication_required",
+        message: "Account access required",
+        status: 401,
+        code: 3213,
+      });
+    }
     if (shareCode === "mock-expired") {
       throw new ConversationSharePreviewClientError({
         kind: "expired",
@@ -96,15 +104,7 @@ export class MockConversationSharePreviewClient {
         code: 3218,
       });
     }
-    if (shareCode === "mock-not-found") {
-      throw new ConversationSharePreviewClientError({
-        kind: "not_found",
-        message: "Share not found",
-        status: 404,
-        code: 3211,
-      });
-    }
-    if (shareCode === "mock-private" && accessToken !== "mock-owner-token") {
+    if (shareCode === "mock-not-found" || shareCode === "mock-private") {
       throw new ConversationSharePreviewClientError({
         kind: "not_found",
         message: "Share not found",
@@ -125,7 +125,6 @@ export class MockConversationSharePreviewClient {
       return { ...previewFor("public_importable"), unsupportedRowCount: 1 };
     }
     if (shareCode === "mock-readonly") return previewFor("public_readonly");
-    if (shareCode === "mock-private") return previewFor("private");
     return previewFor("public_importable");
   }
 }

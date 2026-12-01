@@ -18,7 +18,7 @@ import type {
 type OrderedNode = { type: "task" | "group"; key: string };
 type Admission = { system_kind: string | null; user_organized: number; creation_id: string | null };
 export function groupTaskKey(
-  task: Pick<GroupTaskRef, "workspacePath" | "workspaceIdentity" | "taskId">,
+  task: Pick<GroupTaskRef, "workspacePath" | "taskId">,
 ) {
   return JSON.stringify([resolveWorkspaceKey(task), task.taskId]);
 }
@@ -210,13 +210,12 @@ export class TaskGroupRepository {
       if (input.groupId) {
         const now = this.now();
         this.db
-          .prepare(`INSERT INTO task_group_members(group_id,workspace_key,workspace_path,workspace_identity,task_id,sort_order,added_at,created_at,updated_at)
-          VALUES(?,?,?,?,?,0,?,?,?)`)
+          .prepare(`INSERT INTO task_group_members(group_id,workspace_key,workspace_path,task_id,sort_order,added_at,created_at,updated_at)
+          VALUES(?,?,?,?,0,?,?,?)`)
           .run(
             input.groupId,
             workspaceKey,
             task.workspacePath,
-            task.workspaceIdentity ?? null,
             task.taskId,
             now,
             now,

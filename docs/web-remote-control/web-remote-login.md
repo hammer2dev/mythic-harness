@@ -1,6 +1,8 @@
 # Web Remote Login V2
 
-`/remote/v4`（含尾斜杠）是手机远控唯一正式 OAuth/二维码入口。手机只使用 Relay V2；`/web-remote`、其回调与等待页、remoteControlToken/relayOrigin bootstrap 已移除。普通 Web + Server 的 `/ws`、`/ws/remote/:id` 保持不变。
+> 已下线。旧远控、分享和账号回调地址显示停用页。普通 Web 客户端继续连接部署的 `/ws`。
+
+退役前，`/remote/v4` 是 OAuth 和二维码入口，手机连接使用 Relay V2。此前的 `/ws/remote/:id` 已移除。
 
 ## 入口与认证
 

@@ -1,6 +1,6 @@
 # UI Polish E2E Coverage Matrix
 
-- 正式入口：`settings/general/settings-ui-polish.test.ts` 包含 9 条本地用例，进入 macOS 和 Windows 的桌面 CI；UP-00 仅在 Windows 执行。远端 `MP-UI-05-remote` 使用 `settings/general/settings-ui-polish-ssh.test.ts`，由 Linux 远端队列配置 SSH 目标。Linux 无目标队列继续定向回归本地 `MP-UI-05`。
+- 正式入口：`settings/general/settings-ui-polish.test.ts` 包含 9 条本地用例，进入 macOS 和 Windows 的桌面 CI；UP-00 仅在 Windows 执行。远端 `MP-UI-05-remote` 及对应的 SSH spec 已随远程功能退役。
 - MP-UI-06 在窄窗口验证滚动区外沿 5px 和内容右留白 16px。16px 从滚动区的可用内容边界量起，系统滚动条占用的宽度不计入应用留白。
 - MP-UI-06 的悬停与键盘焦点是桌面鼠标场景。Windows CI 的设置 spec 由测试进程明确声明可悬停的精细指针，再通过真实鼠标和键盘输入验证同一底色；不依赖 Windows 服务会话是否接有鼠标。
 - Windows 原版对照 `ci-conversation-windows-335842-1118504-1-1`：鼠标事件命中且控件进入 `:hover`，但浏览器报告 `(hover: hover)` 为假，背景保持透明；直接用 CDP 移动也不改变结果。测试进程声明鼠标能力后，Windows 严格回放 `ci-conversation-windows-335839-1118492-1-1` 两次完整运行共 18/18 通过，MP-UI-06 和 UP-00 均两次首次通过。
@@ -91,7 +91,7 @@ feature graph; this test task does not change its state or persistence contract.
 
 2026-09-08 最终裁决：撤销 Todo92 的 G92 分组恢复用例和 `provider-model-group-reset.test.ts` 实验用例。正式计划改为 Todo92 F92-01～08：个人覆盖边框逐项表达、档位整体而 Mapping 独立、Hover/聚焦同背景、MFJS 无前置复选框、容器标题收敛；与 Todo90 M90-01～08 联合验证“智能配置”开启/关闭、全部必填、不按名称匹配、取消和保存。已按最终契约实现并通过联合验收，旧 Air 预览不计作证据；不显示“自定义 · 恢复推荐”，不加分组或全局恢复按钮。
 
-2026-09-08 Todo 89 补充 W89-05/W89-08（accepted）：隔离配置中的个人模型缺失 contextWindow 时，设置页仍可打开编辑、保存修复、启停和删除；重复添加由真实写入入口拒绝，失败后弹窗和输入保留，成员不能重复。继承成员删除保护由 DOM/服务用例覆盖。新增 pending `settings/manual-review/pending/provider-settings-write-recovery.test.ts`，人工审阅前不转正式门禁。配置来源是配置解析快照而非仅可执行 Registry；未修复的模型不能出现在可执行选择中。此项以 Todo89 和当前 Provider spec 为准，不沿用本页历史表格中旧 Service/只读账号模型描述。实际运行记录见 Todo89 的验收表。
+Todo 89 W89-05/W89-08 由 `settings/providers/provider-settings-write-recovery.test.ts` 覆盖。个人模型缺失 contextWindow 时，设置页仍可打开编辑、保存修复、启停和删除。添加模型弹窗禁用重复 ID 的保存操作。新的合法 ID 遇到 Personal Config 写入失败时，错误显示在弹窗内，输入保留，成员列表与模型规则未变化。继承成员删除保护由 DOM 和服务用例覆盖。设置页从配置解析快照读取模型，未修复的模型不能出现在可执行选择中。
 
 2026-09-07 Todo 88 / R08、R13 补正：模型编辑弹窗明确保留两个常显分组，“推理设置”包含档位和 Mapping，“高级设置”包含 MFJS；不是旧折叠高级区。跟随推荐开关位于保存/取消操作行，小屏沿用同一表单操作组件换行。MP-UI-06 增补：关闭跟随后取消，重开仍跟随；关闭后保存，重开仍固定且保留原编辑；固定切回跟随后再编辑 Mapping，保存重开保留新值。验证实际持久化，不仅断言草稿或 CSS。继续覆盖带前后缀的长模型 ID、中英/深浅主题、390px 编辑布局；开启图片能力保存后，设置模型行和普通选择菜单都展示视觉标记。新增验证待 Pro 运行，不沿用下方旧证据计为通过。
 

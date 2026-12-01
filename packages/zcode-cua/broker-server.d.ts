@@ -101,7 +101,6 @@ export declare class CuaHelperLifecycleManager<Managed> {
 
 export interface CuaProductMcpServerResolverContext {
   workspacePath?: string;
-  workspaceIdentity?: string;
   [key: string]: unknown;
 }
 

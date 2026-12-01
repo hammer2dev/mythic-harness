@@ -68,9 +68,11 @@ async function prepareEnglishPreference() {
   await writeSettings({
     locale: "en-US",
     localePreference: "en-US",
-    lastWorkspaceSession: [
-      { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-    ],
+    lastActiveWorkspace: {
+      kind: "local",
+      workspacePath: DEFAULT_WORKSPACE,
+      workspacePurpose: "project",
+    },
     lastActiveTabIndex: 0,
   });
   await browser.reloadSession();

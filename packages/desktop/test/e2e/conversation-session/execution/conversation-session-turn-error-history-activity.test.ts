@@ -2,6 +2,7 @@ import { ensureProjectExpanded } from "#e2e/helpers/project-sidebar";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { TID_TASK_ITEM, testId } from "@zcode/shared/test-ids";
+import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -9,7 +10,7 @@ import {
   seedSettings,
   waitForDefaultWorkspaceReady,
 } from "#e2e/helpers/desktop-app";
-import { restartIntoWorkspace } from "#e2e/helpers/model-provider-restart";
+import { reloadElectronSessionSafely } from "#e2e/helpers/e2e-electron-reload";
 import {
   getV4PaneSnapshot,
   getV4QueueItems,
@@ -18,16 +19,15 @@ import {
   sendV4Prompt,
   startNewV4Draft,
   waitForV4ConversationState,
+  waitForV4Pane,
   waitForV4QueueCount,
   waitForV4TimelineContaining,
   waitForLatestV4CommandAck,
 } from "#e2e/helpers/v4-conversation";
-import {
-  waitForUpstreamNetworkCapture,
-  waitForUpstreamNetworkRequestStarted,
-} from "#e2e/helpers/upstream-capture";
+import { waitForUpstreamNetworkCapture } from "#e2e/helpers/upstream-capture";
 
 const CASE_TIMEOUT_MS = 180_000;
+const SOURCE_FIXTURE_ID = "turn-error-history-activity-source-500";
 const SOURCE_MARKER = "E2E_TURN_ERROR_HISTORY_ACTIVITY_SOURCE";
 const QUEUED_MARKER = "E2E_TURN_ERROR_HISTORY_ACTIVITY_QUEUED";
 const HISTORICAL_AGE_MS = 2 * 24 * 60 * 60 * 1000;
@@ -44,9 +44,12 @@ describe("turn error 后打开历史任务不刷新侧栏修改时间", () => {
     await prepareV4ConversationE2E();
 
     await sendV4Prompt(`${SOURCE_MARKER}: trigger a recoverable provider error.`);
-    await waitForUpstreamNetworkRequestStarted(SOURCE_MARKER);
+    await waitForControlledReplay(SOURCE_FIXTURE_ID);
     await sendV4Prompt(`${QUEUED_MARKER}: this accepted queue must be discarded on resume.`);
     await waitForV4QueueCount(1);
+    expect((await getV4QueueItems())[0]?.text).toContain(QUEUED_MARKER);
+    // Provider SDK 读完整错误正文后才结束主回合，等入队后再释放剩余响应。
+    await releaseControlledReplay(SOURCE_FIXTURE_ID);
 
     const failedRequest = await waitForUpstreamNetworkCapture(SOURCE_MARKER);
     expect(failedRequest.statusCode).toBe(500);
@@ -66,12 +69,18 @@ describe("turn error 后打开历史任务不刷新侧栏修改时间", () => {
     await startNewV4Draft();
 
     // 进程退出后再改时间，避免旧 Host/Agent 的迟到写回覆盖回归样本。
-    await restartIntoWorkspace({
+    await reloadElectronSessionSafely(browser, {
       afterElectronProcessExit: async () => {
         agePersistedTask(sessionId);
         await seedSettings({ zcodeInteractionBehavior: "guide" });
       },
     });
+    // 全局新任务是重启前最后打开的草稿。从侧栏历史行显式恢复原会话。
+    await waitForV4Pane(
+      (snapshot) => snapshot.sessionId === "draft",
+      "重启后没有恢复到草稿",
+      60_000,
+    );
     await ensureProjectExpanded(DEFAULT_WORKSPACE);
     await waitForTaskRow(sessionId);
     await movePointerAwayFromTask(sessionId);

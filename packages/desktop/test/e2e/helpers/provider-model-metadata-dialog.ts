@@ -1,11 +1,63 @@
 import { Key } from "webdriverio";
+import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@zcode/shared/test-ids";
+import { clickTestIdByDom } from "./desktop-app.js";
+
+/** 添加模型先经过 catalog 选择/手动输入，再进入 metadata 明细编辑。 */
+export async function addModelThroughCatalog(modelId: string) {
+  await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON, {
+    timeout: 15_000,
+    timeoutMsg: "模型供应商详情没有出现添加模型按钮",
+  });
+  await browser.waitUntil(
+    () =>
+      browser.execute(() =>
+        Boolean(document.querySelector('[data-testid="model-catalog-add-dialog"]')),
+      ),
+    { timeout: 10_000, timeoutMsg: "添加模型弹窗没有出现" },
+  );
+  const manualInput = await $(
+    '[data-testid="model-catalog-add-dialog"] input[aria-label="手动输入模型 ID"], [data-testid="model-catalog-add-dialog"] input[aria-label="Enter a model ID"]',
+  );
+  await manualInput.waitForDisplayed({ timeout: 5_000 });
+  await manualInput.setValue(modelId);
+  await browser.waitUntil(async () => (await manualInput.getValue()) === modelId, {
+    timeout: 5_000,
+    timeoutMsg: `模型 ID 没有写入输入框: ${modelId}`,
+  });
+  await browser.execute(() => {
+    document
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="model-catalog-add-dialog"] button[type="submit"]',
+      )
+      ?.click();
+  });
+  await browser.waitUntil(
+    () =>
+      browser.execute(() => !document.querySelector('[data-testid="model-catalog-add-dialog"]')),
+    { timeout: 15_000, timeoutMsg: "添加模型弹窗保存后没有关闭" },
+  );
+}
+
+/** 打开已添加模型行的 metadata 弹窗（供应商编辑弹窗之上的第二层）。 */
+export async function openProviderModelMetadataDialogFromCard() {
+  const editButton = await $(
+    'button[aria-label="编辑模型配置"], button[aria-label="Edit model settings"]',
+  );
+  await editButton.waitForClickable({ timeout: 15_000 });
+  await editButton.click();
+  await browser.waitUntil(
+    () => browser.execute(() => Boolean(document.querySelector("[data-model-identity-row]"))),
+    { timeout: 10_000, timeoutMsg: "模型 metadata 弹窗没有出现" },
+  );
+}
 
 /** 专用参数回归显式配置 Personal 档位与 Map，不依赖内置模型目录继续收录旧型号。 */
 export async function configureProviderModelReasoning(
   levels: readonly [string, string],
   map: string,
 ) {
-  const dialog = $('[role="dialog"]');
+  // 供应商编辑本身也是弹窗；模型 metadata 是嵌套的第二层，必须按 identity 行定位。
+  const dialog = $('[role="dialog"]:has([data-model-identity-row])');
   const chips = '[data-model-reasoning-chip="true"]';
   if (!(await dialog.$(chips).isDisplayed())) {
     await dialog.$("[data-model-advanced-trigger]").click();
@@ -41,7 +93,8 @@ export async function saveProviderModelMetadataDialog(label: string) {
   await browser.waitUntil(
     async () =>
       browser.execute(() => {
-        const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+        const identity = document.querySelector("[data-model-identity-row]");
+        const dialog = identity?.closest<HTMLElement>('[role="dialog"]') ?? null;
         const saveButton = Array.from(
           dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [],
         ).find((button) => {
@@ -60,7 +113,7 @@ export async function saveProviderModelMetadataDialog(label: string) {
     },
   );
   await browser.waitUntil(
-    () => browser.execute(() => !document.querySelector<HTMLElement>('[role="dialog"]')),
+    () => browser.execute(() => !document.querySelector("[data-model-identity-row]")),
     {
       timeout: 10000,
       timeoutMsg: `新增 ${label} 模型 metadata 弹窗保存后没有关闭`,

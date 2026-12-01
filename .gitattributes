@@ -33,3 +33,9 @@ apps/zcode-cli/packages/visualize-plugin/skills/visualize/assets/vendor/** -text
 apps/zcode-cli/packages/design-plugin/skills/design/design-resources/** -text -whitespace linguist-vendored=true
 apps/zcode-cli/packages/design-plugin/hooks/design-rules text eol=lf
 apps/zcode-cli/packages/design-plugin/hooks/run-hook.cmd text eol=lf
+
+# Gen UI 运行时资产和 pinned sha256 一份字节源；Windows autocrlf 改写换行会让清单校验失败。
+apps/zcode-cli/packages/visualize-plugin/skills/visualize/assets/*.css text eol=lf
+apps/zcode-cli/packages/visualize-plugin/skills/visualize/assets/*.html text eol=lf
+apps/zcode-cli/packages/visualize-plugin/skills/visualize/assets/*.js text eol=lf
+packages/desktop/src/renderer/src/plugin-sandbox/genUiTweakRuntime.js text eol=lf

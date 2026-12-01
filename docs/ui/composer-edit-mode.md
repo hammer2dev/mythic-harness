@@ -272,8 +272,7 @@ control/queue 投影持续递增，CAS 会把编辑提交误判为 `proto.staleR
 
 - 编辑态与 stash 只属于发起端 renderer，不进入 snapshot、relay 或 main process。
 - 其他端只看到权威投影：历史消息编辑对其他端不可见；排队消息只看到 `editLock`。
-- 桌面与手机 `/remote` 共用 `SessionPane` / `ConversationComposer` 的同一套逻辑，状态条、占位与锁行为一致；
-  桌面 continuous 与手机 replayable 的传输语义不变。
+- 桌面与普通 Web 共用 `SessionPane` / `ConversationComposer` 的状态条、占位和编辑锁。传输由各自的工作区连接负责。
 
 ## Renderer 引用生命周期
 

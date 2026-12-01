@@ -38,28 +38,28 @@ export function useWorkflowRunSave(host: WorkflowRunSaveHost): WorkflowRunSaveCo
   const { candidates, runId, onNavigateToRun } = host;
   const resolution = useWorkspaceServicesResolution(
     host.workspacePath,
-    host.remoteSessionId ?? null,
-    host.workspaceIdentity,
+    host.attachmentSessionId ?? null,
+    undefined,
   );
   const { rpcReady, services } = resolution;
   const agentService = services.zcodeAgentService;
-  const isRemote = resolution.isRemoteTarget;
+  const attachmentSessionId =
+    resolution.attachmentSessionId ?? host.attachmentSessionId ?? undefined;
+  const isRemote = Boolean(attachmentSessionId);
 
   const target = useMemo<WorkflowRunSaveTarget>(
     () => ({
       workspacePath: host.workspacePath,
-      ...(host.workspaceIdentity ? { workspaceIdentity: host.workspaceIdentity } : {}),
-      ...(resolution.remoteSessionId ? { remoteSessionId: resolution.remoteSessionId } : {}),
+      ...(attachmentSessionId ? { attachmentSessionId } : {}),
     }),
-    [host.workspacePath, host.workspaceIdentity, resolution.remoteSessionId],
+    [attachmentSessionId, host.workspacePath],
   );
   const workspaceKey = useMemo(
     () =>
       resolveWorkspaceKey({
         workspacePath: host.workspacePath,
-        ...(host.workspaceIdentity ? { workspaceIdentity: host.workspaceIdentity } : {}),
       }),
-    [host.workspacePath, host.workspaceIdentity],
+    [host.workspacePath],
   );
   const key = useMemo(
     () => workflowRunSavedKey(workspaceKey, runId, candidates),
@@ -151,10 +151,7 @@ export function useWorkflowRunSave(host: WorkflowRunSaveHost): WorkflowRunSaveCo
       const result = await launcher.launch(
         {
           workspacePath: destination.workspacePath,
-          ...(destination.workspaceIdentity
-            ? { workspaceIdentity: destination.workspaceIdentity }
-            : {}),
-          ...(destination.remoteSessionId ? { remoteSessionId: destination.remoteSessionId } : {}),
+          ...(destination.attachmentSessionId ? { attachmentSessionId: destination.attachmentSessionId } : {}),
         },
         { name: entry.name, scope: entry.scope, args },
       );

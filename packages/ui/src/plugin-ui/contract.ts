@@ -52,8 +52,7 @@ export type OpenPluginUiSideTabRequest = PluginUiOpenTarget & {
   resourceUri: string;
   title: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
 };
 
 /** 主导航先选定 surface，根草稿就绪后补入真实 session。 */
@@ -84,8 +83,7 @@ export interface PluginUiSidePaneTab {
   resourceUri: string;
   title: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
 }
 
 export const PLUGIN_UI_CARD_DEFAULT_HEIGHT_PX = 240;
@@ -126,8 +124,7 @@ export function readPluginUiScopeRef(
 /** 全部宿主绑定使用同一工作区身份；路径只用于执行和显示。 */
 export interface PluginUiSessionScope {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   sessionId: string;
 }
 
@@ -171,7 +168,7 @@ export interface PluginUiToolBinding {
 
 export function buildPluginUiSessionKey(target: PluginUiSessionScope): string {
   return JSON.stringify([
-    target.workspaceIdentity?.trim() || target.workspacePath,
+    target.workspacePath,
     target.sessionId,
   ]);
 }
@@ -195,7 +192,7 @@ export function buildPluginUiSidePaneTabId(request: OpenPluginUiSideTabRequest):
   if (!scope) throw new Error("plugin-ui side tab needs toolCallId or surfaceId");
   return [
     "plugin-ui",
-    request.workspaceIdentity?.trim() || request.workspacePath,
+    request.workspacePath,
     request.parentSessionId,
     request.pluginId,
     request.serverName ?? "",

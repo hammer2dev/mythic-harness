@@ -48,7 +48,6 @@ export async function writeImportedClaudeTaskSnapshot(params: {
   const filePath = getLegacyTaskSessionSnapshotPath(
     parsed.meta.workspacePath,
     parsed.meta.taskId,
-    parsed.meta.workspaceIdentity,
   );
 
   // legacy ACP 下线后 importClaudeSessions 变成空桩，导入虽复制了 jsonl 却没有写

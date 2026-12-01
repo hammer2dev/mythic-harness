@@ -31,7 +31,6 @@ import type { IDisposable } from "@zcode/rpc";
 import { completeNewModelSelection } from "@zcode/provider";
 import {
   ALL_BOT_WORKSPACES,
-  parseRemoteWorkspaceIdentity,
   CONVERSATION_SELECTION_MAX_TEXT_LENGTH,
   generateTraceId,
   normalizeAgentProviderToZCodeAgent,
@@ -84,18 +83,14 @@ import {
   type Locale,
   type SelectionPrompt,
 } from "@zcode/shared";
-import type { BotRemoteRuntimeService } from "#src/bot-project-runtime/contract.js";
 import {
   readProjectCatalog,
   projectSelectionId,
   type ProjectCatalogSnapshot,
 } from "#src/project-catalog/index.js";
 import type { IProjectService } from "#src/project/contract.js";
-import type { IRemoteProjectService } from "#src/remote-projects/contract.js";
 import {
-  buildRemoteHostWorkspaceIdentity,
   formatBotInputClientId,
-  remoteHostIdFromWorkspaceIdentity,
   toZhOrEnLocale,
 } from "@zcode/shared";
 import type { IZCodeTaskService } from "../session/zcodeTaskService.js";
@@ -319,28 +314,17 @@ interface BotsServiceDeps {
   credentialService: ICredentialService;
   zcodeTaskService: IZCodeTaskService;
   projectService: Pick<IProjectService, "readProjects" | "readTree" | "prepareSession">;
-  remoteProjectService?: Pick<IRemoteProjectService, "readDirectory">;
   ownerHostId?: string;
   broadcastService?: IBroadcastService;
   settingService?: ISettingService;
   modelSelectionService: Pick<IModelSelectionService, "getView">;
-  remoteWorkspaceService?: BotRemoteWorkspaceService;
   repo?: BotsRepo;
   // 修复原因：desktop-attached 远端启动阶段不应抢跑 bot 轮询、runtime lock 和模型候选缓存；
   // 这些后台任务属于本地桌面 host，不属于 SSH/Docker 远端首屏连接路径。
   runStartupBackgroundTasks?: boolean;
 }
 
-type BotRemoteWorkspaceReconnectResult = Awaited<
-  ReturnType<BotRemoteRuntimeService["ensureConnected"]>
->;
-type BotRemoteWorkspaceService = Pick<BotRemoteRuntimeService, "isConnected" | "ensureConnected"> &
-  Partial<Omit<BotRemoteRuntimeService, "isConnected" | "ensureConnected">> & {
-    resolveWorkspace?: (target: {
-      workspacePath: string;
-      workspaceIdentity: string;
-    }) => Promise<{ workspacePath: string; workspaceIdentity: string } | null>;
-  };
+type BotRemoteWorkspaceReconnectResult = { ok: boolean; message?: string };
 
 interface PreparedTopicMessage {
   generation: number;
@@ -391,7 +375,6 @@ interface BotModelProviderOption {
 interface BotTaskSelectionEntry {
   task: ZCodeTaskMeta;
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 interface BotWorkspaceSelectionEntry {
@@ -720,7 +703,7 @@ function stripModelProviderDescriptionsForTextSelection(
 }
 
 function formatWorkspaceOptionLabel(workspace: BotWorkspaceRef, locale?: Locale): string {
-  if (!workspace.workspaceIdentity) {
+  {
     return workspace.label;
   }
   const remoteLabel = locale === "en-US" ? "[Remote]" : "[远端]";
@@ -963,13 +946,12 @@ export function createBotsService(
       if (existing.hostId !== undefined) return existing;
       // 旧 SSH alias 必须先由可信 Host 解析，再匹配项目；不能以相同路径猜测 Source。
       const resolved = await normalizeWorkspaceRef(
-        createWorkspaceRef(existing.workspacePath, existing.workspaceIdentity),
+        createWorkspaceRef(existing.workspacePath),
       );
       const next = upgradeLegacyContext(
         {
           ...existing,
           workspacePath: resolved.workspacePath,
-          workspaceIdentity: resolved.workspaceIdentity,
         },
         await readProjectCatalog(deps),
       );
@@ -1004,7 +986,6 @@ export function createBotsService(
       const topic: BotContextState = {
         botId: bot.id,
         workspacePath: parent.workspacePath,
-        workspaceIdentity: parent.workspaceIdentity,
         workspaceId: parent.workspaceId,
         projectId: parent.projectId,
         hostId: parent.hostId,
@@ -1316,8 +1297,8 @@ export function createBotsService(
             ? {
                 privateBindingId:
                   latest?.activeTaskId === context.activeTaskId &&
-                  getWorkspaceKey(latest.workspacePath, latest.workspaceIdentity) ===
-                    getWorkspaceKey(context.workspacePath, context.workspaceIdentity)
+                  getWorkspaceKey(latest.workspacePath) ===
+                    getWorkspaceKey(context.workspacePath)
                     ? (latest.privateBindingId ?? randomUUID())
                     : randomUUID(),
               }
@@ -1333,7 +1314,6 @@ export function createBotsService(
                       ? {
                           [context.activeTaskId]: {
                             workspacePath: context.workspacePath,
-                            workspaceIdentity: context.workspaceIdentity,
                           },
                         }
                       : {}),
@@ -1395,7 +1375,7 @@ export function createBotsService(
 
   function taskStreamKey(context: BotContextState, actor: BotActor): string {
     return [
-      getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+      getWorkspaceKey(context.workspacePath),
       context.activeTaskId,
       getBotConversationKey(actor),
     ].join("::");
@@ -1434,7 +1414,7 @@ export function createBotsService(
       context.mode === "task" &&
       context.activeTaskId &&
       isWorkspaceAllowed(
-        context.workspaceId ?? getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+        context.workspaceId ?? getWorkspaceKey(context.workspacePath),
         bot.allowedWorkspaces,
       ) &&
       (await isRemoteWorkspaceConnected(context));
@@ -1456,7 +1436,7 @@ export function createBotsService(
           recipient,
           context?.activeTaskId,
           context?.workspacePath,
-          context?.workspaceIdentity,
+          undefined,
         ])
       : "";
     const existing = privateWatches.get(botId);
@@ -1474,14 +1454,12 @@ export function createBotsService(
     const taskService = await resolveZCodeTaskServiceForContext(context);
     const deleted = await taskService.listDeletedTaskIds?.({
       workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
     });
     if (deleted?.includes(context.activeTaskId!)) return;
     // 只读取权威快照以冷恢复，不提交输入，也不回放快照中的历史正文。
     await taskService.getTaskSnapshot({
       taskId: context.activeTaskId!,
       workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
       clientMode: "desktop-continuous",
     });
     if (shutdownPromise) return;
@@ -1534,7 +1512,7 @@ export function createBotsService(
   function stopGroupSynchronization(context: BotContextState): void {
     if (!context.group || !context.activeTaskId) return;
     const key = [
-      getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+      getWorkspaceKey(context.workspacePath),
       context.activeTaskId,
       getBotStateKey(context),
     ].join("::");
@@ -1650,7 +1628,6 @@ export function createBotsService(
     const context: BotContextState = {
       botId: bot.id,
       workspacePath: privateContext.workspacePath,
-      workspaceIdentity: privateContext.workspaceIdentity,
       workspaceId: privateContext.workspaceId,
       mode: "draft",
       activeTaskId: null,
@@ -2081,113 +2058,38 @@ export function createBotsService(
   }
 
   async function isRemoteWorkspaceConnected(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    _context: Pick<BotContextState, "workspacePath" | "hostId">,
   ): Promise<boolean> {
-    if (!context.workspaceIdentity) {
-      return true;
-    }
-    if (!deps.remoteWorkspaceService) {
-      // Bugfix: 远端 workspace 没有注入重连服务时，不能默认当作已连接。
-      // 否则 Bot 会继续使用缓存模型创建 task，最终在远端 API 层才暴露“模型不存在”等误导性错误。
-      return false;
-    }
-    return deps.remoteWorkspaceService
-      .isConnected({
-        workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
-        ...(context.hostId ? { hostId: context.hostId } : {}),
-      })
-      .catch(() => false);
+    return true;
   }
 
   async function reconnectRemoteWorkspaceForBot(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    _context: Pick<BotContextState, "workspacePath" | "hostId">,
   ): Promise<BotRemoteWorkspaceReconnectResult> {
-    if (!context.workspaceIdentity) {
-      return { ok: true };
-    }
-    if (!deps.remoteWorkspaceService) {
-      return {
-        ok: false,
-        message: "remote reconnect service unavailable",
-      };
-    }
-    return deps.remoteWorkspaceService.ensureConnected({
-      workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
-      ...(context.hostId ? { hostId: context.hostId } : {}),
-    });
+    return { ok: true };
   }
 
   async function resolveZCodeTaskServiceForContext(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    _context: Pick<BotContextState, "workspacePath" | "hostId">,
   ): Promise<IZCodeTaskService> {
-    if (!context.workspaceIdentity) {
-      return deps.zcodeTaskService;
-    }
-    const remoteZCodeTaskService = await deps.remoteWorkspaceService?.getZCodeTaskService?.({
-      workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
-      ...(context.hostId ? { hostId: context.hostId } : {}),
-    });
-    if (remoteZCodeTaskService) {
-      return remoteZCodeTaskService;
-    }
-    // Bugfix: 远端 workspace 的 bot 请求不能缺 runtime 时静默走本地 zcodeTaskService。
-    // 否则 /root 这类远端路径会在 macOS/Windows 本地 host 创建任务，模型和文件系统都错位。
-    throw new BotAdminRequiredError(
-      "remote",
-      `当前远端项目 ${context.workspacePath} runtime 不可用，请发送 **/重连** 后重试。`,
-    );
+    return deps.zcodeTaskService;
   }
 
   async function resolveModelSelectionServiceForContext(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    _context: Pick<BotContextState, "workspacePath" | "hostId">,
   ): Promise<Pick<IModelSelectionService, "getView">> {
-    if (!context.workspaceIdentity) return deps.modelSelectionService;
-    const service = await deps.remoteWorkspaceService?.getModelSelectionService?.({
-      workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
-      ...(context.hostId ? { hostId: context.hostId } : {}),
-    });
-    if (service) return service;
-    throw new BotAdminRequiredError(
-      "remote",
-      `当前远端项目 ${context.workspacePath} runtime 不可用，请发送 **/重连** 后重试。`,
-    );
+    return deps.modelSelectionService;
   }
 
-  async function blockDisconnectedRemoteWorkspace(params: {
-    message: BotInboundMessage;
-    context: BotContextState;
-    locale: Locale | undefined;
-    requestedCommand: BotAuthorizedCommand;
-  }): Promise<BotOutboundMessage[] | null> {
-    if (
-      !params.context.workspaceIdentity ||
-      !requiresRemoteWorkspaceRuntime(params.requestedCommand)
-    ) {
-      return null;
-    }
-    if (await isRemoteWorkspaceConnected(params.context)) {
-      adminAttention.clear(params.message.actor, params.context.group?.ownerId, "remote");
-      return null;
-    }
-    // Bugfix: 普通消息、配置修改和权限响应不应该隐式改变远端连接状态。
-    // 远端恢复只允许显式 /reconnect 触发，避免同一条消息有时执行、有时只是在后台打开连接。
-    return [
-      administratorReply(
-        params.message.actor,
-        { providerUserId: params.context.group?.ownerId },
-        "remote",
-        createOutbound(
-          params.message.actor,
-          msg(params.locale, "remoteDisconnected", {
-            workspacePath: params.context.workspacePath,
-          }),
-        ),
-      ),
-    ];
+  async function blockDisconnectedRemoteWorkspace(
+    _params: {
+      message: BotInboundMessage;
+      context: BotContextState;
+      locale: Locale | undefined;
+      requestedCommand: BotAuthorizedCommand;
+    },
+  ): Promise<BotOutboundMessage[] | null> {
+    return null;
   }
 
   function currentOptionSuffix(locale: Locale | undefined): string {
@@ -2247,7 +2149,7 @@ export function createBotsService(
   }
 
   async function listActiveTaskConfigOptions(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
     taskId: string,
   ): Promise<ZCodeConfigOption[]> {
     const zcodeTaskService = await resolveZCodeTaskServiceForContext(context);
@@ -2340,7 +2242,7 @@ export function createBotsService(
   }
 
   async function readModelSelectionView(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
     selection?: ModelSelection,
   ): Promise<ModelSelectionView | null> {
     const service = await resolveModelSelectionServiceForContext(context).catch(() => null);
@@ -2357,10 +2259,10 @@ export function createBotsService(
   }
 
   async function listModelSelectionProviderOptions(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
   ): Promise<BotModelProviderOption[]> {
     const view = await readModelSelectionView(context);
-    // 旧缓存没有 workspaceIdentity 隔离，远端断连时会显示其他 Host 的候选。
+    // 旧缓存没有 workspacePath 隔离，远端断连时会显示其他 Host 的候选。
     // 当前菜单只消费目标 View；失败留空，下一次正常读取即可恢复，不借本地补选。
     if (!view) return [];
     return view.providers
@@ -2369,14 +2271,14 @@ export function createBotsService(
   }
 
   async function listModelProviderOptionsForActiveTask(
-    task: Pick<ZCodeTaskMeta, "model" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "model" | "workspacePath">,
     _activeProvider: ZCodeProvider,
   ): Promise<BotModelProviderOption[]> {
     return listModelSelectionProviderOptions(task);
   }
 
   async function listModelOptionsForProviderFromActiveTask(
-    task: Pick<ZCodeTaskMeta, "model" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "model" | "workspacePath">,
     activeProvider: ZCodeProvider,
     providerId: string,
   ): Promise<BotModelOption[]> {
@@ -2399,7 +2301,7 @@ export function createBotsService(
   }
 
   async function listAllModelOptionsForActiveTask(
-    task: Pick<ZCodeTaskMeta, "model" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "model" | "workspacePath">,
     activeProvider: ZCodeProvider,
   ): Promise<BotModelOption[]> {
     return (await listModelProviderOptionsForActiveTask(task, activeProvider)).flatMap(
@@ -2416,7 +2318,7 @@ export function createBotsService(
 
   async function formatStatusModelLabel(
     model: string | undefined,
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
   ): Promise<string> {
     if (!model) {
       return "-";
@@ -2446,7 +2348,7 @@ export function createBotsService(
   }
 
   async function readCurrentModelProviderId(
-    task: Pick<ZCodeTaskMeta, "model" | "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "model" | "workspacePath">,
     options: readonly ZCodeConfigOption[],
     activeProvider: ZCodeProvider,
   ): Promise<string | undefined> {
@@ -2539,12 +2441,11 @@ export function createBotsService(
   }
 
   async function listProviderConfigOptionsForActiveTask(
-    task: Pick<ZCodeTaskMeta, "workspacePath" | "workspaceIdentity">,
+    task: Pick<ZCodeTaskMeta, "workspacePath">,
     activeProvider: ZCodeProvider,
   ): Promise<ZCodeConfigOption[]> {
     return listUserConfigOptions({
       workspacePath: task.workspacePath,
-      workspaceIdentity: task.workspaceIdentity,
       provider: activeProvider,
     });
   }
@@ -2559,17 +2460,13 @@ export function createBotsService(
   }
 
   async function buildInitializedDraftOptions(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
     provider?: ZCodeProvider,
   ): Promise<BotDraftOptions> {
     const requestedProvider = normalizeAgentProviderToZCodeAgent(
       provider ?? DEFAULT_BOT_ZCODE_PROVIDER,
     );
-    if (context.workspaceIdentity && !(await isRemoteWorkspaceConnected(context))) {
-      // Bugfix: 远端断连时初始化草稿也不能偷偷申请远端 ZCode Agent runtime。
-      // 只有 /reconnect 能恢复连接；草稿先保留最小默认值，重连成功后再刷新。
-      return { provider: requestedProvider };
-    }
+
     const resolvedProvider = requestedProvider;
     return {
       provider: resolvedProvider,
@@ -3294,7 +3191,7 @@ export function createBotsService(
   }
 
   async function broadcastTaskListChange(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
     taskId: string,
     event: BotTaskBroadcastPayload["event"],
     extras: Partial<
@@ -3316,7 +3213,6 @@ export function createBotsService(
         channel: BOT_TASK_BROADCAST_CHANNEL,
         payload: {
           workspacePath: context.workspacePath,
-          workspaceIdentity: context.workspaceIdentity,
           taskId,
           event,
           updatedAt: Date.now(),
@@ -3327,12 +3223,11 @@ export function createBotsService(
   }
 
   async function broadcastTaskStreamEvent(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
     event: ZCodeStreamEvent,
   ): Promise<void> {
     const payload: BotTaskStreamBroadcastPayload = {
       workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
       taskId: event.taskId,
       event,
       updatedAt: Date.now(),
@@ -3346,31 +3241,11 @@ export function createBotsService(
   }
 
   async function normalizeWorkspaceRef(workspace: BotWorkspaceRef): Promise<BotWorkspaceRef> {
-    if (!workspace.workspaceIdentity || !deps.remoteWorkspaceService?.resolveWorkspace)
-      return workspace;
-    const resolved = await deps.remoteWorkspaceService.resolveWorkspace({
-      workspacePath: workspace.workspacePath,
-      workspaceIdentity: workspace.workspaceIdentity,
-    });
-    if (
-      !resolved ||
-      (resolved.workspacePath === workspace.workspacePath &&
-        resolved.workspaceIdentity === workspace.workspaceIdentity)
-    )
-      return workspace;
-    return createWorkspaceRef(resolved.workspacePath, resolved.workspaceIdentity);
+    return workspace;
   }
 
   async function normalizeBotWorkspaceIdentities(bot: BotConfig): Promise<BotConfig> {
-    // 只迁移 Host 已证明的远端 alias；未知 key 原样保留，绝不按相同路径扩大授权。
-    const allowedWorkspaces = await Promise.all(
-      bot.allowedWorkspaces.map(async (key) => {
-        const parsed = parseRemoteWorkspaceIdentity(key);
-        if (!parsed) return key;
-        return (await normalizeWorkspaceRef(createWorkspaceRef(parsed.workspacePath, key))).id;
-      }),
-    );
-    return { ...bot, allowedWorkspaces };
+    return bot;
   }
 
   async function listWorkspaceRefs(
@@ -3380,7 +3255,6 @@ export function createBotsService(
   }
 
   function workspaceRefsFromCatalog(catalog: ProjectCatalogSnapshot): BotWorkspaceRef[] {
-    const foreign = new Set(catalog.directory.hosts.map((host) => host.id));
     return catalog.projects.map((project) => {
       const workspacePath =
         project.roots.find((root) => root.isPrimary)?.rootPath ?? project.roots[0]?.rootPath ?? "";
@@ -3391,9 +3265,6 @@ export function createBotsService(
         hostId: project.hostId,
         workspacePath,
         rootPaths: project.roots.map((root) => root.rootPath),
-        ...(foreign.has(project.hostId) && workspacePath
-          ? { workspaceIdentity: buildRemoteHostWorkspaceIdentity(project.hostId, workspacePath) }
-          : {}),
       };
     });
   }
@@ -3406,7 +3277,7 @@ export function createBotsService(
       | "projectId"
       | "hostId"
       | "workspacePath"
-      | "workspaceIdentity"
+
       | "workspaceId"
       | "additionalDirectories"
     >
@@ -3421,26 +3292,8 @@ export function createBotsService(
       hostId: current.hostId,
     });
     const after = await readProjectCatalog(deps);
-    const host = before.directory.hosts.find((item) => item.id === current.hostId);
-    const retainedEntries = before.directory.entries.filter(
-      (entry) =>
-        entry.hostId === current.hostId &&
-        (entry.projectId === current.projectId ||
-          (entry.projectId === null &&
-            entry.legacyWorkspace &&
-            current.rootPaths?.includes(entry.legacyWorkspace.workspacePath))),
-    );
     // 同一 ID 移除再添加也是新 admission；不能将旧 owner 的 prepare 结果保存为新绑定。
-    if (
-      !workspaceRefsFromCatalog(after).some((item) => item.id === current.id) ||
-      (host &&
-        (!after.directory.hosts.some(
-          (item) => item.id === host.id && item.membershipId === host.membershipId,
-        ) ||
-          !retainedEntries.some((entry) =>
-            after.directory.entries.some((item) => item.id === entry.id),
-          )))
-    )
+    if (!workspaceRefsFromCatalog(after).some((item) => item.id === current.id))
       throw new Error("Bot project was removed during binding");
     return { ...execution, hostId: current.hostId, workspaceId: current.id };
   }
@@ -3450,49 +3303,17 @@ export function createBotsService(
     catalog: ProjectCatalogSnapshot,
   ): BotContextState {
     const workspaces = workspaceRefsFromCatalog(catalog);
-    const identity = context.workspaceIdentity;
-    // 历史 canonical key 是执行身份，不能直接当作新 Source 的持库 host ID。
-    const legacyHostId = catalog.directory.entries.find(
-      (entry) =>
-        entry.legacyWorkspace?.workspaceIdentity === identity &&
-        entry.legacyWorkspace?.workspacePath === context.workspacePath,
-    )?.hostId;
-    const hostId = identity
-      ? (legacyHostId ?? remoteHostIdFromWorkspaceIdentity(identity))
-      : (deps.ownerHostId ?? "local");
-    const candidates = workspaces.filter(
-      (workspace) =>
-        workspace.rootPaths?.includes(context.workspacePath) &&
-        (identity
-          ? workspace.hostId === hostId || workspace.workspaceIdentity === identity
-          : !workspace.workspaceIdentity),
+    const candidates = workspaces.filter((workspace) =>
+      workspace.rootPaths?.includes(context.workspacePath),
     );
-    // 旧 path-only 远端只在唯一候选时补身份；已有 cwd 永远不跟随项目主要目录。
-    const legacyRemote =
-      !identity && candidates.length === 0
-        ? workspaces.filter((workspace) => workspace.rootPaths?.includes(context.workspacePath))
-        : [];
-    const selected =
-      candidates.length === 1
-        ? candidates[0]
-        : legacyRemote.length === 1
-          ? legacyRemote[0]
-          : undefined;
-    const resolvedHostId = selected?.hostId ?? hostId ?? deps.ownerHostId ?? "local";
-    const workspaceIdentity =
-      identity ??
-      (selected?.workspaceIdentity && selected.hostId
-        ? buildRemoteHostWorkspaceIdentity(selected.hostId, context.workspacePath)
-        : undefined);
+    const selected = candidates.length === 1 ? candidates[0] : undefined;
+    const resolvedHostId = selected?.hostId ?? deps.ownerHostId ?? "local";
     return {
       ...context,
       projectId: selected?.projectId ?? null,
       hostId: resolvedHostId,
-      workspaceIdentity,
       workspaceId:
-        selected?.id ??
-        context.workspaceId ??
-        getWorkspaceKey(context.workspacePath, workspaceIdentity),
+        selected?.id ?? context.workspaceId ?? getWorkspaceKey(context.workspacePath),
       additionalDirectories: [],
     };
   }
@@ -3529,13 +3350,12 @@ export function createBotsService(
   }
 
   async function readTaskMeta(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
     taskId: string,
   ): Promise<ZCodeTaskMeta | null> {
     const zcodeTaskService = await resolveZCodeTaskServiceForContext(context);
     const tasks = await zcodeTaskService.listTasks({
       workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
     });
     return tasks.find((task) => task.taskId === taskId) ?? null;
   }
@@ -3547,18 +3367,17 @@ export function createBotsService(
     if (context.workspaceId && !isWorkspaceAllowed(context.workspaceId, user.allowedWorkspaces))
       return [];
     const tree = await deps.projectService.readTree({ hostId: context.hostId });
-    const key = getWorkspaceKey(context.workspacePath, context.workspaceIdentity);
+    const key = getWorkspaceKey(context.workspacePath);
     return tree.tasks
       .filter(
         (task) =>
           task.projectId === (context.projectId ?? null) &&
-          getWorkspaceKey(task.workspacePath, task.workspaceIdentity) === key,
+          getWorkspaceKey(task.workspacePath) === key,
       )
       .filter((task) => !context.group || context.group.taskIds.includes(task.taskId))
       .map((task) => ({
         task,
         workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
       }));
   }
 
@@ -3596,8 +3415,8 @@ export function createBotsService(
 
   function createCurrentWorkspaceRef(context: BotContextState): BotWorkspaceRef {
     return {
-      ...createWorkspaceRef(context.workspacePath, context.workspaceIdentity),
-      id: context.workspaceId ?? getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+      ...createWorkspaceRef(context.workspacePath),
+      id: context.workspaceId ?? getWorkspaceKey(context.workspacePath),
       projectId: context.projectId ?? undefined,
       hostId: context.hostId,
     };
@@ -3621,7 +3440,6 @@ export function createBotsService(
           .getTaskSnapshot({
             taskId: context.activeTaskId,
             workspacePath: context.workspacePath,
-            workspaceIdentity: context.workspaceIdentity,
           })
           .catch(() => null)
       )?.meta ?? null
@@ -3696,7 +3514,7 @@ export function createBotsService(
   }
 
   async function readTerminalTaskMeta(
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
     taskId: string,
     eventType: "task_complete" | "task_error",
   ): Promise<ZCodeTaskMeta | null> {
@@ -4636,7 +4454,6 @@ export function createBotsService(
     const submitted = await zcodeTaskService.respondElicitation({
       taskId: pending.taskId,
       workspacePath: auth.context.workspacePath,
-      workspaceIdentity: auth.context.workspaceIdentity,
       runId: pending.runId,
       requestId: pending.requestId,
       action,
@@ -5023,12 +4840,12 @@ export function createBotsService(
         latest &&
         latest.privateBindingId === bindingId &&
         isWorkspaceAllowed(
-          latest.workspaceId ?? getWorkspaceKey(latest.workspacePath, latest.workspaceIdentity),
+          latest.workspaceId ?? getWorkspaceKey(latest.workspacePath),
           currentBot.allowedWorkspaces,
         ) &&
         latest?.activeTaskId === context.activeTaskId &&
-        getWorkspaceKey(latest.workspacePath, latest.workspaceIdentity) ===
-          getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+        getWorkspaceKey(latest.workspacePath) ===
+          getWorkspaceKey(context.workspacePath),
       );
     };
     const zcodeTaskService = await resolveZCodeTaskServiceForContext(context);
@@ -5038,7 +4855,6 @@ export function createBotsService(
       await zcodeTaskService.getBotGroupTaskBlockReason?.({
         taskId: context.activeTaskId,
         workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
       });
       // 启动恢复与首条输入可能并发，等待期间另一路已建立订阅时直接复用。
       if (streamSubscriptions.has(streamSubscriptionKey)) return;
@@ -5859,7 +5675,6 @@ export function createBotsService(
           .getTaskSnapshot({
             taskId: event.taskId,
             workspacePath: context.workspacePath,
-            workspaceIdentity: context.workspaceIdentity,
           })
           .catch(() => null);
         const latestTurnChangeSummary = readLatestAssistantTurnChangeSummary(completedSnapshot);
@@ -5996,7 +5811,7 @@ export function createBotsService(
     // 这里优先订阅 workspace 级事件，避免只监听本地 taskId relay 时漏掉 channel 回复。
     const streamDisposable = taskStreamHub.add(
       JSON.stringify([
-        getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+        getWorkspaceKey(context.workspacePath),
         context.activeTaskId,
       ]),
       streamSubscriptionKey,
@@ -6004,7 +5819,6 @@ export function createBotsService(
         dynamicTaskEvent
           ? dynamicTaskEvent({
               workspacePath: context.workspacePath,
-              workspaceIdentity: context.workspaceIdentity,
               taskId: context.activeTaskId!,
               // Bugfix: Bot channel 使用 direct stream 语义。
               // 手机远控 replayable 的 mirror replay / snapshot gap recovery 会改变 bot 回复边界，
@@ -6104,13 +5918,13 @@ export function createBotsService(
 
   function buildRemoteReconnectCommandKey(
     actor: BotActor,
-    context: Pick<BotContextState, "workspacePath" | "workspaceIdentity" | "hostId">,
+    context: Pick<BotContextState, "workspacePath" | "hostId">,
   ): string {
     return [
       actor.botId,
       actor.provider,
       actor.chatId ?? actor.providerUserId,
-      getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+      getWorkspaceKey(context.workspacePath),
     ].join("::");
   }
 
@@ -6135,48 +5949,9 @@ export function createBotsService(
     }
   }
 
-  async function performRemoteReconnect(
-    message: BotInboundMessage,
-    auth: Extract<Awaited<ReturnType<typeof withAuthorizedContext>>, { ok: true }>,
-  ): Promise<BotOutboundMessage[]> {
-    let result: BotRemoteWorkspaceReconnectResult;
-    try {
-      result = await reconnectRemoteWorkspaceForBot(auth.context);
-    } catch (error) {
-      result = {
-        ok: false,
-        message: error instanceof Error ? error.message : String(error),
-      };
-    }
-    if (!result.ok) {
-      return [
-        administratorReply(
-          message.actor,
-          auth.bot,
-          "remote",
-          createOutbound(
-            message.actor,
-            msg(auth.locale, "remoteReconnectFailed", {
-              workspacePath: auth.context.workspacePath,
-              message: result.message ?? "unknown",
-            }),
-          ),
-        ),
-      ];
-    }
-    adminAttention.clear(message.actor, auth.bot.providerUserId, "remote");
-    if (auth.context.mode === "draft" || !auth.context.activeTaskId) {
-      const draftOptions = await buildInitializedDraftOptions(auth.context);
-      await writeContext({ ...auth.context, draftOptions });
-    }
-    await reconcilePrivateSynchronization(auth.context.botId);
-    // 成功重连后统一回完整状态，避免命令完成文案和 /status 内容分裂。
-    return createStatusReply(message.actor, auth.context, auth.locale);
-  }
-
   async function handleReconnect(
     message: BotInboundMessage,
-    options: {
+    _options: {
       onReconnectStart?: (
         auth: Extract<Awaited<ReturnType<typeof withAuthorizedContext>>, { ok: true }>,
       ) => Promise<void>;
@@ -6184,74 +5959,7 @@ export function createBotsService(
   ): Promise<BotOutboundMessage[]> {
     const auth = await withAuthorizedContext(message, "workspace");
     if (!auth.ok) return auth.reply;
-    if (!auth.context.workspaceIdentity) {
-      return [createOutbound(message.actor, msg(auth.locale, "remoteReconnectLocal"))];
-    }
-    if (!deps.remoteWorkspaceService) {
-      return [
-        createOutbound(
-          message.actor,
-          msg(auth.locale, "remoteReconnectUnavailable", {
-            workspacePath: auth.context.workspacePath,
-          }),
-        ),
-      ];
-    }
-
-    const now = Date.now();
-    pruneRecentRemoteReconnectDeliveryDedupe(now);
-    const deliveryKey = buildRemoteReconnectDeliveryKey(message);
-    if (deliveryKey && recentRemoteReconnectDeliveryAtByKey.has(deliveryKey)) {
-      return [];
-    }
-    if (deliveryKey) {
-      // Bugfix: 飞书/微信/Telegram 都可能重投同一条 provider message。
-      // /reconnect 有副作用，必须在真正执行前就按 provider message id 幂等，
-      // 否则重投会再次命中“已连接”分支，用户会看到重复的成功提示。
-      recentRemoteReconnectDeliveryAtByKey.set(deliveryKey, now);
-    }
-
-    const reconnectKey = buildRemoteReconnectCommandKey(message.actor, auth.context);
-    const pendingReconnect = pendingRemoteReconnectsByKey.get(reconnectKey);
-    if (pendingReconnect) {
-      await pendingReconnect.catch(() => []);
-      return [];
-    }
-    const recentReconnectAt = recentRemoteReconnectAtByKey.get(reconnectKey);
-    if (
-      recentReconnectAt !== undefined &&
-      now - recentReconnectAt < REMOTE_RECONNECT_DEDUPE_TTL_MS
-    ) {
-      return [];
-    }
-    if (await isRemoteWorkspaceConnected(auth.context)) {
-      return createStatusReply(message.actor, auth.context, auth.locale);
-    }
-
-    // Bugfix: Feishu/Lark/Webhook 这类 provider 可能把同一条 /reconnect 在短时间内重复投递。
-    // /reconnect 本身有副作用，必须按 bot+用户+workspace 做幂等，否则会同时出现“已连接”和“正在重连”等互相打架的状态。
-    const reconnectPromise = (async () => {
-      if (options.onReconnectStart) {
-        try {
-          await options.onReconnectStart(auth);
-        } catch (error) {
-          // Bugfix: “正在重连”只是即时状态提示，发送失败不能中断真正的远端重连。
-          botsLogger.warn(
-            undefined,
-            `send reconnect starting failed provider=${message.actor.provider} bot=${message.botId} user=${message.actor.providerUserId}: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-      }
-      return performRemoteReconnect(message, auth);
-    })();
-    pendingRemoteReconnectsByKey.set(reconnectKey, reconnectPromise);
-    try {
-      const replies = await reconnectPromise;
-      recentRemoteReconnectAtByKey.set(reconnectKey, Date.now());
-      return replies;
-    } finally {
-      pendingRemoteReconnectsByKey.delete(reconnectKey);
-    }
+    return [createOutbound(message.actor, msg(auth.locale, "remoteReconnectLocal"))];
   }
 
   async function withAuthorizedContext(
@@ -6429,10 +6137,9 @@ export function createBotsService(
       : await normalizeBotWorkspaceConfig(config, bot, {
           id:
             context.workspaceId ??
-            getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+            getWorkspaceKey(context.workspacePath),
           label: getWorkspaceLabel(context.workspacePath),
           workspacePath: context.workspacePath,
-          workspaceIdentity: context.workspaceIdentity,
         });
     if (
       context.workspaceId &&
@@ -6613,7 +6320,6 @@ export function createBotsService(
     const zcodeTaskService = await resolveZCodeTaskServiceForContext(context);
     const tasks = await zcodeTaskService.listTasks({
       workspacePath: context.workspacePath,
-      workspaceIdentity: context.workspaceIdentity,
     });
     const activeTask = context.activeTaskId
       ? tasks.find((task) => task.taskId === context.activeTaskId)
@@ -6623,7 +6329,6 @@ export function createBotsService(
           .getTaskSnapshot({
             taskId: context.activeTaskId,
             workspacePath: context.workspacePath,
-            workspaceIdentity: context.workspaceIdentity,
           })
           .catch(() => null)
       : null;
@@ -6987,7 +6692,6 @@ export function createBotsService(
         .renameTask({
           taskId: context.activeTaskId,
           workspacePath: context.workspacePath,
-          workspaceIdentity: context.workspaceIdentity,
           title: `${bot.provider === "lark" ? "Lark" : "飞书"} · ${context.group.name}${context.group.threadId ? ` · ${context.group.topicTitle || context.group.threadId}` : ""}`,
         })
         .catch((error: unknown) => {
@@ -7256,7 +6960,7 @@ export function createBotsService(
     const taskId = context.activeTaskId;
     if (!taskId) return;
     const key = JSON.stringify([
-      getWorkspaceKey(context.workspacePath, context.workspaceIdentity),
+      getWorkspaceKey(context.workspacePath),
       taskId,
       executionId,
     ]);
@@ -7267,7 +6971,6 @@ export function createBotsService(
       await service.stopBotTopicExecution({
         taskId,
         workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
         executionId,
       });
       if (sourceCommandId)
@@ -7338,7 +7041,6 @@ export function createBotsService(
       await service.invalidateBotTopicInputs({
         taskId: context.activeTaskId,
         workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
       });
     }
     await publishTopicPreparation();
@@ -7442,7 +7144,6 @@ export function createBotsService(
           const execution = await service.readBotTopicExecution({
             taskId: context.activeTaskId,
             workspacePath: context.workspacePath,
-            workspaceIdentity: context.workspaceIdentity,
           });
           observedSourceCommandId = execution?.sourceCommandId;
           return execution?.executionId;
@@ -7710,7 +7411,6 @@ export function createBotsService(
       const taskService = await resolveZCodeTaskServiceForContext(auth.context);
       const deletedTaskIds = await taskService.listDeletedTaskIds({
         workspacePath: auth.context.workspacePath,
-        workspaceIdentity: auth.context.workspaceIdentity,
       });
       if (deletedTaskIds.includes(auth.context.activeTaskId)) {
         // 桌面软删除只留下 tombstone，CLI 仍可恢复旧 session。
@@ -7794,7 +7494,6 @@ export function createBotsService(
       const zcodeTaskService = await resolveZCodeTaskServiceForContext(auth.context);
       const task = await zcodeTaskService.createTask({
         workspacePath: auth.context.workspacePath,
-        workspaceIdentity: auth.context.workspaceIdentity,
         projectId: auth.context.projectId ?? null,
         additionalDirectories: auth.context.additionalDirectories ?? [],
         provider: draftOptions.provider,
@@ -7833,7 +7532,6 @@ export function createBotsService(
           .deleteTask({
             taskId: task.taskId,
             workspacePath: auth.context.workspacePath,
-            workspaceIdentity: auth.context.workspaceIdentity,
           })
           .catch(() => undefined);
         throw error;
@@ -7853,7 +7551,7 @@ export function createBotsService(
       if (deletedTaskId) {
         botsLogger.info(
           undefined,
-          `replaced deleted Bot task bot=${auth.bot.id} oldTask=${deletedTaskId} newTask=${task.taskId} workspace=${getWorkspaceKey(context.workspacePath, context.workspaceIdentity)}`,
+          `replaced deleted Bot task bot=${auth.bot.id} oldTask=${deletedTaskId} newTask=${task.taskId} workspace=${getWorkspaceKey(context.workspacePath)}`,
         );
         // 切换已经持久化；通知失败不能让 callback 释放去重记录并重跑原消息。
         await sendOutbound(
@@ -7919,7 +7617,6 @@ export function createBotsService(
     await zcodeTaskService.resumeTask({
       taskId: auth.context.activeTaskId,
       workspacePath: auth.context.workspacePath,
-      workspaceIdentity: auth.context.workspaceIdentity,
     });
     // Bot 只是同一 Session 的输入端。菜单可能过滤无效值，不能拿它反推原选择，
     // 更不能重新套用 Bot 创建默认值。解析只确定本次输入，不在此改写 Session。
@@ -8001,7 +7698,7 @@ export function createBotsService(
       })),
     };
     if (taskEntries.length > 0) {
-      // Bugfix: 远端 task 展示时必须把 workspaceIdentity 一起缓存。
+      // Bugfix: 远端 task 展示时必须把 workspacePath 一起缓存。
       // 否则点击 /task 的序号后只剩 taskId，后续二次查询会退回 path-only 语义并提示 Task not found。
       pendingTaskSelectionsByContext.set(
         getActorContextKey(message.actor),
@@ -8041,15 +7738,13 @@ export function createBotsService(
       return null;
     }
     if (context.group) {
-      if (context.workspaceIdentity && !(await isRemoteWorkspaceConnected(context)))
-        return "groupTaskDisconnected";
+
       const taskService = await resolveZCodeTaskServiceForContext(context);
       if (!taskService.getBotGroupTaskBlockReason)
         throw new Error("Runtime cannot verify group queue state");
       const reason = await taskService.getBotGroupTaskBlockReason({
         taskId: context.activeTaskId,
         workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
       });
       botsLogger.debug(
         undefined,
@@ -8078,17 +7773,12 @@ export function createBotsService(
     if (!runningTasks.has(context.activeTaskId)) {
       return null;
     }
-    if (context.workspaceIdentity && !(await isRemoteWorkspaceConnected(context))) {
-      // Bugfix: /workspace 这类本地命令只是在切换上下文，不能为了确认旧任务状态而创建远端 runtime。
-      // 断连时把内存 running 状态视为不可确认，交给显式 /reconnect 后再恢复查询。
-      return null;
-    }
+
     const zcodeTaskService = await resolveZCodeTaskServiceForContext(context);
     const activeTaskSnapshot = await zcodeTaskService
       .getTaskSnapshot({
         taskId: context.activeTaskId,
         workspacePath: context.workspacePath,
-        workspaceIdentity: context.workspaceIdentity,
       })
       .catch(() => null);
     if (
@@ -8168,8 +7858,7 @@ export function createBotsService(
     const context: BotContextState = {
       botId: bot.id,
       workspacePath: params.workspacePath,
-      ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-      mode: "task",
+            mode: "task",
       activeTaskId: params.taskId,
       updatedAt: Date.now(),
     };
@@ -8188,8 +7877,8 @@ export function createBotsService(
   }
 
   service = {
-    async syncAppRuntimePreferences(preferences) {
-      await deps.remoteWorkspaceService?.syncAppRuntimePreferences?.(preferences);
+    async syncAppRuntimePreferences(_preferences) {
+      // 本机 Host 直接消费同步广播，Bots 不需要再向远端镜像运行时偏好。
     },
     async getStatus() {
       const config = await repo.readConfig();
@@ -8494,8 +8183,8 @@ export function createBotsService(
       if (
         !context?.group?.taskIds.includes(params.taskId) ||
         !workspace ||
-        (workspace.workspaceIdentity?.trim() || workspace.workspacePath) !==
-          (params.workspaceIdentity?.trim() || params.workspacePath)
+        (workspace.workspacePath) !==
+          (params.workspacePath)
       )
         throw new Error("Topic task scope mismatch");
       const bot = findBot(await repo.readConfig(), params.botId);
@@ -8513,7 +8202,6 @@ export function createBotsService(
         (await service.readBotTopicSummaries?.({
           taskId: params.taskId,
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
         })) ?? [];
       return {
         messageCount: new Set(batches.flatMap((batch) => batch.messages.map((record) => record.id)))
@@ -8531,8 +8219,8 @@ export function createBotsService(
         throw new Error("Topic preparation target is no longer authorized");
       if (context.activeTaskId !== params.taskId) throw new Error("Topic preparation task changed");
       if (
-        getWorkspaceKey(context.workspacePath, context.workspaceIdentity) !==
-        getWorkspaceKey(params.workspacePath, params.workspaceIdentity)
+        getWorkspaceKey(context.workspacePath) !==
+        getWorkspaceKey(params.workspacePath)
       )
         throw new Error("Topic preparation workspace changed");
       await topicContinuations.get(key)?.settled();
@@ -8768,7 +8456,6 @@ export function createBotsService(
               (await service.getBotGroupTaskBlockReason({
                 taskId: alias.taskId,
                 workspacePath: workspace.workspacePath,
-                workspaceIdentity: workspace.workspaceIdentity,
               }))
             ) {
               return [createOutbound(actor, "原话题任务仍在执行，请结束后重新接入话题。")];
@@ -8935,7 +8622,7 @@ export function createBotsService(
               pendingWorkspaceSelectionsByContext.delete(getActorContextKey(message.actor));
               return [createOutbound(message.actor, msg(auth.locale, "workspaceMissing"))];
             }
-            // Bugfix: 远端 workspace 选项必须在展示时保留 workspaceIdentity。
+            // Bugfix: 远端 workspace 选项必须在展示时保留 workspacePath。
             // Telegram/飞书按钮会把点击变成 /workspace 序号，切换阶段若重新从 settings 解析，
             // current remote context 可能不在候选列表里，最终表现成 /workspace 不支持远端。
             pendingWorkspaceSelectionsByContext.set(
@@ -9003,7 +8690,6 @@ export function createBotsService(
                 {
                   model: formatBotModelSelectionValue(draftOptions.modelSelection),
                   workspacePath: auth.context.workspacePath,
-                  workspaceIdentity: auth.context.workspaceIdentity,
                 },
                 draftOptions.provider,
               );
@@ -9014,7 +8700,6 @@ export function createBotsService(
                 {
                   model: formatBotModelSelectionValue(draftOptions.modelSelection),
                   workspacePath: auth.context.workspacePath,
-                  workspaceIdentity: auth.context.workspaceIdentity,
                 },
                 [],
                 draftOptions.provider,
@@ -9081,7 +8766,6 @@ export function createBotsService(
               const draftTask = {
                 model: formatBotModelSelectionValue(draftOptions.modelSelection),
                 workspacePath: auth.context.workspacePath,
-                workspaceIdentity: auth.context.workspaceIdentity,
               };
               const providers = await listModelProviderOptionsForActiveTask(
                 draftTask,
@@ -9187,7 +8871,6 @@ export function createBotsService(
                     {
                       model: formatBotModelSelectionValue(draftOptions.modelSelection),
                       workspacePath: auth.context.workspacePath,
-                      workspaceIdentity: auth.context.workspaceIdentity,
                     },
                     draftOptions.provider,
                   ),
@@ -9603,7 +9286,6 @@ export function createBotsService(
               const target = {
                 taskId: auth.context.activeTaskId,
                 workspacePath: auth.context.workspacePath,
-                workspaceIdentity: auth.context.workspaceIdentity,
               };
               if (!service.readBotTopicExecution || !service.stopBotTopicExecution)
                 throw new Error("Topic runtime control is unavailable");
@@ -9634,7 +9316,6 @@ export function createBotsService(
                 const executionId = await zcodeTaskService.readBotTopicExecution({
                   taskId: auth.context.activeTaskId,
                   workspacePath: auth.context.workspacePath,
-                  workspaceIdentity: auth.context.workspaceIdentity,
                 });
                 if (executionId) await stopTopicRun(auth.context, executionId.executionId);
               } else await zcodeTaskService.stopGeneration({ taskId: auth.context.activeTaskId });
@@ -9872,7 +9553,6 @@ export function createBotsService(
             await taskService.invalidateBotTopicInputs?.({
               taskId: context.activeTaskId,
               workspacePath: context.workspacePath,
-              workspaceIdentity: context.workspaceIdentity,
             });
           }),
         );

@@ -34,7 +34,6 @@ describe("TSL08: unavailable startup project opens an unclassified draft", () =>
         await rename(workspacePath, movedPath);
         await seedSettings({
           lastActiveWorkspace: { kind: "local", workspacePath, workspacePurpose: "project" },
-          lastWorkspaceSession: [{ kind: "local", workspacePath, workspacePurpose: "project" }],
           lastActiveTabIndex: 0,
         });
       },

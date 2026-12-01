@@ -55,8 +55,7 @@ export async function buildLiveWorkspaceConfigStateV4(
     logger: context.logger,
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: record.workspace.workspaceIdentity,
-    remoteSessionId: record.workspace.remoteSessionId,
+    attachmentSessionId: record.workspace.attachmentSessionId,
     workingDirectory: record.workspace.workspacePath,
   });
   return toV4WorkspaceConfigState(settings, slashCommands);

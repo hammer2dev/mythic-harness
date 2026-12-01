@@ -383,30 +383,30 @@ export function useBrowserFileLiveReload({
             );
         const onlyMainChanged =
           mainKey !== null && changedKeys.length > 0 && changedKeys.every((key) => key === mainKey);
-        // 同一次写入的重复通知：主 HTML 的指纹（含内容哈希）和上次记下的一样，内容没变，不刷新也不再问是不是自写
-        // （自写记录对上一次就消费掉，重复问会被当成外部改动）
-        const mainFingerprint = mainKey === null ? undefined : refreshed.fingerprints.get(mainKey);
-        if (
-          onlyMainChanged &&
-          mainKey !== null &&
-          mainFingerprint !== undefined &&
-          mainFingerprint !== "unknown" &&
-          mainFingerprint !== "missing" &&
-          mainFingerprint === resources.fingerprints.get(mainKey)
-        ) {
-          return;
-        }
-        if (mainFilePath && onlyMainChanged && (await isOwnWriteRef.current?.(mainFilePath))) {
-          // 设计工具写回的改动：页面已经是这个样子，不刷新（选中和滚动位置不丢）。
-          // 只把主 HTML 的指纹换成写后的（!3450 SG-01）：其他资源这时可能已被改、事件还没到，
-          // 一起换掉会让那次改动在之后的比对里被当成「没变」。
+        if (mainKey !== null && mainFilePath && onlyMainChanged) {
           const fingerprint = refreshed.fingerprints.get(mainKey);
-          if (!cancelled && resourcesRef.current === resources && fingerprint !== undefined) {
-            const fingerprints = new Map(resources.fingerprints);
-            fingerprints.set(mainKey, fingerprint);
-            resourcesRef.current = { ...resources, fingerprints };
+          // 回调可并发，同一次写入可能已被另一个回调确认并消费。
+          const isAcknowledged = () => {
+            const current = resourcesRef.current;
+            return (
+              fingerprint !== undefined &&
+              fingerprint !== "unknown" &&
+              fingerprint !== "missing" &&
+              current?.paths.keys().next().value === mainKey &&
+              current.fingerprints.get(mainKey) === fingerprint
+            );
+          };
+          if (isAcknowledged()) return;
+          if (await isOwnWriteRef.current?.(mainFilePath)) {
+            // 只更新主 HTML 的指纹，避免吞掉同一批次的外部资源变化。
+            if (!cancelled && resourcesRef.current === resources && fingerprint !== undefined) {
+              const fingerprints = new Map(resources.fingerprints);
+              fingerprints.set(mainKey, fingerprint);
+              resourcesRef.current = { ...resources, fingerprints };
+            }
+            return;
           }
-          return;
+          if (isAcknowledged()) return;
         }
         if (!cancelled) scheduleReload();
         return;

@@ -230,7 +230,8 @@ export async function deleteRefreshProfile(name: string) {
 export async function setRefreshModelOverride(
   name: string,
   stateId: string,
-  profile?: Pick<RefreshProfile, "provider" | "model" | "effort">,
+  profile: Pick<RefreshProfile, "provider" | "model" | "effort"> | undefined,
+  hostPids: number[],
 ) {
   const settingsReady = await subagentSettingsReadyCursor();
   await openSettings();
@@ -240,7 +241,19 @@ export async function setRefreshModelOverride(
   const row = $(sel(testId(TID_SUBAGENT_ROW, name)));
   const trigger = row.$(sel(TID_CHAT_MODEL_SELECT_TRIGGER));
   await trigger.waitForClickable({ timeout: 15000 });
-  const updated = await subagentUpdateCursor();
+  const statePath = join(getE2EAppDataPaths().storageRoot, "v2", "agents-state.json");
+  const readOverride = async () => {
+    const state = await readAgentsState();
+    const overrides = (
+      stateId.startsWith("plugin:")
+        ? state.pluginAgentModelSelectionOverrides
+        : state.builtInModelSelectionOverrides
+    ) as
+      | Record<string, { providerId: string; modelId: string; options?: { reasoningLevel?: string } }>
+      | undefined;
+    return overrides?.[stateId];
+  };
+  let updated = await subagentUpdateCursor();
   await trigger.click();
   if (profile) {
     await selectProfileModel(profile);
@@ -252,28 +265,27 @@ export async function setRefreshModelOverride(
           encodeCustomModelValue(profile.provider, profile.model) && (await trigger.isEnabled()),
       { timeout: 15000 },
     );
-    const thought = $(sel(testId(TID_SUBAGENT_ROW, name))).$(
-      sel(TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER),
-    );
-    await thought.waitForClickable({ timeout: 15000 });
-    await thought.click();
-    await clickTestIdByDom(testId(TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM, profile.effort));
+    if ((await readOverride())?.options?.reasoningLevel !== profile.effort) {
+      // 模型和推理强度分别保存。两端消费首次写入后，再为推理强度的更新建立游标。
+      await updated(hostPids, [statePath]);
+      updated = await subagentUpdateCursor();
+      const thought = row.$(sel(TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER));
+      await thought.waitForClickable({ timeout: 15000 });
+      await thought.click();
+      await clickTestIdByDom(testId(TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM, profile.effort));
+    }
   } else await $('[data-model-footer-action="subagent-model:built-in-default"]').click();
   await browser.waitUntil(
     async () => {
-      const state = await readAgentsState();
-      const overrides = (
-        stateId.startsWith("plugin:")
-          ? state.pluginAgentModelSelectionOverrides
-          : state.builtInModelSelectionOverrides
-      ) as Record<string, { modelId: string; options?: { reasoningLevel?: string } }> | undefined;
-      const value = overrides?.[stateId];
+      const value = await readOverride();
       return profile
-        ? value?.modelId === profile.model && value.options?.reasoningLevel === profile.effort
+        ? value?.providerId === profile.provider &&
+            value.modelId === profile.model &&
+            value.options?.reasoningLevel === profile.effort
         : value === undefined;
     },
     { timeout: 15000 },
   );
   await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
-  await updated();
+  await updated(hostPids, [statePath]);
 }

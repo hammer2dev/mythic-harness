@@ -10,8 +10,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
-  useState,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -40,13 +38,10 @@ import {
 } from "@/file-menu/index.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useFileContextActions } from "@/hooks/useFileContextActions.js";
-import { useWorkspaceOpenInEditorTarget } from "@/hooks/useWorkspaceOpenInEditorTarget.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { persistLastSelectedEditorId } from "@/lib/editorPreference.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import { getFileManagerLabel } from "@/workspace-file-tree/helpers.js";
 import { getWorkspaceFileRelativePath } from "@/workspace-file-tree/model.js";
-import { resolveWorkspaceEditorSelection } from "@/lib/workspaceEditorSelection.js";
 import { logger } from "@/logger.js";
 
 // 导出类型供共用时间线以 import type 引用（构建期擦除，不把 open-with 子树带进公开页 bundle）。
@@ -100,27 +95,13 @@ export function OpenSplitButton({
   const platform = usePlatform();
 
   const previewSource = target.type === "file" ? target.previewSource : undefined;
-  const matchedOpenContext = useWorkspaceOpenInEditorTarget({
-    workspacePath: previewSource?.workspacePath,
-    workspaceIdentity: previewSource?.workspaceIdentity,
-    workspaceRemoteSessionId: previewSource?.workspaceRemoteSessionId,
-  });
-  const openInEditorRemoteTarget = matchedOpenContext.remoteTarget;
-  const isRemoteSource = Boolean(
-    previewSource?.workspaceIdentity ||
-    previewSource?.workspaceRemoteSessionId ||
-    matchedOpenContext.isRemoteWorkspace,
-  );
   const fileActions = useFileContextActions({
     canOpenLocalFileManager: Boolean(platform.canOpenLocalFiles),
-    isRemoteWorkspace: isRemoteSource,
-    remoteTarget: openInEditorRemoteTarget,
-    workspaceIdentity: previewSource?.workspaceIdentity,
   });
   const filePath = target.type === "file" ? target.path : target.localPath;
   const workspacePath =
     target.type === "file" ? previewSource?.workspacePath : target.workspacePath;
-  const canOpenNative = Boolean(platform.canOpenLocalFiles && !isRemoteSource);
+  const canOpenNative = Boolean(platform.canOpenLocalFiles);
   // 只有落在本机（或 WSL）的文件产物能定位到所在目录：文件卡用自身路径，file:// HTML 用 localPath，
   // localhost 预览只有映射到本轮写出的本机 HTML 时才带 sourcePath；纯网址没有文件可找。
   const revealPath = target.type === "file" ? target.path : (target.localPath ?? target.sourcePath);
@@ -134,9 +115,9 @@ export function OpenSplitButton({
   };
   const fileApplications = useFileApplications(
     target.type === "file"
-      ? { path: target.path, pathKind: "file", workspaceIdentity: previewSource?.workspaceIdentity }
+      ? { path: target.path, pathKind: "file"}
       : null,
-    isRemoteSource,
+    false,
   );
   const defaultApplication = fileApplications.defaultApplication;
   const defaultApplicationTitle = intl.formatMessage(
@@ -148,23 +129,9 @@ export function OpenSplitButton({
   useEffect(() => {
     if (openDefaultOnPrimary && canOpenNative) void fileApplications.load();
   }, [openDefaultOnPrimary, canOpenNative, fileApplications.load]);
-  const editorRequest = useRef(0);
-  const primaryEditorLoadStarted = useRef(false);
-  const [editors, setEditors] = useState<EditorInfo[]>([]);
-  const [editorsLoaded, setEditorsLoaded] = useState(false);
-  const [loadingEditors, setLoadingEditors] = useState(false);
   const sortedEditors: Array<EditorInfo & { isDefault?: boolean }> = useMemo(
-    () =>
-      !isRemoteSource
-        ? fileApplications.apps.map((app) => ({ ...app, iconDataUrl: app.iconDataUrl ?? "" }))
-        : isRemoteSource && !openInEditorRemoteTarget
-          ? []
-          : resolveWorkspaceEditorSelection({
-              installedEditors: editors,
-              selectedEditorId: null,
-              remoteTarget: openInEditorRemoteTarget,
-            }).availableEditors,
-    [editors, isRemoteSource, openInEditorRemoteTarget, fileApplications.apps],
+    () => fileApplications.apps.map((app) => ({ ...app, iconDataUrl: app.iconDataUrl ?? "" })),
+    [fileApplications.apps],
   );
   const canPreview = openDefaultOnPrimary
     ? Boolean(canOpenNative || sortedEditors.length)
@@ -172,20 +139,10 @@ export function OpenSplitButton({
       ? Boolean(onOpenBrowserUrl)
       : Boolean(onOpenFileLink || onOpenCodeViewer);
   useEffect(() => {
-    primaryEditorLoadStarted.current = false;
-    setEditors([]);
-    setEditorsLoaded(false);
-    setLoadingEditors(false);
-    // 卡片虚拟行重用时旧目标的异步应用结果不能覆盖新目标。
-    editorRequest.current += 1;
-    return () => {
-      editorRequest.current += 1;
-    };
   }, [
     filePath,
     workspacePath,
-    previewSource?.workspaceIdentity,
-    previewSource?.workspaceRemoteSessionId,
+    previewSource?.workspaceAttachmentSessionId,
   ]);
 
   const stopEventPropagation = (event: { stopPropagation: () => void }) => {
@@ -196,54 +153,8 @@ export function OpenSplitButton({
 
   const loadEditors = useCallback(async () => {
     if (target.type !== "file") return;
-    if (!isRemoteSource) {
-      await fileApplications.load();
-      return;
-    }
-    if (editorsLoaded || loadingEditors) {
-      return;
-    }
-
-    const request = ++editorRequest.current;
-    setLoadingEditors(true);
-    try {
-      const result = await platform.getInstalledEditors(target.path);
-      if (request !== editorRequest.current) return;
-      setEditors(result);
-      setEditorsLoaded(true);
-    } catch (error) {
-      if (request !== editorRequest.current) return;
-      logger.warn("[OpenSplitButton] 获取第三方打开方式失败", {
-        path: target.path,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      if (request === editorRequest.current) setLoadingEditors(false);
-    }
-  }, [editorsLoaded, loadingEditors, platform, target, isRemoteSource, fileApplications.load]);
-
-  useEffect(() => {
-    // 远端主按钮也需要提前获取可用编辑器；不能等用户先打开下拉才解除禁用。
-    // 每个来源只自动请求一次，失败后仍可由用户打开菜单重试，避免渲染循环重试。
-    if (
-      openDefaultOnPrimary &&
-      isRemoteSource &&
-      openInEditorRemoteTarget &&
-      !primaryEditorLoadStarted.current &&
-      !editorsLoaded &&
-      !loadingEditors
-    ) {
-      primaryEditorLoadStarted.current = true;
-      void loadEditors();
-    }
-  }, [
-    openDefaultOnPrimary,
-    isRemoteSource,
-    openInEditorRemoteTarget,
-    loadEditors,
-    editorsLoaded,
-    loadingEditors,
-  ]);
+    await fileApplications.load();
+  }, [target, fileApplications.load]);
 
   const handlePreview = () => {
     if (openDefaultOnPrimary) {
@@ -272,8 +183,7 @@ export function OpenSplitButton({
       label: target.label,
       pathKind: "file",
       workspacePath: target.previewSource?.workspacePath,
-      workspaceIdentity: target.previewSource?.workspaceIdentity,
-      workspaceRemoteSessionId: target.previewSource?.workspaceRemoteSessionId,
+      workspaceAttachmentSessionId: target.previewSource?.workspaceAttachmentSessionId,
     });
   };
 
@@ -282,29 +192,7 @@ export function OpenSplitButton({
       return;
     }
 
-    if (!isRemoteSource) {
-      void fileApplications.open({ ...editor, isDefault: false });
-      return;
-    }
-    persistLastSelectedEditorId(editor.id);
-    // 返回失败和 IPC 拒绝都必须有可见反馈，不能只写日志后静默结束。
-    void platform
-      .openInEditor(editor.id, target.path, {
-        pathKind: "file",
-        remoteTarget: openInEditorRemoteTarget,
-        workspaceIdentity: target.previewSource?.workspaceIdentity,
-      })
-      .then((result) => {
-        if (!result.success) throw new Error(result.error ?? "unknown-error");
-      })
-      .catch((error: unknown) => {
-        logger.warn("[OpenSplitButton] 第三方 App 打开文件失败", {
-          editorId: editor.id,
-          path: target.path,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        toast(intl.formatMessage({ id: "chat.previewCards.openFileFailed" }));
-      });
+    void fileApplications.open({ ...editor, isDefault: false });
   };
 
   const handleOpenExternal = () => {
@@ -352,11 +240,11 @@ export function OpenSplitButton({
           </Item>
         ) : (
           <>
-            {platform.canOpenLocalFiles && (!isRemoteSource || openInEditorRemoteTarget) && (
+            {platform.canOpenLocalFiles && (
               <FileApplicationChoices
                 variant="context"
                 applications={sortedEditors}
-                loading={loadingEditors || fileApplications.loading}
+                loading={fileApplications.loading}
                 onOpenDefault={
                   canOpenNative && platform.openExternalFile ? handleOpenDefault : undefined
                 }
@@ -370,8 +258,7 @@ export function OpenSplitButton({
             variant="context"
             path={target.path}
             workspacePath={workspacePath}
-            workspaceIdentity={previewSource?.workspaceIdentity}
-            workspaceRemoteSessionId={previewSource?.workspaceRemoteSessionId}
+            workspaceAttachmentSessionId={previewSource?.workspaceAttachmentSessionId}
           />
         )}
         <Separator />
@@ -466,9 +353,9 @@ export function OpenSplitButton({
           <OpenSplitButtonDropdownActions
             target={target}
             sortedEditors={sortedEditors}
-            loadingEditors={loadingEditors || fileApplications.loading}
+            loadingEditors={fileApplications.loading}
             canOpenWith={Boolean(
-              platform.canOpenLocalFiles && (!isRemoteSource || openInEditorRemoteTarget),
+              platform.canOpenLocalFiles,
             )}
             handleOpenExternal={handleOpenExternal}
             handleOpenInEditor={handleOpenInEditor}
@@ -492,9 +379,7 @@ export function OpenSplitButton({
     <ContextMenu
       onOpenChange={(open) =>
         open &&
-        platform.canOpenLocalFiles &&
-        (!isRemoteSource || openInEditorRemoteTarget) &&
-        void loadEditors()
+        platform.canOpenLocalFiles && void loadEditors()
       }
     >
       <ContextMenuTrigger asChild>
@@ -526,8 +411,7 @@ function OpenSplitButtonDropdownActions({
         label: string;
         previewSource?: {
           workspacePath?: string;
-          workspaceIdentity?: string;
-          workspaceRemoteSessionId?: string;
+          workspaceAttachmentSessionId?: string;
         };
       };
   sortedEditors: readonly (EditorInfo & { isDefault?: boolean })[];

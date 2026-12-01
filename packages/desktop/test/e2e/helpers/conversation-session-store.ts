@@ -69,12 +69,11 @@ export interface TimelineSummarySnapshot {
 export function getV4ComposerDraftScopeSnapshot(
   workspacePath: string,
   taskId: string | null,
-  workspaceIdentity?: string,
 ): Promise<V4ComposerDraftScopeSnapshot> {
   return browser.execute(
-    (workspacePathArg, taskIdArg, workspaceIdentityArg) => {
+    (workspacePathArg, taskIdArg) => {
       const scopeId = taskIdArg ?? "__draft__";
-      const workspaceKey = workspaceIdentityArg?.trim() || workspacePathArg;
+      const workspaceKey = workspacePathArg?.trim() || workspacePathArg;
       const intentRaw = window.localStorage.getItem(
         `zcode-composer-workspace-scope:v1:${JSON.stringify(["desktop", workspaceKey])}`,
       );
@@ -134,7 +133,7 @@ export function getV4ComposerDraftScopeSnapshot(
     },
     workspacePath,
     taskId,
-    workspaceIdentity,
+    workspacePath,
   );
 }
 

@@ -168,7 +168,7 @@ async function loadLegacyHooksFromLocation(
  * 不应反向依赖 adapters，统一需下沉到 shared 层，此处仅记录该重复。
  */
 async function readPersistentWorkspaceHookTrustDigests(
-  workspaceIdentity: string,
+  workspacePath: string,
   logger: ServiceLogger,
 ): Promise<{ digests: Set<string>; corrupt: boolean }> {
   const userConfig = (await readJsonFile<Record<string, unknown>>(getConfigPath("zcode"))) ?? {};
@@ -221,7 +221,7 @@ async function readPersistentWorkspaceHookTrustDigests(
 
   const digests = new Set<string>(
     parsedStore.file.records
-      .filter((record) => record.workspaceIdentity === workspaceIdentity)
+      .filter((record) => record.workspacePath === workspacePath)
       .map((record) => record.hookDeclarationDigest),
   );
   return { digests, corrupt: false };
@@ -229,7 +229,6 @@ async function readPersistentWorkspaceHookTrustDigests(
 
 async function loadHooksImpl(
   params: {
-    workspaceIdentity?: string;
     workspacePath: string;
     scope?: "all" | "user";
   },
@@ -256,11 +255,10 @@ async function loadHooksImpl(
     return { hooks, hooksEnabled: hooks.some((hook) => hook.enabled) };
   }
   // 对外字段（snapshot、Settings 行）保持 workspaceKey：review binding 与路由按它匹配（D23）。
-  const workspaceIdentity = params.workspaceIdentity?.trim() || workspacePath;
   // Trust identity 只用于读取持久 Trust record，必须与 CLI 侧同一 resolver 计算：
   // 受管 worktree 归一到源仓库，其余 workspace 等于 workspaceKey。
   const trustIdentity = await resolveWorkspaceHookTrustIdentity(
-    { workspacePath, workspaceIdentity: params.workspaceIdentity, dataBaseDir: getDataBaseDir() },
+    { workspacePath, dataBaseDir: getDataBaseDir() },
     trustIdentityFs,
   );
   const [{ sources: projectSources }, userSource] = await Promise.all([
@@ -272,8 +270,8 @@ async function loadHooksImpl(
     ...projectSources.map((source) => source.hooks),
   ]);
   const workspaceHookSnapshot = buildWorkspaceHookBundleSnapshot({
-    workspaceIdentity,
-    workspacePath,
+    workspacePath: trustIdentity,
+    sourceRootPath: workspacePath,
     sources: projectSources,
     runtimeRoot,
     // 与 Runtime 同一入口脚本绑定（D24），Settings 展示的 digest 才能与 Agent 的 Trust 判定一致。
@@ -285,7 +283,6 @@ async function loadHooksImpl(
     ...fromProjectSnapshot({
       sources: projectSources,
       snapshot: workspaceHookSnapshot,
-      workspaceIdentity,
       workspacePath,
       persistentTrustedDigests,
     }),
@@ -332,7 +329,6 @@ async function writeZCodeHooksConfig(
 }
 
 async function saveHooksImpl(params: {
-  workspaceIdentity?: string;
   workspacePath: string;
   scope?: "all" | "user";
   hooks: Hook[];

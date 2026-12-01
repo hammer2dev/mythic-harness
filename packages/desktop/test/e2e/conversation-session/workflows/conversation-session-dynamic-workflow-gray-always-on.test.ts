@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { clearAppData, pinE2ELocale, waitForTestIdByDom } from "#e2e/helpers/desktop-app";
+import { clearAppData, pinE2ELocale } from "#e2e/helpers/desktop-app";
 import {
   getV4SlashOptionIds,
   prepareV4ConversationE2E,
@@ -11,7 +11,7 @@ import {
   PLUS_WORKFLOW_OPTION_ID,
   SLASH_GOAL_OPTION_ID,
   SLASH_WORKFLOW_OPTION_ID,
-  automationsPageTabTestId,
+  WORKFLOWS_NAV_TEST_ID,
   closePlusMenu,
   closeSlashPanel,
   openAutomationsPage,
@@ -23,7 +23,7 @@ import {
 } from "#e2e/helpers/dynamic-workflow-gray";
 
 // DWG-08（alwaysOn 档）：服务端 /client/configs 下发 dynamicWorkflow.mode = "alwaysOn"，
-// 三个入口同时在场——`+` 菜单的「工作流」、`/` 面板的 workflow、自动化页的「工作流」标签。
+// 三个入口同时在场，包括 `+` 菜单、`/` 面板和侧栏的「工作流」。
 // 与 disabled 档共用同一组动作，只是断言相反；服务端形状按本文件名选档。
 // 契约见 docs/dynamic-workflow/launch.md「Gray release: the `dynamicWorkflow` feature key」。
 // E2E_DWF_GRAY：只读入口，不发送 prompt；空 provider fixture 是有意的合同。
@@ -73,16 +73,12 @@ describe("动态工作流灰度命中（alwaysOn）", () => {
     expect(addIds.indexOf(PLUS_WORKFLOW_OPTION_ID)).toBe(addIds.indexOf(PLUS_GOAL_OPTION_ID) + 1);
     await closePlusMenu();
 
-    // 3) 自动化页：标题即切换，「自动化 / 工作流」两个标签都在场。
+    // 3) 定时任务页面可达，侧栏提供工作流入口。
     await openAutomationsPage();
     expect(await $(AUTOMATIONS_CONTENT_SELECTOR).isDisplayed()).toBe(true);
-    await waitForTestIdByDom(automationsPageTabTestId("workflow"), {
+    await $(`[data-testid="${WORKFLOWS_NAV_TEST_ID}"]`).waitForDisplayed({
       timeout: 30000,
-      timeoutMsg: "自动化页标题没有「工作流」切换",
-    });
-    await waitForTestIdByDom(automationsPageTabTestId("automation"), {
-      timeout: 30000,
-      timeoutMsg: "自动化页标题没有「自动化」切换",
+      timeoutMsg: "始终开启时侧栏没有「工作流」入口",
     });
   });
 });

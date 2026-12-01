@@ -53,7 +53,6 @@ async function snapshot(workspace: string) {
   });
   expect(errors).toEqual([]);
   const value = buildWorkspaceHookBundleSnapshot({
-    workspaceIdentity: `local:${workspace}`,
     workspacePath: workspace,
     sources,
     runtimeRoot,
@@ -73,7 +72,7 @@ describe("real workspace Hook review mutation port", () => {
     const events: string[] = [];
     const port = createWorkspaceHookReviewMutationPort({
       workingDirectory: workspace,
-      workspaceIdentity: current.workspaceIdentity,
+      workspacePath: current.workspacePath,
       runtimeRoot,
     });
 
@@ -105,12 +104,12 @@ describe("real workspace Hook review mutation port", () => {
     const current = await snapshot(workspace);
     const portA = createWorkspaceHookReviewMutationPort({
       workingDirectory: workspace,
-      workspaceIdentity: current.workspaceIdentity,
+      workspacePath: current.workspacePath,
       runtimeRoot,
     });
     const portB = createWorkspaceHookReviewMutationPort({
       workingDirectory: workspace,
-      workspaceIdentity: current.workspaceIdentity,
+      workspacePath: current.workspacePath,
       runtimeRoot,
     });
     let release!: () => void;

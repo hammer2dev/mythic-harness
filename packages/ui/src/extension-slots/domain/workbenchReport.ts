@@ -21,7 +21,6 @@ export function buildWorkbenchReport(panes: Iterable<WorkbenchPaneReport>): Work
       sessionId: pane.sessionId,
       workspace: {
         workspacePath: pane.workspacePath,
-        ...(pane.workspaceIdentity ? { workspaceIdentity: pane.workspaceIdentity } : {}),
       },
       isDraft: pane.isDraft,
       focused: pane.focused,

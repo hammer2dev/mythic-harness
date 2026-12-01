@@ -18,7 +18,6 @@ supportedArchitectures:
     - current
     - glibc
 allowBuilds:
-  cpu-features: true
   edgedriver: true
   electron: true
   electron-winstaller: true
@@ -28,5 +27,4 @@ allowBuilds:
   msw: true
   node-pty: true
   protobufjs: true
-  ssh2: true
   unsafe-pointer: true

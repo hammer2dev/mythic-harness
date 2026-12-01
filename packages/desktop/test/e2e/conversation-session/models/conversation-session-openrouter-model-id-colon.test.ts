@@ -1,11 +1,6 @@
 import { encodeCustomModelValue } from "@zcode/shared";
-import { TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
-import {
-  DEFAULT_WORKSPACE,
-  clearAppData,
-  clickTestIdByDom,
-  waitForWorkspaceApp,
-} from "#e2e/helpers/desktop-app";
+import { DEFAULT_WORKSPACE, clearAppData, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
+import { leaveModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import {
   assertUpstreamRequestCapture,
   waitForUpstreamNetworkCapture,
@@ -59,10 +54,7 @@ describe("OpenRouter 含冒号 modelId E2E", () => {
       modelId: OPENROUTER_MODEL_ID,
       providerName,
     });
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "设置页返回按钮没有出现",
-    });
+    await leaveModelProviderSettings();
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 
     await selectUpstreamProviderModelById(OPENROUTER_MODEL_ID, {

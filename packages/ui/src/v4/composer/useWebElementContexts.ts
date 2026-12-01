@@ -16,12 +16,10 @@ import { isComposerEditScopeId } from "@/composer-edit-mode/contract.js";
 interface WebElementContextRemovePayload {
   id: string;
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface UseWebElementContextsOptions {
   workspacePath: string;
-  workspaceIdentity?: string;
   listenAddToChatEvents?: boolean;
   scopeId?: string | null;
 }
@@ -46,8 +44,7 @@ function isRemovePayload(payload: unknown): payload is WebElementContextRemovePa
     typeof candidate.id === "string" &&
     candidate.id.length > 0 &&
     typeof candidate.workspacePath === "string" &&
-    candidate.workspacePath.length > 0 &&
-    (candidate.workspaceIdentity === undefined || typeof candidate.workspaceIdentity === "string")
+    candidate.workspacePath.length > 0
   );
 }
 
@@ -73,12 +70,12 @@ function webElementScopeKey(workspaceKey: string, scopeId: string | null) {
 /** 进入编辑态前为 edit scope 预置待编辑消息的网页元素上下文。 */
 export function seedWebElementContextsForScope(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   scopeId: string,
   contexts: readonly WebElementContextComposerAttachment[],
 ) {
   const key = webElementScopeKey(
-    getWebElementContextWorkspaceKey(workspacePath, workspaceIdentity),
+    getWebElementContextWorkspaceKey(workspacePath, undefined),
     scopeId,
   );
   if (contexts.length > 0) scopedWebElementContexts.set(key, [...contexts]);
@@ -105,12 +102,11 @@ function withOrdinal(
 
 export function useWebElementContexts({
   workspacePath,
-  workspaceIdentity,
   listenAddToChatEvents = true,
   scopeId = null,
 }: UseWebElementContextsOptions): UseWebElementContextsResult {
   const [contexts, setContexts] = useState<readonly WebElementContextComposerAttachment[]>([]);
-  const workspaceKey = getWebElementContextWorkspaceKey(workspacePath, workspaceIdentity);
+  const workspaceKey = getWebElementContextWorkspaceKey(workspacePath, undefined);
   const scopeKey = webElementScopeKey(workspaceKey, scopeId);
   const contextsRef = useRef(contexts);
   contextsRef.current = contexts;
@@ -173,7 +169,7 @@ export function useWebElementContexts({
       }
       const eventWorkspaceKey = getWebElementContextWorkspaceKey(
         attachment.workspacePath,
-        attachment.workspaceIdentity,
+        undefined,
       );
       if (eventWorkspaceKey !== workspaceKey) {
         return;
@@ -191,7 +187,7 @@ export function useWebElementContexts({
       }
       const eventWorkspaceKey = getWebElementContextWorkspaceKey(
         event.detail.workspacePath,
-        event.detail.workspaceIdentity,
+        undefined,
       );
       if (eventWorkspaceKey !== workspaceKey) {
         return;
@@ -216,9 +212,8 @@ export function useWebElementContexts({
         ids,
         reason,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
       }),
-    [workspaceIdentity, workspacePath],
+    [workspacePath],
   );
   const removeContextByUser = useCallback(
     (id: string) => {

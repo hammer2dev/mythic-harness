@@ -6,12 +6,10 @@ import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   E2E_REPLY_TOKEN,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import { getToolCallBlockByToolName } from "#e2e/helpers/conversation-session-tool";
 import { waitForUpstreamRequestContaining } from "#e2e/helpers/conversation-session-network";
@@ -39,9 +37,7 @@ describe("会话区 插件 MCP Skill 生命周期 E2E / 未安装基线", () => 
     const marker = `E2E_PLUGIN_MCP_PING_NOT_INSTALLED_${runId}`;
     const prompt = `${marker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "未安装基线 首发后输入框没有清空");
-    await waitForV4UserMessageContaining(prompt);
+    await sendV4PromptAndWaitAccepted(prompt, prompt, "未安装基线首发未被接受");
     await waitForUpstreamRequestContaining(marker, 60000);
 
     const requestRecord = await findUpstreamRequestContaining(marker, 60000);

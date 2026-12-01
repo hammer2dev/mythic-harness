@@ -47,12 +47,6 @@ import {
   readCronCreateAutomationSummary,
   type CronCreateAutomationSummary,
 } from "@/ToolCallBlocks/renderers/cron-create.js";
-import {
-  isOffPeakCreateToolCall,
-  OffPeakCreateTaskCard,
-  readOffPeakCreateTaskSummary,
-  type OffPeakCreateTaskSummary,
-} from "@/ToolCallBlocks/renderers/offpeak-create.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { HighspeedShareDialog } from "@/highspeed/HighspeedShareNoticeCard.js";
 import { isHighspeedShareEligible } from "@/highspeed/highspeedShare.js";
@@ -130,12 +124,6 @@ interface CronAutomationTurnCard {
   rowId: number;
   toolCallId: string;
   automation: CronCreateAutomationSummary;
-}
-
-interface OffPeakTurnCard {
-  rowId: number;
-  toolCallId: string;
-  task: OffPeakCreateTaskSummary;
 }
 
 const MIN_VISIBLE_API_RETRY_ATTEMPT = 3;
@@ -438,36 +426,6 @@ function resolveCronAutomationTurnCards(
   return cards;
 }
 
-// 只收本轮 status==="success" 的 OffPeakCreate；同 id 重复输出保留最新一次。
-// 刻意不复用 resolveCronAutomationTurnCards——那套带 CronDelete 撤销过滤语义，闲时无对应工具。
-function resolveOffPeakTurnCards(rows: readonly AssistantWorkRow[]): OffPeakTurnCard[] {
-  let cards: OffPeakTurnCard[] = [];
-
-  for (const row of rows) {
-    if (row.kind !== "toolCall" || row.status !== "success") {
-      continue;
-    }
-    const node = toolCallRowToLegacyNode(row);
-    if (!isOffPeakCreateToolCall(node.toolCall)) {
-      continue;
-    }
-    const task = readOffPeakCreateTaskSummary(node.toolCall);
-    if (!task) {
-      continue;
-    }
-    if (task.offPeakTaskId) {
-      cards = cards.filter((card) => card.task.offPeakTaskId !== task.offPeakTaskId);
-    }
-    cards.push({
-      rowId: row.rowId,
-      toolCallId: row.toolCallId,
-      task,
-    });
-  }
-
-  return cards;
-}
-
 function parseJsonRecord(value: unknown): Record<string, unknown> | null {
   let candidate = value;
   if (typeof candidate === "string") {
@@ -512,30 +470,6 @@ function CronAutomationTurnCards({
         <CronCreateAutomationCard
           key={`${card.rowId}:${card.toolCallId}`}
           automation={card.automation}
-          onOpenAutomationsMain={context.onOpenAutomationsMain}
-        />
-      ))}
-    </div>
-  );
-}
-
-function OffPeakTurnCards({
-  cards,
-  context,
-}: {
-  cards: readonly OffPeakTurnCard[];
-  context: ConversationRowRenderContext;
-}) {
-  if (cards.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      {cards.map((card) => (
-        <OffPeakCreateTaskCard
-          key={`${card.rowId}:${card.toolCallId}`}
-          task={card.task}
           onOpenAutomationsMain={context.onOpenAutomationsMain}
         />
       ))}
@@ -871,7 +805,6 @@ function ConversationTurnFlow({
     latestAssistantTextRow: unit.latestAssistantTextRow,
     workspacePath: context.workspacePath,
     workspaceHomePath: context.workspaceHomePath,
-    compactForRemoteControl: context.compactForRemoteControl,
     fileChangesTarget: unit.header?.entityId
       ? { rowId: unit.header.rowId, entityId: unit.header.entityId }
       : null,
@@ -1076,7 +1009,6 @@ function ConversationBackgroundResultWork({
     latestAssistantTextRow,
     workspacePath: context.workspacePath,
     workspaceHomePath: context.workspaceHomePath,
-    compactForRemoteControl: context.compactForRemoteControl,
     fileChangesTarget: unit.header?.entityId
       ? { rowId: unit.header.rowId, entityId: unit.header.entityId }
       : null,
@@ -1400,10 +1332,6 @@ function ConversationTurnGroupImpl({
         : resolveWorkflowTurnCompletion(unit.header, { byRunId: workflowRunByRunId }),
     [unit.header, unit.isRunning, workflowRunByRunId],
   );
-  const offPeakTurnCards = useMemo(
-    () => (unit.isRunning ? [] : resolveOffPeakTurnCards(unit.assistantWorkRows)),
-    [unit.assistantWorkRows, unit.isRunning],
-  );
   const canRenderAssistantActions =
     !unit.timelineOnly &&
     latestAssistantTextRow?.state === "complete" &&
@@ -1572,7 +1500,6 @@ function ConversationTurnGroupImpl({
             {/* 修复原因：CronCreate/CronUpdate 工具本身仍按普通工具行展示；成功卡片属于整轮
               完成后的结果摘要，必须等回复结束再跟随最终 assistant 正文收尾。 */}
             <CronAutomationTurnCards cards={cronAutomationTurnCards} context={context} />
-            <OffPeakTurnCards cards={offPeakTurnCards} context={context} />
             {!isOfficeMode && unit.header?.fileChanges ? (
               <ConversationFileSummaryPanel
                 header={unit.header}
@@ -1597,7 +1524,6 @@ function ConversationTurnGroupImpl({
                 entityId={latestAssistantTextRow.entityId}
                 text={assistantCopyText}
                 createdAt={latestAssistantTextRow.createdAt}
-                compactForRemoteControl={context.compactForRemoteControl}
                 feedback={readAssistantFeedback(latestAssistantTextRow)}
                 sessionId={context.sessionId}
                 onFork={canForkLatestAssistant ? onFork : undefined}
@@ -1609,20 +1535,14 @@ function ConversationTurnGroupImpl({
                 sourceMessageId={unit.header?.sourceCommandId}
                 className={cn(
                   "flex items-center gap-1",
-                  context.compactForRemoteControl
-                    ? "opacity-100"
-                    : "opacity-0 transition-opacity group-hover/assistant-turn:opacity-100 focus-within:opacity-100 has-[[data-bot-group-delivery]]:opacity-100",
+                  "opacity-0 transition-opacity group-hover/assistant-turn:opacity-100 focus-within:opacity-100 has-[[data-bot-group-delivery]]:opacity-100",
                 )}
               />
             ) : (hasHookActions || !unit.isRunning) && !canRenderAssistantActions ? (
               // 冲突合并曾把此兜底接到 Highspeed 页脚的 else，导致普通回复重复入口，
               // Highspeed 无正文轮又丢失入口；它只与普通操作栏互斥，页脚独立渲染。
               <MessageActions
-                className={cn(
-                  context.compactForRemoteControl
-                    ? "opacity-100"
-                    : "opacity-0 transition-opacity group-hover/assistant-turn:opacity-100 focus-within:opacity-100 has-[[data-bot-group-delivery]]:opacity-100",
-                )}
+                className="opacity-0 transition-opacity group-hover/assistant-turn:opacity-100 focus-within:opacity-100 has-[[data-bot-group-delivery]]:opacity-100"
               >
                 {hasHookActions ? (
                   <ConversationHookDetailsAction rows={unit.hookInvocations} turnId={unit.turnId} />

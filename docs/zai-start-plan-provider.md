@@ -312,6 +312,8 @@ successful preview; an authoritative empty response removes it. Reading preview 
 
 ### Manual claim interaction
 
+> 2026-11-30 上述旧营销 Banner 和本节的领取弹窗已退役。以下是历史客户端设计。
+
 `preview` 是公开曝光接口：未登录请求不带 Authorization，登录后可附带 ZCode
 JWT。`claim` 必须登录；官方版本在 claim 前还会执行安全校验（下图 `verifying`）。Banner 点击后的状态机如下：
 

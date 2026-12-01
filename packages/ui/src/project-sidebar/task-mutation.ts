@@ -1,4 +1,3 @@
-import { parseRemoteWorkspaceIdentity } from "@zcode/shared";
 import type { V4SessionDeletionPreviewBatchItem } from "@zcode/shared/zcode-protocol-v4";
 import { isArchivedTaskDeletionBatchUnsupported } from "@/project-sidebar/contract.js";
 import type {
@@ -16,24 +15,21 @@ interface ProjectTaskPorts {
   service: IZCodeTaskService;
   controller?: IWindowControllerService;
 }
-function taskAddress(task: ProjectTaskRef, remoteSessionId?: string | null): WindowHostTaskAddress {
-  const identity = parseRemoteWorkspaceIdentity(task.workspaceIdentity ?? "");
+function taskAddress(task: ProjectTaskRef, attachmentSessionId?: string | null): WindowHostTaskAddress {
   return {
     workspacePath: task.workspacePath,
-    workspaceIdentity: task.workspaceIdentity,
     taskId: task.taskId,
-    ...(remoteSessionId ? { remoteSessionId } : {}),
-    ...(identity?.kind === "server" ? { sourceServerId: identity.sourceServerId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
   };
 }
 /** 已查看事件读取唯一 owner 的 marker；不借用 UI 行缓存，也不跨 Source 使用本机服务。 */
 export function readProjectTaskMeta(
   ports: ProjectTaskPorts,
   task: ProjectTaskRef,
-  remoteSessionId?: string | null,
+  attachmentSessionId?: string | null,
 ) {
   return ports.controller
-    ? ports.controller.getTaskMeta({ address: taskAddress(task, remoteSessionId) })
+    ? ports.controller.getTaskMeta({ address: taskAddress(task, attachmentSessionId) })
     : ports.service.getTaskMeta(task);
 }
 /** 两个列表入口共用完整地址与命令路由；组织态和 CLI 事实仍各自只由原 owner 写入。 */
@@ -41,16 +37,15 @@ export async function mutateProjectTask(
   ports: ProjectTaskPorts,
   task: ProjectTaskRef,
   mutation: ProjectTaskMutation,
-  remoteSessionId?: string | null,
+  attachmentSessionId?: string | null,
 ) {
   const target = {
     workspacePath: task.workspacePath,
-    workspaceIdentity: task.workspaceIdentity,
     taskId: task.taskId,
   };
   if (ports.controller)
     return ports.controller.mutateTask({
-      address: taskAddress(task, remoteSessionId),
+      address: taskAddress(task, attachmentSessionId),
       mutation,
     });
   switch (mutation.kind) {
@@ -80,37 +75,36 @@ export async function mutateProjectTask(
 function previewProjectTaskDeletion(
   ports: ProjectTaskPorts,
   task: ProjectTaskRef,
-  remoteSessionId?: string | null,
+  attachmentSessionId?: string | null,
 ) {
   return ports.controller
-    ? ports.controller.previewArchivedTaskDeletion({ address: taskAddress(task, remoteSessionId) })
+    ? ports.controller.previewArchivedTaskDeletion({ address: taskAddress(task, attachmentSessionId) })
     : ports.service.previewArchivedTaskDeletion(task);
 }
 /** 归档永久删除独立于旧软删除命令；预检与执行使用同一 Source 身份。
  * 预检按批进行，结果按入参顺序；每项沿用各自的 Source 身份。 */
 export async function previewProjectTaskDeletions(
   ports: ProjectTaskPorts,
-  targets: Array<{ task: ProjectTaskRef; remoteSessionId?: string | null }>,
+  targets: Array<{ task: ProjectTaskRef; attachmentSessionId?: string | null }>,
 ): Promise<{ results: V4SessionDeletionPreviewBatchItem[] }> {
   try {
     return ports.controller
       ? await ports.controller.previewArchivedTaskDeletions({
-          addresses: targets.map(({ task, remoteSessionId }) => taskAddress(task, remoteSessionId)),
+          addresses: targets.map(({ task, attachmentSessionId }) => taskAddress(task, attachmentSessionId)),
         })
       : await ports.service.previewArchivedTaskDeletions({
           tasks: targets.map(({ task }) => ({
             taskId: task.taskId,
             workspacePath: task.workspacePath,
-            ...(task.workspaceIdentity ? { workspaceIdentity: task.workspaceIdentity } : {}),
           })),
         });
   } catch (error) {
     if (!isArchivedTaskDeletionBatchUnsupported(error)) throw error;
     // 兼容旧 Host：它不认识批量方法，逐项调用单项预检，拼成同样的按序结果。
     const results: V4SessionDeletionPreviewBatchItem[] = [];
-    for (const { task, remoteSessionId } of targets)
+    for (const { task, attachmentSessionId } of targets)
       results.push(
-        await previewProjectTaskDeletion(ports, task, remoteSessionId).then(
+        await previewProjectTaskDeletion(ports, task, attachmentSessionId).then(
           (preview) => ({ preview }),
           (itemError: unknown) => ({
             error: {
@@ -127,11 +121,11 @@ export function permanentlyDeleteProjectTask(
   task: ProjectTaskRef,
   revision: string,
   operationId: string,
-  remoteSessionId?: string | null,
+  attachmentSessionId?: string | null,
 ) {
   return ports.controller
     ? ports.controller.permanentlyDeleteArchivedTask({
-        address: taskAddress(task, remoteSessionId),
+        address: taskAddress(task, attachmentSessionId),
         revision,
         operationId,
       })

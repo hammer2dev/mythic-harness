@@ -18,11 +18,11 @@ import {
 export function initializeNewTaskDraft(
   draft: V4ComposerDraft,
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   view: ModelSelectionView,
   scope?: ComposerScope,
 ): { draft: V4ComposerDraft; recentModelSelection?: ModelSelection } {
-  const recent = readComposerRecent(workspacePath, workspaceIdentity, undefined, scope);
+  const recent = readComposerRecent(workspacePath, undefined, undefined, scope);
   return {
     draft: {
       ...draft,
@@ -41,18 +41,17 @@ export function initializeNewTaskDraft(
 export function resolveImportedComposerConfig(
   result: {
     workspacePath: string;
-    workspaceIdentity?: string;
     sessionId: string;
     reused: boolean;
   },
   clientNamespace = "desktop",
 ): ComposerInitialConfig | undefined {
-  const { workspacePath, workspaceIdentity, sessionId, reused } = result;
-  if (reused || readV4ComposerDraft(workspacePath, workspaceIdentity, sessionId)) return undefined;
+  const { workspacePath, sessionId, reused } = result;
+  if (reused || readV4ComposerDraft(workspacePath, undefined, sessionId)) return undefined;
   const scope =
-    readComposerWorkspaceScope(workspacePath, workspaceIdentity, clientNamespace) ??
-    resolveComposerScope(null, workspaceIdentity, clientNamespace);
-  const root = readV4ComposerDraft(workspacePath, workspaceIdentity, V4_DRAFT_SCOPE_ROOT, scope);
+    readComposerWorkspaceScope(workspacePath, undefined, clientNamespace) ??
+    resolveComposerScope(null, undefined, clientNamespace);
+  const root = readV4ComposerDraft(workspacePath, undefined, V4_DRAFT_SCOPE_ROOT, scope);
   return root?.mode
     ? {
         mode: root.mode,

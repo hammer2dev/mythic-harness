@@ -242,23 +242,22 @@ export function useModelSelectionServiceView(
 /** 模型候选只来自明确 Workspace Target；等待远端时不读取 Local/Base Host。 */
 export function useModelSelectionView(
   workspacePath: string | null | undefined,
-  remoteSessionId?: string | null,
-  workspaceIdentity?: string | null,
+  attachmentSessionId?: string | null,
+  _unused?: string | null,
   remoteTarget?: unknown,
   input?: ModelSelectionViewInput,
 ): ModelSelectionRead {
-  const hasTarget = Boolean(workspacePath?.trim() || workspaceIdentity?.trim());
+  const hasTarget = Boolean(workspacePath?.trim() || undefined);
   const resolution = useWorkspaceServicesResolution(
     workspacePath,
-    remoteSessionId,
-    workspaceIdentity,
+    attachmentSessionId,
+    undefined,
     remoteTarget,
   );
-  const remoteWaiting = resolution.connectionKind === "remote-waiting";
   return useModelSelectionServiceView(
     resolution.services.modelSelectionService,
-    hasTarget && !remoteWaiting,
-    hasTarget ? "remote-waiting" : "missing-target",
+    hasTarget,
+    "missing-target",
     input,
   );
 }

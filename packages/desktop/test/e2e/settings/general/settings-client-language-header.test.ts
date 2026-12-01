@@ -15,10 +15,10 @@ import {
   clearAppData,
   clickTestIdByDom,
   clickTestIdByWebDriver,
-  quitElectronAppGracefully,
   readSettings,
   seedSettings,
 } from "#e2e/helpers/desktop-app";
+import { reloadElectronSessionPreservingBrowserProfile } from "#e2e/helpers/e2e-electron-reload";
 import { startHelpConfigFixture } from "#e2e/helpers/help-client-config-fixture";
 import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboarding";
 import { openFaultInjectedHostWindow } from "#e2e/helpers/subagent-host-window";
@@ -166,16 +166,20 @@ describe("ZCode endpoint X-Client-Language 跟随界面语言", () => {
     const server = await startServer();
     // 重启测试读取 setting.json，先清除隔离窗口中优先级更高的本地语言偏好。
     await browser.execute(() => localStorage.removeItem("zcode-locale-preference"));
-    await quitElectronAppGracefully();
-    await seedSettings({
-      ...seed,
-      zcodeEndpointOrigin: server.origin,
-      lastWorkspaceSession: [
-        { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-      ],
-      lastActiveTabIndex: 0,
+    await reloadElectronSessionPreservingBrowserProfile(browser, {
+      afterElectronProcessExit: async () => {
+        await seedSettings({
+          ...seed,
+          zcodeEndpointOrigin: server.origin,
+          lastActiveWorkspace: {
+            kind: "local",
+            workspacePath: DEFAULT_WORKSPACE,
+            workspacePurpose: "project",
+          },
+          lastActiveTabIndex: 0,
+        });
+      },
     });
-    await browser.reloadSession();
     await skipOccupationOnboardingIfPresent();
     await mockExternal();
     await browser.waitUntil(async () => server.requests.some((request) => !isHost(request)), {

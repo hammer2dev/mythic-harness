@@ -32,35 +32,35 @@ Persisted Model Selection         |
 
 ## Accepted cases
 
-2026-09-07 Todo88 R05 补充：I26 在完整旧 Team 键之外，再从仅含产品/项目的旧键重启。使用隔离 OAuth mock 的真实 `getCustomerInfo` 响应补组织；断言完整新版连接持久化、旧字段保留、原非首个模型不变并实际发送。查询失败/歧义、不创建 API Key、普通设置不等网络和并发保存由服务测试覆盖。
+账号退役后，I26 改为覆盖同一 API Key 供应商内的非首个模型。旧 Team 连接键迁移和 Start/Team 切换用例已经退役。
 
 | Catalog      | Case                                        | Setup                                                                    | Action                            | Assertions / evidence                              | Status   |
 | ------------ | ------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------- | -------------------------------------------------- | -------- |
 | I25 / MP-R01 | 重启保留可用 DeepSeek                       | 完整 persisted selection 指向可用 DeepSeek                               | 重启 App                          | toolbar、deferred draft、首发请求均为 DeepSeek     | covered  |
-| I26 / MP-R02 | 重启保留 Account Provider 内非首个模型      | Account Provider 暴露多个模型，完整 persisted selection 指向 Highspeed   | 重启 App                          | 不回退 `models[0]`；toolbar/request 均为 Highspeed | covered  |
-| I27 / MP-R03 | 旧 Start Plan 模型回退当前 Coding Plan      | Family 当前连接为 Team Plan，persisted selection 指向已不可用 Start Plan | 重启 App                          | toolbar/request 回退当前 Team Plan 默认模型        | covered  |
-| I28 / MP-R04 | 不可用 last-selected 回退当前连接           | Family 当前连接为 Team Plan，persisted selection 指向已删除模型          | 重启 App                          | toolbar/request 回退当前 Team Plan 默认模型        | covered  |
+| I26 / MP-R02 | 重启保留 API Key 供应商的非首个模型 | 同一供应商配置两个模型，在本地草稿中通过选模菜单选择第二个 | 保留 Chromium Profile 重启 App | Toolbar、deferred draft 和首发上游请求仍使用第二个模型 | covered |
+| I27 / MP-R03 | Start/Team 套餐切换后恢复历史选择 | 依赖第一方账号和套餐 | — | 账号入口已退役 | retired |
+| I28 / MP-R04 | 已删除的 last-selected 留空 | API Key 供应商的历史选择指向已删除模型 | 重启 App 后从模型菜单手动选择可用模型 | 改选前禁止发送，改选后实际请求使用选中的模型 | covered |
 | I29 / MP-S01 | 切换 Family 连接方式保留其它 Provider 草稿  | DeepSeek 草稿与 BigModel 按量 API 当前连接                               | 在设置页切换到 Team Plan          | DeepSeek 草稿与首发请求不变                        | covered  |
 | I30 / MP-S02 | 重选当前 Coding Plan 保留其它 Provider 草稿 | DeepSeek 草稿与 Team Plan 当前连接                                       | 再次选择同一 Team Plan            | DeepSeek 草稿与首发请求不变                        | covered  |
 | I31 / MP-S03 | Plan reconciliation 保留非首个模型          | 当前 Team Plan 选择与 Highspeed persisted selection                      | 主动重选当前 Team Plan            | toolbar/request 继续使用 Highspeed                 | covered  |
-| I35 / MP-T01 | Turbo off 重启保持二态                      | 完整 persisted selection 为 Turbo/off                                    | 重启 App                          | toolbar/draft 为 Turbo；思考选项只有 off/enabled   | accepted |
-| I36 / MP-T02 | Turbo enabled 重启并首发                    | 完整 persisted selection 为 Turbo/enabled                                | 重启并发送                        | toolbar/draft/request 均为 Turbo + enabled         | accepted |
-| I37 / MP-T03 | Turbo 二态连续切换                          | Turbo deferred draft                                                     | off→enabled→off                   | 模型不横跳；选项始终为二态                         | accepted |
-| I38 / MP-T04 | 隔离 workspace default 迟到回包             | Turbo deferred draft                                                     | 切换 reasoning 后等待异步配置同步 | draft 能力不被其它模型污染                         | accepted |
-| I39 / MP-T05 | GLM-5.2 切 Turbo 原子更新能力               | 当前 GLM-5.2 三态草稿                                                    | 选择 Turbo                        | model 与 reasoning options 一次性收敛到 Turbo 二态 | accepted |
-| I42 / MP-T06 | Turbo 切 GLM-5.2 丢弃源档位                 | 当前 Turbo/enabled                                                       | 选择 GLM-5.2                      | 使用目标模型默认档位，不继承 Turbo/enabled         | accepted |
+| I35 / MP-T01 | 重启后保留关闭思考的二态配置 | 普通 API Key 接入 GLM-5-Turbo，在真实草稿选择关闭 | 保留 Chromium Profile 重启 | 草稿、模型和 off/on 能力保留，当前为 off | covered |
+| I36 / MP-T02 | 重启后恢复已开启思考的模型并首发 | 普通 API Key 接入 GLM-5-Turbo，在真实草稿开启思考 | 保留 Chromium Profile 重启并发送 | 草稿和二态保持，实际 Anthropic 首发请求仍用该模型且 thinking.type=enabled | covered |
+| I37 / MP-T03 | 二态连续切换时模型稳定 | 普通 API Key 的 GLM-5-Turbo 草稿 | off → on → off | 当前模型和二态选项保持，切换值生效 | covered |
+| I38 / MP-T04 | 隔离工作区展示配置的迟到回包 | 普通 API Key 的 Turbo 草稿，刷新时暂缓工作区展示请求 | 将思考从 off 切到 on，再放行真实请求 | mode 和 slash 目录回包后，草稿仍为 Turbo/on，二态能力保持 | accepted |
+| I39 / MP-T05 | GLM-5.2 切 Turbo 原子更新能力 | 同一 API Key 供应商中的 GLM-5.2/high 草稿 | 选择 Turbo | model 与 reasoning options 一次性收敛到 Turbo 二态 | accepted |
+| I42 / MP-T06 | Turbo 切 GLM-5.2 丢弃源档位 | 同一 API Key 供应商中的 Turbo/enabled 草稿 | 选择 GLM-5.2 | 使用目标模型最大档 `max` | accepted |
 
 ## Removed legacy cases
 
-Todo88 补充：此前把所有旧连接格式都当成未发布数据而删除覆盖，遗漏了真实用户迁移。I26/MP-R02 现在先验证新版 Team 选择重启，再在退出窗口改成同身份的旧 mode/selectedKey，重新启动验证实际模型仍可用、新字段已持久化、旧字段仅为回滚保留。API 模式不伪造套餐，缺 organization 不猜 Team 身份，由 SettingService 测试覆盖；其与账号启动协调的联合行为仍需单独验收。以下 I32–I34 的移除记录是历史背景，不是继续拒绝旧数据的依据。
+旧账号连接模式和选择键的迁移属于历史验证。当前 I26/MP-R02 覆盖 API Key 供应商的有效模型恢复。
 
-只删除 I32-I34。它们验证未发布的旧 `mode/selectedKey` 存储迁移，不是当前结构化 Family Selection 的产品行为：
+I32–I34 为旧连接键用例。
 
 - I32：旧 api-key mode 修复旧 Coding Plan selectedKey；
 - I33：旧 Team Plan selectedKey identity 迁移；
 - I34：缺 organization 的旧 selectedKey 修复。
 
-I27-I31 验证当前连接回退、Family 切换与模型选择恢复，已按正式结构化 selection 恢复。
+I27 的套餐切换用例已退役。I28 保留在用供应商丢失所选模型后的手动恢复验证。
 
 ## Fixture contract
 
@@ -79,3 +79,9 @@ I27-I31 验证当前连接回退、Family 切换与模型选择恢复，已按�
   被回滚；Team/Start 模型仍可选；下载请求确实到达且失败后不回滚本地配置。
 - 本用例只证明 desktop-continuous 实际交互；共享服务单测覆盖错误分类，未声称手机、
   远程 workspace 或真实付费模型请求已验收。无外部模型请求，账号响应复用本地 mock。
+
+## BR117-N02：本地供应商列表刷新
+
+- `settings/providers/provider-builtin-refresh.test.ts` 通过真实点击打开弹窗并校验当前模型的连接反馈。关闭弹窗后从列表触发刷新。
+- 内置目录下载成功后，重开弹窗验证新的目录元数据和模型请求参数。下载返回 HTTP 500 时，列表显示失败提示，重开仍能看到上次有效目录，请求仍使用该目录。个人配置和模型选择不变。
+- BR117-F01 的账号套餐链路已退役，上面的用例验证当前保留的本地供应商链路。

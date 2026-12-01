@@ -386,7 +386,7 @@ describe("workspace PreToolUse hook onError", () => {
   it("carries onError from a trusted canonical entry to the hook", async () => {
     const hookSnapshot = createWorkspaceHookBundleSnapshot({
       schemaVersion: 1,
-      workspaceIdentity: "local:/workspace",
+      workspacePath: "local:/workspace",
       discoveredAt: "2026-10-19T00:00:00.000Z",
       sourceFiles: [
         {

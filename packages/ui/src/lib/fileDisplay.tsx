@@ -1,14 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { getPathLeaf, isAbsoluteFilePath } from "@/lib/path.js";
-import {
-  DEFAULT_FILE_ICON_NAME,
-  normalizePath,
-  trimTrailingSeparator,
-  resolveIconName,
-  getIconPalette,
-  getIconLabel,
-  buildInlineSvgDataUrl,
-} from "@/lib/fileDisplayHelpers.js";
+import { DEFAULT_FILE_ICON_NAME, normalizePath, trimTrailingSeparator, resolveIconName } from "@/lib/fileDisplayHelpers.js";
 
 export const INLINE_FALLBACK_FILE_ICON_SRC =
   "data:image/svg+xml;utf8," +

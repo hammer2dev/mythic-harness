@@ -16,7 +16,6 @@ import { readBackgroundBashOutputFromOwner } from "./background-work-owner.js";
 // 本文件在旧目录，import v4 executor 合法；v4 目录禁止反向 import 本目录任何模块。
 import {
   isConversationRealUserTurnStarter,
-  parseRemoteWorkspaceIdentity,
   type ZCodeSessionContextUsage,
   type ZCodeWorkspaceRef,
 } from "@zcode/shared";
@@ -689,7 +688,6 @@ export function createConversationV4Gateway(
       if (!live && !stored) return null;
       const workspacePath = live?.workspace.workspacePath ?? stored?.directory;
       if (!workspacePath) return null;
-      const workspaceIdentity = live?.workspace.workspaceIdentity ?? stored?.workspaceID;
       const facts = context.deps.sessionStore
         ? await loadPersistentCommandFacts(context.deps.sessionStore, sessionId as SessionId, {
             discardAdmittedOnLoad: !live,
@@ -697,7 +695,6 @@ export function createConversationV4Gateway(
         : undefined;
       return {
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity: String(workspaceIdentity) } : {}),
         ...(facts ? { facts } : {}),
       };
     },
@@ -1108,11 +1105,9 @@ export function createConversationV4Gateway(
       await savePersistentCommandFact(store, sessionId as SessionId, source, ack, metadata);
       const workspacePath = live?.workspace.workspacePath ?? stored?.directory;
       if (!workspacePath) throw new Error("fault.command.persistentFactWorkspaceMissing");
-      const workspaceIdentity = live?.workspace.workspaceIdentity ?? stored?.workspaceID;
       await persistentCommands.record(
         {
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity: String(workspaceIdentity) } : {}),
         },
         sessionId,
         source,
@@ -1275,7 +1270,6 @@ export function createConversationV4Gateway(
       workspaceId,
       cwd,
       mcpServers,
-      offPeakToolEnabled,
       dynamicWorkflowEnabled,
       dynamicWorkflowMode,
       permissionScope,
@@ -1285,7 +1279,7 @@ export function createConversationV4Gateway(
       // workspaceId 双形态（Workspace Identity 约束）：
       // - 本地工作区 = workspacePath（identity 缺省时的 fallback）；
       // - 远程 pane（跨 workspace 分屏）= 远程 identity
-      //   （remote:ssh/wsl/docker:...:<path>，UI buildRemoteWorkspaceIdentity 构造）。
+      //   （remote:ssh/wsl/docker:...:<path>，UI buildRemoteWorkspaceAnchor 构造）。
       //   经统一解析工具还原真实 workspacePath 作 workingDirectory——CLI 本就跑在
       //   远端机器上，path 即本机路径；identity 原样保留进 workspace ref
       //   （workspaceKey = identity，sessions-index topic / 隔离语义不变）。
@@ -1304,8 +1298,6 @@ export function createConversationV4Gateway(
         // MCP 是 runtime 创建期配置；v4 createSession 必须与 legacy
         // session/create 等价透传，否则创建的 session 永远不会启动这些工具。
         mcpServers,
-        // Off-Peak 工具面 flag 同为 runtime 创建期配置，必须随 create 进入 record。
-        ...(offPeakToolEnabled === true ? { offPeakToolEnabled: true } : {}),
         // 动态工作流灰度门同为 runtime 创建期配置：
         // v4 createSession 必须与 legacy session/create 等价透传，否则无界面创建的会话
         // 会绕过 Host 的灰度判定，只剩进程级缺省。
@@ -1596,7 +1588,7 @@ export function createConversationV4Gateway(
     sessionIds: readonly string[],
   ): Promise<SessionSummary[]> => {
     const store = context.deps.sessionStore;
-    if (!store || parseRemoteWorkspaceIdentity(workspaceId)) return [];
+    if (!store) return [];
     const summaries = await Promise.all(
       [...new Set(sessionIds)].map(async (sessionId) => {
         try {
@@ -1642,46 +1634,16 @@ export function createConversationV4Gateway(
       // directory 是实际文件路径。查询必须同时带路径和 identity；否则同一路径下其他
       // authority 的会话会被误标成当前 workspace。legacy 空 identity 不能只凭路径
       // claim，只允许使用 host task-index 给出的精确 taskId 归属证明。
-      const { workspacePath: persistedWorkspacePath, workspaceIdentity } =
+      const { workspacePath: persistedWorkspacePath} =
         resolveWorkspaceRefFromId(workspaceId);
-      if (
-        workspaceIdentity &&
-        legacyTaskIds &&
-        legacyTaskIds.length > 0 &&
-        context.deps.sessionStore.claimLegacySessionWorkspace
-      ) {
-        try {
-          const claimedCount = await context.deps.sessionStore.claimLegacySessionWorkspace({
-            sessionIDs: legacyTaskIds as SessionId[],
-            directory: persistedWorkspacePath,
-            workspaceID: workspaceId as WorkspaceId,
-          });
-          if (claimedCount > 0) {
-            context.logger?.info("legacy remote sessions claimed by task-index allowlist", {
-              claimedCount,
-              event: "zcode_protocol.v4.sessions_index_legacy_remote_claimed",
-              module: "bootstrap.zcode_protocol",
-              workspaceId,
-            });
-          }
-        } catch (error) {
-          // claim 只是旧数据兼容步骤；失败后仍要读取已有完整 identity 的会话。
-          // 后续携带 allowlist 的订阅会再次进入这里，不能用失败结果封死迁移。
-          context.logger?.warn("legacy remote sessions claim failed; continuing strict load", {
-            error: error instanceof Error ? error.message : String(error),
-            event: "zcode_protocol.v4.sessions_index_legacy_remote_claim_failed",
-            module: "bootstrap.zcode_protocol",
-            workspaceId,
-          });
-        }
-      }
+
       const stored = await context.deps.sessionStore.listSessions({
         directory: persistedWorkspacePath,
         limit: 200,
         // parentID 只表达会话层级，不能作为左侧任务 membership。
         // 显式 fork 必然带 parentID，但重启后仍应由 taskType 投影进 sessions-index。
         taskTypes: [...TASK_LIST_SESSION_TYPES],
-        workspaceID: workspaceIdentity ? (workspaceIdentity as WorkspaceId) : null,
+        workspaceID: null,
       });
       return stored.map((session) => storedSessionSummary(session, workspaceId));
     } catch (error) {
@@ -1701,7 +1663,7 @@ export function createConversationV4Gateway(
     reconcileSessions: async ({ workspaceId, sessionIds }) => {
       const store = context.deps.sessionStore;
       if (!store) throw new Error("Session store is unavailable");
-      const { workspacePath: directory, workspaceIdentity } =
+      const { workspacePath: directory} =
         resolveWorkspaceRefFromId(workspaceId);
       const sessions = await Promise.all(
         [...new Set(sessionIds)].map(async (sessionId) => {
@@ -1709,9 +1671,7 @@ export function createConversationV4Gateway(
           // 本地 workspace 还包含 cwd 位于受管 worktree、映射回该目录的会话（§6.6.2）。
           const sameWorkspace =
             session &&
-            (workspaceIdentity
-              ? session.directory === directory && session.workspaceID === workspaceIdentity
-              : (!session.workspaceID || session.workspaceID === workspaceId) &&
+            ((!session.workspaceID || session.workspaceID === workspaceId) &&
                 (await sessionBelongsToLocalWorkspace(session, directory)));
           if (!sameWorkspace) return { sessionId, exists: false as const, deleted: false as const };
           return {
@@ -1909,10 +1869,7 @@ export function createConversationV4Gateway(
     getWorkspaceConfig: (workspaceId) => buildLiveWorkspaceConfigStateV4(context, workspaceId),
     getStoredSessionSummaries: loadStoredSessionSummaries,
     getWorktreeSessionSummaries: loadWorktreeSessionSummaries,
-    refreshLegacySessionSummaries: (workspaceId, legacyTaskIds) =>
-      parseRemoteWorkspaceIdentity(workspaceId)
-        ? loadStoredSessionSummaries(workspaceId, legacyTaskIds)
-        : null,
+    refreshLegacySessionSummaries: (_workspaceId, _legacyTaskIds) => null,
     // 回落面已清零（20 命令全部原生）：supports 未命中（未知命令类型）→
     // notImplemented → ACK failed fault.command.notImplemented。
     executeCommand: (envelope, admission) =>

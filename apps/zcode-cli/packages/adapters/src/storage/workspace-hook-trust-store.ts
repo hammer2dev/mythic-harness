@@ -111,14 +111,14 @@ export interface FileWorkspaceHookTrustStoreOptions {
 }
 
 export interface WorkspaceHookTrustStoreCompactOptions {
-  current: Array<{ workspaceIdentity: string; hookDeclarationDigest: string }>;
+  current: Array<{ workspacePath: string; hookDeclarationDigest: string }>;
   maxAgeMs: number;
   maxRecords: number;
   now?: number;
 }
 
 export interface WorkspaceHookTrustStoreRevokeOptions {
-  workspaceIdentity: string;
+  workspacePath?: string;
   hookDeclarationDigests?: readonly string[];
 }
 
@@ -221,15 +221,15 @@ export class FileWorkspaceHookTrustStore {
       schemaVersion: WORKSPACE_HOOK_TRUST_STORE_SCHEMA_VERSION,
       records: current.records.filter(
         (record) =>
-          record.workspaceIdentity !== options.workspaceIdentity ||
+          record.workspacePath !== options.workspacePath ||
           (selected !== undefined && !selected.has(record.hookDeclarationDigest)),
       ),
     }));
   }
 
   touch(input: {
-    workspaceIdentity: string;
     hookDeclarationDigests: readonly string[];
+    workspacePath?: string;
     usedAt?: string;
   }): Promise<WorkspaceHookTrustStoreFile> {
     const selected = new Set(input.hookDeclarationDigests);
@@ -237,7 +237,7 @@ export class FileWorkspaceHookTrustStore {
     return this.mutate((current) => ({
       schemaVersion: WORKSPACE_HOOK_TRUST_STORE_SCHEMA_VERSION,
       records: current.records.map((record) =>
-        record.workspaceIdentity === input.workspaceIdentity &&
+        (input.workspacePath === undefined || record.workspacePath === input.workspacePath) &&
         selected.has(record.hookDeclarationDigest)
           ? { ...record, lastUsedAt: usedAt }
           : record,
@@ -256,7 +256,7 @@ export class FileWorkspaceHookTrustStore {
     const current = new Set(
       options.current.map((entry) =>
         trustKey({
-          workspaceIdentity: entry.workspaceIdentity,
+          workspacePath: entry.workspacePath,
           hookDeclarationDigest: entry.hookDeclarationDigest,
         }),
       ),
@@ -547,8 +547,8 @@ function resolveTrustedUserPath(path: string, home: string): string {
   return resolve(home, path);
 }
 
-function trustKey(record: { workspaceIdentity: string; hookDeclarationDigest: string }): string {
-  return `${record.workspaceIdentity}\u0000${record.hookDeclarationDigest}`;
+function trustKey(record: { workspacePath: string; hookDeclarationDigest: string }): string {
+  return `${record.workspacePath}\u0000${record.hookDeclarationDigest}`;
 }
 
 function recordTimestamp(record: WorkspaceHookTrustRecord): number {

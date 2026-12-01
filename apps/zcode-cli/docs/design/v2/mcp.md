@@ -73,6 +73,18 @@ MCP 协议版本协商必须服从 server 的连接预算：
 - 显式 modern pin 没有 legacy 回退；probe 就是唯一可用的 initialize 路径，必须使用完整的 `timeoutMs`，不能再套通用 5 秒上限。否则冷启动超过 5 秒的合法 server 会被静默移出工具池，即使它已声明更长的连接预算。
 - 外层 connect timeout 仍是总预算与取消边界；pin probe 使用完整预算不代表允许越过 connect timeout。
 
+## Desktop account MCP policy
+
+Desktop Host sets `ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED=1` for its embedded Agent processes. The
+plugin adapter still validates each MCP declaration and omits servers with `auth.type: zcode_official`
+from connection pools, live reload, server listings and plugin details. Plugin surfaces backed by
+those servers are also omitted. Desktop also excludes the bundled Image Search and ZCode Sites
+plugins from its effective discovery catalogs because their user-facing capabilities require the
+first-party account. Plugin inventory on disk and unrelated components remain available.
+
+Without the flag, independent CLI and Web use the standard MCP configuration. The same rule leaves
+third-party MCP OAuth declarations and ordinary servers available in Desktop.
+
 ## Project-Level MCP Config Plan
 
 ### Config Model

@@ -17,14 +17,13 @@ const requestsByStore = new WeakMap<() => PluginManagementState, Map<string, num
 
 function buildToggleRequestKey(input: {
   workspacePath: string;
-  workspaceIdentity: string | null;
   authorityKey: string | null;
   configScope: ZCodePluginScope | null;
   pluginId: string;
 }): string {
   const workspaceKey = buildWorkspaceKey(
     input.workspacePath,
-    input.workspaceIdentity,
+    null,
     input.authorityKey,
   );
   return `${workspaceKey}\u0000${input.configScope ?? "effective"}\u0000${input.pluginId}`;
@@ -38,7 +37,7 @@ export async function setPluginEnabledOptimistically(
   pluginService: IPluginManagementService,
   scope: ZCodePluginScope = "user",
 ): Promise<boolean> {
-  const { workspacePath, workspaceIdentity, authorityKey, configScope } = get();
+  const { workspacePath, authorityKey, configScope } = get();
   if (!workspacePath) return false;
   let activeToggleRequests = requestsByStore.get(get);
   if (!activeToggleRequests) {
@@ -48,7 +47,6 @@ export async function setPluginEnabledOptimistically(
 
   const requestKey = buildToggleRequestKey({
     workspacePath,
-    workspaceIdentity,
     authorityKey,
     configScope,
     pluginId,
@@ -60,7 +58,6 @@ export async function setPluginEnabledOptimistically(
     return (
       activeToggleRequests.get(requestKey) === requestId &&
       current.workspacePath === workspacePath &&
-      current.workspaceIdentity === workspaceIdentity &&
       current.authorityKey === authorityKey &&
       current.configScope === configScope &&
       current.togglingPluginId === pluginId
@@ -86,7 +83,6 @@ export async function setPluginEnabledOptimistically(
   try {
     const result = await pluginService.setPluginEnabled({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
       pluginId,
       enabled,
       scope,
@@ -95,7 +91,6 @@ export async function setPluginEnabledOptimistically(
       notifyPluginManagementChange({
         owner: get,
         workspacePath,
-        workspaceIdentity,
         authorityKey,
         scope,
       });
@@ -108,7 +103,6 @@ export async function setPluginEnabledOptimistically(
     });
     await loadInto(set, get, {
       workspacePath,
-      workspaceIdentity,
       authorityKey,
       configScope,
       pluginService,
@@ -117,7 +111,6 @@ export async function setPluginEnabledOptimistically(
     notifyPluginManagementChange({
       owner: get,
       workspacePath,
-      workspaceIdentity,
       authorityKey,
       scope,
     });

@@ -233,7 +233,6 @@ const desktopNodeRuntimeExternals = [
   "@anthropic-ai/claude-agent-sdk",
   "node-pty",
   "@napi-rs/keyring",
-  "ssh2",
   "undici",
   "@larksuiteoapi/node-sdk",
   "yaml",
@@ -305,7 +304,6 @@ export default defineConfig([
     entry: {
       "preload/embeddedBrowserJavaScriptDialog": "src/preload/embeddedBrowserJavaScriptDialog.ts",
       "preload/codingPlanWebview": "src/preload/codingPlanWebview.ts",
-      "preload/rewardsWebview": "src/preload/rewardsWebview.ts",
       "preload/browserVideoRecorder": "src/preload/browserVideoRecorder.ts",
       "preload/index": "src/preload/index.ts",
       "preload/resourceManager": "src/preload/resourceManager.ts",

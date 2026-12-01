@@ -4,7 +4,7 @@ import type { BrowserGuestExecutionContext } from "./browserGuestManager.js";
 /** 构造 main→renderer 关闭通知所需的 owner scope 子集；完整 execution context 的其余字段与 renderer 无关。 */
 export type BrowserCloseTabNotificationOwner = Pick<
   BrowserGuestExecutionContext,
-  "workspaceKey" | "sessionId" | "remoteSessionId"
+  "workspaceKey" | "sessionId" | "attachmentSessionId"
 >;
 
 /**
@@ -29,8 +29,8 @@ export function buildBrowserViewCloseTabNotification(
     tabId,
     workspaceKey: owner.workspaceKey,
     sessionId: owner.sessionId,
-    // remote workspace 才有 remoteSessionId；本地 workspace 必须让该字段缺席而不是显式 undefined，
-    // renderer 侧按 `payload.remoteSessionId` 是否存在区分作用域。
-    ...(owner.remoteSessionId ? { remoteSessionId: owner.remoteSessionId } : {}),
+    // remote workspace 才有 attachmentSessionId；本地 workspace 必须让该字段缺席而不是显式 undefined，
+    // renderer 侧按 `payload.attachmentSessionId` 是否存在区分作用域。
+    ...(owner.attachmentSessionId ? { attachmentSessionId: owner.attachmentSessionId } : {}),
   };
 }

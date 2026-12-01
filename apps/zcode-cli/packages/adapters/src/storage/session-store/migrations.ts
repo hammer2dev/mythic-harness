@@ -1109,4 +1109,18 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     // 追加迁移而不修改已发布 SQL，保留现有数据及 checksum。
     sql: `create index if not exists dwf_run_parent_session_idx on dwf_run(parent_session_id);`,
   },
+  {
+    id: "0027_session_purge_drop_workspace_identity",
+    appVersion: "0.17.4",
+    touchedTables: ["session_purge"],
+    apply(db) {
+      const columns = new Set(
+        db.prepare("pragma table_info(session_purge)").all().map((row) => row.name),
+      );
+      if (columns.has("workspace_identity")) {
+        db.exec("alter table session_purge drop column workspace_identity");
+      }
+    },
+    sql: `alter table session_purge drop column workspace_identity;`,
+  },
 ];

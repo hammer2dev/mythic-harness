@@ -10,7 +10,7 @@ import { ensureGenUiOutputDirectory, resolveGenUiOutputDirectory } from "./gen-u
 describe("Host-owned Gen UI output", () => {
   it.each([undefined, "ssh:executor:/workspace"])(
     "uses the same directory for runtime context and executor reads (%s)",
-    async (workspaceIdentity) => {
+    async (_unused) => {
       const root = await mkdtemp(join(tmpdir(), "gen-ui-context-"));
       const workspacePath = join(root, "repository");
       const outputRoot = join(root, "user-data", "visualizations");
@@ -21,7 +21,6 @@ describe("Host-owned Gen UI output", () => {
           genUiOutputRoot: outputRoot,
           presentationSurface: "zcode_desktop",
           workspacePath,
-          workspaceIdentity,
         },
         workspaceRoot: workspacePath,
         sessionId: "session",
@@ -42,7 +41,6 @@ describe("Host-owned Gen UI output", () => {
           (
             await service.readDocument({
               workspacePath,
-              workspaceIdentity,
               sessionId: "session",
               path,
             })

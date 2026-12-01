@@ -28,12 +28,12 @@ second request:                          provider request -> success SSE
 
 ## 为什么是 diagnostic
 
-顶层 `S02/S03/S06` 的最终产品合同仍是 `decision-needed`：例如 partial text 最终应保留、折叠还是标错，重试耗尽后是 failed 还是 interrupted，按钮和 queue 如何处理，尚未定案。因此本 spec 放在 `manual-review/pending`：
+顶层 `S02/S03/S06` 的最终产品合同仍是 `decision-needed`：例如 partial text 最终应保留、折叠还是标错，重试耗尽后是 failed 还是 interrupted，按钮和 queue 如何处理，尚未定案。本 spec 已进入正式套件，按以下边界诊断。
 
 - 硬断言只覆盖已经确认或安全所必需的不变量；
 - 未定案的 UI/终态只采样，不把当前实现误写成产品合同；
 - 跑出的事实回填本文“实测结果”，供后续产品裁决；
-- 不把 pending diagnostic 计为顶层 fault `covered`。
+- 顶层 fault 覆盖状态沿用各自的产品验收项。
 
 已确认的 `S02-R1` 继续成立：reasoning-only 可重试断流或 idle timeout 应丢弃不完整 reasoning tail，从安全锚点以新的 assistant identity 恢复，不改变 queue、Stop 或交付边界。
 
@@ -68,13 +68,13 @@ replay capture 只在 response handler 正常结束时回填 `responseEvents`。
 正式隔离回放发现恢复请求也有建档窗口：SSE-ST-06 的恢复请求于 `06:28:53.931` 建立，
 于 `.960` 正常完成；只等请求数量增长可能读到 `fixtureId=null`。恢复结果须等该请求的
 capture 状态退出 `pending` 后判定，并断言响应为 200；不等待被 watchdog 取消的旧 stall 请求。
-原来的 5 秒哨兵上界、请求次数、历史与工具副作用断言仍生效，不增加延时或重试。
+恢复耗时以 replay 捕获的 stalled 请求开始为起点，有恢复请求时以其开始为终点，直接终止时以首次观测到终态为终点。须在 5 秒哨兵到达前发生，继续检查恢复请求历史与工具副作用。定时故障事件与快照落盘并行。
 
 ## Fixture 与 spec
 
 - provider fixture：`packages/desktop/test/e2e/fixtures/upstream/conversation-session/conversation-session-sse-stall-diagnostic.json`
 - case manifest：`packages/desktop/test/e2e/fixtures/cases/conversation-session/conversation-session-sse-stall-diagnostic.json`
-- pending spec：`packages/desktop/test/e2e/conversation-session/runtime/conversation-session-sse-stall-diagnostic.test.ts`
+- 正式 spec：`packages/desktop/test/e2e/conversation-session/runtime/conversation-session-sse-stall-diagnostic.test.ts`
 
 运行命令：
 

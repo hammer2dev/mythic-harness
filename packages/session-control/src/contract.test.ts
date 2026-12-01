@@ -37,10 +37,9 @@ describe("session-control public wire contracts", () => {
       appSessionRefSchema.safeParse({
         kind: "app",
         workspacePath: "/workspace",
-        workspaceIdentity: "identity",
         sourceServerId: "source",
         sessionId: "sess_session",
-        remoteSessionId: "connection",
+        attachmentSessionId: "connection",
       }).success,
     ).toBe(false);
   });

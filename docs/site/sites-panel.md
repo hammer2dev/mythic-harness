@@ -1,5 +1,7 @@
 # ZCode Sites 面板
 
+> 下文使用 `zcode_official` 的 Desktop Sites MCP 联动是历史设计。该桌面入口已退役。独立 Sites CLI 命令和授权协议另见关联规范。
+
 Sites 面板是官方插件 `zcode-site` 自带的 UI plugin（MCP Apps），用来查看站点、部署记录、阶段日志、访问统计和用量，并改名、删除站点（改域名前缀只走 CLI `prefix`，由 Agent 执行，面板不提供入口）。部署本身仍由 Agent 通过 Skill + CLI 完成（CLI 鉴权见 [官方插件命令鉴权](../coding-plan/zcode-official-plugin-command-auth-spec.md)），面板不发起部署。
 
 宿主不为面板加 Sites 专属代码，也不改共享协议：面板只用现有的 MCP Apps 能力，改动限于插件目录、官方插件的打包登记和服务端配置。
@@ -52,7 +54,7 @@ Sites 面板是官方插件 `zcode-site` 自带的 UI plugin（MCP Apps），用
 
 页面调用工具走宿主现有的审批链：每次弹审批，用户选「总是允许」后不再弹。删除标了 `destructiveHint`；会话在「完全访问」模式下宿主不弹审批，所以页面自己再确认：删除要输入站点名称才能确认。下线、再上线和部署不在面板直接执行，用菜单提示词交给 Agent。
 
-## 打开与生命周期
+## Desktop 历史入口与面板生命周期
 
 - 面板只能手动打开，部署后不自动打开详情。入口有两个：侧栏「打开标签页」的内置入口「部署」（宿主写死插件 `zcode-site@zcode-plugins-official`，排在「辅助对话」前，见 `animatedSidePanePanelModel.ts`；不需要配 `uiPluginRecommendations`，配了会在「应用插件」里重复出现）；以及插件市场的「打开 UI」。草稿会话和远端工作区没有入口。中文界面名称为「部署」，英文为「Sites」。
 - 只在 ZCode Desktop 的本地工作区可用。远程工作区（SSH / WSL / Docker）、Web 和手机打开时，宿主提示不支持；这些场景只用 CLI 部署。

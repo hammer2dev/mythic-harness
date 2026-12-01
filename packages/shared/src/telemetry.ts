@@ -83,40 +83,6 @@ export function sanitizePluginTelemetryDetail(
   );
 }
 
-/** 手机只转发发现行为；管理结果由同一个 Desktop Host 产生。 */
-export const mobilePluginDiscoveryTelemetrySchema = z
-  .object({
-    elementName: z.literal("plugin_discovery"),
-    eventRegion: z.literal("app"),
-    eventType: z.literal("view"),
-    context: z
-      .object({
-        clientTimezone: z.string().max(128),
-        clientLanguage: z.string().max(128),
-        screenResolution: z.string().max(64),
-      })
-      .strict(),
-    eventExtraDetail: z
-      .object({
-        schema_version: z.literal("1"),
-        action: z.enum(["store_view", "detail_view", "search"]),
-        entry: z.enum(["store_list", "store_detail", "side_pane_market"]),
-        client_kind: z.literal("mobile"),
-        plugin_id: z
-          .string()
-          .regex(/^[A-Za-z0-9@._+:-]+$/)
-          .max(256)
-          .optional(),
-        result_count: z
-          .string()
-          .regex(/^\d{1,15}$/)
-          .optional(),
-      })
-      .strict(),
-  })
-  .strict();
-export type MobilePluginDiscoveryTelemetry = z.infer<typeof mobilePluginDiscoveryTelemetrySchema>;
-
 export const telemetryUiModeSchema = z.enum(["work", "code", "unknown"]);
 export type TelemetryUiMode = z.infer<typeof telemetryUiModeSchema>;
 
@@ -359,4 +325,11 @@ export function collectTelemetryRendererContext(
     clientLanguage,
     screenResolution: `${screen.width}x${screen.height}`,
   };
+}
+
+/** 本地 workspace 的遥测维度；不再存在远端归属。 */
+export function resolveWorkspaceTelemetryDetail(
+  _target: { },
+): { workspace_kind: "local"; remote_kind: "" } {
+  return { workspace_kind: "local", remote_kind: "" };
 }

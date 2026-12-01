@@ -69,13 +69,10 @@ import {
   SubagentReasoningField,
   type SubagentReasoningFieldState,
 } from "@/settings/SubagentReasoningField.js";
-import {
-  refreshLoadedSubagentsStoreForWorkspace,
-  refreshSubagentsStoreForRemoteWorkspaces,
-} from "@/store/subagentsStore.js";
+import { refreshLoadedSubagentsStoreForWorkspace } from "@/store/subagentsStore.js";
 import { PluginScopeMenu } from "@/settings/PluginScopeMenu.js";
 import type { ConfigWorkspaceTarget } from "@/workspace-config-catalog/index.js";
-import { buildSourceSettingsProjectionKey } from "@/settings/settingsSourceWorkspace.js";
+import { buildSettingsProjectionKey as buildSourceSettingsProjectionKey } from "@/lib/settingsProjectionKey.js";
 import {
   PluginInstallEmptyState,
   PluginLoadingState,
@@ -134,7 +131,6 @@ export interface SubagentFormInitialState {
 interface SubagentsSectionProps {
   onManageModels?: () => void;
   workspacePath?: string | null;
-  workspaceIdentity?: string;
 }
 
 function isEditableUserAgent(agent: AgentSummary): boolean {
@@ -927,8 +923,6 @@ function SubagentForm({
     modelAvailable &&
     !thoughtLevelInvalid,
   );
-  const selectedColorIndex = Math.max(0, AGENT_COLORS.indexOf(color));
-
   useEffect(() => {
     if (previousInitialFormStateKeyRef.current === initialFormStateKey) {
       return;
@@ -1072,7 +1066,7 @@ function SubagentForm({
           />
         </label>
       </div>
-      <div className="grid gap-3 md:grid-cols-[minmax(12rem,14rem)_auto_minmax(0,1fr)] md:items-start">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(12rem,14rem)_auto_minmax(0,1fr)] md:items-start">
         <div className="space-y-1.5">
           <FormFieldLabel>
             {intl.formatMessage({ id: "settings.subagents.form.name.label" })}
@@ -1092,17 +1086,11 @@ function SubagentForm({
           <FormFieldLabel>
             {intl.formatMessage({ id: "settings.subagents.form.color.label" })}
           </FormFieldLabel>
+          {/* 界面放大后表单可能不足 14rem，颜色选项随容器换行，选框留在选中的按钮上。 */}
           <div
             role="radiogroup"
-            className="relative inline-grid w-56 grid-cols-8 rounded-lg border border-input-border bg-input p-1"
+            className="grid w-56 max-w-full grid-cols-[repeat(auto-fit,minmax(1.5rem,1fr))] justify-items-center gap-y-1 rounded-lg border border-input-border bg-input px-1 py-0.5"
           >
-            <span
-              className="pointer-events-none absolute top-0.5 size-7 rounded-xl border-2 border-border bg-surface transition-[left]"
-              style={{
-                left: `calc(0.125rem + ((100% - 0.5rem) / ${AGENT_COLORS.length}) * ${selectedColorIndex})`,
-              }}
-              aria-hidden="true"
-            />
             {AGENT_COLORS.map((option) => (
               <button
                 key={option}
@@ -1112,7 +1100,7 @@ function SubagentForm({
                 aria-label={intl.formatMessage({
                   id: `settings.subagents.color.${option}`,
                 })}
-                className="relative z-10 flex size-6 items-center justify-center rounded-lg outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-7 w-full max-w-7 items-center justify-center rounded-xl border-2 border-transparent outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-border aria-checked:bg-surface"
                 onClick={() => setColor(option)}
               >
                 <WorkflowAgentFace
@@ -1300,24 +1288,14 @@ function SubagentForm({
   );
 }
 
-export function SubagentsSection({
-  onManageModels,
-  workspacePath,
-  workspaceIdentity,
-}: SubagentsSectionProps) {
+export function SubagentsSection({ onManageModels, workspacePath }: SubagentsSectionProps) {
   const { intl, locale } = useZCodeIntl();
   const confirmDialog = useConfirmDialog();
   const plugins = usePluginManagementStore((state) => state.plugins);
   const availablePlugins = usePluginManagementStore((state) => state.availablePlugins);
   const initializePlugins = usePluginManagementStore((state) => state.initialize);
-  // Scope 状态唯一 owner：默认选中当前 workspace 所在设备的「用户」。
-  // Bug 根因：旧实现把 User 固定为本机（避免远程 tab 下误写远端 home），用户在远程 tab 里看不出
-  // 也改不了远端 User 配置；现在 User 跟随菜单选中的设备：本机走 base services，远端走该设备的
-  // source-settings attachment，设备离线时 fail-closed，不回退本机。
-  const scope = useSettingsScope({ workspacePath, workspaceIdentity });
-  const selectedScopeKey = scope.toLocalScopeKey(scope.selectedScopeKey);
-  const setSelectedScopeKey = (localKey: string) =>
-    scope.setSelectedScopeKey(scope.toPageScopeKey(localKey));
+  const scope = useSettingsScope({ workspacePath });
+  const { selectedScopeKey, setSelectedScopeKey } = scope;
   const workspaceTabs = scope.deviceTargets;
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   const [capability, setCapability] = useState<AgentsCapability | null>(null);
@@ -1325,8 +1303,8 @@ export function SubagentsSection({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  // 表单归属打开它的设备（agent 为 null 表示新建），根因与修法见 useSettingsScopeForm。
-  const { form, openForm, closeForm } = useSettingsScopeForm<{ agent: AgentSummary | null }>(scope);
+  // 表单状态由 settings-scope 统一承载（agent 为 null 表示新建）。
+  const { form, openForm, closeForm } = useSettingsScopeForm<{ agent: AgentSummary | null }>();
   const editingAgent = form?.agent ?? null;
   const showForm = form !== null && form.agent === null;
   const [saving, setSaving] = useState(false);
@@ -1350,23 +1328,21 @@ export function SubagentsSection({
   const userScope = scope.user.status === "ready" ? scope.user : null;
   const scopeBlocked = resolveSettingsScopeBlock(scope, !selectedWorkspace);
   const targetWorkspacePath = selectedWorkspace?.workspacePath ?? userScope?.target.workspacePath;
-  const targetWorkspaceIdentity = selectedWorkspace?.workspaceIdentity;
   // 本机 User 沿用 "local-user" 缓存权威；远端 User 用 source-settings 权威，项目用 identity。
   const cacheAuthorityKey = selectedWorkspace
     ? undefined
     : (userScope?.cacheAuthorityKey ?? "local-user");
   const activeAgentTargetKey = buildSourceSettingsProjectionKey(
     targetWorkspacePath,
-    targetWorkspaceIdentity,
     cacheAuthorityKey,
   );
   const projectionMatchesTarget =
     !loadedAgentTargetKey || loadedAgentTargetKey === activeAgentTargetKey;
   const resolvedTargetServices = useWorkspaceServicesResolution(
     targetWorkspacePath,
-    selectedWorkspace?.remoteSessionId,
-    targetWorkspaceIdentity,
-    selectedWorkspace?.remoteTarget,
+    null,
+    null,
+    null,
     {
       unscopedServices: selectedWorkspace ? undefined : userScope?.unscopedServices,
       forceUnscoped: !selectedWorkspace,
@@ -1380,22 +1356,16 @@ export function SubagentsSection({
   // 子智能体及插件投影必须统一使用 target-scoped services，连接恢复前暂停 RPC。
   const { pluginManagementService, subagentsService } = targetServiceResolution.services;
   const activeScope = selectedWorkspace ? "workspace" : "user";
-  // Provider/Model 事实属于目标 Environment：内置模型覆盖必须读 Scope target 自己的
-  // Registry 视图，等待远端连接期间不能回退到 Base Host 的模型列表。
-  // Bug 原因：远端「用户」的服务来自该设备的 source-settings attachment，Host 按 R3 §8.2 不注册
-  // model-selection；旧实现照常读取，Host 1s 后回 Unknown channel，页面显示"模型列表加载失败"且重试必败。
-  // 这类目标没有模型目录：不读取（状态为 unavailable，不报错），表单只能选「继承默认」。
-  const modelCatalogUnavailable = !selectedWorkspace && scope.device.kind === "remote";
+  // 设置页只管理本机环境；模型目录来自当前 Host 的 model-selection 视图。
   const modelSelectionRead = useModelSelectionServiceView(
-    modelCatalogUnavailable ? null : targetServiceResolution.services.modelSelectionService,
+    targetServiceResolution.services.modelSelectionService,
     targetServiceResolution.rpcReady,
-    modelCatalogUnavailable ? "missing-target" : "remote-waiting",
   );
   const modelSelectionState = modelSelectionRead.state;
   const modelSelectionView =
     modelSelectionState.status === "ready" ? modelSelectionState.view : null;
   // 非 Ready 生命周期均保留表单中的模型意图；error/unavailable 不能被误判成模型已失效。
-  // 只有首读中与等待远端连接的目录仍会到达；读取失败与没有目录（missing-target）算不可用。
+  // 首读中与等待 Host 连接时目录仍会到达；读取失败或没有目录才算不可用。
   const modelCatalogStatus: SubagentModelCatalogStatus =
     modelSelectionState.status === "ready"
       ? "ready"
@@ -1432,7 +1402,6 @@ export function SubagentsSection({
       try {
         const result = await subagentsService.list({
           workspacePath: targetWorkspacePath ?? "",
-          workspaceIdentity: targetWorkspaceIdentity,
           provider: ZCODE_AGENT_PROVIDER,
           mode: activeScope === "user" ? "settingsUserOnly" : "allRuntimeScopes",
         });
@@ -1460,7 +1429,6 @@ export function SubagentsSection({
       activeScope,
       activeAgentTargetKey,
       targetServiceResolution.rpcReady,
-      targetWorkspaceIdentity,
       targetWorkspacePath,
     ],
   );
@@ -1485,7 +1453,6 @@ export function SubagentsSection({
       try {
         await initializePlugins({
           workspacePath: pluginInventoryWorkspacePath,
-          workspaceIdentity: targetWorkspaceIdentity,
           authorityKey: cacheAuthorityKey,
           configScope: activeScope === "user" ? "user" : undefined,
           pluginService: pluginManagementService,
@@ -1507,7 +1474,6 @@ export function SubagentsSection({
     pluginInventoryWorkspacePath,
     pluginManagementService,
     targetServiceResolution.rpcReady,
-    targetWorkspaceIdentity,
   ]);
 
   const refresh = useCallback(async () => {
@@ -1515,19 +1481,12 @@ export function SubagentsSection({
   }, [loadAgents]);
 
   const refreshMentionStore = useCallback(async () => {
-    await Promise.all([
-      refreshLoadedSubagentsStoreForWorkspace({
-        scope: activeScope,
-        workspacePath: targetWorkspacePath,
-        workspaceIdentity: targetWorkspaceIdentity,
-        subagentsService,
-      }),
-      // Bug 根因：远端「用户」经 source-settings 服务读写，而已打开远程项目的斜杠建议缓存按项目服务
-      // 分桶，上面的刷新碰不到它们。修法：「用户」改动后再按该设备已打开项目各自的服务刷新；
-      // 本机项目没有 identity，会被跳过（本机仍由上面的刷新覆盖）。
-      activeScope === "user" ? refreshSubagentsStoreForRemoteWorkspaces(workspaceTabs) : undefined,
-    ]);
-  }, [activeScope, subagentsService, targetWorkspaceIdentity, targetWorkspacePath, workspaceTabs]);
+    await refreshLoadedSubagentsStoreForWorkspace({
+      scope: activeScope,
+      workspacePath: targetWorkspacePath,
+      subagentsService,
+    });
+  }, [activeScope, subagentsService, targetWorkspacePath]);
 
   const handleSave = useCallback(
     async (config: SubAgentConfig) => {
@@ -1541,7 +1500,6 @@ export function SubagentsSection({
             provider: ZCODE_AGENT_PROVIDER,
             scope: editingAgent.scope === "workspace" ? "workspace" : "user",
             workspacePath: editingAgent.projectPath ?? targetWorkspacePath ?? undefined,
-            workspaceIdentity: targetWorkspaceIdentity,
           });
         } else {
           await subagentsService.createAgent({
@@ -1549,7 +1507,6 @@ export function SubagentsSection({
             provider: ZCODE_AGENT_PROVIDER,
             scope: activeScope,
             workspacePath: targetWorkspacePath ?? undefined,
-            workspaceIdentity: targetWorkspaceIdentity,
           });
         }
         closeForm();
@@ -1567,7 +1524,6 @@ export function SubagentsSection({
       refresh,
       refreshMentionStore,
       subagentsService,
-      targetWorkspaceIdentity,
       targetWorkspacePath,
     ],
   );
@@ -1898,7 +1854,7 @@ export function SubagentsSection({
       ) : null}
 
       {scopeBlocked ? (
-        <SettingsScopeBlockedNotice state={scopeBlocked} device={scope.device} />
+        <SettingsScopeBlockedNotice state={scopeBlocked} />
       ) : !targetServiceResolution.rpcReady ? (
         <PluginLoadingState label={intl.formatMessage({ id: "common.connecting" })} />
       ) : loading || !projectionMatchesTarget ? (

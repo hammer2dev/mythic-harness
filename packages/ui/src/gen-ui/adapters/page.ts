@@ -41,7 +41,6 @@ export function createGenUiPage(input: GenUiPageInput): GenUiPage {
   const { target, platform } = input;
   let stateTarget = {
     workspacePath: target.workspacePath,
-    workspaceIdentity: target.workspaceIdentity,
     sessionId: target.sessionId,
     path: target.path,
   };

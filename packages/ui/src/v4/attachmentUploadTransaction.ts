@@ -26,7 +26,6 @@ export interface AttachmentUploadAgent {
 
 export interface AttachmentUploadWorkspace {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface AttachmentUploadProgress {

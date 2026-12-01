@@ -2,9 +2,8 @@
 export interface ConversationWorkspaceTab {
   readonly kind: "workspace";
   readonly workspacePath: string;
-  readonly workspaceIdentity?: string;
   readonly workspacePurpose?: "project" | "conversation";
-  readonly remoteSessionId?: string;
+  readonly attachmentSessionId?: string;
   /** 只用于判定远端 tab；只有 remoteTarget 的旧远端 tab 也不能解除项目绑定。 */
   readonly remoteTarget?: unknown;
 }
@@ -12,16 +11,15 @@ export interface ConversationWorkspaceTab {
 export interface ConversationWorkspaceTarget {
   workspacePath: string;
   /** 远端使用现有 stable identity；本地继续走 workspacePath fallback。 */
-  workspaceIdentity?: string;
 }
 
 /** Root 注入现有操作；不转移 store、连接或持久化的所有权。 */
 export interface ConversationWorkspaceTargetParams {
   getTabs: () => readonly (ConversationWorkspaceTab | { readonly kind: "settings" })[];
   activeWorkspacePath: string | null;
-  activeWorkspaceIdentity: string | null;
-  getRemoteSessionSourceServerId?: (remoteSessionId: string) => string | undefined;
-  openRemoteConversation?: (remoteSessionId: string, sourceServerId?: string) => Promise<void>;
+  activeWorkspaceKey: string | null;
+  getRemoteSessionSourceServerId?: (attachmentSessionId: string) => string | undefined;
+  openRemoteConversation?: (attachmentSessionId: string, sourceServerId?: string) => Promise<void>;
   resolveLocalConversationWorkspacePath: () => Promise<string>;
 }
 

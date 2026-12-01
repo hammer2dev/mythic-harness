@@ -89,8 +89,8 @@ export function createProtocolBrowserControlBroker(
       browserId,
       browserGeneration,
       route.workspaceKey,
-      route.workspaceIdentity,
-      route.remoteSessionId,
+      undefined,
+      route.attachmentSessionId,
       route.clientMode,
     ]);
     const existing = connections.get(key);
@@ -336,8 +336,7 @@ function buildBrowserRequestContext(
   // 子会话自己的，core Agent 子代理用父会话的。没有登记就按原 id 找，找不到即拒。
   const parentSessionId = state.childSessionParents.get(input.sessionId)?.parentSessionId;
   const record = requireSession(context, parentSessionId ?? input.sessionId);
-  const workspaceIdentity = record.workspace.workspaceIdentity?.trim() || undefined;
-  const remoteSessionId = record.workspace.remoteSessionId?.trim() || undefined;
+  const attachmentSessionId = record.workspace.attachmentSessionId?.trim() || undefined;
   const workspacePath = record.workspace.workspacePath;
 
   return {
@@ -352,11 +351,10 @@ function buildBrowserRequestContext(
       ? { turnId: String(input.turnId ?? input.traceContext?.turnId) }
       : {}),
     // workspacePath 可能在不同 remote workspace 中相同，隔离 key 必须优先使用
-    // workspaceIdentity，避免 browser backend/tab ownership 跨工作区串线。
-    workspaceKey: workspaceIdentity ?? workspacePath,
+    // workspaceAnchor，避免 browser backend/tab ownership 跨工作区串线。
+    workspaceKey: workspacePath,
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
     clientMode: record.deliveryKind ?? "desktop-continuous",
     sessionContext: "live" as const,
   };

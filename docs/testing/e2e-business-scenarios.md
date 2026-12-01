@@ -2,6 +2,8 @@
 
 ## 目标与边界
 
+2026-11-30 闲时任务已退役。空首页的普通定时布局验证位于 `automations/schedule/automations-home-layout.test.ts`。
+
 按“业务域 → 场景 → 用例”查找 E2E。目录整理不改变产品行为、断言、case ID 或准入规则；候选转正须单独记录人工 review 与回放证据。
 
 桌面 WDIO 用例位于 `packages/desktop/test/e2e/`；浏览器验收脚本仍由各自 runner 执行。CLI/CUA 的独立测试入口不合并到桌面套件。
@@ -113,7 +115,7 @@ Lint 的 671 条既有警告均不在本次改动文件。测试及 JSON 格式�
 | 目录                                                                          | 业务范围                 | 文件数 |
 | ----------------------------------------------------------------------------- | ------------------------ | -----: |
 | [auth-config](../../packages/desktop/test/e2e/auth-config/)                   | 登录与凭据               |     12 |
-| [automations](../../packages/desktop/test/e2e/automations/)                   | 定时与闲时任务管理       |      7 |
+| [automations](../../packages/desktop/test/e2e/automations/)                   | 定时任务和本地工作流     |      6 |
 | [bots](../../packages/desktop/test/e2e/bots/)                                 | Bot 消息接入与投递       |     18 |
 | [browser](../../packages/desktop/test/e2e/browser/)                           | 内置浏览器               |     17 |
 | [coding-plan](../../packages/desktop/test/e2e/coding-plan/)                   | 套餐、升级与权益         |      8 |
@@ -133,15 +135,14 @@ Lint 的 671 条既有警告均不在本次改动文件。测试及 JSON 格式�
 
 ## 桌面分类索引
 
-数字是 2026-11-09 目录整理时的快照，未计入本轮转正；不是 `it` 数或通过数。759 个 WDIO 文件（533 个正式、226 个候选）和 13 个浏览器验收脚本；候选中未执行或已有失败的用例仍保持原状态。
+自动化两行更新到 2026-11-30。其余数字保留 2026-11-09 目录快照，未计入后续变更；不是 `it` 数或通过数。759 个 WDIO 文件（533 个正式、226 个候选）和 13 个浏览器验收脚本；候选中未执行或已有失败的用例仍保持原状态。
 
 | 业务域 / 场景                                                                                                           | 正式 WDIO | 候选 WDIO | 浏览器脚本 |
 | ----------------------------------------------------------------------------------------------------------------------- | --------: | --------: | ---------: |
 | [auth-config/credentials](../../packages/desktop/test/e2e/auth-config/credentials/)                                     |         1 |         4 |          0 |
 | [auth-config/login](../../packages/desktop/test/e2e/auth-config/login/)                                                 |         3 |         1 |          0 |
 | [auth-config/session](../../packages/desktop/test/e2e/auth-config/session/)                                             |         3 |         0 |          0 |
-| [automations/off-peak](../../packages/desktop/test/e2e/automations/off-peak/)                                           |         3 |         0 |          0 |
-| [automations/schedule](../../packages/desktop/test/e2e/automations/schedule/)                                           |         3 |         0 |          0 |
+| [automations/schedule](../../packages/desktop/test/e2e/automations/schedule/)                                           |         5 |         0 |          0 |
 | [automations/workflows](../../packages/desktop/test/e2e/automations/workflows/)                                         |         1 |         0 |          0 |
 | [bots/channels](../../packages/desktop/test/e2e/bots/channels/)                                                         |         6 |         1 |          0 |
 | [bots/delivery](../../packages/desktop/test/e2e/bots/delivery/)                                                         |         4 |         1 |          0 |

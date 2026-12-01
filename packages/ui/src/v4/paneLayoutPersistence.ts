@@ -23,8 +23,7 @@ export const V4_LEGACY_SPLIT_PANE_ID = "split";
 
 interface PersistedScopeV2 {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 interface PersistedBindingV2 {
@@ -99,13 +98,9 @@ function sanitizeScope(raw: unknown): PaneWorkspaceScope | null {
   }
   return {
     workspacePath: record.workspacePath,
-    ...(typeof record.workspaceIdentity === "string" &&
-    record.workspaceIdentity.trim().length > 0
-      ? { workspaceIdentity: record.workspaceIdentity }
-      : {}),
-    ...(typeof record.remoteSessionId === "string" &&
-    record.remoteSessionId.length > 0
-      ? { remoteSessionId: record.remoteSessionId }
+    ...(typeof record.attachmentSessionId === "string" &&
+    record.attachmentSessionId.length > 0
+      ? { attachmentSessionId: record.attachmentSessionId }
       : {}),
   };
 }
@@ -272,11 +267,8 @@ export function persistPaneLayout(snapshot: PaneLayoutSnapshot): void {
     panes[paneId] = {
       workspaceScope: {
         workspacePath: binding.workspaceScope.workspacePath,
-        ...(binding.workspaceScope.workspaceIdentity
-          ? { workspaceIdentity: binding.workspaceScope.workspaceIdentity }
-          : {}),
-        ...(binding.workspaceScope.remoteSessionId
-          ? { remoteSessionId: binding.workspaceScope.remoteSessionId }
+        ...(binding.workspaceScope.attachmentSessionId
+          ? { attachmentSessionId: binding.workspaceScope.attachmentSessionId }
           : {}),
       },
       sessionId: binding.sessionId,

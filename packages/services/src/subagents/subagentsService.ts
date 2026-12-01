@@ -559,11 +559,9 @@ export function createSubagentsService(options?: SubagentsServiceOptions): ISuba
   /** Host 启动/重启 Agent 前准备配置，不暴露为 Renderer RPC。 */
   prepareRuntimeState(workspace?: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<void>;
   readRuntimeConfig(workspace: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<SubagentRuntimeConfig>;
   disposeAll(): void;
 } {
@@ -598,7 +596,7 @@ export function createSubagentsService(options?: SubagentsServiceOptions): ISuba
       disposed = true;
       runtimeConfig.dispose();
     },
-    async prepareRuntimeState(workspace?: { workspacePath: string; workspaceIdentity?: string }) {
+    async prepareRuntimeState(workspace?: { workspacePath: string; }) {
       return enqueue(async () => {
         const markdownMigration = await migrateUserSubagentMarkdown(
           await resolveUserSubagentRoot(storageOptions),
@@ -612,7 +610,6 @@ export function createSubagentsService(options?: SubagentsServiceOptions): ISuba
 
     async list(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       provider?: ZCodeProvider;
       mode?: SubagentsListMode;
     }): Promise<AgentsListResult> {

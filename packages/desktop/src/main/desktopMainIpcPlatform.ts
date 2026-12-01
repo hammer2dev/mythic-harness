@@ -2,29 +2,7 @@ import { decorateRequestSecurityLogArgs } from "./request-security-edition/index
 /* eslint-disable max-lines -- 桌面平台 IPC 集中装配，拆散会让权限边界更难审计；行数随平台能力增长。 */
 import { BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import { readZCodeStdioTapDevState } from "@zcode/services/node";
-import {
-  DesktopCommandIds,
-  appSettingsPatchSchema,
-  formatZodError,
-  localeSchema,
-  nonEmptyStringSchema,
-  PlatformChannels,
-  rendererLogPayloadSchema,
-  stringArraySchema,
-  webRemoteControlWorkspaceTargetsSchema,
-  type DesktopCommandId,
-  type ApplicationIconRequest,
-  type Locale,
-  type LoadCliMcpFromUserDirectoryRequest,
-  type MigrateLegacyCommonMcpRequest,
-  type OpenInEditorOptions,
-  type SaveCliMcpToUserDirectoryRequest,
-  type CreateTempTextAttachmentRequest,
-  type MaterializeWorkflowArtifactFileRequest,
-  type UpdateStatePayload,
-  type WebRemoteControlWorkspaceTarget,
-  type WindowControlsOverlayReadyPayload,
-} from "@zcode/shared";
+import { appSettingsPatchSchema, formatZodError, localeSchema, nonEmptyStringSchema, PlatformChannels, rendererLogPayloadSchema, stringArraySchema, type DesktopCommandId, type ApplicationIconRequest, type Locale, type LoadCliMcpFromUserDirectoryRequest, type MigrateLegacyCommonMcpRequest, type OpenInEditorOptions, type SaveCliMcpToUserDirectoryRequest, type CreateTempTextAttachmentRequest, type MaterializeWorkflowArtifactFileRequest, type UpdateStatePayload, type WindowControlsOverlayReadyPayload } from "@zcode/shared";
 import { getAppIconDataUrl, getInstalledEditors } from "./editors.js";
 import {
   createFileApplicationService,
@@ -65,7 +43,6 @@ import { createTempTextAttachment } from "./tempTextAttachment.js";
 import { materializeWorkflowArtifactFile } from "./workflowArtifactFile.js";
 import { registerDesktopSaveFileIpcHandler } from "./desktopSaveFile.js";
 import { registerDesktopPrintToPdfIpcHandler } from "./desktopPrintToPdf.js";
-import { registerDesktopMicrophoneIpcHandlers } from "./microphone-access/index.js";
 import { registerDesktopCaptureBrowserGuestPageIpcHandler } from "./desktopCaptureBrowserGuestPage.js";
 import { registerDesktopCommandIpcHandler } from "./desktopCommandIpc.js";
 import { registerCuaPipActiveSessionIpc } from "./desktopCuaPipIpc.js";
@@ -98,10 +75,6 @@ export function registerPlatformIpcHandlers(options: {
   syncTaskRealtimeWorkspaceKeys: (windowId: number, workspaceKeys: Iterable<string>) => void;
   getUpdateState: () => UpdateStatePayload;
   openUpdateStatusWindow: () => void;
-  syncWebRemoteControlWorkspaces: (
-    windowId: number,
-    workspaces: WebRemoteControlWorkspaceTarget[],
-  ) => void;
   getDesktopSessionActivity: () => {
     runningAgentSessionCount: number;
   };
@@ -164,7 +137,6 @@ export function registerPlatformIpcHandlers(options: {
 
   registerDesktopSaveFileIpcHandler(options.logger);
   registerDesktopPrintToPdfIpcHandler(options.logger);
-  registerDesktopMicrophoneIpcHandlers(options.logger);
   registerDesktopCaptureBrowserGuestPageIpcHandler(options.logger);
 
   ipcMain.handle(
@@ -300,26 +272,7 @@ export function registerPlatformIpcHandlers(options: {
     if (win) {
       options.windowWorkspaceMap.set(win.id, new Set(result.data));
       options.syncTaskRealtimeWorkspaceKeys(win.id, result.data);
-      // 远控恢复统一由 SyncWebRemoteControlWorkspaces 的完整快照驱动。
     }
-  });
-
-  ipcMain.on(PlatformChannels.SyncWebRemoteControlWorkspaces, (event, payload: unknown) => {
-    const result = webRemoteControlWorkspaceTargetsSchema.safeParse(payload);
-    if (!result.success) {
-      options.logger.warn(
-        "[sync-web-remote-control-workspaces] invalid payload:",
-        formatZodError(result.error),
-      );
-      return;
-    }
-
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win) {
-      return;
-    }
-
-    options.syncWebRemoteControlWorkspaces(win.id, result.data);
   });
 
   ipcMain.on(PlatformChannels.SyncWindowUnreadCount, (event, payload: unknown) => {

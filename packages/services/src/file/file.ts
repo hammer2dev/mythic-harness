@@ -11,7 +11,6 @@ import { createServiceDescriptor } from "../descriptors.js";
 
 export interface WorkspaceFileSearchParams {
   rootPath: string;
-  workspaceIdentity?: string;
   query: string;
   limit?: number;
   /** 无命中补扫：绕过尚未过期的文件索引。 */

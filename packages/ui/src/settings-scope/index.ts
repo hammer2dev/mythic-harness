@@ -1,7 +1,6 @@
 export type {
   SettingsScopeContext,
   SettingsScopeDevice,
-  SettingsScopeDeviceState,
   SettingsScopeGroup,
   SettingsScopeOption,
   SettingsScopeResolution,
@@ -12,11 +11,7 @@ export {
   LOCAL_USER_SCOPE_KEY,
   buildSettingsScopeGroups,
   getPluginWorkspaceKey,
-  isPluginScopeWorkspaceConnected,
   isUserScopeKey,
-  parseRemoteUserScopeKey,
-  remoteUserScopeKey,
-  resolveDefaultSettingsScopeKey,
   resolveSettingsScope,
 } from "@/settings-scope/domain/scope.js";
 export { useSettingsScope } from "@/settings-scope/app/useSettingsScope.js";

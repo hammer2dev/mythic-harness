@@ -20,7 +20,6 @@ type TaskNotificationPlatform = Pick<IPlatformService, "showTaskNotification">;
 
 interface WorkspaceTerminalTaskNotificationsParams {
   workspacePath: string;
-  workspaceIdentity?: string;
   endpointKey?: string | null;
   enabled: boolean;
   rpcReady: boolean;
@@ -48,12 +47,11 @@ function trimOptional(value: string | null | undefined): string | undefined {
 
 function buildWorkspaceNotificationSignature(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   endpointKey?: string;
 }): string {
   return [
     params.endpointKey ?? "__base__",
-    params.workspaceIdentity ?? "",
+    "",
     params.workspacePath,
   ].join("\0");
 }
@@ -87,7 +85,6 @@ function showTaskNotification(
  */
 export function useWorkspaceTerminalTaskNotifications({
   workspacePath,
-  workspaceIdentity: rawWorkspaceIdentity,
   endpointKey: rawEndpointKey,
   enabled,
   rpcReady,
@@ -95,17 +92,15 @@ export function useWorkspaceTerminalTaskNotifications({
   formatMessage,
 }: WorkspaceTerminalTaskNotificationsParams): void {
   const { zcodeAgentService } = useServices();
-  const workspaceIdentity = trimOptional(rawWorkspaceIdentity);
   const endpointKey = trimOptional(rawEndpointKey);
-  const workspaceKey = workspaceIdentity ?? workspacePath;
+  const workspaceKey = workspacePath;
   const signature = useMemo(
     () =>
       buildWorkspaceNotificationSignature({
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
         ...(endpointKey ? { endpointKey } : {}),
       }),
-    [endpointKey, workspaceIdentity, workspacePath],
+    [endpointKey, workspacePath],
   );
   const [indexState, setIndexState] = useState<SessionsIndexNotificationState>({
     signature,
@@ -132,7 +127,6 @@ export function useWorkspaceTerminalTaskNotifications({
     const registryScope: SessionsIndexScope = {
       workspaceKey,
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
       ...(endpointKey ? { endpointKey } : {}),
     };
     const store = acquireSessionsIndex(registryScope, zcodeAgentService);
@@ -156,7 +150,6 @@ export function useWorkspaceTerminalTaskNotifications({
     platform,
     rpcReady,
     signature,
-    workspaceIdentity,
     workspaceKey,
     workspacePath,
     zcodeAgentService,

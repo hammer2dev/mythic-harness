@@ -64,7 +64,6 @@ import {
 
 interface GitActionMenuProps {
   workspacePath: string;
-  workspaceIdentity?: string;
   gitSummary: GitRepositorySummary;
   activeTaskChangeSummary?: ZCodeTaskChangeSummary | null;
   commitMessageConversationContext?: GitCommitMessageConversationContext | null;
@@ -821,7 +820,6 @@ function GitPushDialog({
 
 export function GitActionMenu({
   workspacePath,
-  workspaceIdentity,
   gitSummary,
   activeTaskChangeSummary = null,
   commitMessageConversationContext = null,
@@ -1001,7 +999,6 @@ export function GitActionMenu({
 
       const result = await gitService.generateCommitMessage({
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
         locale,
         includeUnstaged,
         ...(currentSessionFilePaths ? { currentSessionFilePaths } : {}),
@@ -1023,7 +1020,6 @@ export function GitActionMenu({
       gitService,
       gitSummary.branchName,
       locale,
-      workspaceIdentity,
       workspacePath,
     ],
   );

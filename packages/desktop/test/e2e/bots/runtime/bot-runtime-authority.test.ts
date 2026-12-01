@@ -62,8 +62,7 @@ describe("Bot runtime authority E2E", () => {
         {
           kind: "remote",
           workspacePath: "/workspace",
-          workspaceIdentity: "remote:server:e2e-host:/workspace",
-          remoteSessionId: "remote-session-e2e",
+          attachmentSessionId: "remote-session-e2e",
         },
       ],
     });

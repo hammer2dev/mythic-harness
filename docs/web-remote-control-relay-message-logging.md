@@ -1,5 +1,7 @@
 # Web Remote Control Relay Message Logging (Disabled)
 
+> 历史记录。手机远控及其 relay 已退役。下文保留此前停用消息跟踪的背景。
+
 ## 目的
 
 记录远控 relay 消息链路的历史设计与当前关闭策略，避免高频消息摘要继续落盘到 `~/.zcode/v2/logs/web-remote-control`。

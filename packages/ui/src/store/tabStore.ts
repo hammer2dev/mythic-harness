@@ -10,7 +10,6 @@ import type { FileManagerTarget } from "@/lib/workspaceSidePane.js";
 import {
   createUuid,
   resolveWorkspaceKey,
-  type RemoteTarget,
   type TabId,
   type TabState,
   type WorkspacePurpose,
@@ -21,7 +20,7 @@ import {
   resolveExpandedWorkspacePaths,
   type WorkspaceExpansionState,
 } from "@/lib/workspaceExpansionPreference.js";
-import { isSameWorkspaceTab } from "@/store/tabWorkspaceIdentity.js";
+import { isSameWorkspaceTab } from "@/store/tabWorkspaceKey.js";
 
 export const SETTINGS_TAB_ID = "__settings__" satisfies TabId;
 
@@ -39,24 +38,20 @@ export interface WorkspaceTabState extends TabState {
   restorePaneSession?: boolean;
   /** 启动期一次性校验结果；不持久化，运行期间不重检。 */
   availability?: WorkspaceAvailability;
-  remoteSessionId?: string;
-  remoteTarget?: RemoteTarget;
+  attachmentSessionId?: string;
   remoteHistoryId?: string;
-  workspaceIdentity?: string;
   /** Host bind rekey 的前一个 identity；仅用于一次生命周期 transition 判定，不持久化。 */
-  previousWorkspaceIdentity?: string;
+  previousWorkspaceKey?: string;
   localWorkspacePath?: string;
   workspacePurpose?: WorkspacePurpose;
 }
 
 export interface WorkspaceTabOptions {
   availability?: WorkspaceAvailability;
-  remoteSessionId?: string;
-  remoteTarget?: RemoteTarget;
+  attachmentSessionId?: string;
   remoteHistoryId?: string;
-  workspaceIdentity?: string;
   /** Host stable identity 换代前的 route identity，只用于原子 rekey 已有 tab。 */
-  previousWorkspaceIdentity?: string;
+  previousWorkspaceKey?: string;
   localWorkspacePath?: string;
   workspacePurpose?: WorkspacePurpose;
 }
@@ -64,9 +59,7 @@ export interface WorkspaceTabOptions {
 export interface RestorableWorkspaceTab {
   workspacePath: string;
   availability?: WorkspaceAvailability;
-  remoteSessionId?: string;
-  remoteTarget?: RemoteTarget;
-  workspaceIdentity?: string;
+  attachmentSessionId?: string;
   localWorkspacePath?: string;
   workspacePurpose?: WorkspacePurpose;
 }
@@ -86,13 +79,13 @@ export function isWorkspaceTabReadOnly(tab: WindowTabState): tab is WorkspaceTab
 export function isWorkspaceReadOnly(
   state: Pick<TabStoreState, "tabs">,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): boolean {
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   return state.tabs.some(
     (tab) =>
       isWorkspaceTabReadOnly(tab) &&
-      (tab.workspaceIdentity?.trim() || tab.workspacePath) === workspaceKey,
+      (tab.workspacePath) === workspaceKey,
   );
 }
 
@@ -116,7 +109,7 @@ export interface TabStoreState {
   /** 当前或最近一次激活的 workspace 路径 */
   activeWorkspacePath: string | null;
   /** 当前或最近一次激活的 workspace identity（远端同路径隔离） */
-  activeWorkspaceIdentity: string | null;
+  activeWorkspaceKey: string | null;
   /** 左侧侧边栏中已展开的 workspace 路径集合 */
   expandedWorkspacePaths: Set<string>;
   /** 新增标签页，返回新 tab 的 ID */
@@ -140,7 +133,7 @@ export interface TabStoreState {
   /** 打开设置标签页（窗口内唯一） */
   openSettingsTab: () => void;
   /** 通过 workspace 路径激活 tab（跨窗口 focus 用），返回是否找到 */
-  activateTabByPath: (path: string, options?: { workspaceIdentity?: string }) => boolean;
+  activateTabByPath: (path: string, options?: { }) => boolean;
   /** 切换 workspace 的展开/收起态 */
   toggleWorkspaceExpanded: (path: string) => void;
   /** 展开当前任务区里的全部 workspace */
@@ -174,10 +167,8 @@ function createWorkspaceTab(
     workspacePath,
     label: labelFromPath(workspacePath),
     availability: options?.availability,
-    remoteSessionId: options?.remoteSessionId,
-    remoteTarget: options?.remoteTarget,
-    workspaceIdentity: options?.workspaceIdentity,
-    previousWorkspaceIdentity: options?.previousWorkspaceIdentity,
+    attachmentSessionId: options?.attachmentSessionId,
+    previousWorkspaceKey: options?.previousWorkspaceKey,
     localWorkspacePath: options?.localWorkspacePath,
     workspacePurpose: options?.workspacePurpose,
   };
@@ -190,11 +181,9 @@ function mergeWorkspaceTabOptions(
   const merged: WorkspaceTabState = {
     ...tab,
     availability: options?.availability ?? tab.availability,
-    remoteSessionId: options?.remoteSessionId ?? tab.remoteSessionId,
-    remoteTarget: options?.remoteTarget ?? tab.remoteTarget,
+    attachmentSessionId: options?.attachmentSessionId ?? tab.attachmentSessionId,
     remoteHistoryId: options?.remoteHistoryId ?? tab.remoteHistoryId,
-    workspaceIdentity: options?.workspaceIdentity ?? tab.workspaceIdentity,
-    previousWorkspaceIdentity: options?.previousWorkspaceIdentity ?? tab.previousWorkspaceIdentity,
+    previousWorkspaceKey: options?.previousWorkspaceKey ?? tab.previousWorkspaceKey,
     localWorkspacePath: options?.localWorkspacePath ?? tab.localWorkspacePath,
     workspacePurpose: options?.workspacePurpose ?? tab.workspacePurpose,
   };
@@ -280,8 +269,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
       // 先记录目标再激活 workspace，目标 Shell 完成切换后才创建标签，避免借用旧任务归属。
       set({ pendingFileManagerTarget: target });
       get().addTab(target.workspacePath, {
-        workspaceIdentity: target.workspaceIdentity,
-        remoteSessionId: target.workspaceRemoteSessionId,
+        attachmentSessionId: target.workspaceAttachmentSessionId,
       });
     },
     consumeFileManager: (target) => {
@@ -291,13 +279,13 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
     },
     activeTabId: null,
     activeWorkspacePath: null,
-    activeWorkspaceIdentity: null,
+    activeWorkspaceKey: null,
     expandedWorkspacePaths: new Set<string>(),
 
     addTab: (workspacePath: string, options) => {
       // 之前复用 tab 只按 workspacePath + history/session 片段判断，
       // 同路径不同远端（例如 10.0.0.1:/home/dev 与 10.0.0.2:/home/dev）会被当成一个 tab。
-      // 这里优先按 workspaceIdentity（authority + canonicalPath）匹配，路径只作为最后兜底。
+      // 这里优先按 workspacePath（authority + canonicalPath）匹配，路径只作为最后兜底。
       const existing = get().tabs.find(
         (tab): tab is WorkspaceTabState =>
           isWorkspaceTab(tab) && isSameWorkspaceTab(tab, workspacePath, options),
@@ -307,15 +295,14 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
         persistWorkspaceExpandedPreference(
           resolveWorkspaceKey({
             ...existing,
-            workspaceIdentity: options?.workspaceIdentity ?? existing.workspaceIdentity,
           }),
           true,
           storage,
         );
         set((state) => ({
           // 远程 workspace 手动重连成功后会再次走 addTab，
-          // 但这里之前命中已有 tab 只做激活，不把新的 remoteSessionId 等元数据写回旧 tab。
-          // 结果 UI 仍然读到“remoteSessionId 还没更新”的旧状态，
+          // 但这里之前命中已有 tab 只做激活，不把新的 attachmentSessionId 等元数据写回旧 tab。
+          // 结果 UI 仍然读到“attachmentSessionId 还没更新”的旧状态，
           // reconnect 按钮就会一直显示，像是还没连上。这里在复用 tab 时同步覆盖远程会话字段。
           tabs:
             merged === existing
@@ -325,12 +312,11 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
           activeWorkspacePath: existing.workspacePath,
           // Settings 页的插件管理要按“最近激活 workspace”的 identity 继续命中同一远端。
           // 之前这里只保存路径，切到 settings tab 后 identity 会丢失，导致同路径远端隔离失效。
-          activeWorkspaceIdentity: options?.workspaceIdentity ?? existing.workspaceIdentity ?? null,
+          activeWorkspaceKey: null,
           expandedWorkspacePaths: ensureWorkspaceExpanded(
             state.expandedWorkspacePaths,
             resolveWorkspaceKey({
               ...existing,
-              workspaceIdentity: options?.workspaceIdentity ?? existing.workspaceIdentity,
             }),
           ),
         }));
@@ -346,7 +332,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
         tabs: [tab, ...state.tabs],
         activeTabId: tab.id,
         activeWorkspacePath: workspacePath,
-        activeWorkspaceIdentity: tab.workspaceIdentity ?? null,
+        activeWorkspaceKey: null,
         expandedWorkspacePaths: ensureWorkspaceExpanded(
           state.expandedWorkspacePaths,
           resolveWorkspaceKey(tab),
@@ -364,7 +350,6 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
         persistWorkspaceExpandedPreference(
           resolveWorkspaceKey({
             ...existing,
-            workspaceIdentity: options?.workspaceIdentity ?? existing.workspaceIdentity,
           }),
           true,
           storage,
@@ -373,24 +358,23 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
           const rekeysActiveWorkspace =
             state.activeTabId === existing.id ||
             (state.activeWorkspacePath === existing.workspacePath &&
-              state.activeWorkspaceIdentity === existing.workspaceIdentity);
+              state.activeWorkspaceKey === null);
           return {
             tabs: state.tabs.map((tab) =>
               tab.id !== existing.id || !isWorkspaceTab(tab)
                 ? tab
                 : mergeWorkspaceTabOptions(tab, options),
             ),
-            // Bug 原因：stable identity 原地 rekey 只更新了 tab，activeWorkspaceIdentity
+            // Bug 原因：stable identity 原地 rekey 只更新了 tab，activeWorkspaceKey
             // 仍保留 legacy route key，当前或最近焦点会继续按旧 scope 查询任务与服务。
             // ensure 不改变焦点，但必须让 active workspace identity 与 tab 本体原子一致。
-            activeWorkspaceIdentity: rekeysActiveWorkspace
-              ? (options?.workspaceIdentity ?? existing.workspaceIdentity ?? null)
-              : state.activeWorkspaceIdentity,
+            activeWorkspaceKey: rekeysActiveWorkspace
+              ? (null)
+              : state.activeWorkspaceKey,
             expandedWorkspacePaths: ensureWorkspaceExpanded(
               state.expandedWorkspacePaths,
               resolveWorkspaceKey({
                 ...existing,
-                workspaceIdentity: options?.workspaceIdentity ?? existing.workspaceIdentity,
               }),
             ),
           };
@@ -427,10 +411,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
       const newTabs = tabs.filter((t) => t.id !== tabId);
       const closedWorkspaceKey =
         closingTab && isWorkspaceTab(closingTab)
-          ? closingTab.workspaceIdentity?.trim() ||
-            (closingTab.remoteSessionId || closingTab.remoteTarget
-              ? closingTab.workspacePath
-              : null)
+          ? closingTab.attachmentSessionId ? closingTab.workspacePath : null
           : null;
 
       // 如果关闭的是当前激活的 tab，需要切换到相邻 tab
@@ -458,24 +439,24 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
 
         return stateBefore.activeWorkspacePath;
       })();
-      const fallbackWorkspaceIdentity = (() => {
+      const fallbackWorkspaceKey = (() => {
         if (nextWorkspaceTab && isWorkspaceTab(nextWorkspaceTab)) {
-          return nextWorkspaceTab.workspaceIdentity ?? null;
+          return null;
         }
 
         if (closingTab && isWorkspaceTab(closingTab)) {
           const replacementWorkspace = newTabs.find(isWorkspaceTab);
-          return replacementWorkspace?.workspaceIdentity ?? null;
+          return null;
         }
 
-        return stateBefore.activeWorkspaceIdentity;
+        return stateBefore.activeWorkspaceKey;
       })();
 
       const nextState = {
         tabs: newTabs,
         activeTabId: newActiveTabId,
         activeWorkspacePath: fallbackWorkspacePath,
-        activeWorkspaceIdentity: fallbackWorkspaceIdentity,
+        activeWorkspaceKey: fallbackWorkspaceKey,
         expandedWorkspacePaths: (() => {
           const prunedExpandedWorkspacePaths =
             closingTab && isWorkspaceTab(closingTab)
@@ -491,7 +472,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
           return fallbackWorkspacePath
             ? ensureWorkspaceExpanded(
                 prunedExpandedWorkspacePaths,
-                fallbackWorkspaceIdentity?.trim() || fallbackWorkspacePath,
+                fallbackWorkspaceKey?.trim() || fallbackWorkspacePath,
               )
             : prunedExpandedWorkspacePaths;
         })(),
@@ -499,7 +480,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
 
       if (fallbackWorkspacePath) {
         persistWorkspaceExpandedPreference(
-          fallbackWorkspaceIdentity?.trim() || fallbackWorkspacePath,
+          fallbackWorkspaceKey?.trim() || fallbackWorkspacePath,
           true,
           storage,
         );
@@ -529,9 +510,9 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
         activeWorkspacePath: isWorkspaceTab(tab)
           ? tab.workspacePath
           : stateBefore.activeWorkspacePath,
-        activeWorkspaceIdentity: isWorkspaceTab(tab)
-          ? (tab.workspaceIdentity ?? null)
-          : stateBefore.activeWorkspaceIdentity,
+        activeWorkspaceKey: isWorkspaceTab(tab)
+          ? (null)
+          : stateBefore.activeWorkspaceKey,
         expandedWorkspacePaths: isWorkspaceTab(tab)
           ? ensureWorkspaceExpanded(stateBefore.expandedWorkspacePaths, resolveWorkspaceKey(tab))
           : stateBefore.expandedWorkspacePaths,
@@ -656,7 +637,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
       const nextState = {
         activeTabId: tab.id,
         activeWorkspacePath: path,
-        activeWorkspaceIdentity: tab.workspaceIdentity ?? null,
+        activeWorkspaceKey: null,
         expandedWorkspacePaths: ensureWorkspaceExpanded(
           stateBefore.expandedWorkspacePaths,
           resolveWorkspaceKey(tab),
@@ -674,9 +655,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
       const tabs = tabsInput.map((tab) => {
         const normalized = normalizeRestorableWorkspaceTab(tab);
         return createWorkspaceTab(normalized.workspacePath, {
-          remoteSessionId: normalized.remoteSessionId,
-          remoteTarget: normalized.remoteTarget,
-          workspaceIdentity: normalized.workspaceIdentity,
+          attachmentSessionId: normalized.attachmentSessionId,
           workspacePurpose: normalized.workspacePurpose,
           availability: normalized.availability,
         });
@@ -692,7 +671,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
         tabs,
         activeTabId: activeWorkspaceTab.id,
         activeWorkspacePath: activeWorkspaceTab.workspacePath,
-        activeWorkspaceIdentity: activeWorkspaceTab.workspaceIdentity ?? null,
+        activeWorkspaceKey: null,
         expandedWorkspacePaths: resolveExpandedWorkspacePaths(
           tabs.map(resolveWorkspaceKey),
           expansionState,
@@ -707,9 +686,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
         const completedTabs = tabsInput.map((tabInput) => {
           const normalized = normalizeRestorableWorkspaceTab(tabInput);
           const options: WorkspaceTabOptions = {
-            remoteSessionId: normalized.remoteSessionId,
-            remoteTarget: normalized.remoteTarget,
-            workspaceIdentity: normalized.workspaceIdentity,
+            attachmentSessionId: normalized.attachmentSessionId,
             localWorkspacePath: normalized.localWorkspacePath,
             workspacePurpose: normalized.workspacePurpose,
             availability: normalized.availability,
@@ -740,7 +717,7 @@ export function createTabStore(storage: StorageLike | null | undefined = undefin
           tabs,
           activeTabId: state.activeTabId,
           activeWorkspacePath: state.activeWorkspacePath,
-          activeWorkspaceIdentity: state.activeWorkspaceIdentity,
+          activeWorkspaceKey: state.activeWorkspaceKey,
           expandedWorkspacePaths: resolveExpandedWorkspacePaths(
             tabs.filter(isWorkspaceTab).map(resolveWorkspaceKey),
             expansionState,

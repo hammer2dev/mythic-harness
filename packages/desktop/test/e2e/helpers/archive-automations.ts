@@ -30,13 +30,15 @@ export async function seedArchiveAutomations(target: { workspacePath?: string; t
       "completed",
       "failed",
       "unbound",
-      "other-identity",
+      "other-workspace",
     ]) {
       const input: ZCodeAutomationCreateParams = {
         title: `E2E_ARCHIVE_${kind}`,
-        workspacePath,
+        workspacePath:
+          kind === "other-workspace"
+            ? join(workspacePath, "..", "archive-e2e-other-workspace")
+            : workspacePath,
         targetTaskId: kind === "unbound" ? undefined : target.taskId,
-        workspaceIdentity: kind === "other-identity" ? "e2e:other-workspace" : undefined,
         cronExpr: "0 9 * * *",
         prompt: "E2E_ARCHIVE_SCHEDULE",
         recurring: true,

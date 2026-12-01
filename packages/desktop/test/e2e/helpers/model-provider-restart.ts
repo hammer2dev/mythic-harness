@@ -195,6 +195,8 @@ export async function seedReplayProvider(params: {
   apiFormat?: PersonalProviderConfigSeed["apiFormat"];
   apiKey?: string;
   baseURL?: string;
+  /** 独立 Host/Worker 需要写到自己的 HOME，而不是当前 App 的 configFile。 */
+  configFile?: string;
   enabled?: boolean;
   id: string;
   models: readonly SeedReplayProviderModel[];
@@ -230,7 +232,7 @@ export async function seedReplayProvider(params: {
           },
     ),
   };
-  await seedPersonalProviderConfig(paths.configFile, provider);
+  await seedPersonalProviderConfig(params.configFile ?? paths.configFile, provider);
 }
 
 export async function seedPersistedModelSelection(params: {

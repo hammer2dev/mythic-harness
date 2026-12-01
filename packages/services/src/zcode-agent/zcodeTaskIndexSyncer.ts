@@ -79,7 +79,6 @@ type WorkspaceEventInput = string | ZCodeWorkspaceEventSubscriptionParams;
 
 interface WorkspaceBroadcastTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId?: string;
 }
 
@@ -167,7 +166,7 @@ export interface ZCodeTaskIndexSyncer {
    */
   onSessionReadyEvent: Event<ZCodeTaskIndexReadyEvent>;
   /** 仅观察已经存在的订阅，不为自动归档创建 runtime 或第二份 phase 状态。 */
-  activeTaskRefs(): Array<{ workspacePath: string; workspaceIdentity?: string; taskId: string }>;
+  activeTaskRefs(): Array<{ workspacePath: string; taskId: string }>;
   /** 释放所有 v4 订阅和 workspace emitter；不关闭注入的 taskIndexRepo。 */
   disposeAll(): void;
 }
@@ -456,7 +455,6 @@ export function createZCodeTaskIndexSyncer(
         ? workspace
         : resolveWorkspaceKey({
             workspacePath: workspace.workspacePath,
-            workspaceIdentity: workspace.workspaceIdentity,
           });
     let emitter = workspaceEmitters.get(key);
     if (!emitter) {
@@ -479,11 +477,9 @@ export function createZCodeTaskIndexSyncer(
     );
     getWorkspaceEmitter({
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
     }).fire({
       type: "workspace_task_list_changed",
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
       taskId: target.taskId,
       reason,
       ...(taskMeta ? { taskMeta } : {}),
@@ -532,7 +528,6 @@ export function createZCodeTaskIndexSyncer(
   ): ZCodeAgentSessionTarget {
     return {
       workspacePath: workspace.workspacePath,
-      workspaceIdentity: workspace.workspaceIdentity,
       sessionId,
     };
   }
@@ -540,7 +535,6 @@ export function createZCodeTaskIndexSyncer(
   function broadcastTargetFrom(target: ZCodeAgentSessionTarget): WorkspaceBroadcastTarget {
     return {
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
       taskId: target.sessionId,
     };
   }
@@ -582,7 +576,6 @@ export function createZCodeTaskIndexSyncer(
               });
         const ack = await agentService.sendConversationCommandV4({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
           envelope,
         });
         assertV4CommandAckOk(envelope.type, ack, target.taskId);
@@ -1120,7 +1113,6 @@ export function createZCodeTaskIndexSyncer(
       void taskFacts
         .removed({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
           taskId: delta.sessionId,
         })
         .catch((error) => logger.warn(undefined, "同步 CLI 删除事实失败", error));
@@ -1186,11 +1178,9 @@ export function createZCodeTaskIndexSyncer(
     // 下游 workspace_config_options_update 消费面（useZCodeConfig 等）不改。
     getWorkspaceEmitter({
       workspacePath: state.target.workspacePath,
-      workspaceIdentity: state.target.workspaceIdentity,
     }).fire({
       type: "workspace_config_options_update",
       workspacePath: state.target.workspacePath,
-      workspaceIdentity: state.target.workspaceIdentity,
       configOptions: config.configOptions,
     });
     completeConfigRecoveryFrame(state, deliveryKind);
@@ -1647,7 +1637,6 @@ export function createZCodeTaskIndexSyncer(
     if (!existing) {
       ensureWorkspaceSubscription({
         workspacePath: event.workspacePath,
-        workspaceIdentity: event.workspaceIdentity,
       });
       return;
     }
@@ -1682,7 +1671,6 @@ export function createZCodeTaskIndexSyncer(
     const state: WorkspaceIngestState = {
       target: {
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
       },
       runtimeGeneration: availableRuntimeGenerationByWorkspaceKey.get(key) ?? null,
       indexSubscriptionId: null,
@@ -1744,10 +1732,19 @@ export function createZCodeTaskIndexSyncer(
         updatedAt: snapshot.session.updatedAt,
         ...buildPresentationFromSnapshot(snapshot, options),
       };
-    const target = { ...snapshot.session.workspace, taskId: snapshot.session.sessionId };
+    // 受管 worktree 的 snapshot.workspace.workspacePath 是 cwd，任务索引/事实镜像必须用
+    // workspaceKey（源项目）才能命中 tasks-index 里按项目路径写入的行。
+    const taskWorkspacePath =
+      snapshot.session.workspace.workspaceKey || snapshot.session.workspace.workspacePath;
+    const target = {
+      ...snapshot.session.workspace,
+      workspacePath: taskWorkspacePath,
+      taskId: snapshot.session.sessionId,
+    };
     if (hasUserVisibleContent(snapshot)) {
       await refreshSessionFacts({
         ...snapshot.session.workspace,
+        workspacePath: taskWorkspacePath,
         sessionId: snapshot.session.sessionId,
       });
     }
@@ -1775,7 +1772,6 @@ export function createZCodeTaskIndexSyncer(
     emitWorkspaceTaskListChanged(
       {
         workspacePath: persisted.workspacePath,
-        workspaceIdentity: persisted.workspaceIdentity,
         taskId: persisted.taskId,
       },
       persisted,
@@ -1796,7 +1792,6 @@ export function createZCodeTaskIndexSyncer(
     try {
       return await taskIndexRepo.updateTaskPresentation({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         taskId: target.sessionId,
         presentation: { model: normalizedModel },
       });
@@ -1822,7 +1817,6 @@ export function createZCodeTaskIndexSyncer(
       }
       ensureWorkspaceSubscription({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
       });
     },
 

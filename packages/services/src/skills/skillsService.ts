@@ -268,7 +268,6 @@ function buildActivatedSkillsPromptBlock(skills: SkillSummary[]): string {
 
 async function appendSkillsAuditLog(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   activatedSkillNames: string[];
 }): Promise<void> {
   await mkdir(SKILL_SETTINGS_DIR, { recursive: true });
@@ -277,7 +276,6 @@ async function appendSkillsAuditLog(params: {
     `${JSON.stringify({
       createdAt: Date.now(),
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity ?? null,
       activatedSkillNames: params.activatedSkillNames,
     })}\n`,
     "utf-8",
@@ -839,7 +837,6 @@ async function resolvePluginSkillRootDescriptors(): Promise<SkillRootDescriptor[
 
 async function discoverSkills(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   includeUserSkills: boolean;
   provider: ZCodeProvider;
 }): Promise<DiscoverResult> {
@@ -1041,14 +1038,12 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
   return {
     async list(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       provider?: ZCodeProvider;
     }): Promise<SkillsListResult> {
       const capability = resolveCapabilities(options);
       const provider = "glm";
       const { skills: discovered, diagnostics } = await discoverSkills({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         includeUserSkills: capability.userScopeAvailable,
         provider,
       });
@@ -1062,7 +1057,6 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
 
     async setEnabled(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       provider?: ZCodeProvider;
       scope?: SkillScope;
       skillId: string;
@@ -1073,7 +1067,6 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
         const capability = resolveCapabilities(options);
         const { skills } = await discoverSkills({
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
           includeUserSkills: capability.userScopeAvailable,
           provider,
         });
@@ -1093,7 +1086,6 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
 
     async buildPromptContext(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       provider?: ZCodeProvider;
       prompt: string;
     }): Promise<SkillsPromptContext> {
@@ -1104,7 +1096,6 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
 
       const { skills } = await this.list({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         provider: params.provider,
       });
       const activatedSkills = skills.filter(
@@ -1119,7 +1110,6 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
       // 只有用户在 prompt 中显式提到且当前启用的技能才进入上下文，避免技能状态从 UI 列表泄漏到 agent 核心 session。
       await appendSkillsAuditLog({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         activatedSkillNames,
       });
       return {
@@ -1130,13 +1120,11 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
 
     async copyToCommon(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       skillId: string;
     }): Promise<{ newPath: string }> {
       // 从所有 provider 扫描结果中找目标 skill（list 已经扫过全量路径）
       const { skills } = await this.list({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
       const skill = skills.find((s) => s.id === params.skillId);
       if (!skill) {
@@ -1160,12 +1148,10 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
 
     async removeFromCommon(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       skillId: string;
     }): Promise<void> {
       const { skills } = await this.list({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
       const skill = skills.find((s) => s.id === params.skillId);
       if (!skill) {
@@ -1186,12 +1172,10 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
 
     async deleteSkill(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       skillId: string;
     }): Promise<void> {
       const { skills } = await this.list({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
       const skill = skills.find((s) => s.id === params.skillId);
       if (!skill) {

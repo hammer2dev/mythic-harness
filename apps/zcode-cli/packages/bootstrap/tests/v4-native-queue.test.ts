@@ -212,7 +212,7 @@ function workspaceHookReviewRequestedEvent(input: {
         sessionId: "s1",
         taskId: "task-queue",
         runId: "run-queue",
-        workspaceIdentity: "/w",
+        workspaceAnchor: "/w",
         workspaceLabel: "w",
         bundleDigest: "a".repeat(64),
         createdAt: Date.now(),

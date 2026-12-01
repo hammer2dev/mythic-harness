@@ -34,9 +34,9 @@ async function root(): Promise<string> {
   return value;
 }
 
-function record(workspaceIdentity: string, digest: string): WorkspaceHookTrustRecord {
+function record(workspacePath: string, digest: string): WorkspaceHookTrustRecord {
   return {
-    workspaceIdentity,
+    workspacePath,
     hookDeclarationDigest: digest,
     digestAlgorithm: "sha256",
     decision: "trusted",
@@ -249,14 +249,14 @@ describe("FileWorkspaceHookTrustStore lock ownership（CR-02）", () => {
       filePath,
       staleLockMs: 1,
       lockTimeoutMs: 10_000,
-    }).revoke({ workspaceIdentity: "/ws/victim" });
+    }).revoke({ workspacePath: "/ws/victim" });
 
     await Promise.all([...writers, revoker]);
 
     const final = await createFileWorkspaceHookTrustStore({ filePath }).load();
     expect(final.status).toBe("ok");
     if (final.status !== "ok") return;
-    expect(final.records.some((item) => item.workspaceIdentity === "/ws/victim")).toBe(false);
+    expect(final.records.some((item) => item.workspacePath === "/ws/victim")).toBe(false);
     expect(final.records).toHaveLength(3);
   });
 });

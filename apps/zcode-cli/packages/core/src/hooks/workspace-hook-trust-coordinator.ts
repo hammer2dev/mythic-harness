@@ -37,22 +37,22 @@ export class WorkspaceHookTrustCoordinator {
     this.coordinatorEpoch = options.coordinatorEpoch;
     this.policyProvider = options.policyProvider ?? new InMemoryWorkspaceHookPolicyProvider();
     this.policyProvider.subscribe((change) => {
-      if (change.workspaceIdentity) {
-        this.bumpRevision(change.workspaceIdentity);
+      if (change.workspacePath) {
+        this.bumpRevision(change.workspacePath);
         return;
       }
-      for (const workspaceIdentity of this.listKnownWorkspaceIdentities()) {
-        this.bumpRevision(workspaceIdentity);
+      for (const workspacePath of this.listKnownWorkspaceIdentities()) {
+        this.bumpRevision(workspacePath);
       }
     });
   }
 
-  getPolicy(workspaceIdentity: string): WorkspaceHookPolicy {
-    return this.resolvePolicy(workspaceIdentity).policy;
+  getPolicy(workspacePath: string): WorkspaceHookPolicy {
+    return this.resolvePolicy(workspacePath).policy;
   }
 
-  assertPersistentTrustMutationAllowed(workspaceIdentity: string): void {
-    const policy = this.resolvePolicy(workspaceIdentity).policy;
+  assertPersistentTrustMutationAllowed(workspacePath: string): void {
+    const policy = this.resolvePolicy(workspacePath).policy;
     if (policy.mode !== "user_decides") {
       throw new Error(`Policy ${policy.mode} does not allow persistent Trust mutation`);
     }
@@ -63,8 +63,8 @@ export class WorkspaceHookTrustCoordinator {
    * （策略拒绝不得被 catch-all 误报为 trust_store_corrupt）；
    * applyDecision 内的 assert 版保留作为纵深第二道。
    */
-  canMutatePersistentTrust(workspaceIdentity: string): boolean {
-    return this.resolvePolicy(workspaceIdentity).policy.mode === "user_decides";
+  canMutatePersistentTrust(workspacePath: string): boolean {
+    return this.resolvePolicy(workspacePath).policy.mode === "user_decides";
   }
 
   replacePersistentTrustRecords(
@@ -72,44 +72,44 @@ export class WorkspaceHookTrustCoordinator {
     state: WorkspaceHookTrustStoreState,
   ): void {
     const previousWorkspaces = new Set(
-      Array.from(this.persistentRecords.values(), (record) => record.workspaceIdentity),
+      Array.from(this.persistentRecords.values(), (record) => record.workspacePath),
     );
     this.persistentRecords.clear();
     for (const value of records) {
       const record = workspaceHookTrustRecordSchema.parse(value);
       this.persistentRecords.set(
-        trustKey(record.workspaceIdentity, record.hookDeclarationDigest),
+        trustKey(record.workspacePath, record.hookDeclarationDigest),
         record,
       );
-      this.revokedKeys.delete(trustKey(record.workspaceIdentity, record.hookDeclarationDigest));
-      previousWorkspaces.add(record.workspaceIdentity);
+      this.revokedKeys.delete(trustKey(record.workspacePath, record.hookDeclarationDigest));
+      previousWorkspaces.add(record.workspacePath);
     }
     this.storeState = { ...state };
     if (state.status === "corrupt") {
-      for (const workspaceIdentity of this.listKnownWorkspaceIdentities()) {
-        previousWorkspaces.add(workspaceIdentity);
+      for (const workspacePath of this.listKnownWorkspaceIdentities()) {
+        previousWorkspaces.add(workspacePath);
       }
     }
-    for (const workspaceIdentity of previousWorkspaces) this.bumpRevision(workspaceIdentity);
+    for (const workspacePath of previousWorkspaces) this.bumpRevision(workspacePath);
   }
 
   revoke(input: {
-    workspaceIdentity: string;
+    workspacePath: string;
     hookDeclarationDigests: readonly string[];
   }): WorkspaceHookSecurityRevision {
     const digests = unique(input.hookDeclarationDigests);
     for (const digest of digests) {
-      const key = trustKey(input.workspaceIdentity, digest);
+      const key = trustKey(input.workspacePath, digest);
       this.persistentRecords.delete(key);
       this.revokedKeys.add(key);
     }
-    return this.bumpRevision(input.workspaceIdentity);
+    return this.bumpRevision(input.workspacePath);
   }
 
   evaluateSnapshot(input: { snapshot: WorkspaceHookBundleSnapshot }): WorkspaceHookSnapshotEvaluation {
-    const workspaceIdentity = input.snapshot.workspaceIdentity;
-    this.ensureRevision(workspaceIdentity);
-    const policyResult = this.resolvePolicy(workspaceIdentity);
+    const workspacePath = input.snapshot.workspacePath;
+    this.ensureRevision(workspacePath);
+    const policyResult = this.resolvePolicy(workspacePath);
     const items = input.snapshot.hooks.map((entry) =>
       evaluateWorkspaceHookEntry({
         entry,
@@ -121,10 +121,10 @@ export class WorkspaceHookTrustCoordinator {
       }),
     );
     return {
-      workspaceIdentity,
+      workspacePath,
       bundleDigest: input.snapshot.bundleDigest,
       policy: policyResult.policy,
-      securityRevision: this.getSecurityRevision(workspaceIdentity),
+      securityRevision: this.getSecurityRevision(workspacePath),
       storeStatus: this.storeState.status,
       ...(policyResult.reasonCode
         ? { reasonCode: policyResult.reasonCode }
@@ -135,30 +135,30 @@ export class WorkspaceHookTrustCoordinator {
     };
   }
 
-  getSecurityRevision(workspaceIdentity: string): WorkspaceHookSecurityRevision {
+  getSecurityRevision(workspacePath: string): WorkspaceHookSecurityRevision {
     return {
       coordinatorEpoch: this.coordinatorEpoch,
-      counter: this.ensureRevision(workspaceIdentity),
+      counter: this.ensureRevision(workspacePath),
     };
   }
 
   validateSecurityRevision(
-    workspaceIdentity: string,
+    workspacePath: string,
     revision: WorkspaceHookSecurityRevision,
   ): boolean {
     return (
       revision.coordinatorEpoch === this.coordinatorEpoch &&
-      revision.counter === this.ensureRevision(workspaceIdentity)
+      revision.counter === this.ensureRevision(workspacePath)
     );
   }
 
-  private resolvePolicy(workspaceIdentity: string): {
+  private resolvePolicy(workspacePath: string): {
     policy: WorkspaceHookPolicy;
     reasonCode?: WorkspaceHookReasonCode;
   } {
     try {
       return {
-        policy: workspaceHookPolicySchema.parse(this.policyProvider.getPolicy(workspaceIdentity)),
+        policy: workspaceHookPolicySchema.parse(this.policyProvider.getPolicy(workspacePath)),
       };
     } catch {
       return {
@@ -172,22 +172,22 @@ export class WorkspaceHookTrustCoordinator {
     }
   }
 
-  private bumpRevision(workspaceIdentity: string): WorkspaceHookSecurityRevision {
-    const counter = this.ensureRevision(workspaceIdentity) + 1;
-    this.revisions.set(workspaceIdentity, counter);
+  private bumpRevision(workspacePath: string): WorkspaceHookSecurityRevision {
+    const counter = this.ensureRevision(workspacePath) + 1;
+    this.revisions.set(workspacePath, counter);
     return { coordinatorEpoch: this.coordinatorEpoch, counter };
   }
 
-  private ensureRevision(workspaceIdentity: string): number {
-    const current = this.revisions.get(workspaceIdentity);
+  private ensureRevision(workspacePath: string): number {
+    const current = this.revisions.get(workspacePath);
     if (current !== undefined) return current;
-    this.revisions.set(workspaceIdentity, 0);
+    this.revisions.set(workspacePath, 0);
     return 0;
   }
 
   private listKnownWorkspaceIdentities(): Set<string> {
     const result = new Set(this.revisions.keys());
-    for (const record of this.persistentRecords.values()) result.add(record.workspaceIdentity);
+    for (const record of this.persistentRecords.values()) result.add(record.workspacePath);
     return result;
   }
 }

@@ -1,19 +1,13 @@
+import { openMcpSettingsFromCommandCenter } from "#e2e/helpers/settings-scope-menu";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   TID_MCP_SERVER_ROW,
-  TID_SETTINGS_PAGE,
   TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
-import {
-  clearAppData,
-  clickTestIdByDom,
-  getE2EAppDataPaths,
-  waitForTestIdByDom,
-} from "#e2e/helpers/desktop-app";
+import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 // 正式用例已迁移到 V4，旧初始化在设置页返回后仍等待已移除的聊天入口。
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
 
@@ -93,7 +87,7 @@ describe("MCP dual-era 真实 Desktop 版本协商 E2E", () => {
       },
     };
     await writeFile(CLI_CONFIG_FILE, `${JSON.stringify({ ...config, mcp }, null, 2)}\n`, "utf8");
-    await openMcpSettings();
+    await openMcpSettingsFromCommandCenter();
     await waitForMcpRowConnected(PINNED_LEGACY_SERVER_NAME);
     const connected = await waitForConnectedLogs([PINNED_LEGACY_SERVER_NAME]);
     expectConnectedLog(connected.get(PINNED_LEGACY_SERVER_NAME), {
@@ -116,7 +110,7 @@ describe("MCP dual-era 真实 Desktop 版本协商 E2E", () => {
     await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
     await prepareV4ConversationE2E();
     await writeVersionNegotiationFixtures();
-    await openMcpSettings();
+    await openMcpSettingsFromCommandCenter();
     await waitForMcpRowConnected(MODERN_SERVER_NAME);
     await waitForMcpRowConnected(LEGACY_SERVER_NAME);
 
@@ -200,21 +194,6 @@ async function writeVersionNegotiationFixtures(): Promise<void> {
   await writeFile(CLI_CONFIG_FILE, `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
 
-async function openMcpSettings(): Promise<void> {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
-    timeout: 15_000,
-    timeoutMsg: "没有找到设置入口按钮",
-  });
-  await waitForTestIdByDom(TID_SETTINGS_PAGE, {
-    timeout: 15_000,
-    timeoutMsg: "设置页没有渲染",
-  });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "mcp"), {
-    timeout: 15_000,
-    timeoutMsg: "设置页没有出现 MCP 分区入口",
-  });
-}
-
 async function waitForMcpRowConnected(serverName: string): Promise<void> {
   const rowTestId = testId(TID_MCP_SERVER_ROW, serverName);
   let latest = "";
@@ -296,16 +275,17 @@ async function waitForWireEvidence(
   predicate: (entries: WireLogEntry[]) => boolean,
 ): Promise<WireLogEntry[]> {
   let latest: WireLogEntry[] = [];
-  await browser.waitUntil(
-    async () => {
-      latest = await readWireLog(path);
-      return predicate(latest);
-    },
-    {
-      timeout: 60_000,
-      timeoutMsg: `MCP fixture wire 证据不完整: ${path} ${JSON.stringify(latest)}`,
-    },
-  );
+  try {
+    await browser.waitUntil(
+      async () => {
+        latest = await readWireLog(path);
+        return predicate(latest);
+      },
+      { timeout: 60_000 },
+    );
+  } catch (cause) {
+    throw new Error(`MCP fixture wire 证据不完整: ${path} ${JSON.stringify(latest)}`, { cause });
+  }
   return latest;
 }
 

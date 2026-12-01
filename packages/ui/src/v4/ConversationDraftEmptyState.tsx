@@ -54,15 +54,10 @@ export function getNextChatEmptyGreetingDelayMs(date: Date = new Date()) {
 export function resolveGreetingFontSizePx({
   availableWidthPx,
   naturalTextWidthPx,
-  compactForRemoteControl = false,
 }: {
   availableWidthPx: number;
   naturalTextWidthPx: number;
-  compactForRemoteControl?: boolean;
 }) {
-  if (compactForRemoteControl) {
-    return GREETING_MIN_FONT_SIZE_PX;
-  }
   if (
     !Number.isFinite(availableWidthPx) ||
     !Number.isFinite(naturalTextWidthPx) ||
@@ -84,10 +79,8 @@ export function resolveGreetingFontSizePx({
 
 export function ConversationDraftEmptyState({
   className,
-  compactForRemoteControl = false,
 }: {
   className?: string;
-  compactForRemoteControl?: boolean;
 }) {
   const { intl } = useZCodeIntl();
   const isOfficeMode = useIsOfficeMode();
@@ -109,9 +102,6 @@ export function ConversationDraftEmptyState({
   }, [greetingDate]);
 
   useLayoutEffect(() => {
-    if (compactForRemoteControl) {
-      return;
-    }
     const container = greetingContainerRef.current;
     const measurement = greetingMeasurementRef.current;
     if (!container || !measurement) {
@@ -166,7 +156,7 @@ export function ConversationDraftEmptyState({
     return () => {
       observer.disconnect();
     };
-  }, [compactForRemoteControl, greeting]);
+  }, [greeting]);
 
   return (
     <div
@@ -187,12 +177,7 @@ export function ConversationDraftEmptyState({
       <p
         ref={greetingContainerRef}
         data-v4-draft-greeting="true"
-        className={cn(
-          "relative z-10 w-full px-4 text-center font-medium text-foreground",
-          compactForRemoteControl
-            ? "text-xl/[1.2]"
-            : "text-[length:var(--v4-draft-greeting-font-size,30px)]/[1.2]",
-        )}
+        className="relative z-10 w-full px-4 text-center text-[length:var(--v4-draft-greeting-font-size,30px)]/[1.2] font-medium text-foreground"
       >
         <span
           aria-hidden="true"

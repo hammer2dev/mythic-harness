@@ -1,4 +1,3 @@
-import { useSourceServerDisplayNames } from "@/hooks/useSourceServerDisplayNames.js";
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import {
@@ -11,7 +10,6 @@ import { useProjectSidebarPreferences } from "@/project-sidebar/useProjectSideba
 import { useZCodeStoreWithDefault } from "@/store/StoreProvider.js";
 import { useTaskGroups } from "@/project-sidebar/useTaskGroups.js";
 import { selectSortedProjects } from "@/project-sidebar/view.js";
-import { useProjectDisplayOrderSync } from "@/project-sidebar/useProjectDisplayOrderSync.js";
 
 // 角标基线锚定 renderer 进程生命周期而不是组件生命周期：owner 可能因 services 切换
 // 重挂（Root/RootWorkspaceContent/WorkspaceShellLayout 三处挂载点靠 context 去重，同一
@@ -20,10 +18,8 @@ import { useProjectDisplayOrderSync } from "@/project-sidebar/useProjectDisplayO
 // 进程，各自独立基线互不影响。
 const unreadBaseline: UnreadAtBaseline = new Map();
 
-function useDirectoryState(isDesktop: boolean) {
-  const result = useProjectTree(isDesktop);
-  // 手机有项目目录不代表拥有 Source 管理权限；名称注册表仅在桌面订阅，手机沿用 Host 目录标签。
-  const deviceNames = useSourceServerDisplayNames(isDesktop);
+function useDirectoryState() {
+  const result = useProjectTree();
   const groups = useTaskGroups(result.factTree);
   const sortedProjects = useMemo(
     () => selectSortedProjects(result.factTree),
@@ -38,12 +34,10 @@ function useDirectoryState(isDesktop: boolean) {
     const sorted = preferences.sort(sortedProjects);
     return [...sorted.filter((p) => p.pinned), ...sorted.filter((p) => !p.pinned)];
   }, [sortedProjects, preferences.order]);
-  // 首次读取完成前 projects 只是空目录，上报会让手机短暂退回 position 顺序。
-  useProjectDisplayOrderSync(projects, isDesktop && !result.loading);
   // Context 不受消费方 memo 保护；父级更新 children 时，等价目录不能再次广播。
   return useMemo(
-    () => ({ ...result, preferences, projects, groups, deviceNames }),
-    [result, preferences, projects, groups, deviceNames],
+    () => ({ ...result, preferences, projects, groups }),
+    [result, preferences, projects, groups],
   );
 }
 type DirectoryState = ReturnType<typeof useDirectoryState>;
@@ -58,26 +52,18 @@ type ProjectSelection = Pick<
   | "projects"
   | "availability"
   | "directory"
-  | "deviceNames"
   | "error"
   | "service"
-  | "remoteService"
   | "refresh"
 > & { allProjects: DirectoryState["tree"]["projects"] };
 const ProjectSelectionContext = createContext<ProjectSelection | null>(null);
 /** 侧栏和 composer 共享读取与偏好，避免各自订阅后出现两份项目目录。 */
-export function ProjectDirectoryProvider({
-  children,
-  isDesktop = false,
-}: {
-  children: ReactNode;
-  isDesktop?: boolean;
-}) {
+export function ProjectDirectoryProvider({ children }: { children: ReactNode }) {
   const existing = useContext(Context);
-  return existing ? children : <DirectoryOwner isDesktop={isDesktop}>{children}</DirectoryOwner>;
+  return existing ? children : <DirectoryOwner>{children}</DirectoryOwner>;
 }
-function DirectoryOwner({ children, isDesktop }: { children: ReactNode; isDesktop: boolean }) {
-  const directory = useDirectoryState(isDesktop);
+function DirectoryOwner({ children }: { children: ReactNode }) {
+  const directory = useDirectoryState();
   // 全量目录 Context 会让任务活动穿透 memo；在同一 owner 上按消费职责拆分广播。
   const {
     commitCreatedTask,
@@ -85,10 +71,8 @@ function DirectoryOwner({ children, isDesktop }: { children: ReactNode; isDeskto
     projects,
     availability,
     directory: remoteDirectory,
-    deviceNames,
     error,
     service,
-    remoteService,
     refresh,
     tree,
   } = directory;
@@ -102,10 +86,8 @@ function DirectoryOwner({ children, isDesktop }: { children: ReactNode; isDeskto
       allProjects: tree.projects,
       availability,
       directory: remoteDirectory,
-      deviceNames,
       error,
       service,
-      remoteService,
       refresh,
     }),
     [
@@ -113,10 +95,8 @@ function DirectoryOwner({ children, isDesktop }: { children: ReactNode; isDeskto
       tree.projects,
       availability,
       remoteDirectory,
-      deviceNames,
       error,
       service,
-      remoteService,
       refresh,
     ],
   );

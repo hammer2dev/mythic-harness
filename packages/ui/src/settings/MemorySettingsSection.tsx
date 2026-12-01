@@ -30,7 +30,6 @@ import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js"
 
 interface MemorySettingsPageProps {
   workspacePath?: string | null;
-  workspaceIdentity?: string | null;
   isDesktop: boolean;
   workspaceDisplayNames: readonly string[];
 }
@@ -56,11 +55,10 @@ export function MemorySettingsPage(props: MemorySettingsPageProps) {
 /** 设备选择与其他配置页同源；开关属于设备，不提供项目级选项。 */
 function DesktopMemorySettingsPage({
   workspacePath,
-  workspaceIdentity,
   isDesktop,
   workspaceDisplayNames,
 }: MemorySettingsPageProps) {
-  const scope = useSettingsScope({ workspacePath, workspaceIdentity });
+  const scope = useSettingsScope({ workspacePath });
   const groups = useMemo(
     () =>
       scope.groups
@@ -88,7 +86,7 @@ function DesktopMemorySettingsPage({
         </div>
       ) : null}
       {blocked ? (
-        <SettingsScopeBlockedNotice state={blocked} device={scope.device} />
+        <SettingsScopeBlockedNotice state={blocked} />
       ) : user ? (
         // 切换设备时卸载旧投影，防止旧开关、保存错误和 catalog 短暂显示在新设备下。
         <ServiceProvider services={user.unscopedServices} key={scope.selectedScopeKey}>
@@ -172,7 +170,7 @@ function MemoryDeviceSettings({
         </Alert>
       ) : null}
       {!settings && !readError ? (
-        <SettingsScopeBlockedNotice state="connecting" device={device} />
+        <SettingsScopeBlockedNotice state="connecting" />
       ) : settings ? (
         <MemorySettingsSection
           memoryEnabled={settings.memoryEnabled === true}

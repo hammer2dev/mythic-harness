@@ -11,6 +11,17 @@ const require = createRequire(import.meta.url);
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(desktop, "../..");
 const fixture = join(desktop, "scripts/gen-ui-fixture");
+// 独立 HTML 是 fixture 必测产物。先验证解释器，避免构建并启动 Electron 后才报告文件缺失。
+const pythonCommand =
+  process.env.PYTHON?.trim() || (process.platform === "win32" ? "python" : "python3");
+const runPython = promisify(execFile);
+try {
+  await runPython(pythonCommand, ["--version"]);
+} catch (error) {
+  throw new Error(`Gen UI standalone E2E requires Python. Could not run ${pythonCommand}; set PYTHON to the interpreter path.`, {
+    cause: error,
+  });
+}
 const output = await mkdtemp(join(tmpdir(), "zcode-gen-ui-e2e-"));
 await copyGenUiRuntimeAssets(output);
 const shared = JSON.parse(await readFile(join(root, "packages/shared/package.json"), "utf8"));
@@ -34,7 +45,9 @@ const bundle = (entry, name, platform = "browser") =>
     format: platform === "node" ? "cjs" : "iife",
     alias,
     external: ["electron"],
-    loader: { ".png": "dataurl", ".svg": "dataurl" },
+    // @napi-rs/keyring 的 index.js 静态引用 darwin/linux/win 的 .node；按 file 复制，
+    // 避免 esbuild 在 main/preload bundle 报 “No loader is configured for .node”。
+    loader: { ".png": "dataurl", ".svg": "dataurl", ".node": "file" },
     plugins: [
       {
         name: "fixture-url-assets",
@@ -115,14 +128,18 @@ await writeFile(
   join(output, "standalone-fragment.html"),
   '<p>Standalone state</p><i data-lucide="search"></i><button data-tooltip="Offline tooltip">Details</button><viz-calendar date="2026-09-29" start="09:00" end="12:00"></viz-calendar><script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script><script>window.initialCount=window.zcode.widgetState?.privateContent?.count??0;window.calendarWasReady=typeof customElements.get("viz-calendar")==="function";d3.select(document.body).append("svg").append("rect").attr("data-d3-probe","").attr("width",d3.sum([3,4]));</script>',
 );
-await promisify(execFile)("python3", [
+await runPython(pythonCommand, [
   join(root, "apps/zcode-cli/packages/visualize-plugin/skills/visualize/scripts/render.py"),
   join(output, "standalone-fragment.html"),
   join(output, "standalone.html"),
 ]);
+// Electron 只要检测到 ELECTRON_RUN_AS_NODE 存在（即使是空字符串）就以 Node 模式运行，
+// 会找不到 electron 模块；这里彻底移除继承值，保证启动的是 GUI main 进程。
+const electronEnv = { ...process.env };
+delete electronEnv.ELECTRON_RUN_AS_NODE;
 const child = spawn(require("electron"), [join(output, "main.cjs"), output], {
   stdio: "inherit",
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: "" },
+  env: electronEnv,
 });
 const exitCode = await new Promise((resolveExit, reject) => {
   child.on("error", reject);

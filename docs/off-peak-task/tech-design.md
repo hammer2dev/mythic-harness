@@ -1,5 +1,7 @@
 # 闲时任务（Off-Peak Task）技术设计
 
+> 闲时任务已下线。本文保留历史设计。普通定时任务继续使用独立的 Scheduled Automation。
+
 > **生命周期实现：** [后台执行与生命周期计划](./background-lifecycle-plan.md) 定义 owner、时序、接口及验证进度。历史设计中的单轮收口由 CLI 整项执行收口取代。
 
 > **状态：已实现；2026-08-24 已同步 Provider Refactor M4 执行事实。** 当前仓库已包含 `offPeak`

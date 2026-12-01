@@ -10,8 +10,7 @@ interface SessionCreateInput {
   sessionId: string;
   messageId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   source: SessionCreateSource;
   clientKind: SessionCreateClientKind;
 }
@@ -24,7 +23,7 @@ export function createSessionCreateReporter() {
   ): Promise<void> => {
     if (!platform) return;
     const key = JSON.stringify([
-      input.workspaceIdentity?.trim() || input.workspacePath,
+      input.workspacePath,
       input.sessionId,
     ]);
     // 创建回调和 pending 恢复可能指向同一个 session；按身份去重，不按路径合并远端。

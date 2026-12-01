@@ -1,29 +1,28 @@
 import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
 import { clearAppData, readSettings } from "#e2e/helpers/desktop-app";
-import { waitForUpstreamNetworkRequestStarted } from "#e2e/helpers/upstream-capture";
+import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   clickV4Stop,
   clickV4Send,
   getV4ConversationState,
   getV4ComposerText,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
   waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import {
   findFirstUpstreamRequestIndex,
   getUpstreamRequestRecordCount,
   waitForUpstreamRequest,
 } from "#e2e/helpers/conversation-session-network";
-import { getQueueItems } from "#e2e/helpers/conversation-session-queue";
 import { waitForToolCallBlockByToolCallId } from "#e2e/helpers/conversation-session-tool";
 import { respondToToolCrossProductBlockers } from "#e2e/helpers/conversation-session-tool-cross-product";
 
 const BACKGROUND_GUIDE_STEER_TIMEOUT_MS = 180000;
+const GUIDE_AGENT_LAUNCH_FIXTURE = "upstream-background-guide-steer-agent-tool-call";
 
 describe("会话区 Background Guide Steer E2E", () => {
   afterEach(async () => {
@@ -47,12 +46,12 @@ describe("会话区 Background Guide Steer E2E", () => {
     const guideMarker = `E2E_BACKGROUND_GUIDE_STEER_MESSAGE_${runId}`;
     const requestCountBefore = await getUpstreamRequestRecordCount();
 
-    await sendV4Prompt(
+    await sendV4PromptAndWaitAccepted(
       `${launchMarker}: Start a background agent and keep this main turn active while I guide it.`,
+      launchMarker,
+      "background guide steer 首发未出现在主会话，或同一会话输入框未清空",
     );
-    await waitForV4ComposerText("", "background guide steer launch prompt 发送后输入框没有清空");
-    await waitForV4UserMessageContaining(launchMarker);
-    await waitForUpstreamNetworkRequestStarted(launchMarker);
+    await waitForControlledReplay(GUIDE_AGENT_LAUNCH_FIXTURE);
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "background guide steer 首轮请求开始后没有保持 streaming",
@@ -64,6 +63,7 @@ describe("会话区 Background Guide Steer E2E", () => {
     );
     await waitForV4ComposerText("", "background guide steer 引导消息发送后输入框没有清空");
     await waitForGuideProjection(guideMarker);
+    await releaseControlledReplay(GUIDE_AGENT_LAUNCH_FIXTURE);
     await waitForToolCallBlockByToolCallId("toolu_e2e_background_guide_steer_agent", 60000);
     await respondToToolCrossProductBlockers();
 
@@ -115,14 +115,16 @@ async function waitForFirstRequestIndex(
 
 async function waitForGuideProjection(marker: string) {
   await browser.waitUntil(
-    async () => {
-      const queue = await getQueueItems();
-      if (queue.some((item) => item.content.includes(marker) && item.kind === "turn-steer")) {
-        return true;
-      }
-      const snapshot = await getV4ConversationState();
-      return snapshot.queueCount === 0;
-    },
+    () =>
+      browser.execute((text) => {
+        const rows = document.querySelectorAll<HTMLElement>(
+          '[data-v4-pending-guide-list="true"] [data-row-id]',
+        );
+        return Array.from(rows).some(
+          (row) =>
+            row.innerText.includes(text) && row.querySelector('[data-v4-user-input-status="true"]'),
+        );
+      }, marker),
     {
       timeout: 30000,
       timeoutMsg: `background guide steer 没有观察到 guide 投影或合流: ${marker}`,

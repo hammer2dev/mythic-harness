@@ -318,8 +318,7 @@ export interface PluginLoadOutcome {
 }
 
 export interface PluginDiscoverRequest {
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   config: PluginConfig;
   env?: Record<string, string | undefined>;
   // bootstrap 可以把"安全到默认就开"的 official plugin id 列表传进来,

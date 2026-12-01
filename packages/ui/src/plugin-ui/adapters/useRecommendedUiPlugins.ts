@@ -15,10 +15,9 @@ import { logger } from "@/logger.js";
 /** 推荐曝光读取完整市场目录；安装和启用继续由现有管理 store 与 CLI 负责。 */
 export function useRecommendedUiPlugins(target: {
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string | null;
   paneId?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
 }) {
   const {
     pluginManagementService: service,
@@ -32,10 +31,10 @@ export function useRecommendedUiPlugins(target: {
   );
   const key = JSON.stringify([
     target.workspacePath,
-    target.workspaceIdentity,
+    undefined,
     target.sessionId,
     target.paneId,
-    target.remoteSessionId,
+    target.attachmentSessionId,
   ]);
   const context = useMemo(() => ({ key, service }), [key, service]);
   const current = useRef<typeof context | null>(context);
@@ -54,7 +53,6 @@ export function useRecommendedUiPlugins(target: {
         .getState()
         .initialize({
           workspacePath: target.workspacePath,
-          workspaceIdentity: target.workspaceIdentity,
           pluginService: service,
         })
         .then(() => {
@@ -65,7 +63,7 @@ export function useRecommendedUiPlugins(target: {
       active = false;
       current.current = null;
     };
-  }, [context, service, store, target.workspaceIdentity, target.workspacePath, target.sessionId]);
+  }, [context, service, store, target.workspacePath, target.sessionId]);
   const items = ready === context ? buildStoreItems(state) : [];
   const entries = recommendations.flatMap((entry, index) => {
     const item = items.find((candidate) => candidate.id === entry.pluginId);
@@ -123,7 +121,6 @@ export function useRecommendedUiPlugins(target: {
     try {
       const surfaces = await bridge.listSurfaces({
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
       });
       if (!isCurrent()) return undefined;
       return (

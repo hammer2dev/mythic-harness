@@ -9,7 +9,11 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createConfig } from "@zcode/adapters/config";
-import { DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS } from "@zcode/shared";
+import {
+  DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS,
+  ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV,
+} from "@zcode/shared";
+import { writeCdnOfficialMarketplacePartition } from "@zcode/adapters/plugins";
 import { ZCODE_PLUGIN_HOST_COMMAND } from "@zcode/contracts";
 import type { Logger, PluginDiscoverRequest } from "@zcode/contracts";
 import { describe, expect, it, vi } from "vitest";
@@ -123,7 +127,7 @@ const BUNDLED_ANDROID_PLUGIN_DIST_PATH = fileURLToPath(
 );
 
 describe("ZCode plugins", () => {
-  it("uses the existing Runtime identity for shared startup and facade discovery", async () => {
+  it("uses the existing Runtime attachment for shared startup and facade discovery", async () => {
     const root = await mkdtemp(join(tmpdir(), "zcode-runtime-plugin-scope-"));
     const discoverPlugins = vi.fn(async (_request: PluginDiscoverRequest) => ({
       commandRoots: [],
@@ -147,8 +151,8 @@ describe("ZCode plugins", () => {
         async dispose() {},
       },
       runtimeConfig: {
-        memory: { workspaceIdentity: "remote-workspace" },
-        remoteSessionId: "attachment-one",
+        memory: { workspaceAnchor: "remote-workspace" },
+        attachmentSessionId: "attachment-one",
       },
     };
     try {
@@ -170,8 +174,7 @@ describe("ZCode plugins", () => {
       for (const call of discoverPlugins.mock.calls) {
         expect(call[0]).toMatchObject({
           workingDirectory: root,
-          workspaceIdentity: "remote-workspace",
-          remoteSessionId: "attachment-one",
+          attachmentSessionId: "attachment-one",
         });
       }
     } finally {
@@ -714,6 +717,86 @@ describe("ZCode plugins", () => {
         workingDirectory: root,
       });
       expect(overview.restorableBuiltins.map((p) => p.id)).toContain(SKILL_CREATOR_PLUGIN_ID);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("omits Desktop account plugins from market listings, featured entries and counts", async () => {
+    const root = await mkdtemp(join(tmpdir(), "zcode-desktop-market-"));
+    const pluginStorageRoot = join(root, "plugins");
+    const userConfigPath = join(root, "config.json");
+    const marketplace = "zcode-plugins-official";
+    const retiredNames = ["image-search", "zcode-site"];
+    const retiredIds = retiredNames.map((name) => `${name}@${marketplace}`);
+    try {
+      await writeCdnOfficialMarketplacePartition({
+        storageRoot: pluginStorageRoot,
+        manifest: {
+          name: marketplace,
+          featured: [...retiredNames, "skill-creator"],
+          plugins: [...retiredNames, "skill-creator"].map((name) => ({
+            name,
+            source: { source: "directory", path: join(root, name) },
+          })),
+        },
+      });
+      const installedPath = join(pluginStorageRoot, "installed_plugins.json");
+      const installed = {
+        plugins: retiredNames.map((name, index) => ({
+          id: retiredIds[index],
+          name,
+          marketplace,
+          version: "1.0.0",
+          installPath: join(pluginStorageRoot, "cache", marketplace, name, "1.0.0"),
+          installedAt: "2026-01-01T00:00:00.000Z",
+          scope: "user",
+        })),
+      };
+      await writeTestFile(installedPath, JSON.stringify(installed));
+      await writeFile(
+        userConfigPath,
+        JSON.stringify({
+          plugins: { suppressedBuiltins: [...retiredIds, SKILL_CREATOR_PLUGIN_ID] },
+        }),
+      );
+
+      // The overview reads these real catalogs without seeding unrelated bundled assets.
+      const pluginPreparation = {
+        ...createOfficialPluginPreparation(),
+        resolvePlugins: async () => ({
+          commandRoots: [],
+          diagnostics: [],
+          hooks: {},
+          mcpServers: {},
+          plugins: [],
+          skillRoots: [],
+        }),
+      };
+      const options = { pluginPreparation, pluginStorageRoot, userConfigPath, workingDirectory: root };
+      const standard = await getZCodePluginsOverview({ ...options, env: {} });
+      const desktop = await getZCodePluginsOverview({
+        ...options,
+        env: { [ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV]: "1" },
+      });
+      const standardMarket = standard.marketplaces.find((item) => item.id === marketplace)!;
+      const desktopMarket = desktop.marketplaces.find((item) => item.id === marketplace)!;
+
+      expect(standard.availablePlugins.map((item) => item.id)).toEqual(expect.arrayContaining(retiredIds));
+      expect(standard.installedPlugins.map((item) => item.id)).toEqual(retiredIds);
+      expect(standard.restorableBuiltins.map((item) => item.id)).toEqual(
+        expect.arrayContaining([...retiredIds, SKILL_CREATOR_PLUGIN_ID]),
+      );
+      expect(standardMarket.featured).toEqual([...retiredNames, "skill-creator"]);
+
+      expect(desktop.availablePlugins.map((item) => item.id)).toEqual(
+        standard.availablePlugins.map((item) => item.id).filter((id) => !retiredIds.includes(id)),
+      );
+      expect(desktop.installedPlugins).toEqual([]);
+      expect(desktop.restorableBuiltins.map((item) => item.id)).toEqual([SKILL_CREATOR_PLUGIN_ID]);
+      expect(desktopMarket.featured).toEqual(["skill-creator"]);
+      expect(desktopMarket.pluginCount).toBe(standardMarket.pluginCount - retiredIds.length);
+      expect(JSON.parse(await readFile(installedPath, "utf8"))).toEqual(installed);
     } finally {
       await rm(root, { force: true, recursive: true });
     }

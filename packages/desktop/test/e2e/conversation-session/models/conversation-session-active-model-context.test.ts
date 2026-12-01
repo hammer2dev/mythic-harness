@@ -1,11 +1,6 @@
-import { TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
-import {
-  DEFAULT_WORKSPACE,
-  clearAppData,
-  clickTestIdByDom,
-  waitForWorkspaceApp,
-} from "#e2e/helpers/desktop-app";
+import { DEFAULT_WORKSPACE, clearAppData, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
 import { createCustomOpenAIChatCompletionsProvider } from "#e2e/helpers/custom-openai-provider";
+import { leaveModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import { startConversationModelProviderReplayServer } from "#e2e/helpers/model-provider-replay";
 import {
   assertUpstreamRequestCapture,
@@ -50,7 +45,7 @@ describe("Todo 68: 同名模型连续切换首请求", () => {
         providerName: `Active Model ${label}`,
       });
       providers.push({ provider, baseURL });
-      await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
+      await leaveModelProviderSettings();
       await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
     }
 

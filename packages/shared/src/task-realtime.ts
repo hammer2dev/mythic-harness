@@ -23,7 +23,6 @@ import type { WorkspaceHookReviewDecision } from "./zcode-protocol-v4/workspace-
 export interface TaskRealtimeEnvelope {
   eventId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
   traceId: TraceId;
   createdAt: number;
@@ -47,7 +46,6 @@ export interface WorkspaceTaskListInvalidatedEvent extends TaskRealtimeInvalidat
 
 export interface TaskStreamMirrorTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
   taskId: string;
   runId: string;
@@ -97,7 +95,6 @@ export type TaskOwnerCommandRequest =
       commandRequestId: string;
       type: "stop_generation";
       workspacePath: string;
-      workspaceIdentity?: string;
       workspaceKey: string;
       taskId: string;
       runId: string;
@@ -106,7 +103,6 @@ export type TaskOwnerCommandRequest =
       commandRequestId: string;
       type: "respond_permission";
       workspacePath: string;
-      workspaceIdentity?: string;
       workspaceKey: string;
       taskId: string;
       runId: string;
@@ -118,7 +114,6 @@ export type TaskOwnerCommandRequest =
       commandRequestId: string;
       type: "respond_elicitation";
       workspacePath: string;
-      workspaceIdentity?: string;
       workspaceKey: string;
       taskId: string;
       runId: string;
@@ -130,9 +125,8 @@ export type TaskOwnerCommandRequest =
       commandRequestId: string;
       type: "respond_workspace_hook_review";
       workspacePath: string;
-      workspaceIdentity?: string;
       workspaceKey: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       taskId: string;
       runId: string;
       sessionId: string;
@@ -146,7 +140,6 @@ export type TaskOwnerCommandRequest =
       commandRequestId: string;
       type: "enqueue_task_command";
       workspacePath: string;
-      workspaceIdentity?: string;
       workspaceKey: string;
       taskId: string;
       runId: string;
@@ -156,7 +149,6 @@ export type TaskOwnerCommandRequest =
       commandRequestId: string;
       type: "promote_task_command";
       workspacePath: string;
-      workspaceIdentity?: string;
       workspaceKey: string;
       taskId: string;
       runId: string;
@@ -167,7 +159,6 @@ export type TaskOwnerCommandRequest =
       commandRequestId: string;
       type: "cancel_task_command";
       workspacePath: string;
-      workspaceIdentity?: string;
       workspaceKey: string;
       taskId: string;
       runId: string;

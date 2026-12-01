@@ -525,7 +525,7 @@ describe("plugins protocol contracts", () => {
           schemaVersion: 1,
           records: [
             {
-              workspaceIdentity: root,
+              workspaceAnchor: root,
               pluginRoot: "plugins/forged",
               declarationDigest: digest,
               grantedAt: new Date().toISOString(),

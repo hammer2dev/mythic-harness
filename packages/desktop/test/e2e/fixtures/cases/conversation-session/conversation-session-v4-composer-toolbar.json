@@ -28,7 +28,7 @@
       "kind": "main",
       "source": "synthetic",
       "timingPolicy": "fast-text",
-      "syntheticReason": "工具条切换使用已存在 session；目录 owner、桌面配置 ACK 及手机同 workspace A/B 回归创建额外会话，首轮文案固定。"
+      "syntheticReason": "工具条切换使用已存在 session；目录 owner、桌面配置 ACK 回归创建额外会话，首轮文案固定。"
     },
     {
       "id": "provider-pending-send",

@@ -187,7 +187,7 @@ function createSettingsMutationTarget(
         membership,
       ),
     refresh: (reason) => registryService.refresh(reason),
-    refreshSources: async (reason) => {
+    refreshSources: async (reason, options) => {
       const [builtinResult, accountResult] = await Promise.allSettled([
         configRuntime.refreshZCodeBuiltin({ force: true }),
         accountSource.refresh?.(reason) ?? Promise.resolve(),
@@ -201,6 +201,10 @@ function createSettingsMutationTarget(
         });
       }
       const snapshot = await registryService.refresh(reason);
+      // 手动刷新需要看到下载错误，同时保留最后可用的目录。
+      if (options?.requireBuiltinRefresh && builtinResult.status === "rejected") {
+        throw builtinResult.reason;
+      }
       if (accountResult.status === "rejected") throw accountResult.reason;
       return snapshot;
     },

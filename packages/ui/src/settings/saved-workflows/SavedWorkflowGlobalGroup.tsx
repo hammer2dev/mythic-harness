@@ -39,7 +39,7 @@ interface SavedWorkflowGlobalGroupProps {
   onOpenWorkflowRun?: (params: SavedWorkflowsOpenRunParams) => void;
   /** 产物 chip → `workflow-artifact` tab。 */
   onOpenWorkflowArtifact?: (params: SavedWorkflowsOpenArtifactParams) => void;
-  /** 本机项目候选（已过滤远程 remoteSessionId）：运行落点、修订落点、移到项目的目标。 */
+  /** 本机项目候选（已过滤远程 attachmentSessionId）：运行落点、修订落点、移到项目的目标。 */
   localProjects: readonly AutomationWorkspaceOption[];
   /** 活动项目 key：实参窗默认「运行于」、修订 / 创建默认落点。 */
   activeProjectKey: string | null;

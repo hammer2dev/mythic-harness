@@ -4,14 +4,13 @@ Host 项目组织态的持久化升级。调用者持有 app SQLite 连接，CLI
 
 `hasProjectWorkspace` 只读取当前 Host 的未删除项目 roots 与 task 项目关联，供 Host 首次分配 CLI 使用；软删除项目的保留任务归属仍算项目工作区。默认任务迁移已清空任务归属，其软删容器的残留 roots 不参与分配。该查询不建立或持久化运行归属，不改 task.cwd，也不在移动任务时触发进程迁移。运行归属由 ProcessManager 保持到原进程退出。
 
-- `0005_projects`（旧 ID `0001_projects`）首次迁移旧 settings 中保留的 workspace；不删除或改写旧列语义、不移动目录。
-- 首次项目集合与 position 仅来自 lastWorkspaceSession 中本 Host 保留的项目条目，按原顺序去重，保留无任务的已保存项目。conversation、历史 tasks、recentProjects 和 Group 不创建项目；settings 缺失或列表为空时不推断项目。历史任务保留 cwd 与组织态，无匹配项目时保持 NULL；已有 ledger 不重跑转换、不重排或自动清理项目。
+- `0005_projects`（旧 ID `0001_projects`）首次迁移只在旧设置的 `lastActiveWorkspace` 指向项目目录时创建一个项目，不移动目录。
+- 已保存的项目和顺序从项目表读取。对话目录、历史任务、`recentProjects` 和 Group 不创建项目。历史任务保留 cwd 与组织态，无匹配项目时保持 NULL。已有迁移账本不会重新执行此转换。
 - ID 沿用 CLI 的四位递增序号 + snake_case 名称，两个库独立编号；开发期旧 ID 的本机更名不修改 SQL/checksum 或重新执行转换。
 - 初始 cli\_\* 从旧列复制一次，之后只由 syncer 写。handoff_pending 为意图与首次判定 bit；NULL project_id 是合法最终组织态。
 - 老版本新写行以 host_id IS NULL 识别，同一事务补身份、首次归位与 bit 8；用户在新版移出/新建的空归属不能再次自动分配。
 - 普通发现同 host 唯一 root 匹配才归位，主要目录没有优先级。Group 保留独立组织态，不转换为项目。
 - fork 首次接纳与子行 INSERT 同事务，按可信 hostId/workspaceKey/父 taskId 继承父 project_id（含 NULL）；父归属未就绪、身份不符或项目引用缺失则回滚。已接纳行不重算，不覆盖后续用户移动，也不批量修复旧空归属。
-- settings 的 remote 条目只首次导入本机入口缓存，不能变成本机权威 project；普通启动不再导入。
 - 迁移依赖 sqlite-migrations 公共端口；内部文件不被 UI/其他服务直接导入。目录/备份位置与 logger 均由启动入口注入。
 
 App 控制创建与普通创建共用 `reserveCreatedTask` 的创建回执：会话 ID 由 Host 预留时按 `(workspace_key, client_id, command_id)` 分配并持久化。App 控制的 commandId 由调用者与 requestId 派生，重试复用同一回执。`findCreationReceipts` 只读按 `(client_id, command_id)` 查回执，不带 workspace，返回回执对应任务的 sessionId 与目录：App 控制在解析项目主目录之前先查它，命中则沿用首次的目录，ACK 丢失时也用它查回；不预留、不分配新 ID。回执指向的任务已不存在时报 `project.creation-task-missing`。`releaseReservedTask` 撤销尚无 CLI 事实的预留时一并删除该会话的创建回执（worktree 创建失败后的"放弃"/"不使用 worktree"，`docs/git/worktree.md` §3.5）；行已有 CLI 事实时不删除行也不删除回执，已清除任务的回执仍然保留。

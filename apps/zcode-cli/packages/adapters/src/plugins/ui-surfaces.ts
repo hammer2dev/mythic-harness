@@ -4,6 +4,7 @@ import {
   MCP_APPS_UI_RESOURCE_SCHEME,
   readSurfaceId,
 } from "@zcode/shared/mcp-apps";
+import { isRetiredDesktopAccountMcp } from "./mcp-official-auth.js";
 import type { LoadedPlugin } from "./types.js";
 
 /**
@@ -14,6 +15,23 @@ import type { LoadedPlugin } from "./types.js";
 const SURFACE_TITLE_MAX_CHARS = 200;
 const SURFACE_ICON_MAX_CHARS = 2048;
 const SUPPORTED_AVAILABILITY = "session";
+
+export function resolvePluginMcpPresentation(
+  loaded: LoadedPlugin,
+  definitions: Record<string, unknown>,
+  diagnostics: PluginDiagnostic[],
+  env?: NodeJS.ProcessEnv,
+) {
+  const declaredMcpServerNames = Object.keys(definitions);
+  const availableMcpServerNames = declaredMcpServerNames.filter(
+    (name) => !isRetiredDesktopAccountMcp(definitions[name], env),
+  );
+  // 先校验原始声明，再滤掉 Desktop 已退役的 MCP 面板。
+  const uiSurfaces = parsePluginUiSurfaces({ loaded, declaredMcpServerNames, diagnostics }).filter(
+    (surface) => availableMcpServerNames.includes(surface.declaredServer),
+  );
+  return { declaredMcpServerNames: availableMcpServerNames, uiSurfaces };
+}
 
 export function parsePluginUiSurfaces(input: {
   loaded: LoadedPlugin;

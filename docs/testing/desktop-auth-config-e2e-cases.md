@@ -1,5 +1,7 @@
 # Desktop Auth/Config E2E Cases
 
+> 当前执行集合以 [Desktop E2E runner](../../packages/desktop/wdio.conf.ts) 和 [用例 manifest](../../packages/desktop/test/e2e/fixtures/cases/) 为准。下文保留远控、SSH、数据同步及第一方账号场景的历史记录；标为退役的条目、已删除的 spec 和已跳过的账号用例均不计入当前覆盖。
+
 MR 凭据修复回归：`auth-config/credentials/manual-review/pending/system-credential-owner.test.ts` 增加 800,000
 字符经真实 Main/Host 往返，以及超出 UTF-8 明文边界后的正常读写断言。CLI 凭据回归
 覆盖非法回复终态、迁移文件锁释放、历史空白密钥和无系统库的受管文件密钥。
@@ -139,7 +141,7 @@ JWT 仍按现有明确专项保留，不因为存在账号 mock 就默认注入�
 
 2026-11-02 恢复代次增量验收：CLI 29/29（包含两种账号 × 凭据锁/配置锁的 4 个新增 API Key 用例）；当前恢复专项源码 Electron 9/9，产物 `packages/desktop/.e2e-artifacts/desktop-e2e-20261102045424245-p5221-364c55bcf4c46e49`。完整 Developer ID 签名包 3.17.117 的包内 bootstrap/真实 Host RPC 增量场景 6/6、既有 OAuth 暂停/恢复场景 8/8；ZIP 与运行的 App/Agent 字节一致。增量凭据锁场景在隔离文件锁内推进恢复代次并替换空库，配置锁场景通过真实桌面确认恢复；未使用真实账号、未公证，不代表 Windows/Linux/实体手机验收。语言视觉夹具使用实际 Intl 切换入口更新本地偏好与持久化设置，不能只手改 setting.json 后假设浏览器偏好也改变。
 
-恢复专项保留为 [auth-config/credentials/manual-review/pending/credential-store-recovery.test.ts](../../packages/desktop/test/e2e/auth-config/credentials/manual-review/pending/credential-store-recovery.test.ts)，当前包含 **10 个 case**：7 个桌面恢复与交互场景、1 个条件写入/删除代次场景、1 个网络入口与本机权限边界场景、1 个旧纯归因回调代次场景（两个账号族的实际服务与文件 IO）。2026-11-02 完整单次 **10/10** 已通过（artifact：`packages/desktop/.e2e-artifacts/desktop-e2e-20261102071941569-p25646-202a4d1453c803dd`）；下述单次 9/9 为新增前的历史运行。2026-11-02 完整单次运行 **9/9** 通过，证据为 `packages/desktop/.e2e-artifacts/desktop-e2e-20261102060826266-p40462-134332e03a98a116`；其中网络 case 覆盖 9 组入口与 attachment 配置，不是 9 个独立 case。
+已退役的恢复专项 `auth-config/credentials/manual-review/pending/credential-store-recovery.test.ts` 曾包含 **10 个 case**：7 个桌面恢复与交互场景、1 个条件写入/删除代次场景、1 个网络入口与本机权限边界场景、1 个旧纯归因回调代次场景（两个账号族的实际服务与文件 IO）。2026-11-02 完整单次 **10/10** 已通过（artifact：`packages/desktop/.e2e-artifacts/desktop-e2e-20261102071941569-p25646-202a4d1453c803dd`）；下述单次 9/9 为新增前的历史运行。2026-11-02 完整单次运行 **9/9** 通过，证据为 `packages/desktop/.e2e-artifacts/desktop-e2e-20261102060826266-p40462-134332e03a98a116`；其中网络 case 覆盖 9 组入口与 attachment 配置，不是 9 个独立 case。
 
 与单入口登录、系统安全存储集成后（2026-11-05）：重新登录与旧 OAuth 响应两例在登录前显式选全球区，使夹具的 hold-poll / enable-poll 作用于 zai 流程（国内 zai_cn 只受 cn-ready 控制）；重新登录以主 JWT 写入为准。双 Host 重复确认例按解密值断言，合成明文会被迁移为密文。replay 模式单次 **10/10** 通过（artifact：`packages/desktop/.e2e-artifacts/desktop-e2e-20261105121500371-p26803-4a3b2bc9274a2b3d`），运行日志确认旧 zai 轮询结果在另一 Host 恢复后以 `ZCODE_CREDENTIAL_STORE_CHANGED` 被拒绝。仍为 pending，未人工转正。
 
@@ -863,7 +865,7 @@ Todo103 本轮运行证据记录在 staging-integration ledger。
 
 本轮自动复测：2026-09-23，2 cases passed；artifact：`packages/desktop/.e2e-artifacts/desktop-e2e-20260923070315610-p85476-12717808333f5136/summary.md`。未进行人工确认或转正；手机、真实后端及混版本远端不在本 case 范围。
 
-凭据恢复补充回归：CLI 必须与 Desktop 一样严格解码 UTF-8；损坏 key 与完整密文共存时，load/save 均失败并保留原始字节。手机权限回归纳入 `conversation-session-new-task-missing-root-mobile.test.ts`：在真实配对的项目草稿中直接经实际 Credential RPC 调用 inspectStore/recoverStore，两者均返回 feature_disabled，文件字节保持且不显示恢复入口；保留原目录移动/恢复回归。
+凭据恢复补充回归：CLI 必须与 Desktop 一样严格解码 UTF-8；损坏 key 与完整密文共存时，load/save 均失败并保留原始字节。历史验证曾覆盖手机配对后的 Credential RPC 权限。该链路与用例已随手机远控退役。
 
 ## PAT-COLD-RETRY：冷缓存签发临时失败一次恢复
 
@@ -1004,6 +1006,8 @@ Web最终本地22/22通过，产物 `.tmp/regional-login-e2e/results.json`；Glo
 同源官网兼容补充：全球区ready响应的本次业务token与主JWT保存在同一记录；CN不保存上游token，关联BM不持久化。加入该字段后22项浏览器验收再次全部通过（本地结果文件同上）；实现 `436ccca76e`。
 
 本机时钟偏差补充（2026-11-13）：fixture 的 init 响应 `data` 带 `server_time`，新增场景 `clock-skew` 把页面 `Date.now` 前移 394 秒。修复前页面在 init 后显示"授权流程未完成，请重新登录"，授权弹窗未跳转即关闭；修复后按 `expires_at − server_time` 计算剩余寿命，登录完成并写入会话。全量 23/23 通过（`.tmp/regional-login-e2e/results.json`，Chrome，本地 vite）；将页面改为忽略 `server_time` 后 `clock-skew` 失败，授权弹窗未跳转。规则见[本机时钟偏差](../oauth/desktop-oauth-polling.md#本机时钟偏差)。
+
+下述独立分享站和手机远控的账号流程是退役前的测试记录，相关 pending 用例已删除。
 
 同页授权补充（2026-11-16）：区域登录由弹窗改为同页跳转，规则见[同页授权](../zcode-login-rework.md#同页授权2026-11-16)。组合矩阵改为断言当前页跳到合成授权站、不打开新页面、`redirect_uri` 为 Web 回调地址（远控保留 `app_version`，分享为 `/cn/share/callback`）；回调页把 code/state 交给合成后端 `callback/{provider}` 后 flow 才 ready，登录后回到发起页原地址。边界场景改写 `cancel`（init 返回前取消，不跳转、不残留 pending）、`superseded`（跳转期间其他标签登录，旧回调不调用后端、不覆盖）、`foreign-subject`、`clock-skew`，新增 `no-popup`（`window.open` 返回 `null` 仍完成登录）、`other-tab-callback`（回调落在同源新标签）、`unknown-state`（不调用后端）、`expired-retry`（过期不调用后端，“重新登录”回到原地址）。全量 27/27 通过（`.tmp/regional-login-e2e/results.json`，Chrome，本地 vite）。把源码还原为弹窗实现后 `no-popup` 失败，页面停在登录页。同目录 `remote-login-v2.mjs` 与 `share-oauth-callback.mjs` 仍按 3.17 双按钮与旧 token 兑换编写，3.18 改版时已与代码不一致，本次未改。
 

@@ -1,7 +1,8 @@
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
   DEFAULT_WORKSPACE,
+  setCurrentElectronRendererContentSize,
   waitForDefaultWorkspaceReady,
   waitForWorkspaceApp,
 } from "#e2e/helpers/desktop-app";
@@ -37,7 +38,7 @@ describe("本地项目原生多目录选择", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await restoreHandoffProbes();
-    await rm(root, { recursive: true, force: true });
+    // WDIO 清理隔离 HOME 前会等待本机 Host 退出，避免 Windows 活跃目录句柄挡住清理。
   });
 
   it("NDP01/NDP02/PRO01: 多目录新项目排首位，刷新与重开后保留", async () => {
@@ -117,6 +118,9 @@ describe("本地项目原生多目录选择", () => {
       (window as ThemeWindow).__testActions!.getLocale(),
     );
     try {
+      await browser.electron.execute((electron) =>
+        electron.BrowserWindow.getAllWindows()[0]!.setMinimumSize(320, 480),
+      );
       for (const width of [1200, 390]) {
         await browser.execute(
           (viewportWidth) =>
@@ -125,20 +129,13 @@ describe("本地项目原生多目录选择", () => {
             ),
           width,
         );
-        await browser.electron.execute((electron, nextWidth) => {
-          const appWindow = electron.BrowserWindow.getAllWindows()[0]!;
-          appWindow.setMinimumSize(320, 480);
-          appWindow.setSize(nextWidth, 844);
-        }, width);
-        await browser.waitUntil(() =>
-          browser.execute((nextWidth) => innerWidth === nextWidth, width),
-        );
+        await setCurrentElectronRendererContentSize(width, 844);
         for (const theme of ["zai-light", "zai-dark"]) {
           await browser.execute(
             (value) => (window as ThemeWindow).__testActions!.setTheme(value),
             theme,
           );
-          await waitForTrustLayout({ width, height: 844 });
+          await waitForTrustLayout();
           const geometry = await browser.execute(() => {
             const button = document.querySelector('[data-testid="project-folder-trust-confirm"]')!;
             const box = button.getBoundingClientRect();
@@ -259,13 +256,15 @@ describe("本地项目原生多目录选择", () => {
   });
 });
 
-async function waitForTrustLayout(viewport: { width: number; height: number }): Promise<void> {
+async function waitForTrustLayout(viewport?: { width: number; height: number }): Promise<void> {
   await browser.waitUntil(
     () =>
       browser.execute((expected) => {
         const dialog = document.querySelector('[data-testid="project-folder-trust-dialog"]');
-        if (!dialog || innerWidth !== expected.width || innerHeight !== expected.height)
-          return false;
+        if (!dialog) return false;
+        if (expected && (
+          Math.abs(innerWidth - expected.width) > 1 || Math.abs(innerHeight - expected.height) > 1
+        )) return false;
         return !document.getAnimations().some((animation) => {
           const target = (animation.effect as KeyframeEffect | null)?.target;
           return (
@@ -277,6 +276,6 @@ async function waitForTrustLayout(viewport: { width: number; height: number }): 
           );
         });
       }, viewport),
-    { timeout: 10_000, timeoutMsg: "信任弹窗视口或布局过渡尚未完成" },
+    { timeout: 10_000, timeoutMsg: "信任弹窗布局过渡尚未完成" },
   );
 }

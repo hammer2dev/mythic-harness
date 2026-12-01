@@ -14,7 +14,7 @@ export function createWorkspaceHookTrustRecords(input: {
     const source = input.snapshot.sourceFiles[entry.sourceFileIndex];
     if (!source) throw new Error(`Workspace Hook source is missing for ${reviewItemId}`);
     return workspaceHookTrustRecordSchema.parse({
-      workspaceIdentity: input.snapshot.workspaceIdentity,
+      workspacePath: input.snapshot.workspacePath,
       hookDeclarationDigest: entry.hookDeclarationDigest,
       digestAlgorithm: "sha256",
       decision: "trusted",

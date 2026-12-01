@@ -27,11 +27,9 @@ const WORKSPACE_FILTER_OPTIONS = ["all", "current"] as const;
 
 export function MigrationSection({
   workspacePath,
-  workspaceIdentity,
   isDesktop,
 }: {
   workspacePath: string | null;
-  workspaceIdentity?: string;
   isDesktop?: boolean;
 }) {
   const { intl, locale } = useZCodeIntl();
@@ -60,7 +58,6 @@ export function MigrationSection({
     clearSelectedSessions,
   } = useClaudeSessionMigration({
     workspacePath,
-    workspaceIdentity,
     isDesktop,
   });
 

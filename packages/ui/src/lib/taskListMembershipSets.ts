@@ -8,7 +8,6 @@ import { buildTaskEntityKey } from "@/lib/taskQueryCache.js";
 
 export interface TaskListMembershipScope {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export type TaskListMembershipService = Pick<
@@ -117,11 +116,9 @@ export interface TaskListMembershipEndpoint {
 
 function scopeParams(scope: TaskListMembershipScope): {
   workspacePath: string;
-  workspaceIdentity?: string;
 } {
   return {
     workspacePath: scope.workspacePath,
-    ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
   };
 }
 

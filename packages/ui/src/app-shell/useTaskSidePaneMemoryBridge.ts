@@ -11,22 +11,19 @@ export function useTaskSidePaneMemoryBridge({
   gitSelectedSourceId,
   setGitSelectedSourceId,
   workspaceAbsPath,
-  workspaceIdentity,
 }: {
   activeTaskId: string | null;
   gitSelectedSourceId: GitChangeSourceId;
   setGitSelectedSourceId: (value: GitChangeSourceId) => void;
   workspaceAbsPath: string;
-  workspaceIdentity?: string;
 }) {
   const memoryKey = useMemo(
     () =>
       buildTaskSidePaneMemoryKey({
         workspacePath: workspaceAbsPath,
-        workspaceIdentity,
         taskId: activeTaskId,
       }),
-    [activeTaskId, workspaceAbsPath, workspaceIdentity],
+    [activeTaskId, workspaceAbsPath],
   );
   const activeGitSourceMemoryKeyRef = useRef<string | null>(memoryKey);
   const [browserRestoreUrls, setBrowserRestoreUrls] = useState(() => {

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "caseName": "side-pane-draft-promotion",
+  "spec": "./test/e2e/ui-shell/panels/side-pane-draft-promotion.test.ts",
+  "providerFixtures": [
+    "./test/e2e/fixtures/upstream/common.json",
+    "./test/e2e/fixtures/upstream/ui-shell/side-pane-draft-promotion.json"
+  ],
+  "fileFixtures": [],
+  "requests": [
+    {
+      "id": "side-pane-draft-promotion-expanded",
+      "description": "展开 Browser 侧栏时提交草稿",
+      "kind": "main",
+      "source": "synthetic",
+      "timingPolicy": "fast-text",
+      "syntheticReason": "用固定文本完成真实模型请求，让侧栏验收专注于首发升迁和标签页状态。"
+    },
+    {
+      "id": "side-pane-draft-promotion-collapsed",
+      "description": "折叠 Browser 侧栏时提交草稿",
+      "kind": "main",
+      "source": "synthetic",
+      "timingPolicy": "fast-text",
+      "syntheticReason": "用固定文本完成真实模型请求，让侧栏验收专注于首发升迁和标签页状态。"
+    },
+    {
+      "id": "side-pane-draft-promotion-new-tab",
+      "description": "侧栏只有新标签页时提交草稿",
+      "kind": "main",
+      "source": "synthetic",
+      "timingPolicy": "fast-text",
+      "syntheticReason": "用固定文本完成真实模型请求，让侧栏验收专注于首发升迁和标签页状态。"
+    }
+  ]
+}

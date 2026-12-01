@@ -6,7 +6,7 @@
 // - 布局 = 二叉分割树（VS Code editor groups 模型）：任意 pane 可向右/向下拆分，
 //   嵌套即得 2x2 等网格；叶子上限 MAX_WORKBENCH_PANES（性能基线 4 pane）。
 // - pane 绑定 = { workspaceScope, sessionId }：pane 自带 workspace 归属（含远程
-//   remoteSessionId），不再限制同 workspace；早期版本的「split 属于别的 workspace 时
+//   attachmentSessionId），不再限制同 workspace；早期版本的「split 属于别的 workspace 时
 //   不渲染」规则删除——pane 跨 workspace tab 常驻。
 // - workspaceScope 语义 = session 归属的主（primary）workspace，是连接路由键；
 //   不是「session 能触达的全部路径」（未来跨 workspace session 的辅助路径是
@@ -37,18 +37,17 @@ export function clampSplitRatio(ratio: number): number {
 /**
  * pane 的 workspace 归属（= session 的 primary workspace，连接路由键）。
  * - 本地：只有 workspacePath；
- * - 远程（SSH/WSL/Docker）：workspaceIdentity 必填（Workspace Identity 约束），
- *   remoteSessionId 指向 remoteWorkspaceSessionStore 的连接（缺省时按 identity 解析）。
+ * - 远程（SSH/WSL/Docker）：workspacePath 必填（Workspace Identity 约束），
+ *   attachmentSessionId 指向 attachmentSessionStore 的连接（缺省时按 identity 解析）。
  */
 export interface PaneWorkspaceScope {
   readonly workspacePath: string;
-  readonly workspaceIdentity?: string;
-  readonly remoteSessionId?: string;
+  readonly attachmentSessionId?: string;
 }
 
-/** 身份/隔离语义统一口径：workspaceKey = workspaceIdentity?.trim() || workspacePath。 */
+/** 身份/隔离语义统一口径：workspaceKey = workspacePath。 */
 export function paneWorkspaceKey(scope: PaneWorkspaceScope): string {
-  return scope.workspaceIdentity?.trim() || scope.workspacePath;
+  return scope.workspacePath;
 }
 
 export function paneBindingMatchesSession(

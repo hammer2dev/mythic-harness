@@ -537,7 +537,6 @@ export function createCommandsService(_options?: CommandsServiceOptions): IComma
   async function list(params: {
     agentSource?: CommandAgentSource;
     workspacePath?: string;
-    workspaceIdentity?: string;
   }): Promise<CommandsListResult> {
     const userCommands: UserCommand[] = [];
     const agentSources = getCommandAgentSources(params.agentSource);

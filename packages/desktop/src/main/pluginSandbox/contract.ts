@@ -33,7 +33,6 @@ export type { PluginSandboxRegisterInput } from "@zcode/shared/mcp-apps";
 
 export interface PluginSandboxRecord extends PluginSandboxHandle {
   workspacePath?: string;
-  workspaceIdentity?: string;
   ownerWebContentsId: number;
   /** 扩展视图没有会话（contentKind "extension"）；其他类型都有。 */
   sessionId?: string;

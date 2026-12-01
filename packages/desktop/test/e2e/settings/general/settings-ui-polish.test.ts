@@ -93,9 +93,12 @@ describe("设置页 UI polish E2E", () => {
       await $('[data-testid="settings-page"] svg.lucide-circle-question-mark').isDisplayed(),
     ).toBe(true);
     expect(
-      await $(
-        '[data-testid="settings-page"] button[aria-label="titleBar.windowMenu"]',
-      ).isExisting(),
+      await browser.execute(() => {
+        const page = document.querySelector('[data-testid="settings-page"]');
+        return Array.from(
+          page?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? [],
+        ).some((button) => /window menu|窗口菜单/iu.test(button.getAttribute("aria-label") ?? ""));
+      }),
     ).toBe(false);
     expect(
       await $(
@@ -114,9 +117,8 @@ describe("设置页 UI polish E2E", () => {
       expect(await primaryNavigation.$("img").getSize("width")).toBe(22);
       const settingsSidebar = await $('[data-testid="settings-page"] > aside');
       await expect(settingsSidebar.$(titleSelector)).toHaveText("设置");
-      expect((await settingsSidebar.getCSSProperty("background-color")).value).toBe(
-        (await primaryNavigation.getCSSProperty("background-color")).value,
-      );
+      // DESIGN：一级图标栏可使用更深的 primary-navigation；设置二级栏必须落在 sidebar 语义上。
+      expect(await settingsSidebar.getAttribute("class")).toContain("bg-sidebar");
       const screenshotDir = join(process.cwd(), ".e2e-artifacts", "desktop-logo");
       await mkdir(screenshotDir, { recursive: true });
       await browser.saveScreenshot(join(screenshotDir, `settings-${theme}.png`));
@@ -580,6 +582,28 @@ describe("设置页 UI polish E2E", () => {
       lastHasBottomBorder: false,
       modelContentPaddingInline: "12px",
     });
+
+    const repository = new NodePersonalProviderConfigRepository({
+      filePath: getE2EAppDataPaths().configFile,
+      pollingIntervalMs: false,
+    });
+    try {
+      await browser.waitUntil(
+        async () =>
+          (await repository.read()).providers.get(REORDER_MODELS_PROVIDER_ID)
+            ?.modelOrder?.join("/") === expectedOrder.join("/"),
+        { timeoutMsg: "Personal Config did not persist the reordered models" },
+      );
+    } finally {
+      repository.dispose();
+    }
+    const providerDialog = $(sel("model-provider-dialog"));
+    await providerDialog.$('[data-slot="dialog-close"]').click();
+    await providerDialog.waitForExist({ reverse: true });
+    await clickTestIdByWebDriver(
+      testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${REORDER_MODELS_PROVIDER_ID}`),
+    );
+    await waitForModelOrder(expectedOrder);
   });
 
   it("MP-UI-04: 删除供应商后列表与 Personal Config 同时移除", async function () {
@@ -819,9 +843,12 @@ describe("设置页 UI polish E2E", () => {
         await setPresentation(presentation);
         await verifyModelEditorFocusFeedback();
         const geometry = await browser.execute(() => {
-          const dialog = document.querySelector<HTMLElement>('[data-slot="dialog-content"]')!;
+          // 供应商配置与模型 metadata 是嵌套弹窗；按 metadata 滚动容器反查它自己的 dialog。
+          const scroller = document.querySelector<HTMLElement>(
+            '[data-model-settings-scroll="true"]',
+          )!;
+          const dialog = scroller.closest<HTMLElement>('[data-slot="dialog-content"]')!;
           const heading = dialog.querySelector<HTMLElement>('[data-slot="dialog-header"]')!;
-          const scroller = dialog.querySelector<HTMLElement>("[data-model-settings-scroll]")!;
           const bounds = dialog.getBoundingClientRect();
           return {
             titleVisible: heading.getBoundingClientRect().top >= bounds.top,
@@ -857,10 +884,10 @@ describe("设置页 UI polish E2E", () => {
       }
       expect(
         await browser.execute(() => {
-          const dialog = document.querySelector<HTMLElement>('[data-slot="dialog-content"]');
           const scroller = document.querySelector<HTMLElement>(
             '[data-model-settings-scroll="true"]',
           );
+          const dialog = scroller?.closest<HTMLElement>('[data-slot="dialog-content"]') ?? null;
           const firstGroup = document.querySelector<HTMLElement>("[data-model-settings-group]");
           if (!dialog || !scroller || !firstGroup) return null;
           const dialogRect = dialog.getBoundingClientRect();
@@ -1070,35 +1097,6 @@ describe("设置页 UI polish E2E", () => {
       { timeout: 15000, timeoutMsg: "模型配置保存后没有展示成功反馈" },
     );
     await assertLongProviderFeedbackVisible();
-    expect(
-      await browser.execute(() => {
-        const feedback = document.querySelector<HTMLElement>(
-          '[data-provider-detail-feedback-state="success"]',
-        );
-        const viewport = document.querySelector<HTMLElement>(
-          '[data-testid="provider-detail-feedback-viewport"]',
-        );
-        const icon = feedback?.querySelector<HTMLElement>("svg");
-        if (!feedback || !viewport || !icon) return null;
-        return {
-          matchesLoadingWidth:
-            Math.abs(
-              feedback.getBoundingClientRect().width - viewport.getBoundingClientRect().width,
-            ) <= 1,
-          usesXlRadius: feedback.classList.contains("rounded-xl"),
-          iconUsesSuccess: icon.classList.contains("text-success"),
-          neutralSurface:
-            feedback.classList.contains("border-border") &&
-            feedback.classList.contains("bg-popover/95") &&
-            feedback.classList.contains("text-foreground"),
-        };
-      }),
-    ).toEqual({
-      matchesLoadingWidth: true,
-      usesXlRadius: true,
-      iconUsesSuccess: true,
-      neutralSurface: true,
-    });
     await openModelMetadataDialog(REASONING_EDITOR_MODEL_ID, true);
     await browser.waitUntil(
       async () => (await readReasoningLevelValues()).join("/") === "high/low/max",
@@ -1154,6 +1152,12 @@ describe("设置页 UI polish E2E", () => {
       await badge.waitForDisplayed();
       expect(await badge.getText()).toMatch(/视觉|Vision/);
     }
+    // 供应商配置在弹窗内完成；返回工作区前按产品 Escape 语义关闭，避免模态遮罩拦截一级导航。
+    await browser.keys("Escape");
+    await browser.waitUntil(
+      () => browser.execute(() => !document.querySelector('[data-testid="model-provider-dialog"]')),
+      { timeout: 15_000, timeoutMsg: "供应商编辑弹窗没有关闭" },
+    );
     await $(SETTINGS_PRIMARY_RAIL).$(sel("workspace-primary-chat")).click();
     await clickTestIdByWebDriver(TID_CHAT_MODEL_SELECT_TRIGGER);
     // 合并模型菜单先打开 Provider 分组，再进入具体模型列表。
@@ -1315,10 +1319,25 @@ async function clickVisibleButton(label: RegExp) {
 }
 
 async function waitForModelOrder(expected: readonly string[]) {
-  await browser.waitUntil(async () => (await readModelOrder()).join("/") === expected.join("/"), {
-    timeout: 30000,
-    timeoutMsg: `模型顺序没有收敛到 ${expected.join("/")}`,
-  });
+  try {
+    await browser.waitUntil(async () => (await readModelOrder()).join("/") === expected.join("/"), {
+      timeout: 30000,
+      timeoutMsg: `模型顺序没有收敛到 ${expected.join("/")}`,
+    });
+  } catch (error) {
+    const diagnostics = await browser.execute(() => ({
+      dragStyleTrace:
+        (window as Window & { __e2eModelDragStyleTrace?: unknown }).__e2eModelDragStyleTrace ??
+        null,
+      orderTrace:
+        (window as Window & { __e2eModelOrderTrace?: unknown }).__e2eModelOrderTrace ?? null,
+      dialogOpen: Boolean(document.querySelector('[data-testid="model-provider-dialog"]')),
+      activeRow: document.activeElement
+        ? `${document.activeElement.tagName}.${(document.activeElement as HTMLElement).className}`
+        : null,
+    }));
+    throw new Error(`${String(error)}; diag=${JSON.stringify(diagnostics)}`, { cause: error });
+  }
 }
 
 async function beginModelOrderTrace() {
@@ -1402,6 +1421,18 @@ async function finishModelDragStyleTrace() {
 }
 
 async function dragModel(sourceModelId: string, targetModelId: string) {
+  // 供应商模型列表现在位于可滚动弹窗正文；先把目标行滚到可视区，避免拖放终点落在
+  // 弹窗 footer 上导致 dnd-kit 找不到 droppable。
+  await browser.execute(
+    (sourceId, targetId) => {
+      const target = document.querySelector<HTMLElement>(
+        `[data-model-provider-model-id="${CSS.escape(targetId)}"]`,
+      );
+      target?.scrollIntoView({ block: "center" });
+    },
+    sourceModelId,
+    targetModelId,
+  );
   const positions = await browser.execute(
     (sourceId, targetId) => {
       const source = document.querySelector<HTMLElement>(
@@ -1414,10 +1445,12 @@ async function dragModel(sourceModelId: string, targetModelId: string) {
       const sourceRect = source.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
       return {
-        startX: Math.round(sourceRect.left + sourceRect.width / 2),
+        // 弹窗内的行比旧详情栏窄，行中心会落到测试/删除按钮上并被 drag activator 排除；
+        // 从行左侧 padding 拖动，落点同样避开右侧操作按钮。
+        startX: Math.round(sourceRect.left + 6),
         startY: Math.round(sourceRect.top + sourceRect.height / 2),
-        endX: Math.round(targetRect.left + targetRect.width / 2),
-        endY: Math.round(targetRect.bottom - 4),
+        endX: Math.round(targetRect.left + 6),
+        endY: Math.round(targetRect.top + targetRect.height * 0.75),
       };
     },
     sourceModelId,
@@ -1555,47 +1588,62 @@ async function assertLongProviderFeedbackVisible() {
       [600, 500],
     ]) {
       await setRendererViewport(width!, height!);
-      for (const side of ["navigation", "detail"]) {
-        const results = await browser.execute((side) => {
-          const panel = document.querySelector<HTMLElement>(
-            '[data-model-provider-split-panel="true"]',
-          )!;
-          const main = panel.closest("main")!;
-          const detail = panel.querySelector<HTMLElement>(
-            '[data-model-provider-detail-scroll="true"]',
-          )!;
-          const target = panel.querySelector<HTMLElement>(
-            `[data-model-provider-${side}-scroll="true"]`,
-          )!;
-          const probe = document.createElement("div");
-          probe.dataset.feedbackLayoutProbe = "true";
-          probe.style.height = "1200px";
-          target.prepend(probe);
-          const feedback = panel.querySelector<HTMLElement>(
-            '[data-provider-detail-feedback-state="success"]',
-          )!;
-          const fullHeight = main.scrollHeight;
-          const results = [0, (main.scrollHeight - main.clientHeight) / 2, main.scrollHeight].map(
-            (offset) => {
-              main.scrollTop = offset;
-              const rect = feedback.getBoundingClientRect();
-              const viewport = main.getBoundingClientRect();
-              const column = detail.getBoundingClientRect();
-              return {
-                visible:
-                  rect.height > 0 && rect.top >= viewport.top && rect.bottom <= viewport.bottom,
-                insideColumn: rect.left >= column.left && rect.right <= column.right,
-                stableHeight: main.scrollHeight === fullHeight,
-              };
-            },
-          );
-          probe.remove();
-          main.scrollTop = 0;
-          return results;
-        }, side);
-        for (const result of results)
-          expect(result).toEqual({ visible: true, insideColumn: true, stableHeight: true });
-      }
+      // 供应商配置迁移到弹窗后，长内容滚动发生在弹窗正文；成功反馈必须始终留在弹窗可视区内，
+      // 且滚动或撑高内容不能改变弹窗高度。
+      const { positions, feedbackStyle } = await browser.execute(() => {
+        const dialog = document.querySelector<HTMLElement>(
+          '[data-testid="model-provider-dialog"]',
+        )!;
+        const body = dialog.querySelector<HTMLElement>('[data-model-provider-dialog-body="true"]')!;
+        const feedback = dialog.querySelector<HTMLElement>(
+          '[data-provider-detail-feedback-state="success"]',
+        )!;
+        const viewport = feedback.closest<HTMLElement>(
+          '[data-testid="provider-detail-feedback-viewport"]',
+        )!;
+        const icon = feedback.querySelector("svg")!;
+        const feedbackStyle = {
+          matchesLoadingWidth:
+            Math.abs(
+              feedback.getBoundingClientRect().width - viewport.getBoundingClientRect().width,
+            ) <= 1,
+          usesXlRadius: feedback.classList.contains("rounded-xl"),
+          iconUsesSuccess: icon.classList.contains("text-success"),
+          neutralSurface:
+            feedback.classList.contains("border-border") &&
+            feedback.classList.contains("bg-popover/95") &&
+            feedback.classList.contains("text-foreground"),
+        };
+        const probe = document.createElement("div");
+        probe.dataset.feedbackLayoutProbe = "true";
+        probe.style.height = "1200px";
+        body.prepend(probe);
+        // 弹窗高度允许随内容增长到 max-height；这里验证滚动长正文时高度不再变化。
+        const dialogRect = dialog.getBoundingClientRect();
+        const results = [0, (body.scrollHeight - body.clientHeight) / 2, body.scrollHeight].map(
+          (offset) => {
+            body.scrollTop = offset;
+            const rect = feedback.getBoundingClientRect();
+            return {
+              visible:
+                rect.height > 0 && rect.top >= dialogRect.top && rect.bottom <= dialogRect.bottom,
+              insideColumn: rect.left >= dialogRect.left && rect.right <= dialogRect.right,
+              stableHeight: dialog.getBoundingClientRect().height === dialogRect.height,
+            };
+          },
+        );
+        probe.remove();
+        body.scrollTop = 0;
+        return { positions: results, feedbackStyle };
+      });
+      expect(feedbackStyle).toEqual({
+        matchesLoadingWidth: true,
+        usesXlRadius: true,
+        iconUsesSuccess: true,
+        neutralSurface: true,
+      });
+      for (const result of positions)
+        expect(result).toEqual({ visible: true, insideColumn: true, stableHeight: true });
     }
   } finally {
     await browser.execute(() =>

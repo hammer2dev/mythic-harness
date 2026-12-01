@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ZCodeProvider } from "@zcode/shared";
 import { logger } from "@/logger.js";
-import { shouldEnableWorkspaceRpc } from "@/lib/workspaceRpcAvailability.js";
 import { useZCodeTaskService } from "@/hooks/useZCodeTaskService.js";
-import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
-import { useResolvedRemoteWorkspaceSessionId } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
+import { useServices } from "@/hooks/useServices.js";
 import type { IZCodeTaskService } from "@zcode/services";
 
 interface WorkspaceProviderConfigFileState {
@@ -42,24 +40,12 @@ export function resolveWorkspaceProviderConfigZCodeService(params: {
   configuredServiceScope: WorkspaceProviderConfigServiceScope;
   workspaceZCodeService: IZCodeTaskService;
   baseZCodeService: IZCodeTaskService | null;
-  remoteSessionId: string | null;
 }): IZCodeTaskService | null {
   if (params.configuredServiceScope === "workspace") {
     return params.workspaceZCodeService;
   }
 
-  if (params.baseZCodeService) {
-    return params.baseZCodeService;
-  }
-
-  // Bugfix: 远程 workspace 下如果误回退到 workspaceZCodeService，
-  // “前往配置”会读到远端绝对路径（如 /root/...），本机无法正确打开。
-  // 这里在远程会话里严格要求 baseZCodeService，就绪前先等待，不再冒险走错误 fallback。
-  if (params.remoteSessionId) {
-    return null;
-  }
-
-  return params.workspaceZCodeService;
+  return params.baseZCodeService ?? params.workspaceZCodeService;
 }
 
 /**
@@ -70,8 +56,8 @@ export function resolveWorkspaceProviderConfigZCodeService(params: {
 export function useWorkspaceProviderConfigFile(
   workspacePath: string,
   provider: ZCodeProvider,
-  preferredRemoteSessionId?: string | null,
-  workspaceIdentity?: string,
+  preferredAttachmentSessionId?: string | null,
+  _unused?: string,
   options?: {
     serviceScope?: "workspace" | "base";
     enabled?: boolean;
@@ -79,35 +65,19 @@ export function useWorkspaceProviderConfigFile(
 ) {
   const workspaceZCodeService = useZCodeTaskService(
     workspacePath,
-    preferredRemoteSessionId,
-    workspaceIdentity,
+    preferredAttachmentSessionId,
+    undefined,
   );
   const configuredServiceScope = options?.serviceScope ?? "workspace";
   const enabled = options?.enabled ?? true;
-  const remoteSessionId = useResolvedRemoteWorkspaceSessionId(
-    workspacePath,
-    preferredRemoteSessionId,
-    workspaceIdentity,
-  );
-  const baseZCodeService = useRemoteWorkspaceSessionStore(
-    (state) => state.baseServices?.zcodeTaskService ?? null,
-  );
-  const workspaceRpcEnabled = shouldEnableWorkspaceRpc({
-    workspaceIdentity,
-    remoteSessionId,
-  });
+  const baseServices = useServices();
+  const baseZCodeService = baseServices.zcodeTaskService;
   const zcodeTaskService = resolveWorkspaceProviderConfigZCodeService({
     configuredServiceScope,
     workspaceZCodeService,
     baseZCodeService,
-    remoteSessionId,
   });
-  const zcodeServiceScope =
-    configuredServiceScope === "base"
-      ? "base"
-      : remoteSessionId && workspaceZCodeService !== baseZCodeService
-        ? "remote"
-        : "base";
+  const zcodeServiceScope = configuredServiceScope;
   const [state, setState] =
     useState<WorkspaceProviderConfigFileState>(INITIAL_STATE);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -120,10 +90,8 @@ export function useWorkspaceProviderConfigFile(
   useEffect(() => {
     let disposed = false;
 
-    if (!workspacePath || !enabled || !workspaceRpcEnabled) {
+    if (!workspacePath || !enabled) {
       requestVersionRef.current += 1;
-      // Bugfix: 恢复断连远端 workspace 时，provider 配置路径读取不能抢在 remote session
-      // 绑定前访问断连代理，否则会把 ZCODE_REMOTE_WORKSPACE_DISCONNECTED 记录成配置读取失败。
       setState({
         path: null,
         exists: false,
@@ -161,13 +129,12 @@ export function useWorkspaceProviderConfigFile(
     });
 
     logger.info(
-      `[useWorkspaceProviderConfigFile] 开始读取 provider 配置路径 workspace=${workspacePath} provider=${provider} scope=${zcodeServiceScope} session=${remoteSessionId ?? "none"}`,
+      `[useWorkspaceProviderConfigFile] 开始读取 provider 配置路径 workspace=${workspacePath} provider=${provider}`,
     );
 
     void zcodeTaskService
       .getWorkspaceProviderConfigFile({
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
         provider,
       })
       .then((result) => {
@@ -176,7 +143,7 @@ export function useWorkspaceProviderConfigFile(
         }
 
         logger.info(
-          `[useWorkspaceProviderConfigFile] 读取 provider 配置路径成功 workspace=${workspacePath} provider=${provider} scope=${zcodeServiceScope} session=${remoteSessionId ?? "none"} exists=${result.exists} path=${result.path}`,
+          `[useWorkspaceProviderConfigFile] 读取 provider 配置路径成功 workspace=${workspacePath} provider=${provider} exists=${result.exists} path=${result.path}`,
         );
 
         setState({
@@ -196,7 +163,6 @@ export function useWorkspaceProviderConfigFile(
           workspacePath,
           provider,
           scope: zcodeServiceScope,
-          remoteSessionId,
           error: message,
         });
         setState({
@@ -216,10 +182,7 @@ export function useWorkspaceProviderConfigFile(
     enabled,
     provider,
     refreshVersion,
-    remoteSessionId,
-    workspaceIdentity,
     workspacePath,
-    workspaceRpcEnabled,
   ]);
 
   // Bugfix: provider 配置状态会继续作为 Shell/Header/Menu props 透传。

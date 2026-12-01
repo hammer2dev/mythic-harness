@@ -34,8 +34,8 @@ function getBrowserStorage(): StorageLike | null {
   }
 }
 
-export function getComposerDraftStorageKey(workspacePath: string, workspaceIdentity?: string) {
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+export function getComposerDraftStorageKey(workspacePath: string, _unused?: string) {
+  const workspaceKey = workspacePath;
   return `${STORAGE_KEY_PREFIX}${encodeURIComponent(workspaceKey)}`;
 }
 
@@ -70,10 +70,10 @@ function readPersistedDraftFile(
 export function clearPersistedComposerDraft(
   workspacePath: string,
   taskId: string | null,
-  workspaceIdentity?: string,
+  _unused?: string,
   storage: StorageLike | null = getBrowserStorage(),
 ) {
-  const key = getComposerDraftStorageKey(workspacePath, workspaceIdentity);
+  const key = getComposerDraftStorageKey(workspacePath, undefined);
   const file = readPersistedDraftFile(storage, key);
   if (!file) {
     return;

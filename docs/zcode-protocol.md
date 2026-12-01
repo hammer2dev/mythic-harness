@@ -7,8 +7,7 @@ ZCode Protocol 是 App、Host Process 与 `zcode-cli` 之间唯一的 Agent 协�
 - 协议实体统一叫 `session`；产品层历史 `taskId` 在聊天主链路中等同于 `sessionId`。
 - CLI 是 conversation 的事实源。消息行、运行阶段、队列、交互请求、模型配置、usage、goal 与控制能力都来自 `ConversationSnapshot`。
 - UI 只拥有草稿、滚动、焦点、面板展开等纯本地展示状态，不能在 renderer 中维护第二份权威消息或队列。
-- 桌面使用 `desktop-continuous`，手机远控使用 `web-remote-replayable`。两种 profile 共享同一 CLI 投影，但恢复语义不能互相扩散。
-- 手机 `/remote` 只 attach 已有 Host/CLI，不创建独立 Agent runtime。
+- Desktop 使用 `desktop-continuous`，独立 Web 使用 `web-remote-replayable`。两种 profile 都以 CLI 投影为准，各自遵循对应的恢复规则。
 
 ## 传输拓扑
 
@@ -24,6 +23,8 @@ zcode-cli app-server
   ├─ ProductProjection reducer
   └─ conversation topic publisher
 ```
+
+独立 Web 浏览器通过 `/ws` 连接 Web 服务端，以 `@zcode/rpc` 调用服务接口。Web 服务端通过 stdio 与其 `zcode-cli app-server` 通信。
 
 stdio NDJSON 只按 LF 字节 `0x0a` 分帧；写帧格式固定为 `JSON.stringify(message) + "\n"`。reader 可兼容帧尾 CRLF，但不得 trim 或改写帧内字符串。
 
@@ -47,7 +48,7 @@ subscribe(topic, baseSeq, baseLogEpoch)
 - model、mode、thought、follow-up 配置；
 - usage、goal、background work 与 control availability。
 
-客户端只允许按 seq 连续应用 delta。重复或迟到帧静默丢弃，出现 gap 时重新订阅并以 snapshot 收敛。桌面 continuous 不拼接手机 replayable 的运行态恢复消息。
+客户端只允许按 seq 连续应用 delta。重复或迟到帧静默丢弃，出现 gap 时重新订阅并以 snapshot 收敛。运行态恢复遵循各自的 delivery profile。
 
 ## V4 写路径
 
@@ -83,12 +84,11 @@ ACK 状态为 `accepted | rejected | stale | duplicate | noop | failed`。ACK �
 - `workspace-config/<workspaceId>`：模型/模式等 configOptions 与 slash command 目录；它服务草稿和
   toolbar catalog，不覆盖已绑定 session 的 `snapshot.config`。
 
-二者各自拥有 seq/logEpoch/subscription recovery，不能共享 conversation 的水位或把 workspacePath
-替代远程 workspaceIdentity。
+二者各自维护 seq、logEpoch 和订阅恢复水位。conversation topic 也维护独立的水位。
 
 ## 队列语义
 
-CLI runtime command queue 是唯一权威队列。running 时的普通输入和 `/goal` 都在 CLI admission 边界按 `inputRouting` 决定立即执行、enqueue、guide 或要求用户处理 held queue。桌面和手机不各自维护一条 accepted queue。
+CLI runtime command queue 是唯一权威队列。running 时的普通输入和 `/goal` 都在 CLI admission 边界按 `inputRouting` 决定立即执行、enqueue、guide 或要求用户处理 held queue。Desktop 和独立 Web 都以 CLI 投影的队列为准。
 
 UI 可以做短暂 optimistic 展示，但删除、编辑、立即发送、排序和 auto-drain 都必须发送对应 V4 command，并等待 snapshot/delta 收敛。
 
@@ -98,21 +98,17 @@ UI 可以做短暂 optimistic 展示，但删除、编辑、立即发送、排�
 
 ## 进程与工作区隔离
 
-一个 App 可以运行多个 workspace window；每个窗口有独立 Local Host，远程连接另由该窗口作用域内的
-Remote Host 承载。所有 Host 都以 `workspaceKey = workspaceIdentity?.trim() || workspacePath`
-隔离 workspace，每个 workspaceKey 最多启动一个聊天 CLI 进程：
+Desktop 可以运行多个工作区窗口，每个窗口有自己的本地 Window Host。每个 Host 按 `workspaceKey` 管理工作区与 Agent 进程的绑定：
 
 ```text
-App
+Desktop
   └─ workspace window
-      ├─ Local Host
-      │  ├─ workspaceKey A ── zcode-cli A
-      │  └─ workspaceKey B ── zcode-cli B
-      └─ Remote Host(s)
-          └─ remoteSessionId / attachment ── workspaceKey C ── zcode-cli C
+      └─ Local Host
+          ├─ workspaceKey A ── zcode-cli A
+          └─ workspaceKey B ── zcode-cli B
 ```
 
-`workspacePath` 只用于文件系统与命令 cwd；身份、缓存、队列、会话绑定和跨进程关联必须使用 workspaceKey。远程 workspace 必须贯穿传递 `workspaceIdentity` 和 `remoteSessionId`。
+Host 以 `workspacePath` 作为 `workspaceKey`。会话执行目录另按会话的工作区和 worktree 绑定解析。
 
 ## Provider 配置
 
@@ -121,7 +117,7 @@ Host 把带 revision 的 registry 同步给对应 workspace CLI。聊天 UI 用 
 可选模型，用 conversation snapshot 读取当前配置；endpoint 和 API key 不进入 snapshot，也不随每次输入
 重复下发。草稿可读取该 workspace 下的全局上次选择作为 create/预热种子，但它不能覆盖已有 session。
 
-运行中切换配置默认影响下一轮。secret 不进入 snapshot；远程 workspace 也使用同一 provider-registry command，不依赖旧版配置文件。
+运行中切换配置默认影响下一轮。
 
 ## 兼容回合开始事件
 
@@ -132,7 +128,7 @@ CLI 内部 `TurnStarted.isFirstMessage` 只用于首条消息归因，经独立 
 旧协议的其他字段、严格校验以及两种 deliveryKind 的投递语义不变。
 
 接收侧单独兼容旧发送方：8172e49580 之后、148827e6dc 之前的 CLI 会把该字段原样放进
-`turn.started`（例如远端设备上的旧版 CLI）。App 的 `zcodeTurnStartedEventPayloadSchema` 因此
+`turn.started`。App 的 `zcodeTurnStartedEventPayloadSchema` 因此
 声明 `isFirstMessage` 为可选布尔并忽略它，避免整条事件被丢弃（2026-11-17 mac E2E 发现：Bot 串轮、
 运行中会话摘要与插件会话读取失败）。当前 CLI 仍按上文不发送；这条兼容不改变发送侧规则。
 回归：CLI `session-mapper-turn-payload.test.ts` 绕过 mapper 直接解析带 `true`/`false`/缺省值的事件。
@@ -157,6 +153,6 @@ desktop-continuous 或 web-remote-replayable 的投递与恢复边界。
 ## 修改规则
 
 - 修改协议前先改 `packages/shared/src/zcode-protocol-v4/` 的 schema、纯函数和 spec。
-- 协议变更必须同时验证 CLI reducer、Host transport、desktop continuous 与 mobile replayable。
-- 禁止在 UI、relay 或 Electron main 中复制 session/task/stream/queue/snapshot 业务状态。
+- 协议变更必须同时验证 CLI reducer、Host transport、Desktop continuous 与独立 Web replayable。
+- UI 和 Electron Main 以 CLI 提供的会话、消息流、队列和快照为准。
 - 旧 `packages/shared/src/zcode-protocol/index.ts` 只能缩减兼容面，不能承接新的聊天能力。

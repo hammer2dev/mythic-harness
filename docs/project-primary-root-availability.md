@@ -67,7 +67,7 @@
 
 1. 单/双 root 项目的主目录移走后：标题置灰但可展开/收起并打开真实历史消息，行内/右键的新建与查看文件禁用，准确提示；附加目录仍在时也不能打开文件树或新建，编辑入口可用。
 2. 目录移回后 focus 刷新恢复；仅附加目录缺失、空项目均不触发主目录禁用。
-   VP-ROOT-03：目录移走后，顶部新建与快捷键均显示本地化 toast，当前历史或草稿不变、旧目录不被重建；重复操作仍有提示，目录恢复后两个入口均正常新建。桌面与手机均覆盖中英文与深浅主题；手机候选 `manual-review/pending/conversation-session-new-task-missing-root-mobile.test.ts` 通过真实 shared-host 链路验证新建失败提示、草稿保留和恢复。
+   VP-ROOT-03：目录移走后，顶部新建与快捷键均显示本地化 toast，当前历史或草稿不变、旧目录不被重建；重复操作仍有提示，目录恢复后两个入口均正常新建。桌面与手机均覆盖中英文与深浅主题。手机远控已退役，VP-ROOT-03 的现行验证使用桌面端用例。
 3. 真实 Host 单测验证 missing/普通文件/恢复、prepareSession 复检与无副作用；远端路由不在本机探测路径。
 4. pending E2E `conversation-session-project-missing-primary-root.test.ts` 覆盖真实目录移走/恢复、窗口刷新、hover、上下文菜单、明暗主题和窄布局；窄布局不等同于实际手机 shared-host 验证。
 5. 主目录 stat 不返回时：真实 Host 单测验证 readTree 在截止时返回 unavailable、之后立即返回、只发起一次 stat、prepareSession 拒绝且无副作用、stat 返回后恢复；pending SSH E2E `conversation-session-remote-workspace-folder-thread-exhaustion-ssh.test.ts` 验证远端侧栏显示无法访问、新建禁用，同设备其他项目照常打开。

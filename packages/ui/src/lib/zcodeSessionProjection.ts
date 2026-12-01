@@ -791,7 +791,6 @@ export function zcodeSessionSnapshotToTaskMeta(snapshot: ZCodeSessionStateSnapsh
     traceId: generateTraceId(snapshot.session.sessionId),
     title: deriveTitleFromSnapshot(snapshot),
     workspacePath: snapshot.session.workspace.workspacePath,
-    workspaceIdentity: snapshot.session.workspace.workspaceIdentity,
     createdAt: snapshot.session.createdAt,
     updatedAt: snapshot.session.updatedAt,
     mode: fromZCodeMode(snapshot.session.mode),

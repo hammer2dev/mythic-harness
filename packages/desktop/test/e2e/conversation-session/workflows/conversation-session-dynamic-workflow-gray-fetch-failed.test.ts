@@ -1,8 +1,8 @@
 import {
   clearAppData,
+  clickTestIdByWebDriver,
   pinE2ELocale,
   readSettings,
-  waitForTestIdByDom,
 } from "#e2e/helpers/desktop-app";
 import {
   getV4PaneSnapshot,
@@ -19,7 +19,7 @@ import {
   PLUS_WORKFLOW_OPTION_ID,
   SLASH_GOAL_OPTION_ID,
   SLASH_WORKFLOW_OPTION_ID,
-  automationsPageTabTestId,
+  WORKFLOWS_NAV_TEST_ID,
   closePlusMenu,
   closeSlashPanel,
   expectActivatedWorkflowToolSurface,
@@ -95,19 +95,16 @@ describe("动态工作流灰度请求失败（按需加载）", () => {
     expect(addIds.indexOf(PLUS_WORKFLOW_OPTION_ID)).toBe(addIds.indexOf(PLUS_GOAL_OPTION_ID) + 1);
     await closePlusMenu();
 
-    // 3) 自动化页：「自动化 / 工作流」两个标签都在场。
+    // 3) 定时任务页面可达，侧栏仍提供工作流入口。
     await openAutomationsPage();
     expect(await $(AUTOMATIONS_CONTENT_SELECTOR).isDisplayed()).toBe(true);
-    await waitForTestIdByDom(automationsPageTabTestId("workflow"), {
+    await $(`[data-testid="${WORKFLOWS_NAV_TEST_ID}"]`).waitForDisplayed({
       timeout: 30000,
-      timeoutMsg: "自动化页标题没有「工作流」切换",
-    });
-    await waitForTestIdByDom(automationsPageTabTestId("automation"), {
-      timeout: 30000,
-      timeoutMsg: "自动化页标题没有「自动化」切换",
+      timeoutMsg: "配置请求失败后侧栏没有「工作流」入口",
     });
 
     // 4) 新会话普通一轮：请求带着工具面，但没有工作流工具，Agent/Task 描述没有 CreateWorkflow 行。
+    await clickTestIdByWebDriver("workspace-primary-chat");
     await prepareV4ConversationE2E();
     const sessionId = await runTurn(`${PLAIN_ASK} 普通的第一轮。`, "E2E_DWG24_F1_OK");
     await expectDeferredWorkflowToolSurface(PLAIN_ASK);

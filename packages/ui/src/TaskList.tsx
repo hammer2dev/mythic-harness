@@ -13,7 +13,6 @@ import { useTabStore } from "@/store/TabStoreProvider.js";
 import { MemoTaskItem, TaskListItemContextMenuContent } from "@/TaskListItem.js";
 import { TaskListLoadingHint } from "@/TaskListLoadingHint.js";
 import { TaskRenameDialog } from "@/TaskRenameDialog.js";
-import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 import { compareZCodeTaskListItems } from "@/lib/taskListOrdering.js";
 import { logger } from "@/logger.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
@@ -28,8 +27,7 @@ const EMPTY_PINNED_TASKS: ZCodeTaskMeta[] = [];
 // TaskList 先整体 memo，避免无关父 render 重新遍历任务并触发 MemoTaskItem props 计算。
 export const TaskList = memo(function TaskList({
   workspacePath,
-  remoteSessionId,
-  workspaceIdentity,
+  attachmentSessionId,
   tasks,
   pinnedTasks = EMPTY_PINNED_TASKS,
   activeTaskId,
@@ -40,7 +38,6 @@ export const TaskList = memo(function TaskList({
   showFooter = true,
   showEmptyState = true,
   taskRowVariant = "default",
-  hoverEnabled = true,
   loading: inputLoading,
   hasMore = false,
   onShowMore,
@@ -49,7 +46,6 @@ export const TaskList = memo(function TaskList({
   onArchiveTask,
   isArchived = false,
   onSetTaskUnread,
-  mobileActiveTaskKey,
   readOnlyReason,
   onOpenFileTree,
   organizationActions,
@@ -57,8 +53,7 @@ export const TaskList = memo(function TaskList({
 }: {
   organizationActions?: React.ReactNode;
   workspacePath: string;
-  remoteSessionId?: string;
-  workspaceIdentity?: string;
+  attachmentSessionId?: string;
   tasks: ZCodeTaskMeta[];
   pinnedTasks?: ZCodeTaskMeta[];
   activeTaskId: string | null;
@@ -69,7 +64,6 @@ export const TaskList = memo(function TaskList({
   showFooter?: boolean;
   showEmptyState?: boolean;
   taskRowVariant?: "default" | "timeline";
-  hoverEnabled?: boolean;
   loading?: boolean;
   hasMore?: boolean;
   onShowMore?: () => void;
@@ -78,7 +72,6 @@ export const TaskList = memo(function TaskList({
   onArchiveTask: (taskId: string) => Promise<ZCodeTaskMeta | null>;
   isArchived?: boolean;
   onSetTaskUnread: (taskId: string, unread: boolean) => Promise<ZCodeTaskMeta | null>;
-  mobileActiveTaskKey?: string | null;
   readOnlyReason?: string;
   onOpenFileTree?: () => void | Promise<void>;
   renameOnDoubleClick?: boolean;
@@ -136,8 +129,8 @@ export const TaskList = memo(function TaskList({
     // 新建会话如果在按钮点击时就立即 createTask，会把"空任务"也持久化到列表里，
     // 用户只是想先打开输入框，侧边栏却会平白多出一条没有任何消息的记录。
     // 这里改成进入 workspace 级草稿态，等用户真正发送首条消息时再自动创建 task。
-    startDraft(workspacePath, undefined, workspaceIdentity, { createSource: "project" });
-  }, [readOnlyReason, startDraft, workspaceIdentity, workspacePath]);
+    startDraft(workspacePath, undefined, undefined, { createSource: "project" });
+  }, [readOnlyReason, startDraft, workspacePath]);
 
   const handleArchiveTaskFromInline = useCallback(
     async (e: React.MouseEvent, taskId: string) => {
@@ -171,14 +164,13 @@ export const TaskList = memo(function TaskList({
       logger.info("[TaskList] rename start", {
         taskId,
         workspacePath,
-        workspaceIdentity,
         titleLength: currentTitle.length,
       });
       setPendingArchiveTaskId(null);
       setRenamingTaskId(taskId);
       setRenameDraft(currentTitle ?? "");
     },
-    [readOnlyReason, workspaceIdentity, workspacePath],
+    [readOnlyReason, workspacePath],
   );
 
   const handleTogglePinTask = useCallback(
@@ -214,7 +206,6 @@ export const TaskList = memo(function TaskList({
       logger.info("[TaskList] rename submit entered", {
         taskId,
         workspacePath,
-        workspaceIdentity,
         draftLength: renameDraft.length,
         trimmedLength: renameDraft.trim().length,
         taskCount: taskLookup.length,
@@ -224,7 +215,6 @@ export const TaskList = memo(function TaskList({
         logger.warn("[TaskList] rename submit task missing", {
           taskId,
           workspacePath,
-          workspaceIdentity,
         });
         handleCancelRenameTask();
         return;
@@ -235,7 +225,6 @@ export const TaskList = memo(function TaskList({
         logger.info("[TaskList] rename submit unchanged", {
           taskId,
           workspacePath,
-          workspaceIdentity,
           titleLength: normalizedTitle.length,
         });
         handleCancelRenameTask();
@@ -247,7 +236,6 @@ export const TaskList = memo(function TaskList({
       logger.info("[TaskList] rename submit calling onRenameTask", {
         taskId,
         workspacePath,
-        workspaceIdentity,
         previousTitleLength: task.title.length,
         nextTitleLength: normalizedTitle.length,
       });
@@ -258,7 +246,6 @@ export const TaskList = memo(function TaskList({
         logger.error("[TaskList] rename submit onRenameTask rejected", {
           taskId,
           workspacePath,
-          workspaceIdentity,
           message: error instanceof Error ? error.message : String(error),
         });
         throw error;
@@ -266,7 +253,6 @@ export const TaskList = memo(function TaskList({
       logger.info("[TaskList] rename submit onRenameTask resolved", {
         taskId,
         workspacePath,
-        workspaceIdentity,
         resolved: Boolean(renamedTask),
         resolvedTitleLength: renamedTask?.title.length,
       });
@@ -274,7 +260,6 @@ export const TaskList = memo(function TaskList({
         logger.warn("[TaskList] rename submit returned empty meta", {
           taskId,
           workspacePath,
-          workspaceIdentity,
         });
         toast(intl.formatMessage({ id: "taskList.renameFailed" }));
         return;
@@ -284,7 +269,6 @@ export const TaskList = memo(function TaskList({
       logger.info("[TaskList] rename submit dialog closed", {
         taskId,
         workspacePath,
-        workspaceIdentity,
       });
     },
     [
@@ -294,7 +278,6 @@ export const TaskList = memo(function TaskList({
       readOnlyReason,
       renameDraft,
       taskLookup,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -372,17 +355,12 @@ export const TaskList = memo(function TaskList({
       <MemoTaskItem
         key={task.taskId}
         workspacePath={workspacePath}
-        remoteSessionId={remoteSessionId}
+        attachmentSessionId={attachmentSessionId}
         task={task}
         variant={taskRowVariant}
-        hoverEnabled={hoverEnabled}
         isPinned={isPinned}
         isArchived={isArchived}
         isActive={isWorkspaceActive && task.taskId === activeTaskId}
-        isMobileActive={
-          mobileActiveTaskKey ===
-          `${buildTaskWorkspaceKey(workspacePath, workspaceIdentity)}:${task.taskId}`
-        }
         onSelectTask={handleSelectTaskItem}
         onArchiveTaskInline={handleArchiveTaskFromInline}
         onCancelArchiveConfirm={handleCancelArchiveConfirm}
@@ -420,7 +398,6 @@ export const TaskList = memo(function TaskList({
             logger.info("[TaskList] rename confirm dispatched", {
               renamingTaskId,
               workspacePath,
-              workspaceIdentity,
               draftLength: renameDraft.length,
             });
             if (!renamingTaskId) {
@@ -474,7 +451,7 @@ export const TaskList = memo(function TaskList({
               {contextMenuTask ? (
                 <TaskListItemContextMenuContent
                   workspacePath={workspacePath}
-                  remoteSessionId={remoteSessionId}
+                  attachmentSessionId={attachmentSessionId}
                   task={contextMenuTask}
                   isPinned={pinnedTaskIdSet.has(contextMenuTask.taskId)}
                   isArchived={isArchived}

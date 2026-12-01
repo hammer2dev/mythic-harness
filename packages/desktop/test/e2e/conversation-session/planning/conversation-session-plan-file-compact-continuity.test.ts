@@ -1,4 +1,5 @@
 import { getLatestUpstreamToolResultByToolCallId } from "#e2e/helpers/conversation-session-network";
+import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { DEFAULT_WORKSPACE, clearAppData } from "#e2e/helpers/desktop-app";
@@ -7,10 +8,10 @@ import {
   E2E_REPLY_TOKEN,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
   waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import {
   getUpstreamRequestRecordCount,
@@ -55,9 +56,11 @@ describe("conversation session plan file compact continuity", () => {
       `${EXIT_MARKER}: call ExitPlanMode with the proposed plan.`,
     ].join(" ");
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "plan file compact prompt 发送后输入框没有清空");
-    await waitForV4UserMessageContaining(PROMPT_MARKER);
+    await sendV4PromptAndWaitAccepted(
+      prompt,
+      `${PROMPT_MARKER}_${runId}`,
+      "plan file compact 首发未被接受",
+    );
     const activeTask = await waitForV4ConversationState(
       (snapshot) => Boolean(snapshot.sessionId),
       "plan file compact case 没有创建 session",
@@ -132,6 +135,7 @@ describe("conversation session plan file compact continuity", () => {
     await sendV4Prompt("/compact");
     await waitForV4ComposerText("", "plan file compact /compact 发送后输入框没有清空");
     const startedMarker = await waitForCompactMarkerStatus("started", "manual");
+    await releaseControlledReplay("upstream-plan-file-compact-summary-success");
 
     await waitForUpstreamRequest(
       {

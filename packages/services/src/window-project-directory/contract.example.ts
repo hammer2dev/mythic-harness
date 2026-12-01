@@ -2,8 +2,5 @@ import type { WindowProjectDirectoryServices } from "#src/window-project-directo
 
 export async function windowProjectDirectoryExample(directory: WindowProjectDirectoryServices) {
   await directory.changesService.getCapabilities();
-  return Promise.all([
-    directory.projectService.readTree({ includeDeleted: true }),
-    directory.remoteProjectService.readDirectory(),
-  ]);
+  return directory.projectService.readTree({ includeDeleted: true });
 }

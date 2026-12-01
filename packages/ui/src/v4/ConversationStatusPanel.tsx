@@ -237,7 +237,13 @@ export function StatusCapsule({
   return (
     <Popover
       open={open}
-      onOpenChange={(next) => (shared ? shared.setOpen(next ? id : null) : setLocalOpen(next))}
+      onOpenChange={(next) => {
+        if (shared) {
+          shared.setOpen((current) => (next ? id : current === id ? null : current));
+        } else {
+          setLocalOpen(next);
+        }
+      }}
     >
       <PopoverTrigger asChild>
         <Button
@@ -313,7 +319,6 @@ export interface ConversationStatusPanelProps {
   workspacePath: string;
   /** Git 操作所在目录；worktree 任务是会话 cwd，缺省为 workspacePath（docs/git/worktree.md §3.7）。 */
   gitCwd?: string;
-  workspaceIdentity?: string;
   gitSummary?: GitRepositorySummary | null;
   gitDirtyFileCount?: number;
   gitWorktreeReviewSourceId?: GitChangeSourceId | null;
@@ -1013,7 +1018,6 @@ function ConversationStatusPanelImpl(props: ConversationStatusPanelProps) {
   const {
     workspacePath,
     gitCwd,
-    workspaceIdentity,
     gitSummary,
     onRefreshGit,
     parentSessionId,
@@ -1554,7 +1558,6 @@ function ConversationStatusPanelImpl(props: ConversationStatusPanelProps) {
               {onRefreshGit ? (
                 <GitActionMenu
                   workspacePath={gitCwd ?? workspacePath}
-                  workspaceIdentity={workspaceIdentity}
                   gitSummary={gitSummary}
                   activeTaskChangeSummary={props.activeTaskChangeSummary ?? null}
                   onRefreshGit={onRefreshGit}

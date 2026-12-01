@@ -607,7 +607,7 @@ function SubagentTabAvatar({
 }: {
   tab: Extract<WorkspaceSidePaneTab, { type: "subagent-session" }>;
 }) {
-  const { agents } = useSubagents(tab.workspacePath, ZCODE_AGENT_PROVIDER, tab.workspaceIdentity);
+  const { agents } = useSubagents(tab.workspacePath, ZCODE_AGENT_PROVIDER);
   const key = tab.subagentType.trim().toLowerCase();
   const color = agents.find(
     (agent) => agent.name.trim().toLowerCase() === key || agent.id.trim().toLowerCase() === key,

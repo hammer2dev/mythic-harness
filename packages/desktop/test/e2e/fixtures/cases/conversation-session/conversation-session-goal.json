@@ -20,7 +20,7 @@
       "kind": "main",
       "timingPolicy": "controlled-stream",
       "source": "synthetic",
-      "syntheticReason": "goal 设置后需要短暂 streaming 窗口验证 active target 且没有 validating lock，随后自然进入 completed 态以覆盖 H02。"
+      "syntheticReason": "首段输出后控制回放，等 active target 和无 validating lock 断言结束再释放，保留真实 verifier 和 completed 流程。"
     },
     {
       "id": "upstream-goal-set-verifier-passed",
@@ -34,7 +34,7 @@
       "kind": "main",
       "timingPolicy": "controlled-stream",
       "source": "synthetic",
-      "syntheticReason": "goal 更新后需要短暂 streaming 窗口验证新 target 生效且没有 validating lock，随后自然进入 completed 态以收口 case。"
+      "syntheticReason": "更新后的首段输出后控制回放，等新 active target 和无 validating lock 断言结束再释放，由真实 verifier 验证完成。"
     },
     {
       "id": "upstream-goal-update-verifier-passed",

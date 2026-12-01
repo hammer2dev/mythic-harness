@@ -41,7 +41,6 @@ export function createTaskFacts(options: {
       if (!current()) return;
       const task = {
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         taskId: fact.sessionId,
       };
       if (!fact.exists) {
@@ -91,7 +90,6 @@ export function createTaskFacts(options: {
         traceId: generateTraceId(summary.sessionId),
         title: summary.title,
         workspacePath: target.workspacePath,
-        workspaceIdentity: target.workspaceIdentity,
         createdAt: summary.createdAt,
         updatedAt: summary.lastActivityAt,
         mode: "default",

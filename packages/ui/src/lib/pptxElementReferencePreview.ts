@@ -10,8 +10,7 @@ import { isWorkspaceFilePathInside } from "@/workspace-file-tree/model.js";
 
 export interface PptxElementReferencePreviewScope {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 function createPptxReferencePreviewNavigation(
@@ -44,11 +43,8 @@ export function createPptxElementReferencePreviewSource(
     title: reference.sourceTitle,
     path: reference.sourcePath,
     workspacePath: reference.workspacePath,
-    ...(reference.workspaceIdentity
-      ? { workspaceIdentity: reference.workspaceIdentity }
-      : {}),
-    ...(reference.remoteSessionId
-      ? { workspaceRemoteSessionId: reference.remoteSessionId }
+    ...(reference.attachmentSessionId
+      ? { workspaceAttachmentSessionId: reference.attachmentSessionId }
       : {}),
     referenceNavigation: createPptxReferencePreviewNavigation(reference),
   };

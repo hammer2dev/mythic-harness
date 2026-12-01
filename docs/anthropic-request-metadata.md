@@ -31,32 +31,31 @@
 
 ## DeviceMid 所有权
 
-Desktop、远端 zcode-server 和 zcode-cli 拥有彼此独立的“确保 deviceMid 存在”入口，但共同读写同一份状态：
+Desktop 和 zcode-cli 分别确保 `deviceMid` 存在。使用同一数据根目录时，它们读写同一个状态文件。
 
 ```text
-Desktop ensure（同步） ─────────┐
-远端 server ensure（启动时异步）├─> {dataBaseDir}/.zcode/v2/telemetry-state.json.deviceMid
-CLI ensure（异步） ─────────────┘                          │
-                                                  v
-                                  zcode-cli Anthropic metadata.device_id
+Desktop ensure（同步） ──┐
+                        ├─> {dataBaseDir}/.zcode/v2/telemetry-state.json.deviceMid
+CLI ensure（异步） ──────┘                       │
+                                                ▼
+                                    zcode-cli Anthropic metadata.device_id
 ```
 
-- 本地 Desktop 通常会在 Agent 启动前生成 `deviceMid`，zcode-cli 读取并消费同一个值。
-- 独立 CLI 或 SSH/WSL/Docker Agent 无需依赖 Desktop，由 CLI 自己生成并持久化；SSH/WSL/Docker 远端的 `zcode-server` 启动时也会确保同一文件里有 `deviceMid`，Agent 随后读到同一个值。
+- Desktop 在启动本地 Agent 前确保 `deviceMid` 存在，zcode-cli 读取并消费同一个值。
+- 独立 CLI 和独立 Web 服务端启动的 Agent 由 zcode-cli 读取或生成并持久化 `deviceMid`。
 - CLI 使用与 Desktop/telemetry 相同的 `createUuid()` 格式，并保留 state 文件中的其他字段。
 - CLI 使用 `telemetry-state.lock` 协调并发读写，进程内按 state 文件缓存同一个 ensure promise。
 - 文件读写或锁异常不能阻断模型请求；此时返回并缓存当前进程生成的 UUID，下次进程启动再尝试持久化。
 - `ZCODE_DATA_BASE_DIR` 决定实际数据根目录；没有配置时回退到当前 Agent 环境的 home 目录。
 - model I/O debug 记录保留 metadata 结构，但将 `user_id` 整体替换为 `[REDACTED]`，不落盘设备身份。
 
-因此本地 Desktop 与其启动的 Agent 消费同一设备身份；远端 Agent 在远端数据目录拥有独立设备身份。
-手机 `/remote` 通过 shared-host attachment 使用已连接 Agent 的身份，不生成手机端身份。
+独立 Web 发起的请求使用 Web 服务端所启动 Agent 的数据目录及其 `deviceMid`。
 
 ## 请求路径与边界
 
 ```text
 ModelStatusContext.sessionId ──归一化──────────────┐
-CLI ensureDeviceMid() ────────读取/生成────────────┼─> JSON.stringify(user_id)
+CLI ensureCliDeviceMid() ─────读取/生成────────────┼─> JSON.stringify(user_id)
 account_uuid ─────────────────固定空字符串─────────┘
                                                     │
                                                     v
@@ -92,9 +91,9 @@ UI Surface Matrix：无 UI 入口。权威持久化是 Agent 所在主机的
 | must-inspect   | CLI deviceMid ensure → telemetry state        | 必须复用同一字段并保留其他 telemetry 状态 |
 | must-inspect   | model runner → Anthropic provider options     | generate/stream 和 retry 必须共用注入行为 |
 | should-inspect | session attribution header → metadata session | header 与 body 不得出现两套前缀规则       |
-| conditional    | local Agent → remote Agent data root          | 设备身份跟随实际 Agent 运行环境           |
+| conditional    | Agent → data root                             | 设备身份跟随实际 Agent 的数据根目录       |
 | invariant-only | non-Anthropic providers                       | 不得新增 metadata 或改变 provider options |
-| invariant-only | desktop continuous / mobile replayable        | 不改变消息流、snapshot 或恢复边界         |
+| invariant-only | Desktop continuous / 独立 Web replayable     | 不改变消息流、snapshot 或恢复边界         |
 
 图谱漂移：现有 feature graph 未声明 Anthropic request metadata 和共享 deviceMid persistence；
 本功能确认后补充相应 capability、service、persistence 与语义边。
@@ -104,7 +103,7 @@ UI Surface Matrix：无 UI 入口。权威持久化是 Agent 所在主机的
 | Case  | Setup                                    | Action                    | Assertions                                |
 | ----- | ---------------------------------------- | ------------------------- | ----------------------------------------- |
 | ARM01 | state 已有 `deviceMid`                   | Anthropic generate        | body 使用已有值和归一化 session           |
-| ARM02 | state 缺少 `deviceMid`                   | 独立/远端 CLI 首次请求    | CLI 生成 UUID、保留其他 state 并持久化    |
+| ARM02 | state 缺少 `deviceMid`                   | 独立 CLI 首次请求         | CLI 生成 UUID、保留其他 state 并持久化    |
 | ARM03 | 并发首次请求                             | Anthropic generate/stream | 同一 state 文件只产生并消费一个持久化 ID  |
 | ARM04 | 静态 Anthropic metadata 与 thinking 并存 | 发起请求                  | 动态 userId 覆盖静态值，其他 options 保留 |
 | ARM05 | OpenAI-compatible provider               | 发起请求                  | 不注入 Anthropic metadata                 |

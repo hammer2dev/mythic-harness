@@ -1,6 +1,12 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
-import { clearAppData, DEFAULT_WORKSPACE, pinE2ELocale } from "#e2e/helpers/desktop-app";
+import {
+  clearAppData,
+  DEFAULT_WORKSPACE,
+  pinE2ELocale,
+  restoreElectronRendererContentSize,
+  setCurrentElectronRendererContentSize,
+} from "#e2e/helpers/desktop-app";
 import { readDynamicWorkflowGrayMockStatus } from "#e2e/helpers/dynamic-workflow-gray";
 import {
   denyV4PermissionWithFeedback,
@@ -29,7 +35,7 @@ const PANEL_CAP_REM_PX = 672;
 const ARGS_PREVIEW_ROWS = 8;
 const ARGS_TOTAL = 40;
 /** 矮屏用例的内容区高度：低于 36rem（576px），保存确认窗应退回整窗一个滚动区。 */
-const SHORT_VIEWPORT_PX = 480;
+const SHORT_CONTENT_HEIGHT_DIP = 480;
 
 interface SaveWindowState {
   viewportHeight: number;
@@ -182,22 +188,24 @@ describe("动态工作流 · 保存确认窗的长内容", () => {
     // 4) 再展开脚本：仍只有一个纵向滚动区，窗口不变高，确认仍点得到。
     const scriptToggle = await $("button*=显示完整脚本");
     await scriptToggle.click();
-    // 失败日志中脚本展开动画使 scrollHeight 从 2589 继续增长到 2604，旧终点因此失效。
-    // 等对应内容的真实展开动画完成后再量尺寸，不能用固定暂停或放宽滚动隔离断言。
+    // 展开动画结束时，代码查看器可能仍在渲染，scrollHeight 还会增长。
+    // 等回放脚本末行和展开动画都就绪，再测实际滚动边界。
     await browser.waitUntil(
       () =>
         browser.execute((areaSelector: string) => {
           const content = document.querySelector(
             `${areaSelector} [data-slot="collapsible-content"][data-state="open"]`,
           );
+          const script = content?.querySelector("diffs-container")?.shadowRoot;
           return (
-            Boolean(content) &&
-            content!
+            content !== null &&
+            script?.textContent?.includes("return { ok: true };") === true &&
+            content
               .getAnimations({ subtree: true })
               .every((animation) => animation.playState === "finished")
           );
         }, SCROLL_AREA),
-      { timeout: 15000, timeoutMsg: "脚本展开动画未完成，不能测量滚动终点" },
+      { timeout: 15000, timeoutMsg: "脚本末行或展开动画未就绪，不能测量滚动终点" },
     );
     await browser.waitUntil(
       async () => {
@@ -242,46 +250,74 @@ describe("动态工作流 · 保存确认窗的长内容", () => {
     );
 
     // 7) 滚到底再滚：手势停在滚动区里，不链到对话时间线。
-    await browser.execute((areaSelector: string) => {
-      const area = document.querySelector(areaSelector);
-      if (area) area.scrollTop = area.scrollHeight;
-    }, SCROLL_AREA);
+    await browser.waitUntil(
+      async () => {
+        const current = await readSaveWindowState();
+        if (!current) return false;
+        const remaining =
+          current.areaScrollHeight - current.areaClientHeight - current.areaScrollTop;
+        if (remaining <= 1) return true;
+        await wheelOverScrollArea(600);
+        return false;
+      },
+      { timeout: 10000, timeoutMsg: "滚轮没有推进到确认窗当前内容的底部" },
+    );
     const atEnd = await readSaveWindowState();
+    if (!atEnd) throw new Error("确认窗滚动区不可用");
+    expect(atEnd.areaScrollHeight - atEnd.areaClientHeight - atEnd.areaScrollTop).toBeLessThanOrEqual(
+      1,
+    );
+    expect(atEnd.outsideScrollTops).toEqual(midTable?.outsideScrollTops);
     await wheelOverScrollArea(600);
     const pastEnd = await readSaveWindowState();
-    expect(pastEnd?.areaScrollTop).toBe(atEnd?.areaScrollTop);
+    expect({
+      scrollHeight: pastEnd?.areaScrollHeight,
+      scrollTop: pastEnd?.areaScrollTop,
+    }).toEqual({
+      scrollHeight: atEnd.areaScrollHeight,
+      scrollTop: atEnd.areaScrollTop,
+    });
     expect(pastEnd?.outsideScrollTops).toEqual(atEnd?.outsideScrollTops);
 
     // 8) 矮屏：内容区降到 36rem 以下，钉底的选项、反馈与确认可能高过上限，整窗退回唯一的滚动区，
     //    选项随内容滚动；滚到底确认按钮点得到。之后恢复原尺寸。
-    const originalSize = await browser.electron.execute((electron, shortHeight: number) => {
-      const win = electron.BrowserWindow.getAllWindows().find((w) => w.isVisible())!;
-      // getContentSize 恒为 [宽, 高]；Electron 的类型只写成 number[]。
-      const [width, height] = win.getContentSize() as [number, number];
+    const originalViewportHeight = await browser.execute(() => window.innerHeight);
+    const currentUrl = await browser.getUrl();
+    const originalWindow = await browser.electron.execute((electron, url: string) => {
+      const win = electron.BrowserWindow.getAllWindows().find(
+        (candidate) => candidate.webContents.getURL() === url,
+      );
+      if (!win) throw new Error("无法匹配当前 Electron 窗口");
+      const minimum = win.getMinimumSize() as [number, number];
+      const [width] = win.getContentSize() as [number, number];
       win.setMinimumSize(320, 400);
-      win.setContentSize(width, shortHeight);
-      return { width, height };
-    }, SHORT_VIEWPORT_PX);
+      return { id: win.id, minimum, width };
+    }, currentUrl);
+    let originalSize: Awaited<ReturnType<typeof setCurrentElectronRendererContentSize>> | undefined;
+    try {
+      originalSize = await setCurrentElectronRendererContentSize(
+        originalWindow.width,
+        SHORT_CONTENT_HEIGHT_DIP,
+      );
+      expect(await browser.execute(() => matchMedia("(min-height: 36rem)").matches)).toBe(false);
+      const short = await readSaveWindowState();
+      if (!short) throw new Error("矮屏确认窗不可用");
+      expect(short.verticalScrollers).toEqual(["panel"]);
+      expect(short.panelBottom - short.panelTop).toBeLessThanOrEqual(short.viewportHeight * 0.72 + 1);
+      await browser.execute((panelSelector: string) => {
+        const panel = document.querySelector(panelSelector);
+        if (panel) panel.scrollTop = panel.scrollHeight;
+      }, PANEL);
+      expect((await readSaveWindowState())?.confirmHit).toBe(true);
+    } finally {
+      await browser.electron.execute((electron, { id, minimum }) => {
+        electron.BrowserWindow.fromId(id)?.setMinimumSize(...minimum);
+      }, originalWindow);
+      if (originalSize) await restoreElectronRendererContentSize(originalSize);
+    }
     await browser.waitUntil(
-      async () => (await browser.execute(() => window.innerHeight)) === SHORT_VIEWPORT_PX,
-      { timeout: 10000, timeoutMsg: "窗口没有缩到矮屏高度" },
-    );
-    const short = await readSaveWindowState();
-    expect(short?.verticalScrollers).toEqual(["panel"]);
-    expect((short?.panelBottom ?? 0) - (short?.panelTop ?? 0)).toBeLessThanOrEqual(
-      SHORT_VIEWPORT_PX * 0.72 + 1,
-    );
-    await browser.execute((panelSelector: string) => {
-      const panel = document.querySelector(panelSelector);
-      if (panel) panel.scrollTop = panel.scrollHeight;
-    }, PANEL);
-    expect((await readSaveWindowState())?.confirmHit).toBe(true);
-    await browser.electron.execute((electron, size: { width: number; height: number }) => {
-      const win = electron.BrowserWindow.getAllWindows().find((w) => w.isVisible())!;
-      win.setContentSize(size.width, size.height);
-    }, originalSize);
-    await browser.waitUntil(
-      async () => (await browser.execute(() => window.innerHeight)) === originalSize.height,
+      async () =>
+        Math.abs((await browser.execute(() => window.innerHeight)) - originalViewportHeight) <= 1,
       { timeout: 10000, timeoutMsg: "窗口没有恢复原尺寸" },
     );
 

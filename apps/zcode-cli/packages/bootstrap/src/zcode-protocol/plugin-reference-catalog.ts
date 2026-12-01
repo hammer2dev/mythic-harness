@@ -53,8 +53,7 @@ export async function getPluginReferenceCatalog(
   const outcome = await resolveZCodePlugins({
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     workingDirectory: params.workspace.workspacePath,
   });
   const displayByPluginId = await resolveReferenceListingDisplayByPluginId({
@@ -115,8 +114,7 @@ export async function resolveSuggestedPluginReference(
       workingDirectory,
       pluginPreparation: context.deps?.pluginPreparation,
       pluginDiscovery: context.deps?.pluginDiscovery,
-      workspaceIdentity: params.workspace.workspaceIdentity,
-      remoteSessionId: params.workspace.remoteSessionId,
+      attachmentSessionId: params.workspace.attachmentSessionId,
     });
     const entry = buildPluginReferenceCatalog(outcome.plugins).plugins.find(
       (candidate) => candidate.pluginId === stableId,
@@ -225,8 +223,7 @@ export async function resolveSuggestedPluginReference(
     workingDirectory,
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
   });
   const candidate = overview.availablePlugins.find((item) => item.id === stableId);
   if (

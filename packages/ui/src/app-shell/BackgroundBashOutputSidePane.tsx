@@ -71,8 +71,7 @@ export const BackgroundBashOutputSidePane = memo(function BackgroundBashOutputSi
                 path: latest.outputPath,
                 title: latest.outputPath.split(/[\\/]/).pop() ?? latest.outputPath,
                 workspacePath: tab.workspacePath,
-                workspaceIdentity: tab.workspaceIdentity,
-                workspaceRemoteSessionId: tab.remoteSessionId,
+                workspaceAttachmentSessionId: tab.attachmentSessionId,
               })
             }
           >

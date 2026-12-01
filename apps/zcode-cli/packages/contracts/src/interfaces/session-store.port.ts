@@ -1201,7 +1201,8 @@ export interface SessionDeletionReference {
 }
 export interface SessionDeletionSnapshot {
   workspacePath?: string;
-  workspaceIdentity?: string;
+  /** 会话归属项目 id（worktree 会话的 directory 是 cwd，项目身份仍按源仓库派生）。 */
+  projectId?: string;
   revision: string;
   sessionIds: SessionId[];
   forks: Array<{ sessionId: SessionId; title: string }>;

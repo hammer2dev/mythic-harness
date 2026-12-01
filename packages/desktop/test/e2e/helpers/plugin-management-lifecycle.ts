@@ -9,21 +9,13 @@ import {
   type ZCodePluginsOverviewResult,
   type ZCodePluginsReferenceCatalogResult,
 } from "@zcode/shared";
-import {
-  TID_PLUGIN_STORE_BROWSE,
-  TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
-  testId,
-} from "@zcode/shared/test-ids";
+import { TID_TASK_SETTINGS_BUTTON } from "@zcode/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clickTestIdByDom,
   getE2EAppDataPaths,
   setCurrentElectronRendererContentSize,
   setInputValueByTestIdDom,
-  waitForDefaultWorkspaceReady,
-  waitForTestIdByDom,
   waitForWorkspaceApp,
 } from "./desktop-app.js";
 import { dismissOccupationOnboarding } from "#e2e/helpers/occupation-onboarding";
@@ -273,40 +265,61 @@ export async function openPluginSettings(scope: "user" | "workspace" = "user"): 
     return;
   }
   await waitForPluginSettingsEntry();
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
+  // 插件商店已从 Settings 分区迁到 WorkspaceShell 主视图；从侧栏入口进入真实商店。
+  await clickTestIdByDom("plugin-store-sidebar-open", {
     timeout: 15000,
-    timeoutMsg: "Plugin lifecycle E2E could not open Settings",
-  });
-  await waitForTestIdByDom(TID_SETTINGS_PAGE, { timeout: 15000 });
-  // Settings 路由已统一使用单数 section id；"plugins" 是旧导航契约。
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "plugin"), {
-    timeout: 15000,
-    timeoutMsg: "Settings did not expose the Plugins section",
-  });
-  // Plugin 设置页现在只管理已安装插件；商店作为 WorkspaceShell 主视图，由
-  // “浏览插件/创建”入口进入。旧用例直接等待商店根节点会绕过真实导航路径。
-  // 该入口有稳定 testid，不按可见文案匹配——否则 i18n 改文案就会断。
-  await clickTestIdByDom(TID_PLUGIN_STORE_BROWSE, {
-    timeout: 15000,
-    timeoutMsg: "Plugins 设置页没有进入商店的真实入口",
+    timeoutMsg: "Plugin lifecycle E2E could not open the Plugin Store",
   });
   await waitForPluginControl("plugin-store-root", {}, 30000);
-  await waitForPluginControl("plugin-store-list", {}, 30000);
 }
 
 export async function openPluginManagementSettings(): Promise<void> {
-  // 插件创建会进入未归类草稿；设置入口属于全局外壳，不能强制等回固定项目。
   await waitForPluginSettingsEntry();
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
+  await clickTestIdByDom("plugin-store-sidebar-open", {
     timeout: 15000,
-    timeoutMsg: "Workspace Plugin E2E could not open Settings",
+    timeoutMsg: "Workspace Plugin E2E could not open the Plugin Store",
   });
-  await waitForTestIdByDom(TID_SETTINGS_PAGE, { timeout: 15000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "plugin"), {
+  await waitForPluginControl("plugin-store-root", {}, 30000);
+  await clickTestIdByDom("plugin-store-manage-open", {
     timeout: 15000,
-    timeoutMsg: "Settings did not expose the Plugin management section",
+    timeoutMsg: "Plugin Store did not expose installed plugin management",
   });
+  await waitForPluginControl("plugin-store-manage", {}, 30000);
   await waitForPluginControl("plugin-settings-scope-trigger", {}, 30000);
+}
+
+/**
+ * 插件商店已是 WorkspaceShell 主视图，挂载时没有 onBack，因此不存在 settings-back-button；
+ * 优先点商店自己的返回（有 onBack 时），否则用工作区壳的顶部返回离开模块。
+ */
+export async function leavePluginManagementSettings(): Promise<void> {
+  const clickedStoreBack = await browser.execute(() => {
+    const button = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-testid="plugin-store-back"]'),
+    ).find((candidate) => candidate.getClientRects().length > 0);
+    button?.click();
+    return Boolean(button);
+  });
+  if (!clickedStoreBack) {
+    await clickTestIdByDom("desktop-top-nav-back", {
+      timeout: 15000,
+      timeoutMsg: "Plugin Store 没有可用的返回工作区入口",
+    });
+  }
+  await browser.waitUntil(
+    () =>
+      browser.execute(() => {
+        const visible = (testId: string) =>
+          Array.from(document.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`)).some(
+            (element) => element.getClientRects().length > 0,
+          );
+        const storeRoot = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-testid="plugin-store-root"]'),
+        ).some((element) => element.getClientRects().length > 0);
+        return !storeRoot && (visible("v4-composer-input") || visible("settings-page"));
+      }),
+    { timeout: 20000, timeoutMsg: "Plugin Store 没有回到工作区" },
+  );
 }
 
 export async function selectPluginSettingsScope(scope: "user" | "workspace"): Promise<void> {
@@ -355,7 +368,6 @@ export async function selectPluginSettingsScope(scope: "user" | "workspace"): Pr
                 __zcodeTabStoreE2E?: {
                   getState?: () => {
                     activeWorkspacePath?: string | null;
-                    activeWorkspaceIdentity?: string | null;
                     tabs?: Array<Record<string, unknown>>;
                   };
                 };
@@ -364,7 +376,6 @@ export async function selectPluginSettingsScope(scope: "user" | "workspace"): Pr
             const state = tabStore?.getState?.();
             return {
               activeWorkspacePath: state?.activeWorkspacePath ?? null,
-              activeWorkspaceIdentity: state?.activeWorkspaceIdentity ?? null,
               tabs: state?.tabs ?? [],
             };
           }),
@@ -599,6 +610,10 @@ export async function uninstallPluginThroughUi(pluginId: string, confirm: boolea
   await clickPluginControl(
     confirm ? "plugin-store-uninstall-confirm" : "plugin-store-uninstall-cancel",
   );
+  await browser.waitUntil(async () => !(await hasPluginControl("plugin-store-uninstall-dialog")), {
+    timeout: 120000,
+    timeoutMsg: `Plugin uninstall dialog did not close: ${pluginId}`,
+  });
   if (confirm) {
     await waitUntilPluginOverview(
       (overview) => !overview.installedPlugins.some((plugin) => plugin.id === pluginId),
@@ -790,7 +805,14 @@ export async function setPluginPresentation(input: {
   height: number;
 }): Promise<void> {
   await setCurrentElectronRendererContentSize(input.width, input.height);
-  await browser.executeAsync((next, done: (result?: string) => void) => {
+  await setPluginAppearance(input);
+}
+
+export async function setPluginAppearance(input: {
+  locale: "zh-CN" | "en-US";
+  theme: "zai-light" | "zai-dark";
+}): Promise<void> {
+  const error = await browser.executeAsync((next, done: (result?: string) => void) => {
     const actions = (
       window as typeof window & {
         __testActions?: Record<string, unknown>;
@@ -806,6 +828,7 @@ export async function setPluginPresentation(input: {
     (setTheme as (value: string) => void)(next.theme);
     requestAnimationFrame(() => done());
   }, input);
+  if (typeof error === "string") throw new Error(error);
 }
 
 export async function assertPluginStoreFitsViewport(): Promise<void> {
@@ -932,12 +955,10 @@ export async function installMarketplacePluginThroughAgent(
 
 export async function getPluginList(
   workspacePath = DEFAULT_WORKSPACE,
-  workspaceIdentity?: string,
   configScope?: "user" | "workspace",
 ): Promise<ZCodePluginsListResult> {
   return callPluginTestAction("listPlugins", {
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     ...(configScope ? { configScope } : {}),
   });
 }
@@ -945,13 +966,11 @@ export async function getPluginList(
 export async function getPluginReferenceCatalog(
   options: {
     sessionId?: string;
-    workspaceIdentity?: string;
     workspacePath?: string;
   } = {},
 ): Promise<ZCodePluginsReferenceCatalogResult> {
   return callPluginTestAction("getPluginReferenceCatalog", {
     workspacePath: options.workspacePath ?? DEFAULT_WORKSPACE,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
     ...(options.sessionId ? { sessionId: options.sessionId } : {}),
   });
 }

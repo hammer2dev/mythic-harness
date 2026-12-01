@@ -27,7 +27,6 @@ import { logger } from "@/logger.js";
 import {
   effectiveFocusedPaneId,
   paneWorkspaceKey,
-  PRIMARY_LEAF,
   usePaneLayoutStore,
   V4_PRIMARY_PANE_ID,
   type PaneWorkspaceScope,
@@ -56,7 +55,6 @@ import {
 
 export interface V4WorkspaceChatAreaProps {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** Prompt 模板埋点当前仅覆盖 Desktop；Web / 手机远控保留 UI 行为但不触发该事件。 */
   isDesktop?: boolean;
   readOnly?: boolean;
@@ -64,8 +62,7 @@ export interface V4WorkspaceChatAreaProps {
   allowEscapeStopOutsidePane?: boolean;
   /** Settings 等覆盖层打开时为 false，隐藏 Pane 不得消费一次性 Composer 请求。 */
   foregroundEnabled?: boolean;
-  remoteSessionId?: string;
-  compactForRemoteControl?: boolean;
+  attachmentSessionId?: string;
   /** primary pane 绑定的 CLI session（既有选择态 activeTaskId）；null = draft。 */
   sessionId: string | null;
   activeSelectionSideChatSessionId?: string | null;
@@ -132,14 +129,12 @@ export interface V4WorkspaceChatAreaProps {
  */
 export function V4WorkspaceChatArea({
   workspacePath,
-  workspaceIdentity,
   isDesktop = false,
   readOnly = false,
   readOnlyReason,
   allowEscapeStopOutsidePane = false,
   foregroundEnabled = true,
-  remoteSessionId,
-  compactForRemoteControl = false,
+  attachmentSessionId,
   sessionId,
   activeSelectionSideChatSessionId = null,
   provider,
@@ -178,7 +173,7 @@ export function V4WorkspaceChatArea({
   searchResultHighlightRequest,
   onSearchResultHighlightDone,
 }: V4WorkspaceChatAreaProps) {
-  const shellWorkspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const shellWorkspaceKey = workspacePath;
   // selector 返回 store 内既有引用/派生原语，未变化不触发重渲染。
   const paneRoot = usePaneLayoutStore((state) => state.root);
   const paneBindings = usePaneLayoutStore((state) => state.panes);
@@ -193,9 +188,7 @@ export function V4WorkspaceChatArea({
   const setSplitRatioAction = usePaneLayoutStore((state) => state.setSplitRatio);
   const resetPaneLayoutAction = usePaneLayoutStore((state) => state.resetToPrimaryPane);
   const activeGroup = useWorkbenchGroupStore((state) =>
-    compactForRemoteControl || !state.activeGroupId
-      ? null
-      : (state.groups[state.activeGroupId] ?? null),
+    state.activeGroupId ? (state.groups[state.activeGroupId] ?? null) : null,
   );
   const focusGroupPaneAction = useWorkbenchGroupStore((state) => state.focusPane);
   const closeGroupPaneAction = useWorkbenchGroupStore((state) => state.closePane);
@@ -210,14 +203,12 @@ export function V4WorkspaceChatArea({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const root = compactForRemoteControl ? PRIMARY_LEAF : (activeGroup?.root ?? paneRoot);
-  const panes = compactForRemoteControl ? {} : (activeGroup?.panes ?? paneBindings);
-  const focusedPaneId = compactForRemoteControl
-    ? V4_PRIMARY_PANE_ID
-    : (activeGroup?.focusedPaneId ?? paneFocusedPaneId);
+  const root = activeGroup?.root ?? paneRoot;
+  const panes = activeGroup?.panes ?? paneBindings;
+  const focusedPaneId = activeGroup?.focusedPaneId ?? paneFocusedPaneId;
   const layout = useMemo(() => collectWorkbenchLayout(root), [root]);
   const shellSessionOwnedBySplitPane = useMemo(() => {
-    if (compactForRemoteControl || activeGroup || !sessionId) {
+    if (activeGroup || !sessionId) {
       return false;
     }
     return Object.values(paneBindings).some(
@@ -225,7 +216,7 @@ export function V4WorkspaceChatArea({
         binding.sessionId === sessionId &&
         paneWorkspaceKey(binding.workspaceScope) === shellWorkspaceKey,
     );
-  }, [activeGroup, compactForRemoteControl, paneBindings, sessionId, shellWorkspaceKey]);
+  }, [activeGroup, paneBindings, sessionId, shellWorkspaceKey]);
   // 修复原因：primary draft 没有自己的 sessionId；拖入 session 时 shell active
   // 可能已经切到右侧 pane 的 session，不能再把这个 sessionId 下发给 primary。
   const primaryPaneSessionId = shellSessionOwnedBySplitPane ? null : sessionId;
@@ -248,19 +239,16 @@ export function V4WorkspaceChatArea({
   const shellScope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
-      ...(remoteSessionId ? { remoteSessionId } : {}),
+      ...(attachmentSessionId ? { attachmentSessionId } : {}),
     }),
-    [remoteSessionId, workspacePath, workspaceIdentity],
+    [attachmentSessionId, workspacePath],
   );
 
   const shell = useMemo<WorkbenchShellBinding>(
     () => ({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
-      ...(remoteSessionId ? { remoteSessionId } : {}),
+      ...(attachmentSessionId ? { attachmentSessionId } : {}),
       isDesktop,
-      compactForRemoteControl,
       readOnly,
       readOnlyReason,
       allowEscapeStopOutsidePane,
@@ -306,10 +294,8 @@ export function V4WorkspaceChatArea({
     }),
     [
       workspacePath,
-      workspaceIdentity,
-      remoteSessionId,
+      attachmentSessionId,
       isDesktop,
-      compactForRemoteControl,
       readOnly,
       readOnlyReason,
       allowEscapeStopOutsidePane,

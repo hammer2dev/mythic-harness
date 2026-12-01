@@ -5,8 +5,7 @@ export interface ComputerUseRuntimeContext {
   runtimeScope: "main" | "subagent";
   workspaceKey: string;
   workspacePath?: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   turnId?: string;
   clientMode?: "web-remote-replayable" | "desktop-continuous";
   deliveryKind?: "web-remote-replayable" | "desktop-continuous";

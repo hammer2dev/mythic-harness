@@ -23,14 +23,12 @@ const CONVENTIONAL_COMMIT_RE =
 export interface GitCommitMessageCurrentModelProvider {
   readCurrentModel(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeWorkspaceGenerateTextParams["selection"] | null>;
 }
 
 export interface GitCommitMessageTextGenerator {
   generateText(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     selection: ZCodeWorkspaceGenerateTextParams["selection"];
     prompt: string;
     querySource: string;
@@ -59,7 +57,6 @@ export class GitCommitMessageGenerator {
 
   async generate(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     branchName: string | null;
     locale?: Locale;
     files: readonly GitFileChange[];
@@ -77,7 +74,6 @@ export class GitCommitMessageGenerator {
 
     this.options.logger?.info(undefined, "开始生成 Git 提交消息", {
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       providerId: selection.providerId,
       model: selection.modelId,
       fileCount: params.files.length,
@@ -88,7 +84,6 @@ export class GitCommitMessageGenerator {
 
     const rawMessage = await this.complete({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       selection,
       prompt,
     });
@@ -119,11 +114,9 @@ export class GitCommitMessageGenerator {
 
   private async resolveCurrentModel(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeWorkspaceGenerateTextParams["selection"]> {
     const currentModel = await this.options.currentModelProvider.readCurrentModel({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
     });
     const modelId = currentModel?.modelId?.trim();
     const providerId = currentModel?.providerId?.trim();
@@ -146,15 +139,13 @@ export class GitCommitMessageGenerator {
 
   private async complete(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     selection: ZCodeWorkspaceGenerateTextParams["selection"];
     prompt: string;
   }): Promise<string> {
     try {
       const result = await this.options.textGenerator.generateText({
         workspacePath: params.workspacePath,
-        ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-        selection: params.selection,
+                selection: params.selection,
         prompt: params.prompt,
         querySource: COMMIT_MESSAGE_QUERY_SOURCE,
       });

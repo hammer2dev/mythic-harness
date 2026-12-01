@@ -1,15 +1,14 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { auditTelemetryFields } from "#e2e/helpers/conversation-telemetry-parity";
+import { inspectTelemetryFields } from "#e2e/helpers/conversation-telemetry-parity";
+import { installTelemetryFetchRecorder } from "#e2e/helpers/conversation-telemetry-parity-capture";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import { waitForUpstreamNetworkCapture } from "#e2e/helpers/upstream-capture";
 import {
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 
 const CASE_ID = "TDP02";
@@ -81,15 +80,12 @@ describe("会话区 Agent Step Message Scope E2E", () => {
     this.timeout(150000);
 
     await prepareV4ConversationE2E();
-    const telemetryFetch = await browser.electron.mock("net", "fetch");
-    await telemetryFetch.mockResolvedValue({ ok: true, status: 204 });
+    const telemetryFetch = await installTelemetryFetchRecorder();
     const finalArmsCaptureMode = await prepareArmsCapture();
 
     const runId = Date.now();
     const firstPrompt = `${FIRST_MARKER}${runId}: Reply with exactly "${FIRST_REPLY}" and no other text.`;
-    await sendV4Prompt(firstPrompt);
-    await waitForV4ComposerText("", "agent step scope 首轮发送后输入框没有清空");
-    await waitForV4UserMessageContaining(firstPrompt);
+    await sendV4PromptAndWaitAccepted(firstPrompt, firstPrompt, "agent step scope 首轮未被接受");
     await waitForUpstreamNetworkCapture(`${FIRST_MARKER}${runId}`);
     await waitForV4AssistantMessageContaining(FIRST_REPLY);
     const firstSnapshot = await waitForV4ConversationState(
@@ -99,9 +95,7 @@ describe("会话区 Agent Step Message Scope E2E", () => {
     );
 
     const secondPrompt = `${SECOND_MARKER}${runId}: Reply with exactly "${SECOND_REPLY}" and no other text.`;
-    await sendV4Prompt(secondPrompt);
-    await waitForV4ComposerText("", "agent step scope 第二轮发送后输入框没有清空");
-    await waitForV4UserMessageContaining(secondPrompt);
+    await sendV4PromptAndWaitAccepted(secondPrompt, secondPrompt, "agent step scope 第二轮未被接受");
     await waitForUpstreamNetworkCapture(`${SECOND_MARKER}${runId}`);
     await waitForV4AssistantMessageContaining(SECOND_REPLY);
     const secondSnapshot = await waitForV4ConversationState(
@@ -130,7 +124,7 @@ describe("会话区 Agent Step Message Scope E2E", () => {
     assertFinalArmsShape(armsFinal);
 
     // 所有业务断言先通过，再归并有实现与 spec 依据的扩展字段，避免失败样本污染合同。
-    const fieldAudit = await auditTelemetryFields({ records: eventReport });
+    const fieldAudit = await inspectTelemetryFields({ records: eventReport });
     expect(fieldAudit.errors).toEqual([]);
   });
 });
@@ -170,7 +164,7 @@ async function prepareArmsCapture(): Promise<FinalArmsCaptureMode> {
 }
 
 async function waitForTargetReportRequests(
-  telemetryFetch: Awaited<ReturnType<typeof browser.electron.mock>>,
+  telemetryFetch: Awaited<ReturnType<typeof installTelemetryFetchRecorder>>,
 ): Promise<JsonRecord[]> {
   let latest: JsonRecord[] = [];
   await browser.waitUntil(

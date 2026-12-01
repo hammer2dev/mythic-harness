@@ -152,7 +152,6 @@ const ruRU: Record<string, string> = {
   "taskGroup.ungroup": "Разгруппировать",
   "taskGroup.empty": "Перетащите задачи в эту группу",
   "taskGroup.cron": "Запланированные задачи",
-  "taskGroup.offPeak": "Задачи на время простоя",
   "taskGroup.color.gray": "Серый",
   "taskGroup.color.red": "Красный",
   "taskGroup.color.orange": "Оранжевый",
@@ -163,6 +162,7 @@ const ruRU: Record<string, string> = {
   "project.viewByProject": "По проектам",
   "project.viewRecentlyUpdated": "Недавно обновлённые",
   "project.viewUnread": "Непрочитанные",
+  "project.viewGrouped": "По группам",
   "project.archived": "Архив",
   "project.sort": "Сортировка проектов",
   "project.manual": "Порядок проектов",
@@ -207,180 +207,12 @@ const ruRU: Record<string, string> = {
   "settings.source.clearUnfinished": "Очистить все",
   "settings.source.clearUnfinishedDescription":
     "Удалить все записи незавершённых подключений. Ранее подключённые устройства сохранятся.",
-  "remote.chooseLater": "Выбрать позже",
-  "remote.conversation.unavailable": "Переподключитесь, чтобы продолжить работу.",
-  "remote.conversation.tasksContinue":
-    "Задачи, уже запущенные на устройстве, продолжат выполняться.",
-  "remote.conversation.reconnect": "Переподключить",
-  "remote.conversation.placeholder":
-    "Устройство отключено. Переподключитесь, чтобы продолжить диалог.",
-  "remote.conversation.sendUnavailable": "Устройство отключено. Отправка недоступна.",
-  "remote.conversation.draft": "Неотправленный черновик",
-  "remote.status.online": "Подключено",
-  "remote.status.connecting": "Подключение",
-  "remote.status.offline": "Не подключено",
-  "remote.status.pending": "Требует внимания",
-  "remote.status.failed": "Ошибка подключения",
-  "remote.status.updating": "Обновление",
-  "remote.status.needsInstall": "Требуется установка",
-  "remote.status.needsUpdate": "Требуется обновление",
-  "remote.status.needsIdentity": "Подтвердите новое устройство",
-  "remote.status.needsCredentials": "Требуется пароль",
-  "remote.action.connect": "Подключиться",
-  "remote.action.disconnect": "Отключиться",
-  "remote.action.cancel": "Отменить подключение",
-  "remote.action.update-server": "Обновить удалённое устройство",
-  "remote.action.update-desktop": "Обновить приложение",
-  "remote.action.downgrade-server": "Перевести удалённое устройство на {version}",
-  "remote.downgradeConfirmTitle": "Перевести удалённое устройство на {version}?",
-  "remote.downgradeConfirmDescription":
-    "Удалённый сервис ZCode будет переключён с {current} на {version} — ту же версию, что у этого приложения. Устройствам с более новым приложением при подключении придётся снова обновить удалённую сторону. Старая версия может не полностью отображать содержимое, записанное новой.",
-  "remote.downgradeConfirm": "Переключить",
-  "remote.downgradedHint":
-    "Более старое приложение переключило это удалённое устройство с {from} на текущую версию. Удалённая сторона обновится только после вашего подтверждения.",
-  "remote.action.install": "Установить и подключиться",
-  "remote.action.confirm-identity": "Использовать как новое устройство",
-  "remote.reusedConnection":
-    "Это устройство уже подключено через {connection}. Используется существующее подключение.",
-  "remote.connectionCancelled": "Отменено",
-  "remote.cancelConnection": "Отменить подключение",
-  "remote.action.credentials": "Ввести пароль",
-  "remote.action.edit-auth": "Изменить пароль или ключ",
-  "remote.action.edit-host": "Изменить хост",
-  "remote.action.security": "Сведения о безопасности",
-  "remote.action.details": "Подробности",
-  "remote.action.retry": "Повторить",
-  "remote.action.none": "",
-  "remote.error.authentication": "Ошибка аутентификации SSH",
-  "remote.error.authenticationUnsupported": "Сервер требует дополнительную проверку",
-  "remote.error.details": "Подробности",
-  "remote.error.hostUnreachable.reason":
-    "Проверьте адрес и порт устройства, убедитесь, что оно включено и доступно.",
-  "remote.error.connectionTimeout.reason":
-    "Устройство не ответило вовремя. Проверьте подключение и повторите попытку.",
-  "remote.error.hostNotFound.reason": "Проверьте имя хоста или попробуйте IP-адрес.",
-  "remote.error.hostKeyChanged.reason":
-    "Идентификатор устройства отличается от сохранённого. Проверьте его с администратором, прежде чем обновлять known hosts.",
-  "remote.error.downloadFailed.reason":
-    "Не удалось скачать установочный пакет. Проверьте подключение и повторите попытку.",
-  "remote.error.uploadFailed.reason":
-    "Не удалось передать установочный пакет на устройство. Проверьте подключение и повторите попытку.",
-  "remote.error.preflightFailed.reason":
-    "Устройство не соответствует требованиям установки. См. подробности.",
-  "remote.error.installFailed.reason":
-    "Установка не завершена. Посмотрите подробности и повторите попытку.",
-  "remote.error.spaceInsufficient.reason":
-    "Освободите место на диске устройства и повторите попытку.",
-  "remote.error.permissionDenied.reason":
-    "Текущий пользователь не может писать в папку установки. Проверьте права доступа.",
-  "remote.error.platformUnsupported.reason":
-    "Удалённые подключения поддерживают Linux и macOS на x64 и arm64. В Windows подключайтесь через WSL или используйте устройство с Linux.",
-  "remote.error.connectionCanceled.reason":
-    "Подключение отменено. Переподключиться можно в любой момент.",
-  "remote.error.credentialsRequired.reason":
-    "Введите пароль или парольную фразу ключа для этого подключения.",
-  "remote.error.authentication.reason":
-    "Проверьте имя пользователя SSH, пароль или закрытый ключ и повторите попытку.",
-  "remote.error.authenticationUnsupported.reason":
-    "После пароля сервер запрашивает дополнительную проверку (например, одноразовый код). Поддерживается только вход по паролю, закрытому ключу и через SSH agent. Используйте закрытый ключ.",
-  "remote.error.unknown.reason":
-    "Не удалось подключиться. Повторите попытку или посмотрите подробности.",
-  "remote.error.hostUnreachable.wsl": "Нет доступа к дистрибутиву WSL",
-  "remote.error.hostUnreachable.wsl.reason":
-    "Убедитесь, что дистрибутив установлен и может запуститься.",
-  "remote.error.hostUnreachable.docker": "Нет доступа к контейнеру",
-  "remote.error.hostUnreachable.docker.reason": "Убедитесь, что контейнер существует и запущен.",
-  "remote.error.connectionTimeout.wsl": "Истекло время подключения к WSL",
-  "remote.error.connectionTimeout.wsl.reason":
-    "Убедитесь, что дистрибутив установлен и может запуститься.",
-  "remote.error.connectionTimeout.docker": "Истекло время подключения к контейнеру",
-  "remote.error.connectionTimeout.docker.reason": "Убедитесь, что контейнер существует и запущен.",
-  "remote.error.hostNotFound.wsl": "Дистрибутив не найден",
-  "remote.error.hostNotFound.wsl.reason":
-    "Убедитесь, что дистрибутив установлен и может запуститься.",
-  "remote.error.hostNotFound.docker": "Контейнер не найден",
-  "remote.error.hostNotFound.docker.reason": "Убедитесь, что контейнер существует и запущен.",
-  "remote.error.preflightFailed.wsl": "Проверка окружения дистрибутива не пройдена",
-  "remote.error.preflightFailed.wsl.reason":
-    "Убедитесь, что дистрибутив установлен и может запуститься.",
-  "remote.error.preflightFailed.docker": "Проверка окружения контейнера не пройдена",
-  "remote.error.preflightFailed.docker.reason": "Убедитесь, что контейнер существует и запущен.",
-  "remote.error.installFailed.wsl": "Ошибка установки в дистрибутив",
-  "remote.error.installFailed.wsl.reason":
-    "Убедитесь, что дистрибутив установлен и может запуститься.",
-  "remote.error.installFailed.docker": "Ошибка установки в контейнер",
-  "remote.error.installFailed.docker.reason": "Убедитесь, что контейнер существует и запущен.",
-  "remote.error.spaceInsufficient.wsl": "В дистрибутиве недостаточно места",
-  "remote.error.spaceInsufficient.wsl.reason":
-    "Убедитесь, что дистрибутив установлен и может запуститься.",
-  "remote.error.spaceInsufficient.docker": "В контейнере недостаточно места",
-  "remote.error.spaceInsufficient.docker.reason": "Убедитесь, что контейнер существует и запущен.",
-  "remote.error.permissionDenied.wsl": "Нет прав на запись в дистрибутиве",
-  "remote.error.permissionDenied.wsl.reason":
-    "Убедитесь, что дистрибутив установлен и может запуститься.",
-  "remote.error.permissionDenied.docker": "Нет прав на запись в контейнере",
-  "remote.error.permissionDenied.docker.reason": "Убедитесь, что контейнер существует и запущен.",
-  "remote.error.sourceServerInstallRequired.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.sourceServerIdentityChangePending.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.sourceServerUpgradeRequired.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.sourceServerRunningTasks.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.sourceServerDowngradeUnconfirmed.reason":
-    "Переподключитесь, чтобы получить последнюю версию удалённого устройства.",
-  "remote.error.workspaceTaskIdentityConflict.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.workspaceConfigConflict.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.bindCanceled.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.bindSessionMissing.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.workspaceDirectoryUnavailable.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.workspaceDirectoryUnresponsive.reason":
-    "Если удалённое устройство — Mac, проверьте, нет ли на нём запроса доступа к папке. Если папка на сетевом или внешнем диске, убедитесь, что диск доступен. Затем повторите попытку.",
-  "remote.error.recoveryBudgetExhausted.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.sourceServerStopFailed.reason":
-    "Удалённый сервис завершился некорректно. Повторите позже или войдите на устройство, чтобы проверить его.",
-  "remote.error.sourceServerControlUnresponsive.reason":
-    "Удалённый сервис не ответил на запрос. Войдите на устройство, проверьте его и повторите попытку.",
-  "remote.error.workspaceMigrationPlanDiverged.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.workspaceSessionGenerationChanged.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.retryableHint.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.error.connectionClosed.reason":
-    "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
   "settings.source.error.source-server-remove-callback-missing.reason":
     "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
   "settings.source.error.source-server-remove-callback-failed.reason":
     "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
   "settings.source.error.source-server-remove-persist-failed.reason":
     "Посмотрите подробности, следуйте инструкциям и повторите попытку.",
-  "remote.continueInBackground": "Продолжить в фоне",
-  "remote.copyLog": "Копировать логи",
-  "remote.phaseSub.downloading": "Загрузка установочного пакета",
-  "remote.renameSaved": "Сохранено",
-  "remote.renameFailed": "Не удалось сохранить. Повторите попытку.",
-  "remote.boundaryHint":
-    "Удалённые задачи продолжают выполняться, даже когда этот компьютер не в сети.",
-  "remote.dismissBoundaryHint": "Скрыть подсказку",
-  "remote.recentDirectories": "Недавние",
-  "remote.status.connected": "Подключено",
-  "remote.infoUnavailable": "Недоступно",
-  "remote.installSize": "Размер установочного пакета",
-  "remote.runningTasksUnavailable":
-    "Устройство не передало список задач. Принудительное обновление прервёт выполняемые задачи.",
-  "remote.transferTimeUnknown": "Оценка оставшегося времени",
-  "remote.transferTimeRemaining": "Осталось около {seconds} с",
-  "remote.phase.channel.ssh": "Подключение к хосту SSH",
-  "remote.phase.channel.wsl": "Запуск дистрибутива и подключение",
-  "remote.phase.channel.docker": "Подключение к контейнеру",
   "startPlan.recommendation.subagentDescription":
     "В вашем Start Plan есть квота для {model}. Переключить модель этого субагента на Start Plan?",
   "startPlan.recommendation.preferenceSaveFailed":
@@ -514,11 +346,6 @@ const ruRU: Record<string, string> = {
   "startup.database.elapsed": "Прошло: {minutes} мин {seconds} с",
   "startup.database.longRunning":
     "При большой истории это может занять больше времени. Приложение всё ещё ждёт завершения работы базы данных.",
-  "rewards.title": "Награды",
-  "rewards.menuTitle": "Пригласить друга",
-  "rewards.menuBadge": "Награды",
-  "rewards.loadFailed": "Не удалось загрузить страницу. Повторите попытку.",
-  "rewards.openWebsite": "Открыть сайт",
   "bashOutput.open": "Посмотреть вывод: {title}",
   "bashOutput.fullFile": "Полный файл вывода",
   "bashOutput.retry": "Повторить",
@@ -551,10 +378,6 @@ const ruRU: Record<string, string> = {
   "chat.composer.attachment": "Вложения",
   "chat.permission.feedback.ariaLabel": "Необязательный отзыв для модели при отказе",
   "chat.permission.feedback.placeholder": "Скажите модели, что сделать вместо этого...",
-  "offPeak.chatCreated.defaultTitle": "Задача в простое",
-  "offPeak.chatCreated.queued": "В очереди на вычисления в простое",
-  "offPeak.chatCreated.queuedAt": "№{position} в очереди",
-  "offPeak.chatCreated.open": "К задачам в простое",
   "settings.computerUse.disabledToast":
     "Computer Use отключён. Для существующих диалогов изменения вступят в силу после перезапуска ZCode.",
   "settings.modelProvider.connectionUnavailableNotice": "Текущий план недоступен.",
@@ -567,14 +390,6 @@ const ruRU: Record<string, string> = {
     "Выбранное подключение недоступно. Выберите другое.",
   "settings.modelProvider.navigationUnavailable":
     "Запрошенный провайдер недоступен. Выберите другого.",
-  "marketingTouch.idle": "Готово",
-  "marketingTouch.verifying": "Проверка…",
-  "marketingTouch.submitting": "Обработка…",
-  "marketingTouch.preparing": "Успешно. Подготовка результата…",
-  "marketingTouch.failed": "Не удалось выполнить действие. Повторите позже.",
-  "marketingTouch.uncertain":
-    "Не удалось подтвердить результат. Проверьте свои бонусы позже. Чтобы избежать повторной отправки, в этом сеансе действие повторяться не будет.",
-  "marketingTouch.succeeded": "Действие выполнено",
   "workspace.context.lastActivity": "Последняя активность {time}",
   "bots.privateDelivery.retry": "Отправить ответ повторно",
   "bots.privateDelivery.retryHint":
@@ -692,15 +507,6 @@ const ruRU: Record<string, string> = {
   "common.saveChanges": "Сохранить изменения",
   "common.saving": "Сохранение...",
   "common.delete": "Удалить",
-  "conversationShare.popover.title": "Поделиться диалогом",
-  "conversationShare.range.label": "Что публикуется",
-  "conversationShare.range.all": "Все завершённые ходы · {count}",
-  "conversationShare.range.selected": "Выбрано: {count}",
-  "conversationShare.range.exceeded": "Сверх лимита строк: {count}",
-  "conversationShare.range.locate": "Найти в диалоге",
-  "conversationShare.range.adjust": "Изменить",
-  "conversationShare.range.confirm": "Подтвердить",
-  "conversationShare.trigger": "Поделиться",
   "conversationShare.artifact.notIncluded": "Этот артефакт не включён",
   "conversationShare.artifact.sourceUnavailable": "Источник недоступен",
   "conversationShare.artifact.unsupported": "Не поддерживается в этой публикации",
@@ -715,276 +521,11 @@ const ruRU: Record<string, string> = {
   "conversationShare.workflowUnavailable": "Снимок рабочего процесса недоступен",
   "conversationShare.workflowPartial": "Часть данных рабочего процесса в этом снимке недоступна",
   "conversationShare.capturedSnapshot": "Снимок на момент публикации",
-  "conversationShare.readonly.computerUse": "Computer use",
-  "conversationShare.readonly.explore": "Исследование",
-  "conversationShare.readonly.execute": "Выполнение",
-  "conversationShare.readonly.changes": "Изменения",
   "conversationShare.readonly.artifactPreview": "Скачать файл",
   "conversation.row.unreadable": "Для просмотра этого сообщения нужна более новая версия ZCode",
   "conversationShare.readonly.unsupportedRows":
     "Часть содержимого требует более новой версии ZCode",
   "conversationShare.workflowSnapshot": "Снимок на момент выполнения инструмента; не обновляется",
-  "conversationShare.shareTitle": "Заголовок публикации",
-  "conversationShare.permissionLabel": "Доступ",
-  "conversationShare.permission.private": "Только я",
-  "conversationShare.permission.linkViewer": "По ссылке: только просмотр",
-  "conversationShare.permission.linkViewerSummary": "По ссылке: только просмотр",
-  "conversationShare.permission.linkEditor": "По ссылке: импорт и продолжение",
-  "conversationShare.permission.linkEditorSummary": "По ссылке: импорт и продолжение",
-  "conversationShare.permission.privateSummary": "Только я",
-  "conversationShare.openLink": "Открыть страницу публикации",
-  "conversationShare.result.title": "Публикация создана",
-  "conversationShare.result.openInBrowser": "Открыть в браузере",
-  "conversationShare.result.dismiss": "Закрыть результат публикации",
-  "conversationShare.generatingLink": "Создание ссылки",
-  "conversationShare.copyLink": "Копировать ссылку",
-  "conversationShare.copySucceeded": "Ссылка скопирована",
-  "conversationShare.publishSucceeded": "Ссылка создана",
-  "conversationShare.publishSucceededWithSkips": "Ссылка создана; пропущено файлов: {count}",
-  "conversationShare.copyFailed": "Не удалось скопировать ссылку",
-  "conversationShare.error.serviceUnavailable":
-    "Сервис публикации временно недоступен. Повторите позже.",
-  "conversationShare.error.safetyCheckRejected":
-    "Содержимое не прошло проверку безопасности. Измените выбранный диалог или файлы.",
-  "conversationShare.error.safetyCheckUnavailable":
-    "Сервис проверки безопасности недоступен. Повторите позже.",
-  "conversationShare.error.preparationNotFound":
-    "Подготовка публикации больше недоступна. Создайте новую ссылку.",
-  "conversationShare.error.preparationExpired":
-    "Срок подготовки публикации истёк. Создайте новую ссылку.",
-  "conversationShare.import.notAllowed":
-    "Эта публикация только для просмотра. Попросите автора разрешить импорт.",
-  "conversationShare.import.unsupportedVersion":
-    "Формат публикации не поддерживается. Обновите ZCode.",
-  "conversationShare.issue.ruleLabel": "Правило проверки",
-  "conversationShare.issue.pathLabel": "Путь поля",
-  "conversationShare.issue.fieldLabel": "Поле",
-  "conversationShare.issue.rowLabel": "Строка содержимого (с 1)",
-  "conversationShare.issue.rowKindLabel": "Тип содержимого",
-  "conversationShare.publishFailed": "Не удалось создать ссылку. Повторите попытку.",
-  "conversationShare.error.authenticationRequired":
-    "Войдите в ZCode, чтобы поделиться. Если вы уже вошли, войдите снова и повторите попытку.",
-  "conversationShare.error.featureDisabled": "Публикация сейчас недоступна. Повторите позже.",
-  "conversationShare.error.artifactNotAllowed":
-    "Тип просматриваемого файла не поддерживается для публикации. Снимите выбор с этого диалога и повторите.",
-  "conversationShare.error.limitExceeded":
-    "Выбранный диалог или его файлы превышают лимит публикации. Выберите меньше диалогов.",
-  "conversationShare.error.rateLimited": "Слишком много попыток. Подождите немного и повторите.",
-  "conversationShare.error.invalidContractHttp":
-    "Сервис публикации вернул HTTP {status}. Повторите попытку; если проблема сохранится, передайте подробности ошибки.",
-  "conversationShare.error.invalidContract":
-    "ZCode не смог прочитать ответ сервиса публикации, поэтому публикация не завершена. Повторите позже. Если ошибка сохранится, скопируйте ID запроса из подробностей ошибки и обратитесь в поддержку.",
-  "conversationShare.issue.clientRequestIdLabel": "ID клиентского запроса",
-  "conversationShare.issue.codeLabel": "Код ошибки",
-  "conversationShare.error.network":
-    "Соединение прервано или истекло время ожидания. Проверьте сеть и повторите попытку.",
-  "conversationShare.error.safetyCheckTimeout":
-    "Проверка безопасности заняла слишком много времени. Повторите позже.",
-  "conversationShare.error.invalidSelection":
-    "Выбранный диалог изменился. Откройте панель публикации заново и выберите его снова.",
-  "conversationShare.error.invalidConversation":
-    "Выбранный диалог нельзя опубликовать. Снимите выбор с последних ходов и повторите попытку. Если ошибка повторится, скопируйте ID запроса из сведений об ошибке и сообщите о ней.",
-  "conversationShare.error.runningTurn":
-    "Выбранный ход ещё выполняется. Снимите выбор или дождитесь завершения, прежде чем делиться.",
-  "conversationShare.error.streamingRow":
-    "Выбранный ответ ещё генерируется. Дождитесь завершения хода, прежде чем делиться.",
-  "conversationShare.error.activeToolCall":
-    "Выбранный вызов инструмента ещё активен. Дождитесь его завершения, прежде чем делиться.",
-  "conversationShare.error.activeSubagent":
-    "Выбранная подзадача ещё выполняется. Дождитесь её завершения, прежде чем делиться.",
-  "conversationShare.error.inputAttachment":
-    "Не удалось опубликовать вложение пользователя. Проверьте, что оно существует, и повторите попытку.",
-  "conversationShare.error.inlineToolImage":
-    "Выбранный ход содержит неподдерживаемое встроенное изображение инструмента. Снимите выбор с хода и повторите.",
-  "conversationShare.error.unsupportedTimeline":
-    "Выбранный ход содержит неподдерживаемую ветку или запись восстановления. Снимите выбор с хода и повторите.",
-  "conversationShare.error.unsafeUrl":
-    "Выбранное содержимое содержит локальный или встроенный URL файла. Удалите его перед публикацией.",
-  "conversationShare.error.missingProductTurn":
-    "Выбранный диалог неполный. Откройте панель публикации заново и выберите ход снова.",
-  "conversationShare.error.artifactTypeNotAllowed":
-    "Тип просматриваемого файла не разрешён для публикации. Снимите выбор с его хода и повторите.",
-  "conversationShare.error.artifactExtensionMissing":
-    "У просматриваемого файла нет допустимого расширения. Проверьте файл и повторите.",
-  "conversationShare.error.artifactOutsideWorkspace":
-    "Просматриваемый файл находится вне текущего рабочего пространства. Создайте его заново или переместите и повторите.",
-  "conversationShare.error.artifactChanged":
-    "Просматриваемый файл изменился до публикации. Создайте файл предпросмотра заново и повторите.",
-  "conversationShare.error.artifactReadFailed":
-    "Не удалось прочитать просматриваемый файл. Проверьте, что он существует и доступен, и повторите.",
-  "conversationShare.error.artifactSizeLimit":
-    "Файл превышает лимит размера. Снимите выбор с хода или используйте файл поменьше и повторите.",
-  "conversationShare.error.artifactManifest":
-    "Манифест файлов предпросмотра неполный. Создайте файл заново и обновите панель публикации.",
-  "conversationShare.error.payloadLimit":
-    "Выбранный диалог или файлы превышают лимит публикации. Выберите меньше и повторите.",
-  "conversationShare.error.disclosureRequired":
-    "Проверьте и подтвердите публикуемое содержимое перед созданием ссылки.",
-  "conversationShare.error.uploadFailed":
-    "Загрузка не завершена или состояние публикации изменилось. Повторите попытку.",
-  "conversationShare.error.connectionUnavailable":
-    "Подключение к приложению не готово. Откройте панель публикации заново и повторите.",
-  "conversationShare.error.noShareableContent":
-    "В текущем выборе нет содержимого для публикации. Выберите другие ходы.",
-  "conversationShare.error.summary":
-    "Не удалось опубликовать: найдено проблем: {count}. Подробности — на панели публикации.",
-  "conversationShare.issue.artifactTypeNotAllowed":
-    "Ход {turnOrdinal}: {artifactDisplayName} ({artifactType}) нельзя опубликовать, он будет пропущен. Поддерживаемые типы: {allowedFormats}.",
-  "conversationShare.issue.artifactExtensionMissing":
-    "Ход {turnOrdinal}: у файла предпросмотра нет допустимого расширения. Проверьте имя файла и повторите.",
-  "conversationShare.issue.artifactOutsideWorkspace":
-    "Ход {turnOrdinal}: файл предпросмотра вне текущего рабочего пространства. Переместите или создайте его заново и повторите.",
-  "conversationShare.issue.artifactChanged":
-    "Ход {turnOrdinal}: {artifactDisplayName} изменился во время чтения. Создайте файл заново и повторите.",
-  "conversationShare.issue.contentUnavailable":
-    "Часть содержимого рабочих процессов публикуется в виде сводки. См. примечания о доступности в публикации.",
-  "conversationShare.issue.artifactReadFailed":
-    "Ход {turnOrdinal}: не удалось прочитать {artifactDisplayName}. Проверьте, что файл существует и доступен.",
-  "conversationShare.issue.inputAttachment":
-    "Ход {turnOrdinal} содержит вложение пользователя, которое не поддерживается в этой версии. Снимите выбор с этого хода.",
-  "conversationShare.issue.inputAttachmentUnavailable":
-    "Ход {turnOrdinal} содержит вложение пользователя, которое больше не существует или не читается.",
-  "conversationShare.issue.inlineToolImage":
-    "Ход {turnOrdinal} содержит встроенное изображение инструмента, которое нельзя включить в публичную публикацию.",
-  "conversationShare.issue.runningTurn":
-    "Ход {turnOrdinal} ещё выполняется. Дождитесь завершения или снимите выбор.",
-  "conversationShare.issue.streamingRow":
-    "Ход {turnOrdinal} ещё генерируется. Дождитесь завершения или снимите выбор.",
-  "conversationShare.issue.activeToolCall":
-    "В ходе {turnOrdinal} есть незавершённый вызов инструмента. Снимите выбор с этого хода.",
-  "conversationShare.issue.activeSubagent":
-    "В ходе {turnOrdinal} выполняется подзадача. Дождитесь завершения или снимите выбор.",
-  "conversationShare.issue.unsupportedTimeline":
-    "Ход {turnOrdinal} содержит запись хронологии, которую нельзя включить в публичную публикацию.",
-  "conversationShare.issue.noShareableContent":
-    "В текущем выборе нет содержимого для публикации. Выберите другие ходы.",
-  "conversationShare.issue.unsafeUrl":
-    "Ход {turnOrdinal} содержит локальный или встроенный адрес файла, это не поддерживается. Удалите его и повторите.",
-  "conversationShare.issue.missingProductTurn":
-    "В выборе нет полного идентификатора хода. Выберите диалог заново.",
-  "conversationShare.issue.invalidSelection":
-    "Выбранные ходы изменились. Вернитесь к выбору и выберите их снова.",
-  "conversationShare.issue.invalidConversation":
-    "Выбранный диалог неполный. Снимите выбор с затронутых ходов и повторите.",
-  "conversationShare.issue.staleConversation":
-    "Диалог изменился во время подготовки публикации. Вернитесь к выбору и повторите.",
-  "conversationShare.issue.rowsLimit":
-    "В диалоге строк: {actual}, лимит: {limit}. Уменьшите число выбранных ходов.",
-  "conversationShare.issue.artifactCountLimit":
-    "В диалоге артефактов: {actual}, лимит: {limit}. Уменьшите число выбранных ходов.",
-  "conversationShare.issue.artifactSizeLimit":
-    "Размер {artifactDisplayName}: {actual}, лимит на файл: {limit}. Снимите выбор с хода или создайте файл меньшего размера.",
-  "conversationShare.issue.artifactTotalSizeLimit":
-    "Общий размер артефактов: {actual}, лимит: {limit}. Уменьшите число артефактов или снимите выбор с затронутых ходов.",
-  "conversationShare.issue.payloadSizeLimit":
-    "Размер запроса публикации: {actual}, лимит: {limit}. Уменьшите число выбранных ходов или артефактов.",
-  "conversationShare.issue.artifactManifest":
-    "Манифест артефактов предпросмотра дублируется или неполный. Создайте файлы заново и обновите панель публикации.",
-  "conversationShare.issue.uploadIncomplete":
-    "Подтверждение загрузки для {artifactDisplayName} не соответствует файлу. Убедитесь, что он не изменился, и повторите.",
-  "conversationShare.issue.invalidServiceResponse":
-    "Сервис публикации вернул нечитаемый ответ. Повторите позже.",
-  "conversationShare.issue.unknown":
-    "Не удалось опубликовать, причина не определена. Повторите попытку; если проблема сохранится, передайте подробности ошибки.",
-  "conversationShare.issue.details": "Подробности ошибки",
-  "conversationShare.issue.requestIdLabel": "ID запроса на сервере",
-  "conversationShare.issue.requestId": "ID запроса на сервере: {requestId}",
-  "conversationShare.issue.requestIdMissing": "ID запроса на сервере не получен.",
-  "conversationShare.issue.copyRequestId": "Копировать ID запроса",
-  "conversationShare.issue.deselectTurn": "Снять выбор с хода",
-  "conversationShare.issue.retryPreflight": "Проверить снова",
-  "conversationShare.issue.more": "Ещё не показано проблем: {count}.",
-  "conversationShare.warning.summary":
-    "Опубликовано. Пропущено файлов: {count}, они не включены в ссылку.",
-  "conversationShare.warning.artifactSkipped":
-    "Ход {turnOrdinal}: не удалось прочитать {artifactDisplayName}, файл пропущен. Если он нужен в публикации, создайте его заново и поделитесь снова.",
-  "conversationShare.warning.inputAttachmentSkipped":
-    "Ход {turnOrdinal}: входное вложение не включено в публикацию; текст хода опубликован.",
-  "conversationShare.warning.inputAttachmentUnavailable":
-    "Ход {turnOrdinal}: {artifactDisplayName} больше не существует или не читается и пропущен.",
-  "conversationShare.warning.artifactTypeSkipped":
-    "Ход {turnOrdinal}: {artifactDisplayName} ({artifactType}) не поддерживается и пропущен. Поддерживаемые типы: {allowedFormats}.",
-  "conversationShare.warning.artifactChangedSkipped":
-    "Ход {turnOrdinal}: {artifactDisplayName} изменился до публикации и пропущен.",
-  "conversationShare.partial.panelLabel": "Выберите диалоги для публикации",
-  "conversationShare.partial.empty": "Нет завершённых диалогов для публикации",
-  "conversationShare.preflight.reviewIssues": "Проблемы публикации",
-  "conversationShare.preflight.reviewSkipped": "Файлы будут пропущены · Подробнее",
-  "conversationShare.preflight.reviewDeferred": "Часть файлов нужно проверить · Подробнее",
-  "conversationShare.partial.preflightChecking": "Проверка содержимого публикации…",
-  "conversationShare.partial.preflightUnavailable":
-    "Не удалось проверить публикацию. Следуйте инструкциям ниже.",
-  "conversationShare.partial.preflightBlocked":
-    "Часть содержимого нельзя опубликовать. Сначала устраните проблемы ниже.",
-  "conversationShare.partial.preflightSkipped":
-    "Файлов не будет включено в публикацию: {count}. Если продолжить, они будут пропущены.",
-  "conversationShare.partial.preflightDeferred":
-    "Часть файлов пока нельзя проверить. Они будут проверены снова при публикации.",
-  "conversationShare.publish.failedTitle": "Не удалось опубликовать",
-  "conversationShare.publish.failedDescription": "Причина и подробности ошибки ниже.",
-  "conversationShare.publish.retry": "Повторить",
-  "conversationShare.publish.footerMeta": "Ходов диалога: {selected}, {access}",
-  "conversationShare.publish.failedFooter": "Ваш выбор сохранён. Просмотрите ошибку и повторите.",
-  "conversationShare.partial.selectAll": "Выбрать все",
-  "conversationShare.partial.selectionCount": "{selected}/{total}",
-  "conversationShare.partial.cancel": "Отмена",
-  "conversationShare.partial.confirm": "Создать ссылку",
-  "conversationShare.partial.publishing": "Создание…",
-  "conversationShare.progress.collecting": "Сбор диалога и артефактов…",
-  "conversationShare.progress.uploading": "Загрузка артефактов…",
-  "conversationShare.progress.checking": "Подтверждение публикации…",
-  "conversationShare.progress.collectingFailed": "Не удалось собрать диалог и артефакты",
-  "conversationShare.progress.uploadingFailed": "Не удалось загрузить артефакты",
-  "conversationShare.progress.checkingFailed": "Не удалось подтвердить публикацию",
-  "conversationShare.phase.collecting": "Подготовка содержимого",
-  "conversationShare.phase.uploading": "Загрузка артефактов",
-  "conversationShare.phase.checking": "Подтверждение публикации",
-  "conversationShare.phase.collectingComplete": "Диалог и артефакты готовы",
-  "conversationShare.phase.uploadingComplete": "Артефакты загружены",
-  "conversationShare.phase.uploadingActive": "Загрузка {completed} / {total}",
-  "conversationShare.phase.collectingPending": "Ожидание начала",
-  "conversationShare.phase.uploadingPending": "Ожидание подготовки",
-  "conversationShare.phase.checkingPending": "Ожидание загрузки",
-  "conversationShare.phase.failed": "Ошибка",
-  "conversationShare.disclosure.description": "Автоматических проверок нет.",
-  "conversationShare.disclosure.checkbox": "Я проверил: конфиденциальных данных нет.",
-  "conversationShare.disclosure.scope.trigger": "Что проверить",
-  "conversationShare.disclosure.scope.title": "Область проверки",
-  "conversationShare.disclosure.scope.reviewLabel": "Проверьте эти области",
-  "conversationShare.disclosure.scope.conversation":
-    "Содержимое диалога: сообщения пользователя, ответы ассистента и заголовки задач",
-  "conversationShare.disclosure.scope.tools":
-    "Входы и выходы инструментов: команды, параметры и результаты",
-  "conversationShare.disclosure.scope.generated": "Созданное содержимое: код, файлы и предпросмотр",
-  "conversationShare.disclosure.scope.sensitiveLabel": "Проверьте особенно внимательно",
-  "conversationShare.disclosure.scope.sensitive":
-    "Учётные данные, токены, пароли, закрытые ключи, внутренние адреса и персональные данные",
-  "conversationShare.disclosure.scope.note":
-    "Система не сканирует и не скрывает это содержимое автоматически. Проверьте каждый пункт перед публикацией.",
-  "conversationShare.import.source": "Импортировано из публикации: {title}",
-  "conversationShare.import.dividerLabel": "Импортировано из публикации",
-  "conversationShare.import.fallbackRemoteWorkspace":
-    "Импортировано из публикации: {title}. Текущее рабочее пространство удалённое, импорт в него пока не поддерживается, поэтому сеанс создан в локальном рабочем пространстве {workspacePath}.",
-  "conversationShare.import.fallbackDefaultWorkspace":
-    "Импортировано из публикации: {title}. Целевое рабочее пространство недоступно, поэтому сеанс создан в рабочем пространстве по умолчанию {workspacePath}.",
-  "conversationShare.import.downloading": "Загрузка общих файлов: {completed}/{total}",
-  "conversationShare.import.installing": "Установка общих файлов",
-  "conversationShare.import.committing": "Создание общего диалога",
-  "conversationShare.import.complete": "Импорт публикации завершён",
-  "conversationShare.import.loginRequired":
-    "Эту публикацию нельзя импортировать анонимно. Войдите в ZCode и повторите попытку",
-  "conversationShare.import.notFound":
-    "Публикация не найдена или доступ запрещён. Проверьте ссылку и аккаунт.",
-  "conversationShare.import.expired": "Срок публикации истёк. Попросите автора создать новую",
-  "conversationShare.import.integrityFailed":
-    "Проверка публикации не пройдена. Попросите автора создать новую ссылку.",
-  "conversationShare.import.failed":
-    "Не удалось импортировать публикацию. Повторите позже; если проблема сохранится, обратитесь в поддержку.",
-  "conversationShare.import.integrityFailedWithArtifact":
-    "Проверка общего файла {artifactDisplayName} не пройдена; импорт остановлен. Попросите автора создать новую ссылку.",
-  "conversationShare.import.failedWithArtifact":
-    "Не удалось скачать общий файл {artifactDisplayName}. Проверьте сеть и повторите попытку.",
-  "conversationShare.import.retry": "Повторить",
   "settings.resourceGroup.item.one": "Элементов: {count}",
   "settings.resourceGroup.item.other": "Элементов: {count}",
   "pluginCreator.add": "Добавить",
@@ -1050,8 +591,6 @@ const ruRU: Record<string, string> = {
   "quickPick.command.toggleBrowserPanel": "Показать/скрыть панель браузера",
   "quickPick.command.toggleDiffPanel": "Перейти к панели diff",
   "quickPick.command.myTickets": "Мои обращения",
-  "quickPick.command.login": "Подключиться",
-  "quickPick.command.logout": "Отключиться",
   "commandCenter.placeholder": "Поиск действий, задач или файлов",
   "commandCenter.open": "Поиск",
   "commandCenter.noResults": "Ничего не найдено",
@@ -1673,7 +1212,6 @@ const ruRU: Record<string, string> = {
   "sidePane.subagent": "Субагент",
   "sidePane.subagentDirectory": "Субагенты",
   "sidePane.selectionChat": "Побочный диалог",
-  "sidePane.sites": "Сайты",
   "sidePane.workflowRun": "Запуск рабочего процесса",
   "sidePane.workflowDirectory": "Запуски рабочих процессов",
   "sidePane.workflowActor": "Субагент рабочего процесса",
@@ -1732,7 +1270,6 @@ const ruRU: Record<string, string> = {
   "chat.selections.limit.count": "Можно добавить не более 8 аннотаций.",
   "chat.selections.limit.total": "Аннотации могут цитировать не более 16 000 символов в сумме.",
   "sidePane.launcher.selection-side-conversation": "Продолжить диалог в боковой панели.",
-  "sidePane.launcher.sites": "Сайты, развёртывания и использование.",
   "sidePane.launcher.review": "Ревью изменений кода и diff.",
   "sidePane.launcher.terminal": "Выполнять команды и смотреть вывод.",
   "sidePane.launcher.browser": "Просматривать сайты и приложения.",
@@ -2312,7 +1849,6 @@ const ruRU: Record<string, string> = {
   // Directory browser
   "directoryBrowser.errorUnavailable":
     "Не удаётся открыть папку. Проверьте, что она существует и у вас есть доступ, или выберите другую.",
-  "remote.directory.willOpen": "Будет открыто: {path}",
   "directoryBrowser.title": "Выбор папки",
   "directoryBrowser.pathPlaceholder": "Введите путь",
   "directoryBrowser.go": "Перейти",
@@ -2445,53 +1981,7 @@ const ruRU: Record<string, string> = {
     "Автоматическое восстановление подключения ({attempt}/{limit})",
   "workspaceSidebar.reconnectingManual": "Ручное переподключение",
   "workspaceSidebar.notConnected": "Не подключено",
-  "remote.error.sourceServerInstallRequired":
-    "На удалённом устройстве ничего не установлено. Подтвердите установку, чтобы продолжить.",
-  "remote.error.sourceServerIdentityChangePending":
-    "Идентификатор цели подключения изменился. Подтвердите, использовать ли её как новое устройство.",
-  "remote.error.credentialsRequired":
-    "Нет подходящего пароля SSH или закрытого ключа. Вернитесь в настройки и добавьте их.",
-  "remote.error.sourceServerUpgradeRequired":
-    "Удалённое устройство несовместимо с этой версией ZCode Desktop и требует обновления.",
-  "remote.error.sourceServerRunningTasks":
-    "На удалённом устройстве выполняются задачи. Дождитесь их завершения или подтвердите принудительное обновление.",
-  "remote.error.sourceServerDowngradeUnconfirmed":
-    "Удалённое устройство обновлено до более новой версии. Эта операция не понизила её.",
-  "remote.error.workspaceTaskIdentityConflict":
-    "В этой удалённой папке есть конфликты идентификаторов задач, которые нельзя объединить автоматически.",
-  "remote.error.workspaceConfigConflict":
-    "В этой удалённой папке есть конфликты конфигурации, которые нельзя объединить автоматически.",
-  "remote.error.bindCanceled": "Подключение удалённого рабочего пространства отменено.",
-  "remote.error.bindSessionMissing":
-    "Сеанс удалённого рабочего пространства больше недоступен. Переподключитесь и повторите.",
-  "remote.error.workspaceDirectoryUnavailable":
-    "Удалённая папка проекта отсутствует, не является папкой или недоступна. Проверьте папку и права доступа и повторите.",
-  "remote.error.workspaceDirectoryUnresponsive":
-    "Удалённое устройство не отвечало 30 секунд при чтении папки проекта",
-  "remote.error.recoveryBudgetExhausted":
-    "Автоматическое восстановление остановлено после {attempt}/{limit} попыток. Переподключитесь вручную.",
-  "remote.error.sourceServerStopFailed": "Удалённый сервис не остановился",
-  "remote.error.sourceServerControlUnresponsive": "Удалённый сервис не отвечает",
-  "remote.error.workspaceMigrationPlanDiverged":
-    "Во время паузы миграции появился новый идентификатор рабочего пространства. Изучите отчёт о миграции перед повтором.",
-  "remote.error.workspaceSessionGenerationChanged":
-    "Во время паузы миграции изменилась база данных сеансов. Восстановите записанное поколение перед повтором.",
-  "remote.error.hostUnreachable": "Не удаётся подключиться к хосту",
-  "remote.error.connectionTimeout": "Истекло время подключения",
-  "remote.error.hostNotFound": "Хост не найден",
-  "remote.error.hostKeyChanged": "Идентификатор хоста изменился",
-  "remote.error.downloadFailed": "Ошибка загрузки",
-  "remote.error.uploadFailed": "Ошибка передачи",
-  "remote.error.preflightFailed": "Проверка удалённого окружения не пройдена",
-  "remote.error.installFailed": "Ошибка удалённой установки",
-  "remote.error.spaceInsufficient": "Недостаточно места на удалённом устройстве",
-  "remote.error.permissionDenied": "Нет прав на запись на удалённом устройстве",
-  "remote.error.platformUnsupported": "Система этого устройства не поддерживается",
-  "remote.error.connectionCanceled": "Подключение отменено",
-  "remote.error.unknown": "Ошибка подключения",
   "settings.source.recentLog": "Недавние логи",
-  "remote.error.retryableHint": "Можно повторить попытку позже.",
-  "remote.error.connectionClosed": "Удалённое подключение закрыто",
   "workspaceSidebar.unavailableLocalDirectory":
     "Папка рабочего пространства не существует или недоступна. Сейчас можно только просматривать историю. Восстановите папку и перезапустите ZCode, чтобы продолжить.",
   "workspaceSidebar.toggleSidebar": "Показать/скрыть боковую панель",
@@ -2562,152 +2052,12 @@ const ruRU: Record<string, string> = {
   "ssh.validation.privateKeyRequired": "Путь к закрытому ключу обязателен",
   "common.back": "Назад",
   "common.next": "Далее",
-  "remote.selection.step": "Выбор устройства",
-  "remote.selection.connect": "Подключиться",
-  "remote.selection.search": "Поиск устройств, Host или контейнеров",
-  "remote.selection.saved": "Сохранённые устройства",
-  "remote.selection.aliases": "Host из SSH config",
-  "remote.selection.wsl": "Дистрибутивы WSL",
-  "remote.selection.docker": "Запущенные контейнеры",
-  "remote.selection.empty": "Подходящих устройств нет. Создайте подключение ниже.",
-  "remote.selection.new.ssh": "Новое подключение SSH",
-  "remote.selection.new.wsl": "Ввести WSL вручную",
-  "remote.selection.new.docker": "Ввести Docker вручную",
-  "remote.selection.new.server": "Сервер разработки",
-  "remote.selection.keyboard":
-    "Tab / ↑↓ — выбор · Enter — подключение · Нажмите на недавнюю папку, чтобы открыть",
-  "remote.selection.back": "Назад к списку",
-  "remote.background.ready": "Подключение завершено",
-  "remote.background.continue": "Продолжить",
-  "remote.background.review": "Посмотреть или решить",
-  "remote.background.cancel": "Отменить подключение",
-  "remote.minimized.device": "Продолжить выбор устройства",
-  "remote.minimized.kind": "Продолжить выбор устройства",
-  "remote.minimized.settings": "Продолжить настройку подключения",
-  "remote.minimized.directory": "Выберите папку на {device}",
-  "remote.minimized.resume": "Нажмите, чтобы вернуться в мастер подключения",
-  "remote.minimized.connecting": "Подключение к {device}…",
-  "remote.minimized.failed": "Не удалось подключиться к {device}",
-  "remote.minimized.waiting": "Ожидание подтверждения или данных",
   "ssh.validation.port": "Порт должен быть целым числом от 1 до 65535",
   "ssh.showPassword": "Показать пароль",
   "ssh.hidePassword": "Скрыть пароль",
   "docker.inputMode.select": "Выбрать запущенный контейнер",
   "docker.inputMode.manual": "Ввести контейнер вручную",
-  "remote.trigger": "Удалённое подключение",
-  "remote.wizard": "Удалённое подключение",
   "remoteConnection.feedback": "Обратная связь",
-  "remote.step.directory": "Папка",
-  "remote.deviceStepTitle": "Удалённое подключение",
-  "remote.deviceStepDescription": "Выберите сохранённое подключение или добавьте новое.",
-  "remote.deviceChat": "Чат на этом устройстве",
-  "remote.deviceConnectChat": "Подключиться и начать чат",
-  "remote.deviceReconnect": "Подключиться",
-  "remote.deviceReinstall": "Переустановить и подключиться",
-  "remote.deviceIdentify": "Подключиться",
-  "remote.directServer": "Прямое подключение к серверу",
-  "remote.manage": "Управление",
-  "remote.settingsStepTitle": "Новое подключение",
-  "remote.history.empty": "Подходящих сохранённых подключений нет",
-  "remote.connectingStepTitle": "Установка связи",
-  "remote.connectingStepDescription": "Подключение через {method}…",
-  "remote.connectingSubtitleConnected": "Подключено к {device} · можно выбрать папку",
-  "remote.connectingSubtitleUpdating": "Обновление удалённого сервера",
-  "remote.phaseSub.uploading": "Передача архива",
-  "remote.phaseSub.extracting": "Распаковка файлов сервера",
-  "remote.phaseSub.verifyingArchive": "Проверка архива",
-  "remote.phaseSub.verifyingFiles": "Проверка файлов сервера",
-  "remote.phaseSub.restarting": "Перезапуск удалённого сервера",
-  "remote.connectingSubtitleFailed": "Ошибка подключения · повторите или измените конфигурацию",
-  "remote.phase.channel": "Подключение к устройству",
-  "remote.phase.identify": "Определение устройства",
-  "remote.phase.deploy": "Установка ZCode Server",
-  "remote.phase.handshake": "Запуск и проверка совместимости",
-  "remote.phase.workspace": "Открытие папки проекта",
-  "remote.phaseSub.workspaceReading": "Чтение {path}",
-  "remote.progress.step": "Шаг {current}/{total}",
-  "remote.progress.elapsedSeconds": "Прошло {seconds} с",
-  "remote.progress.elapsedMinutesSeconds": "Прошло {minutes} мин {seconds} с",
-  "remote.progress.copyError": "Копировать подробности ошибки",
-  "remote.progress.copied": "Скопировано",
-  "remote.link.local": "Это устройство",
-  "remote.link.localVersion": "ZCode v{version}",
-  "remote.link.deviceHint": "Сведения об устройстве появятся после подключения",
-  "remote.link.devicePending": "Удалённое устройство",
-  "remote.recognizedDevice": "Подключено к устройству {device}",
-  "remote.recognizedDeviceBody":
-    "Подключение ({profile}) готово; история задач и рабочих пространств не изменена.",
-  "remote.connectedBanner": "Подключено {device} · {profile} · {version}",
-  "remote.connectedSummary": "Подключение готово: {device}",
-  "remote.remoteRecord": "Удалённая запись",
-  "remote.quickOpenWithHistory":
-    "Быстрое открытие — недавние и известные удалённые рабочие пространства",
-  "remote.syncAll": "Синхронизировать всё",
-  "remote.syncSkills": "Синхронизировать навыки на это устройство",
-  "remote.syncMcp": "Синхронизировать конфигурацию MCP",
-  "remote.syncPlugins": "Синхронизировать плагины",
-  "remote.collapseContinues": "При сворачивании подключение продолжится в фоне",
-  "remote.goToDirectory": "Перейти к выбору папки",
-  "remote.openWorkspaceHere": "Открыть рабочее пространство здесь",
-  "remote.useRemoteDownload": "Скачать прямо на устройстве",
-  "remote.errorRetry": "Повторить",
-  "remote.renameDevice": "Имя устройства",
-  "remote.renameDeviceHint":
-    "Дайте понятное имя при первом подключении; изменить его можно в разделе «Настройки · Удалённые устройства»",
-  "remote.quickOpen": "Быстрое открытие",
-  "remote.connectionLogLines": "Строк: {count}",
-  "remote.errorPanel.uploadFailedTitle": "Не удалось передать ресурсы",
-  "remote.errorPanel.uploadFailedHint":
-    "Если у целевого сервера есть доступ в интернет, вариант «Скачать на удалённом сервере» обычно быстрее.",
-  "remote.phaseSub.channelEstablished.ssh": "Подключено к хосту SSH",
-  "remote.phaseSub.channelEstablished.wsl": "Подключено к дистрибутиву",
-  "remote.phaseSub.channelEstablished.docker": "Подключено к контейнеру",
-  "remote.phaseSub.channelEstablished": "Подключено к устройству",
-  "remote.phaseSub.identifyExisting": "Подключено к устройству {device}",
-  "remote.phaseSub.identifyNew": "Новое устройство · ZCode Server не установлен",
-  "remote.phaseSub.deploySkipped": "На удалённой стороне уже v{version} · развёртывание пропущено",
-  "remote.phaseSub.deployWaitingConfirm": "Ожидание подтверждения установки…",
-  "remote.phaseSub.deployUploading": "Передача {file} · {sent} / {total}",
-  "remote.phaseSub.installed": "Установлено; запуск подключения",
-  "remote.phaseSub.uploadFailed": "Ошибка установки: {reason}",
-  "remote.phaseSub.handshakeDone": "systemd --user · порт {port}",
-  "remote.phaseSub.readyOnline": "Устройство в сети; история рабочих пространств готова",
-  "remote.sourceServerInstallCancelled": "Установка отменена. Повторите, когда будете готовы.",
-  "webRemoteControl.trigger": "Мобильное управление",
-  "webRemoteControl.triggerStatus.idle": "Удалённое управление выключено",
-  "webRemoteControl.triggerStatus.starting": "Удалённое управление запускается",
-  "webRemoteControl.triggerStatus.waiting": "Ожидание телефона",
-  "webRemoteControl.triggerStatus.connecting": "Подключение телефона",
-  "webRemoteControl.triggerStatus.connected": "Телефон подключён",
-  "webRemoteControl.triggerStatus.error": "Ошибка удалённого управления",
-  "webRemoteControl.authRequired.title": "Требуется вход",
-  "webRemoteControl.authRequired.description":
-    "Войдите, чтобы управлять этим компьютером с телефона. Используйте один аккаунт на обоих устройствах.",
-  "webRemoteControl.authRequired.login": "Войти",
-  "webRemoteControl.title": "Мобильное управление",
-  "webRemoteControl.description":
-    "Отсканируйте QR-код или откройте ссылку на телефоне, чтобы управлять этим рабочим пространством.",
-  "webRemoteControl.statusLabel": "Статус сеанса",
-  "webRemoteControl.status.idle": "Ожидание",
-  "webRemoteControl.status.starting": "Запуск",
-  "webRemoteControl.status.running": "Ожидание телефона",
-  "webRemoteControl.status.connecting": "Подключение телефона",
-  "webRemoteControl.status.active": "Телефон подключён",
-  "webRemoteControl.status.error": "Ошибка подключения",
-  "webRemoteControl.themeMenu.trigger": "Выбрать тему",
-  "webRemoteControl.statusDetail.idle": "Готово к подключению.",
-  "webRemoteControl.statusDetail.starting": "Запуск удалённого управления...",
-  "webRemoteControl.statusDetail.running": "Отсканируйте QR-код или откройте ссылку на телефоне.",
-  "webRemoteControl.statusDetail.connecting": "Телефон подключается...",
-  "webRemoteControl.statusDetail.active": "Телефон может управлять этим рабочим пространством.",
-  "webRemoteControl.statusDetail.error": "Не удалось запустить мобильное управление.",
-  "webRemoteControl.generating": "Подготовка QR-кода...",
-  "webRemoteControl.qrAlt": "QR-код веб-управления",
-  "webRemoteControl.mobileQr.title": "Сканировать с телефона",
-  "webRemoteControl.mobileQr.description":
-    "Откройте это рабочее пространство удалённо с помощью камеры телефона.",
-  "webRemoteControl.statusTag.phone": "Телефон",
-  "webRemoteControl.statusTag.ready": "Готово",
   "webRemoteControl.botChannel.dialogDescription":
     "Управляйте рабочей областью ZCode через чат-бота.",
   "webRemoteControl.botChannel.title": "Через канал бота",
@@ -2725,105 +2075,6 @@ const ruRU: Record<string, string> = {
     "Открыть это рабочее пространство из Telegram.",
   "webRemoteControl.botChannel.configure": "Настроить в каналах ботов",
   "webRemoteControl.botChannel.manageBots": "Управление ботами",
-  "webRemoteControl.linkLabel": "Ссылка удалённого управления",
-  "webRemoteControl.linkPending":
-    "Ссылка удалённого управления появится здесь, когда будет готова.",
-  "webRemoteControl.singlePageNote":
-    "Это сопряжение через relay поддерживает одну страницу на телефоне. Если она уже открыта в другом месте, сначала закройте старую.",
-  "webRemoteControl.copyLink.description":
-    "Не получается отсканировать? Откройте ссылку на телефоне.",
-  "webRemoteControl.failure.sessionNotFound":
-    "Ссылка веб-управления больше недействительна. Запустите управление заново на компьютере.",
-  "webRemoteControl.failure.sessionExpired":
-    "Сеанс веб-управления уже завершён. Создайте новую ссылку на компьютере, чтобы продолжить.",
-  "webRemoteControl.failure.sessionConflict":
-    "Эта ссылка уже используется другой страницей. Закройте её и отсканируйте снова.",
-  "webRemoteControl.failure.kicked":
-    "Relay разорвал это сопряжение. Закройте другую страницу и создайте новый QR-код на компьютере.",
-  "webRemoteControl.failure.workspaceClosed":
-    "Общее окно на компьютере закрыто. Вернитесь к компьютеру и снова запустите веб-управление.",
-  "webRemoteControl.failure.desktopDisconnected":
-    "Компьютер отключился, сеанс веб-управления продолжить нельзя.",
-  "webRemoteControl.failure.invalidMobileConnection":
-    "Текущее мобильное подключение недействительно. Перезагрузите страницу и подключитесь снова.",
-  "webRemoteControl.failure.desktopBootstrapTimeout":
-    "Окно на компьютере не ответило вовремя. Убедитесь, что оно работает, и перезагрузите страницу.",
-  "webRemoteControl.failure.connectionRecoveryTimeout":
-    "Мобильное подключение не восстановилось вовремя, синхронизация веб-управления пока невозможна.",
-  "webRemoteControl.failure.relayUnavailable":
-    "Внешнее relay-подключение недоступно. Убедитесь, что компьютер в сети, и повторите попытку.",
-  "webRemoteControl.failure.unsupportedAction":
-    "В режиме веб-управления можно открывать только рабочие пространства, уже открытые в текущем окне на компьютере.",
-  "webRemoteControl.failure.unexpectedError":
-    "Не удалось запустить мобильное управление. Повторите попытку на компьютере.",
-  "webRemoteControl.copyLink": "Копировать ссылку",
-  "webRemoteControl.copyLink.copied": "Ссылка удалённого управления скопирована",
-  "webRemoteControl.copyLinkFailed": "Не удалось скопировать ссылку удалённого управления: {error}",
-  "webRemoteControl.refreshQr": "Обновить QR",
-  "webRemoteControl.refreshQr.confirmTitle": "Обновить QR-код?",
-  "webRemoteControl.refreshQr.confirmDescription":
-    "После обновления ранее скопированные или отсканированные ссылки станут недействительны. Подключённым телефонам нужно будет отсканировать новый QR-код.",
-  "webRemoteControl.refreshQr.success": "QR-код удалённого управления обновлён",
-  "webRemoteControl.refreshQr.failed": "Не удалось обновить QR-код удалённого управления: {error}",
-  "webRemoteControl.stop": "Остановить",
-  "webRemoteControl.pullMobileLogs": "Получить мобильные логи",
-  "webRemoteControl.switchWorkspace": "Сменить рабочее пространство",
-  "webRemoteControl.expandNavigation": "Развернуть задачи и рабочие пространства",
-  "webRemoteControl.collapseNavigation": "Свернуть задачи и рабочие пространства",
-  "webRemoteControl.homeOnlyWorkspaces": "Рабочие пространства",
-  "webRemoteControl.noSwitchableWorkspaces": "Нет рабочих пространств для переключения",
-  "webRemoteControl.noTasks": "В текущем окне на компьютере нет задач",
-  "webRemoteControl.openTask": "Открыть задачу {title}",
-  "webRemoteControl.taskStatus.idle": "Ожидание",
-  "webRemoteControl.taskStatus.running": "Выполняется",
-  "webRemoteControl.taskStatus.completed": "Готово",
-  "webRemoteControl.taskStatus.error": "Ошибка",
-  "webRemoteControl.switchDevice": "Сменить устройство",
-  "webRemoteControl.unnamedDevice": "Устройство без имени",
-  "webRemoteControl.mobileShell.backHome": "К списку задач",
-  "webRemoteControl.mobileShell.chatTitle": "Чат задачи",
-  "webRemoteControl.mobileShell.reconnecting": "Автоматическое переподключение...",
-  "webRemoteControl.stopSuccess": "Веб-управление остановлено",
-  "webRemoteControl.startFailed": "Не удалось запустить веб-управление: {error}",
-  "webRemoteControl.stopFailed": "Не удалось остановить веб-управление: {error}",
-  "remote.selectDirectoryTitle": "Выбор папки",
-  "remote.selectDirectoryDescription":
-    "Выберите папку на {method} в качестве рабочего пространства.",
-  "remote.backToConnection": "Назад к конфигурации",
-  "remote.selectedMethod": "Выбранный способ",
-  "remote.methods": "Способ подключения",
-  "remote.connectionType": "Тип подключения",
-  "remote.kind.ssh": "SSH",
-  "remote.kind.server": "Сервер",
-  "remote.kind.wsl": "WSL",
-  "remote.kind.docker": "Docker",
-  "remote.kind.server.note":
-    "Сервер (прямое подключение к запущенному сервису ZCode) показывается только в dev-сборках.",
-  "remote.addAndConnect": "Добавить и подключиться",
-  "remote.connect": "Подключиться",
-  "remote.connecting": "Подключение...",
-  "remote.minimize": "Свернуть — подключение продолжится",
-  "remote.startConnection": "Установить связь",
-  "remote.retryConnection": "Повторить подключение",
-  "remote.connectingHint": "Подключение через {method}.",
-  "remote.connectionLog": "Журнал подключения",
-  "remote.connectionLogEmpty": "ожидание вывода подключения...",
-  "remote.connectingConfirmTitle": "Прервать текущее подключение?",
-  "remote.sourceServerInstallTitle": "Требуется установка ZCode Server",
-  "remote.sourceServerInstallDescription":
-    "ZCode загрузит подходящий релиз, установит его в ~/.zcode/server и запустит удалённый сервис. Существующие старые удалённые файлы сохранятся.",
-  "remote.sourceServerInstallConfirm": "Установить и продолжить",
-  "remote.installTarget": "Целевой аккаунт",
-  "remote.installVersion": "Устанавливаемая версия",
-  "remote.installLocation": "Место установки",
-  "remote.sourceServerBoundaryTitle": "Локально офлайн — задачи выполняются",
-  "remote.sourceServerBoundaryDescription":
-    "Удалённые задачи продолжают выполняться, даже если закрыть ZCode или перевести компьютер в сон.",
-  "remote.sourceServerBoundaryEyebrow": "Новое удалённое подключение",
-  "remote.sourceServerBoundaryLocalDevice": "Этот компьютер",
-  "remote.sourceServerBoundaryLocalStatus": "Сон / закрыт",
-  "remote.sourceServerBoundaryRemoteTask": "Удалённые задачи",
-  "remote.sourceServerBoundaryRemoteStatus": "Продолжают выполняться",
   "settings.source.label": "Источник",
   "settings.source.offline": "Не подключено",
   "settings.source.uninstalled": "Удалено",
@@ -3053,20 +2304,6 @@ const ruRU: Record<string, string> = {
   "settings.source.migrationPhase.configDirsMerged": "Папки конфигурации объединены",
   "settings.source.migrationPhase.aliasPublished": "Псевдоним рабочего пространства опубликован",
   "settings.source.migrationPhase.completed": "Миграция завершена",
-  "remote.connectingConfirmDescription":
-    "Удалённое подключение ещё устанавливается. Если сейчас вернуться назад или закрыть окно, текущая попытка будет отменена.",
-  "remote.stopConnecting": "Прервать подключение",
-  "remote.connectedConfirmTitle": "Покинуть подключённый сеанс?",
-  "remote.connectedConfirmDescription":
-    "Удалённое подключение готово, но папка ещё не открыта. Если сейчас вернуться назад или закрыть окно, текущий удалённый сеанс будет сброшен.",
-  "remote.leaveConnectedSession": "Покинуть сеанс",
-  "remote.optionsLoadFailed":
-    "Не удалось загрузить локальные параметры окружения. Значения можно ввести вручную.",
-  "remote.log.prepare": "Параметры мастера проверены. Подготовка запроса на подключение.",
-  "remote.log.sshTarget": "Цель SSH: {username}@{host}:{port}",
-  "remote.log.dockerTarget": "Целевой контейнер Docker: {container}",
-  "remote.log.requestingSession": "Запрос к хост-процессу на создание удалённого сеанса...",
-  "remote.log.sessionReady": "Удалённый сеанс создан. Теперь можно выбрать папку.",
   "server.description": "Подключение к уже запущенному серверу ZCode.",
   "server.url": "URL сервера",
   "server.urlPlaceholder": "например, https://studio.example.com:3030",
@@ -3206,7 +2443,6 @@ const ruRU: Record<string, string> = {
   "taskList.userInputTag": "Ждёт ответа",
   "taskList.stopCountdown": "Остановить таймер",
   "taskList.attentionCount": "{label} · {count}",
-  "taskList.mobileActive": "Задача используется с телефона",
   "taskList.changeStats": "+{added} -{removed}",
   "taskSearch.button": "Поиск",
   "taskSearch.title": "Поиск задач",
@@ -3387,7 +2623,6 @@ const ruRU: Record<string, string> = {
   "settings.shortcuts.command.switchTheme": "Переключить светлую/тёмную тему",
   "settings.shortcuts.command.toggleSidePane": "Показать/скрыть боковую панель справа",
   "settings.shortcuts.command.toggleSidePaneFullView": "Войти в полноэкранный вид или выйти",
-  "settings.shortcuts.command.toggleVoiceInput": "Начать или завершить голосовой ввод",
   "settings.shortcuts.command.toggleTerminal": "Показать/скрыть терминал",
   "settings.shortcuts.command.previousConversation": "Предыдущая задача",
   "settings.shortcuts.command.nextConversation": "Следующая задача",
@@ -3551,9 +2786,6 @@ const ruRU: Record<string, string> = {
   "settings.notificationSound": "Звук уведомлений",
   "settings.notificationSoundDescription":
     "При включённых уведомлениях можно отдельно отключить звук уведомлений о задачах.",
-  "settings.mobilePush": "Push-уведомления на телефон",
-  "settings.mobilePushDescription":
-    "Когда вы не у компьютера, уведомления о завершении, ошибке или ожидании подтверждения задачи отправляются в ZCode App, где выполнен вход.",
   "notification.taskWithTitle": "Задача: {title}",
   "notification.taskWaiting": "Задача ждёт вашего подтверждения",
   "notification.completed": "Задача завершена",
@@ -6010,7 +5242,7 @@ const ruRU: Record<string, string> = {
   "chat.empty.selectProject": "Выбрать проект",
   "chat.empty.workOutsideProject": "Работать вне проекта",
   "chat.empty.detachProject": "Снять выбор текущего проекта",
-  "chat.empty.workspaceSearchPlaceholder": "Поиск проектов или устройств",
+  "chat.empty.workspaceSearchPlaceholder": "Поиск проектов",
   "chat.empty.workspaceSearchEmpty": "Нет подходящих проектов",
   "chat.empty.cliMenu": "Выбрать CLI",
   "chat.empty.home": "Главная",
@@ -7628,12 +6860,6 @@ const ruRU: Record<string, string> = {
     "Система занята. Смените модель, перейдите на подписку Coding Plan или повторите попытку позже.",
   "zcode.error.providerBusiness.3010":
     "Система занята. Смените модель, перейдите на подписку Coding Plan или повторите попытку позже.",
-  "zcode.error.providerBusiness.3102":
-    "Ваше устройство было не в сети, когда задача дошла до начала очереди. Квота возвращена. Оставайтесь в сети и создайте новую задачу на время простоя.",
-  "zcode.error.providerBusiness.3106":
-    "Этот запуск превысил максимальное время одного запуска. Создайте новую задачу на время простоя, чтобы продолжить.",
-  "zcode.error.offPeakTicketExpired":
-    "Эту задачу на время простоя продолжить нельзя. Создайте новую.",
   "zcode.error.providerBusiness.2007":
     "Вышестоящий сервис временно недоступен. Повторите попытку позже.",
   "zcode.error.providerBusiness.429":
@@ -8012,7 +7238,6 @@ const ruRU: Record<string, string> = {
   "forms.validation.fileExists": "Файл {fileName} уже существует",
   // ---- Scheduled tasks / Automations ----
   "taskList.cronTaskLabel": "Запланированная задача",
-  "taskList.offPeakTaskLabel": "Задача на время простоя",
   "taskList.workflowRun.ariaLabel": "Запуск рабочего процесса {name}: {status}",
   "taskList.workflowRun.moreRuns": "+ещё {count}",
   "taskList.workflowRun.moreStations": "+{count}",
@@ -8034,119 +7259,16 @@ const ruRU: Record<string, string> = {
   "automations.createManually": "Создать запланированную задачу",
   "automations.list.title": "Запланированные задачи",
   "automations.createdLabel": "Задача создана",
-  "offPeak.notify.completed.title": "Задача на время простоя завершена",
-  "offPeak.notify.completed.body": "«{title}» успешно выполнена.",
-  "offPeak.notify.failed.title": "Ошибка задачи на время простоя",
-  "offPeak.notify.failed.body": "«{title}» остановлена с ошибкой.",
-  "offPeak.sidebar.groupTitle": "Задачи на время простоя",
-  "offPeak.newTask.bannerText":
-    "Новое для подписчиков: создайте «задачу на время простоя» — мы бесплатно выполним её в периоды избытка вычислительных мощностей.",
-  "offPeak.newTask.bannerTipText":
-    "Эта функция не расходует квоту вашего тарифа и доступна только подписчикам.",
-  "offPeak.newTask.carousel.goToSlide": "Перейти к шаблону задачи на время простоя {index}",
-  "offPeak.newTask.template.customize.title": "Свой вариант",
-  "offPeak.newTask.template.customize.description":
-    "Без шаблона — просто опишите, что нужно сделать.",
-  "offPeak.tabs.scheduled": "Запланированные задачи",
-  "offPeak.tabs.idle": "Задача на время простоя",
   "automations.statusFilter.all": "Все",
   "automations.statusFilter.inProgress": "В работе",
   "automations.statusFilter.completed": "Завершённые",
   "automations.statusFilter.failed": "С ошибкой",
   "automations.statusFilter.empty": "Нет задач, соответствующих фильтру",
-  "offPeak.keepAwakeBanner": "Не давайте компьютеру уснуть, пока ZCode ведёт чат.",
-  "offPeak.sectionTitle": "Задачи на время простоя",
-  "offPeak.createButton": "Создать задачу на время простоя",
-  "offPeak.templates.sectionTitle": "Шаблоны задач на время простоя",
-  "offPeak.list.empty":
-    "Задач на время простоя пока нет. Создайте задачу, чтобы она выполнялась в непиковые часы без доплаты.",
-  "offPeak.badge.pausedPosition": "№{position} · пауза",
-  "offPeak.action.pauseHint":
-    "Задачи, приостановленные дольше времени ожидания в очереди, будут поставлены в очередь заново",
-  "offPeak.action.continueHint":
-    "Если талон очереди истёк, «Продолжить» поставит задачу в конец очереди.",
-  "offPeak.badge.queuePosition": "№{position} в очереди",
-  "offPeak.status.queued": "Ожидание свободных мощностей",
-  "offPeak.status.paused": "Приостановлена",
-  "offPeak.status.running": "Выполняется",
-  "offPeak.status.completed": "Успешно",
-  "offPeak.status.failed": "Ошибка",
-  "offPeak.status.cancelled": "Отменена",
-  "offPeak.goToSession": "Перейти к сеансу",
-  "offPeak.boundSession.label": "Выполняется в: {title}",
-  "offPeak.nav.listUnavailable":
-    "Не удалось загрузить список задач на время простоя. Обновите и повторите попытку.",
-  "offPeak.boundSession.hint":
-    "Выполняется в этом сеансе; если остановить сеанс во время выполнения, задача будет отменена.",
-  "offPeak.chatCreated.boundHint": "Выполняется в этом сеансе",
-  "offPeak.action.pause": "Пауза",
-  "offPeak.action.continue": "Продолжить",
-  "offPeak.action.cancel": "Отменить задачу",
-  "offPeak.cancel.title": "Отменить задачу на время простоя?",
-  "offPeak.cancel.description":
-    "«{title}» перестанет выполняться. Уже изменённые файлы сохранятся.",
-  "offPeak.delete.title": "Удалить эту задачу на время простоя?",
-  "offPeak.delete.description":
-    "Это действие нельзя отменить. Если задача в очереди или выполняется, она будет немедленно остановлена.",
-  "offPeak.delete.confirm": "Удалить задачу на время простоя",
-  "offPeak.error.quota": "Достигнут лимит бесплатного уровня. Повторите попытку позже.",
-  "offPeak.error.unavailable":
-    "Сервис задач на время простоя временно недоступен. Повторите попытку позже.",
-  "offPeak.error.generic": "Не удалось выполнить операцию с задачей на время простоя.",
-  "offPeak.create.title": "Новая задача на время простоя",
-  "offPeak.create.subtitle": "Настройте инструкции и порядок выполнения задачи во время простоя.",
-  "offPeak.create.defaultTitle": "Без названия",
-  "offPeak.edit.title": "Редактировать задачу на время простоя",
-  "offPeak.edit.subtitle": "Обновите инструкции и порядок выполнения задачи во время простоя.",
-  "offPeak.modelSelection.repairRequired":
-    "Конфигурацию модели нужно обновить. Выберите модель заново и сохраните.",
+  "automations.keepAwakeBanner": "Не давайте компьютеру уснуть, пока ZCode ведёт чат.",
   "modelSelection.invalidated.fallback":
     "Ранее выбранная модель больше недоступна. Выбрана текущая модель по умолчанию; проверьте её, прежде чем продолжить.",
   "modelSelection.invalidated.reselect":
     "Ранее выбранная модель больше недоступна. Выберите модель заново.",
-  "offPeak.create.submit": "Создать задачу на время простоя",
-  "offPeak.edit.save": "Сохранить",
-  "offPeak.edit.peakHoursWarning": "Эта задача выполняется в часы пик, что может вызывать ошибки.",
-  "offPeak.form.soonestAvailable": "Как можно скорее",
-  "offPeak.form.titleLabel": "Название задачи",
-  "offPeak.form.titlePlaceholder": "например, ночной рефакторинг",
-  "offPeak.form.instructionsLabel": "Инструкции",
-  "offPeak.form.instructionsPlaceholder":
-    "Опишите задачу, которую ZCode может выполнить в фоне, включая ожидаемый результат и ограничения…",
-  "offPeak.form.permissionWarning":
-    "Запуски во время простоя проходят без присмотра. Действия, требующие подтверждения, приостановят задачу до вашего ответа.",
-  "offPeak.form.modelLabel": "Модель",
-  "offPeak.thought.max": "Максимальный",
-  "offPeak.thought.high": "Высокий",
-  "offPeak.thought.low": "Низкий",
-  "offPeak.thought.enabled": "Включено",
-  "offPeak.thought.off": "Выкл.",
-  "offPeak.thought.nothink": "Без размышления",
-  "offPeak.form.keepAwakeLabel": "Не выключать компьютер",
-  "offPeak.form.keepAwakeHint":
-    "Запретить переход в сон при простое (общий переключатель; также доступен в разделе «Настройки → Общие»).",
-  "offPeak.tab.settings": "Настройки",
-  "offPeak.tab.history": "История",
-  "offPeak.history.empty": "Истории пока нет.",
-  "offPeak.history.col.instructions": "Инструкции",
-  "offPeak.history.delete": "Удалить историю",
-  "offPeak.history.durationMinutes": "{count} мин",
-  "offPeak.form.fullAccessHint":
-    "Переключите разрешения на «Полный доступ», чтобы задачи реже завершались ошибкой",
-  "offPeak.discard.title": "Отменить черновик задачи на время простоя?",
-  "offPeak.discard.description": "Изменения текущей задачи на время простоя будут потеряны.",
-  "offPeak.discard.confirm": "Отменить",
-  "offPeak.create.codingPlanOnly": "Только для пользователей Coding Plan",
-  "offPeak.create.availabilityUnavailable":
-    "Не удалось проверить доступность. Обновите и повторите попытку.",
-  "offPeak.create.limitReachedAt":
-    "Достигнут лимит бесплатного уровня. Создать новую задачу можно через {time}.",
-  "offPeak.create.remaining.hoursMinutes": "{hours} ч {minutes} мин",
-  "offPeak.create.remaining.hours": "{hours} ч",
-  "offPeak.create.remaining.minutes": "{minutes} мин",
-  "offPeak.create.remaining.lessThanMinute": "меньше 1 мин",
-  "offPeak.create.codingPlanToast":
-    "Задачи на время простоя доступны только подписчикам Coding Plan.",
   "automations.moreIdeas": "Шаблоны запланированных задач",
   "automations.templates.unavailable": "Нет доступных шаблонов",
   "automations.runNow": "Запустить сейчас",

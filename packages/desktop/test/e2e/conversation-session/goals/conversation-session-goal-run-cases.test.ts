@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- 22 个历史 MR-GOAL 编号集中保留，便于 catalog 与正式门禁逐条对账。 */
 import { clearAppData } from "#e2e/helpers/desktop-app";
+import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   countUpstreamRequestsContaining,
   expectNoUpstreamRequestForTextWithin,
@@ -30,6 +31,7 @@ import {
   prepareV4ConversationE2E,
   selectV4TaskById,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   sendV4PausedQueueKeep,
   startNewV4Draft,
   type V4CompactMarkerSnapshot,
@@ -44,6 +46,7 @@ import {
 
 const COMPACT_REQUEST_SENTINEL = "CRITICAL: Respond with TEXT ONLY";
 const CASE_TIMEOUT_MS = 180000;
+const HELD_INITIAL_GOAL_CONTINUATION = "upstream-goal-run-initial-goal-continuation";
 
 describe("会话区 Goal Run 正式 E2E", () => {
   before(async () => {
@@ -69,7 +72,18 @@ describe("会话区 Goal Run 正式 E2E", () => {
 
     expect(snapshot.queueCount).toBe(0);
     expect(snapshot.targetStatus).toBe("active");
-    await waitForV4UserMessageContaining(marker);
+    const goalRows = (await getV4Messages("user")).filter(({ text }) => text.includes(marker));
+    expect(goalRows).toHaveLength(1);
+    const message = $(
+      `[data-row-id="${goalRows[0]!.id}"] [data-v4-user-input-collapsible-content="true"]`,
+    );
+    const commandLabel = await message.$('[data-v4-user-input-command="goal"]').getText();
+    expect(commandLabel).toBe("Goal");
+    expect((await message.getText()).slice(commandLabel.length).trimStart()).toBe(
+      goalObjective(marker),
+    );
+    await releaseControlledReplay(HELD_INITIAL_GOAL_CONTINUATION);
+    await waitForGoalComplete(marker);
   });
 
   it("MR-GOAL-02 completed 已有 goal 时更新 goal", async function () {
@@ -574,8 +588,7 @@ async function freshTask() {
 }
 
 async function sendFastPrompt(marker: string) {
-  await sendV4Prompt(simplePrompt(marker));
-  await waitForV4ComposerText("", `${marker} 发送后输入框没有清空`);
+  await sendV4PromptAndWaitAccepted(simplePrompt(marker), marker, `${marker} 普通消息未被接受`);
   await waitForUpstreamRequestContaining(marker, 30000);
   await waitForV4AssistantMessageContaining(E2E_REPLY_TOKEN);
   return waitForV4ConversationState(
@@ -586,12 +599,10 @@ async function sendFastPrompt(marker: string) {
 }
 
 async function startSlowPrompt(marker: string) {
-  await sendV4Prompt(simplePrompt(marker));
-  await waitForV4ComposerText("", `${marker} 发送后输入框没有清空`);
+  await sendV4PromptAndWaitAccepted(simplePrompt(marker), marker, `${marker} 慢流消息未被接受`);
   // Bug 根因：只按 bodyIncludes 等待会先命中携带同一 user marker 的 title 请求，
   // 随后把尚未进入主 turn 的 completed 快照误报为运行态失败。这里锁定最后一条
   // user message，并排除 title/compact，确保 admission 对应 controlled-stream fixture。
-  await waitForV4UserMessageContaining(marker);
   await waitForUpstreamRequest(
     {
       excludes: ["Generate a concise title", COMPACT_REQUEST_SENTINEL],
@@ -607,9 +618,8 @@ async function startSlowPrompt(marker: string) {
 }
 
 async function sendGoal(marker: string) {
-  await sendV4Prompt(goalPrompt(marker));
-  await waitForV4ComposerText("", `${marker} goal 发送后输入框没有清空`);
-  await waitForV4UserMessageContaining(marker);
+  const prompt = goalPrompt(marker);
+  await sendV4PromptAndWaitAccepted(prompt, marker, `${marker} goal 未被接受`);
 }
 
 async function sendQueuedPromptAndWait(prompt: string, marker: string) {

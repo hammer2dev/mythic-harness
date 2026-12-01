@@ -20,9 +20,9 @@ function normalizeModeId(modeId: string | null | undefined): string | null {
 
 function readPendingModeSwitchGuard(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): PendingModeSwitchGuard | null {
-  const workspaceKey = resolveWorkspaceStateKey(workspacePath, workspaceIdentity);
+  const workspaceKey = resolveWorkspaceStateKey(workspacePath, undefined);
   const guard = pendingModeSwitchGuardByWorkspaceKey.get(workspaceKey);
   if (!guard) {
     return null;
@@ -36,7 +36,6 @@ function readPendingModeSwitchGuard(
 
 export function markPendingModeSwitchGuard(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
   modeId: string;
 }): void {
@@ -48,7 +47,7 @@ export function markPendingModeSwitchGuard(params: {
 
   const workspaceKey = resolveWorkspaceStateKey(
     params.workspacePath,
-    params.workspaceIdentity,
+    undefined,
   );
   pendingModeSwitchGuardByWorkspaceKey.set(workspaceKey, {
     taskId: normalizedTaskId,
@@ -59,12 +58,11 @@ export function markPendingModeSwitchGuard(params: {
 
 export function clearPendingModeSwitchGuard(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   modeId?: string;
 }): void {
   const workspaceKey = resolveWorkspaceStateKey(
     params.workspacePath,
-    params.workspaceIdentity,
+    undefined,
   );
   if (typeof params.modeId !== "string") {
     pendingModeSwitchGuardByWorkspaceKey.delete(workspaceKey);
@@ -81,12 +79,11 @@ export function clearPendingModeSwitchGuard(params: {
 
 export function ackPendingModeSwitchGuardFromModeUpdate(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   modeId: string | null | undefined;
 }): void {
   const guard = readPendingModeSwitchGuard(
     params.workspacePath,
-    params.workspaceIdentity,
+    undefined,
   );
   const normalizedModeId = normalizeModeId(params.modeId);
   if (!guard || !normalizedModeId || guard.modeId !== normalizedModeId) {
@@ -94,20 +91,18 @@ export function ackPendingModeSwitchGuardFromModeUpdate(params: {
   }
   clearPendingModeSwitchGuard({
     workspacePath: params.workspacePath,
-    workspaceIdentity: params.workspaceIdentity,
   });
 }
 
 export function shouldPreserveModeAgainstConfigUpdate(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   activeTaskId: string | null;
   currentModeId: string | null;
   incomingModeId: string | null;
 }): boolean {
   const guard = readPendingModeSwitchGuard(
     params.workspacePath,
-    params.workspaceIdentity,
+    undefined,
   );
   if (!guard) {
     return false;
@@ -125,7 +120,6 @@ export function shouldPreserveModeAgainstConfigUpdate(params: {
     // Bugfix: 运行态已经回到本次切换目标 mode，说明保护窗口可关闭，避免后续合法回包被继续拦截。
     clearPendingModeSwitchGuard({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       modeId: normalizedIncomingModeId ?? undefined,
     });
     return false;

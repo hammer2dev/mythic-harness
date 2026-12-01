@@ -14,7 +14,6 @@ export type CodingPlanUpgradeSource =
   | "profile_menu"
   | "session_quota_alert"
   | "session_token_usage"
-  | "session_idle_time"
   | "setting_plan_card"
   | "setting_start_plan_card"
   | "setting_personal_plan_banner"
@@ -71,21 +70,6 @@ export function createCodingPlanFunnelContext(params: {
     providerFamily,
     channel: resolveCodingPlanChannel(providerFamily),
   };
-}
-
-export function createIdleTimeCodingPlanFunnelContext(params: {
-  providerId: string;
-  eventText: string;
-  entryPlanState: CodingPlanEntryPlanState;
-}): CodingPlanFunnelContext {
-  return createCodingPlanFunnelContext({
-    providerId: params.providerId,
-    upgradeSource: "session_idle_time",
-    eventRegion: "app.session",
-    eventText: params.eventText,
-    entryPlanState: params.entryPlanState,
-    purchaseAudience: "personal",
-  });
 }
 
 export function resolveCodingPlanEntryPlanState(params: {

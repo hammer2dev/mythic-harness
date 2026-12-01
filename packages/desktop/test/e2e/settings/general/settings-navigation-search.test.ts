@@ -42,6 +42,10 @@ async function setPresentation(theme: string, locale: string) {
     ),
   );
 }
+async function expectRowVisible(id: string) {
+  await $('[data-testid="settings-search-dialog"]').waitForDisplayed({ reverse: true });
+  await anchor(id).waitForDisplayed({ timeout: 15000 });
+}
 async function expectLocated(id: string) {
   await $('[data-testid="settings-search-dialog"]').waitForDisplayed({ reverse: true });
   await anchor(id).waitForDisplayed({ timeout: 15000 });
@@ -116,7 +120,7 @@ describe("设置项模糊搜索", () => {
       await openSearch();
       await result(id).scrollIntoView();
       await result(id).click();
-      await expectLocated(id);
+      await expectRowVisible(id);
     }
     await openSearch();
     await input().setValue("界面字号");

@@ -46,7 +46,6 @@ const DESIGN_PLUGIN_ID = "design@zcode-plugins-official";
 /** 元素引用投到哪个 workspace 的输入框（与 Agent tab「选择元素」同一个出口） */
 export interface DesignChipTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 function isLocalPage(url: string): boolean {
@@ -110,8 +109,7 @@ export function useBrowserDesignMode({
   onSelectModeStart,
   isVisible,
   probeEnabled,
-  remoteSessionId,
-  workspaceIdentity,
+  attachmentSessionId,
   webview,
   webviewGeneration,
 }: {
@@ -126,8 +124,7 @@ export function useBrowserDesignMode({
   onSelectModeStart?: () => void;
   isVisible: boolean;
   probeEnabled: boolean;
-  remoteSessionId?: string | null;
-  workspaceIdentity?: string;
+  attachmentSessionId?: string | null;
   webview: DesignRuntimeWebview | null;
   webviewGeneration: number;
 }) {
@@ -137,22 +134,20 @@ export function useBrowserDesignMode({
   const {
     services: { pluginManagementService },
     rpcReady,
-  } = useWorkspaceServicesResolution(chipTarget?.workspacePath, remoteSessionId, workspaceIdentity);
+  } = useWorkspaceServicesResolution(chipTarget?.workspacePath, attachmentSessionId, undefined);
   const pluginStore = useScopedPluginManagementStore(pluginManagementService);
   const pluginEnabled = pluginStore(
     (state) =>
       state.workspacePath === chipTarget?.workspacePath &&
-      state.workspaceIdentity === (workspaceIdentity?.trim() || null) &&
       state.plugins.some((plugin) => plugin.id === DESIGN_PLUGIN_ID && plugin.enabled),
   );
   const initializePlugin = useCallback(async () => {
     if (!probeEnabled || !chipTarget || !rpcReady) return;
     await pluginStore.getState().initialize({
       workspacePath: chipTarget.workspacePath,
-      workspaceIdentity,
       pluginService: pluginManagementService,
     });
-  }, [chipTarget, pluginManagementService, pluginStore, probeEnabled, rpcReady, workspaceIdentity]);
+  }, [chipTarget, pluginManagementService, pluginStore, probeEnabled, rpcReady]);
   useEffect(() => {
     void initializePlugin();
   }, [initializePlugin]);
@@ -164,7 +159,7 @@ export function useBrowserDesignMode({
       pendingSelection.current?.abort();
       pendingSelection.current = null;
     },
-    [chipTarget, isVisible, pageKey, pluginManagementService, workspaceIdentity],
+    [chipTarget, isVisible, pageKey, pluginManagementService],
   );
   const [signals, setSignals] = useState<{ pageKey: string; signals: DesignPageSignals } | null>(
     null,

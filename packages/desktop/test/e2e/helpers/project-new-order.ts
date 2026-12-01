@@ -1,15 +1,11 @@
-import { once } from "node:events";
-import { writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { userInfo } from "node:os";
-import { chromium, type Browser } from "playwright-core";
 import { ServiceChannels } from "@zcode/shared";
 import { DEFAULT_WORKSPACE, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
-import { openMobilePairingPage, seedMobileFixtureLogin } from "#e2e/helpers/mobile-pairing";
+import { resolveE2ERuntimePath } from "#e2e/helpers/e2e-runtime-paths";
+import { selectNativeProjectDirectories } from "#e2e/helpers/project-sidebar";
 import { callHandoffHost, installHandoffRpcProbe } from "#e2e/helpers/remote-project-handoff-probe";
 
-const ORDER_KEY = "zcode-project-sidebar-preferences";
 const PROJECTS = '[data-testid="project-section"] [data-project-id]';
 
 function readProjectOrder() {
@@ -23,11 +19,19 @@ function readProjectOrder() {
 }
 
 async function createProject(name: string): Promise<string> {
+  const directory = resolveE2ERuntimePath("project-new-order", name);
+  await mkdir(directory, { recursive: true });
   await $('[data-testid="project-section"]').moveTo();
   await $('[data-testid="virtual-project-add"]').click();
   await $('[data-testid="virtual-project-name"]').setValue(name);
+  // 项目编辑器需要真实的主目录。只替代系统目录选择结果，保留产品校验和信任确认。
+  await selectNativeProjectDirectories([directory]);
   await $('[data-testid="virtual-project-save"]').click();
+  const confirmTrust = $('[data-testid="project-folder-trust-confirm"]');
+  await confirmTrust.waitForClickable();
+  await confirmTrust.click();
   await $('[data-testid="virtual-project-name"]').waitForDisplayed({ reverse: true });
+  await $('[data-slot="dialog-overlay"]').waitForExist({ reverse: true });
   const row = $(`[data-project-name="${name}"]`);
   await row.waitForDisplayed();
   const id = await row.getAttribute("data-project-id");
@@ -35,8 +39,8 @@ async function createProject(name: string): Promise<string> {
   return id;
 }
 
-/** 已有手动顺序的真实两端接收新项目；不能用空 localStorage 掩盖后追加问题。 */
-export async function verifyNewProjectOrderOnMobile(): Promise<void> {
+/** 先用真实键盘拖拽改变顺序，再验证新项目置顶和刷新持久化。 */
+export async function verifyNewProjectOrderOnDesktop(): Promise<void> {
   await waitForWorkspaceApp(DEFAULT_WORKSPACE, 45_000);
   const a = await createProject("E2E_PRO02_A");
   const b = await createProject("E2E_PRO02_B");
@@ -61,140 +65,29 @@ export async function verifyNewProjectOrderOnMobile(): Promise<void> {
   );
   const previousOrder = await readProjectOrder();
 
-  let receivePair!: (value: string) => void;
-  const pairing = new Promise<string>((resolve) => {
-    receivePair = resolve;
-  });
-  const receiver = createServer(async (request, response) => {
-    response.setHeader("Access-Control-Allow-Origin", "*");
-    if (request.method !== "OPTIONS") {
-      let value = "";
-      for await (const chunk of request) value += String(chunk);
-      receivePair(value);
-    }
-    response.end();
-  });
-  receiver.listen(0, "127.0.0.1");
-  await once(receiver, "listening");
-  const address = receiver.address();
-  if (!address || typeof address === "string") throw new Error("PRO02: pairing receiver missing");
-  let mobile: Browser | undefined;
-  const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR!;
-  try {
-    await installHandoffRpcProbe();
-    await browser.execute((port) => {
-      const clipboard = navigator.clipboard;
-      const original = clipboard.writeText.bind(clipboard);
-      Object.assign(window, {
-        __restoreProjectOrderClipboard: () => {
-          clipboard.writeText = original;
-        },
-      });
-      clipboard.writeText = async (value) => {
-        await fetch(`http://127.0.0.1:${port}`, { method: "POST", body: value });
-      };
-    }, address.port);
-    await $(
-      'button[aria-label="移动端远程控制"], button[aria-label="Mobile remote control"]',
-    ).click();
-    await browser.waitUntil(
-      () =>
-        browser.execute(() => {
-          const button = Array.from(
-            document.querySelectorAll<HTMLButtonElement>(
-              '[data-testid="web-remote-control-dialog-scroll"] button',
-            ),
-          ).find((node) => /^(复制链接|Copy link)$/.test(node.innerText.trim()) && !node.disabled);
-          button?.click();
-          return Boolean(button);
-        }),
-      { timeout: 60_000 },
-    );
-    const pairUrl = await pairing;
-    if (new URL(pairUrl).hostname !== "127.0.0.1")
-      throw new Error("PRO02: local Web fixture required");
-    mobile = await chromium.launch({
-      ...(process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE
-        ? { executablePath: process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE }
-        : { channel: "chrome" }),
-      // 修复原因：wdio 把 USERPROFILE 改成隔离 HOME，Windows 版 Edge/Chrome 据此解析不到用户目录，
-      // 启动即退出（"DevTools remote debugging requires a non-default data directory"）；
-      // 给浏览器子进程还原系统真实用户目录。
-      env: {
-        ...process.env,
-        ...(process.platform === "win32" ? { USERPROFILE: userInfo().homedir } : {}),
-      } as Record<string, string>,
-      headless: true,
-      args: process.env.ZCODE_E2E_BROWSER_NO_PROXY === "1" ? ["--no-proxy-server"] : [],
-    });
-    const context = await mobile.newContext({
-      viewport: { width: 390, height: 844 },
-      isMobile: true,
-      hasTouch: true,
-      locale: "zh-CN",
-    });
-    await seedMobileFixtureLogin(context);
-    // 偏好保存完整 Host/project 身份，不能用 DOM 的裸项目 ID 播种，否则会被当成全新项目。
-    await context.addInitScript(
-      ({ key, order }) => {
-        if (!localStorage.getItem(key))
-          localStorage.setItem(key, JSON.stringify({ view: "projects", order }));
-      },
-      { key: ORDER_KEY, order: previousOrder.map((id) => JSON.stringify(["local", id])) },
-    );
-    const page = await context.newPage();
-    await openMobilePairingPage(page, pairUrl, {
-      artifactDir,
-      caseMarker: "PRO02",
-      phase: "new-project-order",
-      readySelector: '[data-project-name="E2E_PRO02_A"]',
-    });
-    const mobileOrder = () =>
-      page
-        .locator(PROJECTS)
-        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.projectId!));
-    expect(await mobileOrder()).toEqual(previousOrder);
-    await browser.keys("Escape");
-    const c = await createProject("E2E_PRO02_C");
-    await page.locator('[data-project-name="E2E_PRO02_C"]').waitFor();
-    const first = [c, ...previousOrder];
-    const observed = {
-      expected: first,
-      desktop: await readProjectOrder(),
-      mobile: await mobileOrder(),
-    };
-    await writeFile(
-      join(artifactDir, "PRO02-new-project-order.json"),
-      JSON.stringify(observed, null, 2),
-    );
-    expect(observed.desktop).toEqual(first);
-    expect(observed.mobile).toEqual(first);
+  const c = await createProject("E2E_PRO02_C");
+  const first = [c, ...previousOrder];
+  expect(await readProjectOrder()).toEqual(first);
 
-    // 直接从 Host 创建，两个页面都只接收目录更新；验证不依赖创建页面的 prepend 回调。
-    const d = await callHandoffHost<{ id: string }>(ServiceChannels.Project, "saveProject", [
-      { name: "E2E_PRO02_D", roots: [] },
-    ]);
-    await page.locator('[data-project-name="E2E_PRO02_D"]').waitFor();
-    await $('[data-project-name="E2E_PRO02_D"]').waitForDisplayed();
-    const expected = [d.id, ...first];
-    expect(await readProjectOrder()).toEqual(expected);
-    expect(await mobileOrder()).toEqual(expected);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.locator('[data-project-name="E2E_PRO02_D"]').waitFor();
-    expect(await mobileOrder()).toEqual(expected);
-    await browser.refresh();
-    await $('[data-project-name="E2E_PRO02_D"]').waitForDisplayed({ timeout: 45_000 });
-    expect(await readProjectOrder()).toEqual(expected);
-    await page.screenshot({ path: join(artifactDir, "PRO02-mobile.png"), fullPage: true });
-    await browser.saveScreenshot(join(artifactDir, "PRO02-desktop.png"));
-  } finally {
-    await browser.execute(() => {
-      const restore = Reflect.get(window, "__restoreProjectOrderClipboard");
-      if (typeof restore === "function") restore();
-      Reflect.deleteProperty(window, "__restoreProjectOrderClipboard");
-    });
-    await mobile?.close();
-    receiver.closeAllConnections();
-    await new Promise<void>((resolve) => receiver.close(() => resolve()));
-  }
+  // 直接在当前 Window Host 创建 D，确认列表收到变更后也会置顶。
+  await installHandoffRpcProbe();
+  const d = await callHandoffHost<{ id: string }>(ServiceChannels.Project, "saveProject", [
+    { name: "E2E_PRO02_D", roots: [] },
+  ]);
+  await $('[data-project-name="E2E_PRO02_D"]').waitForDisplayed();
+  const expected = [d.id, ...first];
+  const desktop = await readProjectOrder();
+  expect(desktop).toEqual(expected);
+
+  await browser.refresh();
+  await $('[data-project-name="E2E_PRO02_D"]').waitForDisplayed({ timeout: 45_000 });
+  const afterReload = await readProjectOrder();
+  expect(afterReload).toEqual(expected);
+
+  const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+  await writeFile(
+    join(artifactDir, "PRO02-new-project-order.json"),
+    JSON.stringify({ expected, desktop, afterReload }, null, 2),
+  );
+  await browser.saveScreenshot(join(artifactDir, "PRO02-desktop.png"));
 }

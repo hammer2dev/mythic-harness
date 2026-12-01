@@ -30,8 +30,7 @@ const SESSION_MODEL_VALUE = "workflow-settings:session-model";
 /** 模型清单的作用域与会话模型：宿主给。 */
 export interface WorkflowSettingsModelScope {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   /** 会话当前模型（首项与触发器用它的名字）；缺席时首项只写「会话模型」。 */
   sessionModel?: { providerId: string; modelId: string };
 }
@@ -56,8 +55,8 @@ export function useWorkflowSettingsModelChoices(scope: WorkflowSettingsModelScop
   );
   const modelRead = useModelSelectionView(
     scope.workspacePath,
-    scope.remoteSessionId,
-    scope.workspaceIdentity,
+    scope.attachmentSessionId,
+    undefined,
   );
   const view = modelRead.state.status === "ready" ? modelRead.state.view : null;
   const groups: ModelSelectGroup[] = useMemo(

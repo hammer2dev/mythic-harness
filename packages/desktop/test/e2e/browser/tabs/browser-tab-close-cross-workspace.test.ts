@@ -40,7 +40,7 @@ describe("Browser tab 跨 workspace 关闭通知 E2E", () => {
       dirname(DEFAULT_WORKSPACE),
       SMALL_AGENT_WARMUP_SCENARIO.workspaceCount,
     );
-    // 启动时活跃的那个当作 workspace A，省掉一次切换；剩下的那个当 workspace B。
+    // 启动时活跃的项目当作 workspace A，另一个已保存项目当作 workspace B。
     const workspaceA = workspacePaths[SMALL_AGENT_WARMUP_SCENARIO.activeWorkspaceIndex];
     const workspaceB = workspacePaths.find((path) => path !== workspaceA);
     if (!workspaceA || !workspaceB) throw new Error("跨 workspace 用例需要两个 workspace fixture");
@@ -76,8 +76,8 @@ describe("Browser tab 跨 workspace 关闭通知 E2E", () => {
 
     // 真实故障路径：Agent 此刻关掉 A 的 tab。旧实现的通知不带 scope，renderer 只能在当前活跃
     // workspace（此刻是 B）里找，找不到就静默丢弃，A 的 memory 里那个 tab 就此变成关不掉的幽灵。
-    // 这里 workspaceKey 直接用 workspace 绝对路径 —— 本地 workspace 没有 workspaceIdentity，
-    // main 只是把 renderer attach 时报上来的 key 原样回声，所以它就等于 renderer 的 memory key。
+    // 本地 workspace 的绝对路径就是 renderer 用来存储面板状态的 workspaceKey，
+    // main 会回传 renderer attach 时送来的 key。
     // 这条断言顺带把「本地 workspace 的 workspaceKey 形状」这个契约一起锁住了。
     await sendCloseTabNotification({ tabId: tabIdA, workspaceKey: workspaceA });
     await expectTabIdsStable([tabIdB]);

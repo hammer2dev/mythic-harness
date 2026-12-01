@@ -172,6 +172,7 @@ export async function startUpstreamReplayServer(
       throw new Error(`无效受控流 fixture: ${fixture.id}；不得改变 recorded/fault stream 的时间轴`);
     }
   }
+  const hasTimedFaultEvents = fixtures.some(isTimedFaultEventFixture);
   const fixtureMatchCounts = new Map<string, number>();
   const records: MutableCaptureRecord[] = [];
   const gates = new Map<string, { release(): void; cancel(): void }>();
@@ -281,6 +282,14 @@ export async function startUpstreamReplayServer(
       );
     });
 
+  let timedFaultCaptureFailure: Error | undefined;
+  const writeTimedFaultSnapshot = () =>
+    writeArtifactSnapshot().catch((error: unknown) => {
+      timedFaultCaptureFailure ??= new Error("Upstream E2E fault-stream capture failed", {
+        cause: error,
+      });
+    });
+
   const server = createServer((request, response) => {
     // 控制端不进入模型请求台账；每个独立 replay server 只释放自己的正在等待的 fixture。
     if (request.method === "GET" && request.url === "/__e2e__/gates") {
@@ -300,7 +309,9 @@ export async function startUpstreamReplayServer(
       fixtureMatchCounts,
       fixtures,
       records,
+      hasTimedFaultEvents,
       writeArtifact: writeArtifactSnapshot,
+      writeTimedFaultSnapshot,
       holdStream,
     }).catch((error: unknown) => {
       // Bug 根因：旧 handler 是裸 `void Promise`，capture 写入抛错后没有任何人
@@ -338,11 +349,16 @@ export async function startUpstreamReplayServer(
     baseUrl,
     host,
     port: serverPort,
-    stop: () => {
+    stop: async () => {
       for (const gate of gates.values()) gate.cancel();
-      return stopServer(server, closeArtifactWrites, writeArtifact);
+      await stopServer(server, closeArtifactWrites, writeArtifact);
+      if (timedFaultCaptureFailure) throw timedFaultCaptureFailure;
     },
   };
+}
+
+function isTimedFaultEventFixture(fixture: UpstreamReplayFixture | undefined) {
+  return fixture?.metadata?.timingPolicy === "fault-stream" && Boolean(fixture.response.events?.length);
 }
 
 async function handleReplayRequest(
@@ -353,7 +369,9 @@ async function handleReplayRequest(
     fixtureMatchCounts: Map<string, number>;
     fixtures: UpstreamReplayFixture[];
     records: MutableCaptureRecord[];
+    hasTimedFaultEvents: boolean;
     writeArtifact(): Promise<void>;
+    writeTimedFaultSnapshot(): Promise<void>;
     holdStream(id: string, response: ServerResponse): Promise<void>;
   },
 ) {
@@ -379,16 +397,15 @@ async function handleReplayRequest(
     url: requestUrl.toString(),
   };
   context.records.push(record);
-  await context.writeArtifact();
-
-  const fixtureIndex = findFixtureIndex(
-    context.fixtures,
-    record,
-    requestText,
-    requestJson,
-    context.fixtureMatchCounts,
-  );
-  const fixture = fixtureIndex >= 0 ? context.fixtures[fixtureIndex] : undefined;
+  const selectFixtureIndex = () =>
+    findFixtureIndex(context.fixtures, record, requestText, requestJson, context.fixtureMatchCounts);
+  let fixtureIndex = context.hasTimedFaultEvents ? selectFixtureIndex() : -1;
+  const startsTimedFaultEvents = isTimedFaultEventFixture(context.fixtures[fixtureIndex]);
+  if (!startsTimedFaultEvents) {
+    await context.writeArtifact();
+    fixtureIndex = selectFixtureIndex();
+  }
+  const fixture = context.fixtures[fixtureIndex];
   if (!fixture) {
     const body = JSON.stringify(
       {
@@ -413,7 +430,15 @@ async function handleReplayRequest(
     closeMode: fixture.response.closeMode ?? "end",
     fixtureId: fixture.id,
   };
-  await context.writeArtifact();
+  const writeSnapshot = startsTimedFaultEvents
+    ? context.writeTimedFaultSnapshot
+    : context.writeArtifact;
+  if (startsTimedFaultEvents) {
+    // 快照与模拟供应商的事件时间轴独立，先记录 fixture 归属，再并行写盘和发送。
+    void writeSnapshot();
+  } else {
+    await writeSnapshot();
+  }
 
   if (fixture.response.delayMs && fixture.response.delayMs > 0) {
     await new Promise((resolveDelay) => setTimeout(resolveDelay, fixture.response.delayMs));
@@ -483,7 +508,7 @@ async function handleReplayRequest(
   if (fixture.replay?.consumeOnce) {
     context.fixtures.splice(fixtureIndex, 1);
   }
-  await context.writeArtifact();
+  await writeSnapshot();
 }
 
 function closeReplayResponseAfterHandlerError(response: ServerResponse, error: unknown): void {

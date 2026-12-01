@@ -51,7 +51,6 @@ interface SavedWorkflowsSectionProps {
   workspacePage: boolean;
   /** 活动 workspace：只用来打「当前」标记和作全局空态的创建目标。 */
   workspacePath?: string | null;
-  workspaceIdentity?: string;
   /** 「运行」= GUI 直接启动：accepted 后切到新会话。 */
   onNavigateToLaunchedRun?: (target: SavedWorkflowLaunchTarget, sessionId: string) => void;
   /** 「通过对话创建」/「在对话里修订」：只预填草稿，不发送；target = 所属项目（空态卡取活动项目）。 */
@@ -76,7 +75,6 @@ const GLOBAL_READINESS_KEY = "global";
 function resolveOptionKey(option: AutomationWorkspaceOption): string {
   return resolveWorkspaceKey({
     workspacePath: option.workspacePath,
-    ...(option.workspaceIdentity ? { workspaceIdentity: option.workspaceIdentity } : {}),
   });
 }
 
@@ -89,7 +87,6 @@ export function SavedWorkflowsSection({
   header,
   workspacePage,
   workspacePath,
-  workspaceIdentity,
   onNavigateToLaunchedRun,
   onCreateViaChat,
   onOpenWorkflowRun,
@@ -113,11 +110,6 @@ export function SavedWorkflowsSection({
     openSettingsTab();
   }, [openSettingsTab]);
   const projects = useSavedWorkflowProjectOptions();
-  // 全局组的运行 / 移动落点只能是本机项目：过滤掉远程 workspace。
-  const localProjects = useMemo(
-    () => projects.filter((project) => !project.workspaceIdentity),
-    [projects],
-  );
 
   const [view, setView] = useState<SavedWorkflowsView>({ mode: "list" });
   const [refreshSeq, setRefreshSeq] = useState(0);
@@ -129,10 +121,9 @@ export function SavedWorkflowsSection({
       workspacePath
         ? resolveWorkspaceKey({
             workspacePath,
-            ...(workspaceIdentity ? { workspaceIdentity } : {}),
           })
         : null,
-    [workspaceIdentity, workspacePath],
+    [workspacePath],
   );
 
   const handleStateChange = useCallback((key: string, next: SavedWorkflowGroupState) => {
@@ -200,7 +191,6 @@ export function SavedWorkflowsSection({
       projectId: target.projectId,
       hostId: target.hostId,
       workspacePath: target.workspacePath,
-      ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
     };
   }, [activeKey, projects]);
 
@@ -216,7 +206,7 @@ export function SavedWorkflowsSection({
     onCreateViaChat,
     onOpenWorkflowRun,
     onOpenWorkflowArtifact,
-    localProjects,
+    localProjects: projects,
     activeProjectKey: activeKey,
     onMoved: handleMoved,
   };

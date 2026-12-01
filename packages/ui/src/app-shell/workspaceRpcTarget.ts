@@ -1,6 +1,5 @@
 interface AppWorkspaceRpcTarget {
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   remoteTarget?: unknown;
 }
 
@@ -11,20 +10,17 @@ function normalizeOptionalString(value?: string | null): string | undefined {
 
 export function resolveAppWorkspaceRpcTarget({
   activeTarget,
-  explicitWorkspaceIdentity,
-  explicitRemoteSessionId,
+  explicitWorkspaceKey,
+  explicitAttachmentSessionId,
 }: {
   activeTarget: AppWorkspaceRpcTarget;
-  explicitWorkspaceIdentity?: string;
-  explicitRemoteSessionId?: string;
+  explicitWorkspaceKey?: string;
+  explicitAttachmentSessionId?: string;
 }): AppWorkspaceRpcTarget {
   return {
-    workspaceIdentity:
-      normalizeOptionalString(activeTarget.workspaceIdentity) ??
-      normalizeOptionalString(explicitWorkspaceIdentity),
-    remoteSessionId:
-      normalizeOptionalString(activeTarget.remoteSessionId) ??
-      normalizeOptionalString(explicitRemoteSessionId),
+    attachmentSessionId:
+      normalizeOptionalString(activeTarget.attachmentSessionId) ??
+      normalizeOptionalString(explicitAttachmentSessionId),
     remoteTarget: activeTarget.remoteTarget,
   };
 }

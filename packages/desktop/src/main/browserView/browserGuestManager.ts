@@ -123,7 +123,7 @@ export interface BrowserGuestExecutionContext {
   workspaceKey: string;
   sessionId: string;
   turnId?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   clientMode: BrowserClientMode;
 }
 
@@ -314,7 +314,7 @@ function sessionScopeKey(context: InternalExecutionContext): string {
     String(context.browserGeneration),
     String(context.windowId),
     context.workspaceKey,
-    context.remoteSessionId ?? "",
+    context.attachmentSessionId ?? "",
     context.sessionId,
     context.clientMode,
   ].join("\u0000");
@@ -335,7 +335,7 @@ function ownedBySession(
   return (
     owner.windowId === context.windowId &&
     owner.workspaceKey === context.workspaceKey &&
-    (owner.remoteSessionId ?? "") === (context.remoteSessionId ?? "") &&
+    (owner.attachmentSessionId ?? "") === (context.attachmentSessionId ?? "") &&
     owner.sessionId === context.sessionId
   );
 }
@@ -368,7 +368,7 @@ function toRestoredShell(
   return {
     tabId: record.tabId,
     workspaceKey: record.workspaceKey,
-    ...(record.remoteSessionId ? { remoteSessionId: record.remoteSessionId } : {}),
+    ...(record.attachmentSessionId ? { attachmentSessionId: record.attachmentSessionId } : {}),
     sessionId: record.sessionId,
     browserId: owner.browserId,
     browserGeneration: owner.browserGeneration,
@@ -620,7 +620,7 @@ export class BrowserGuestManager {
       active?: boolean;
       windowId?: number;
       workspaceKey?: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       sessionId?: string;
       residencyGeneration?: number;
     },
@@ -675,7 +675,7 @@ export class BrowserGuestManager {
             // 从 user.openTabs() 枚举并接管。ownerTaskId 现在随 attach 冻结；旧 renderer
             // 未传 sessionId 时保留不可认领哨兵，宁可隐藏也不能跨对话泄漏。
             sessionId: options.sessionId?.trim() || BROWSER_VIEW_DRAFT_SESSION_ID,
-            ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+            ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
             clientMode: "desktop-continuous" as const,
           }
         : normalizeLegacyContext(tabId);
@@ -724,8 +724,8 @@ export class BrowserGuestManager {
       this.log?.(`[browser-use] attachGuest rejected tabId=${tabId} reason=session-mismatch`);
       return this.rejectGuestAttach(tab, guest, "session-mismatch");
     }
-    if ((tab.owner.remoteSessionId ?? "") !== (options?.remoteSessionId ?? "")) {
-      // remote owner 过去只在 renderer 主动提供 remoteSessionId 时校验，缺失值会
+    if ((tab.owner.attachmentSessionId ?? "") !== (options?.attachmentSessionId ?? "")) {
+      // remote owner 过去只在 renderer 主动提供 attachmentSessionId 时校验，缺失值会
       // fail-open；远程重连后的旧 tab 因而可能被新 runtime attach。
       this.log?.(
         `[browser-use] attachGuest rejected tabId=${tabId} reason=remote-session-mismatch`,
@@ -980,7 +980,7 @@ export class BrowserGuestManager {
         tab.owner.sessionId !== BROWSER_VIEW_DRAFT_SESSION_ID ||
         tab.owner.windowId !== payload.windowId ||
         tab.owner.workspaceKey !== payload.workspaceKey ||
-        (tab.owner.remoteSessionId ?? "") !== (payload.remoteSessionId ?? "")
+        (tab.owner.attachmentSessionId ?? "") !== (payload.attachmentSessionId ?? "")
       ) {
         continue;
       }
@@ -1028,8 +1028,8 @@ export class BrowserGuestManager {
       this.closedTabIds.add(payload.tabId);
       return;
     }
-    // close 是收敛意图：remoteSessionId 的防重连语义只属于 attach（见 attachGuest 的
-    // remote-session-mismatch）。attach 侧 renderer 对该字段有 workspaceRemoteSessionId 兜底、
+    // close 是收敛意图：attachmentSessionId 的防重连语义只属于 attach（见 attachGuest 的
+    // remote-session-mismatch）。attach 侧 renderer 对该字段有 workspaceAttachmentSessionId 兜底、
     // close 侧没有，严格比对会让远程 human tab 永远关不掉。renderer 关闭自己看得见的 tab 不构成
     // 越权，window/workspace/session 三项仍严格校验，跨作用域越权关闭照旧拒绝。
     const tab = this.requireRendererOwnedTab(payload, { skipRemoteSession: true });
@@ -1051,17 +1051,17 @@ export class BrowserGuestManager {
   async restoreTabs(payload: {
     windowId: number;
     workspaceKey: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     sessionId?: string;
   }): Promise<BrowserViewRestoredTabShell[]> {
     const records =
       (await this.residencyOptions.recoveryStore?.listShells({
         workspaceKey: payload.workspaceKey,
-        ...(payload.remoteSessionId ? { remoteSessionId: payload.remoteSessionId } : {}),
+        ...(payload.attachmentSessionId ? { attachmentSessionId: payload.attachmentSessionId } : {}),
         ...(payload.sessionId ? { sessionId: payload.sessionId } : {}),
       })) ?? [];
     this.log?.(
-      `[browser-use] restoreTabs windowId=${payload.windowId} workspaceKey=${payload.workspaceKey} remoteSessionId=${payload.remoteSessionId ?? "<local>"} sessionId=${payload.sessionId ?? "<all>"} records=${records.length}`,
+      `[browser-use] restoreTabs windowId=${payload.windowId} workspaceKey=${payload.workspaceKey} attachmentSessionId=${payload.attachmentSessionId ?? "<local>"} sessionId=${payload.sessionId ?? "<all>"} records=${records.length}`,
     );
     const restored: BrowserViewRestoredTabShell[] = [];
     for (const record of records) {
@@ -1079,7 +1079,7 @@ export class BrowserGuestManager {
           browserGeneration: record.browserGeneration ?? 0,
           windowId: payload.windowId,
           workspaceKey: record.workspaceKey,
-          ...(record.remoteSessionId ? { remoteSessionId: record.remoteSessionId } : {}),
+          ...(record.attachmentSessionId ? { attachmentSessionId: record.attachmentSessionId } : {}),
           sessionId: record.sessionId,
           clientMode: "desktop-continuous",
         };
@@ -3945,7 +3945,7 @@ export class BrowserGuestManager {
       const payload: BrowserViewResidencyTransitionPayload = {
         tabId: tab.tabId,
         workspaceKey: tab.owner.workspaceKey,
-        remoteSessionId: tab.owner.remoteSessionId,
+        attachmentSessionId: tab.owner.attachmentSessionId,
         sessionId: tab.owner.sessionId,
         browserId: tab.owner.browserId,
         browserGeneration: tab.owner.browserGeneration,
@@ -3967,7 +3967,7 @@ export class BrowserGuestManager {
         this.residencyOptions.onSuspendTabRequested?.({
           tabId: tab.tabId,
           workspaceKey: tab.owner.workspaceKey,
-          remoteSessionId: tab.owner.remoteSessionId,
+          attachmentSessionId: tab.owner.attachmentSessionId,
           sessionId: tab.owner.sessionId,
           browserId: tab.owner.browserId,
           browserGeneration: tab.owner.browserGeneration,
@@ -3998,7 +3998,7 @@ export class BrowserGuestManager {
         this.residencyOptions.onSuspendTabRequested?.({
           tabId: tab.tabId,
           workspaceKey: tab.owner.workspaceKey,
-          remoteSessionId: tab.owner.remoteSessionId,
+          attachmentSessionId: tab.owner.attachmentSessionId,
           sessionId: tab.owner.sessionId,
           browserId: tab.owner.browserId,
           browserGeneration: tab.owner.browserGeneration,
@@ -4015,7 +4015,7 @@ export class BrowserGuestManager {
       this.residencyOptions.onResidencyChanged?.({
         tabId: tab.tabId,
         workspaceKey: tab.owner.workspaceKey,
-        remoteSessionId: tab.owner.remoteSessionId,
+        attachmentSessionId: tab.owner.attachmentSessionId,
         sessionId: tab.owner.sessionId,
         browserId: tab.owner.browserId,
         browserGeneration: tab.owner.browserGeneration,
@@ -4146,7 +4146,7 @@ export class BrowserGuestManager {
       tabId: tab.tabId,
       windowBindingId: null,
       workspaceKey: tab.owner.workspaceKey,
-      ...(tab.owner.remoteSessionId ? { remoteSessionId: tab.owner.remoteSessionId } : {}),
+      ...(tab.owner.attachmentSessionId ? { attachmentSessionId: tab.owner.attachmentSessionId } : {}),
       sessionId: tab.owner.sessionId,
       browserId: tab.owner.browserId,
       browserGeneration: tab.owner.browserGeneration,
@@ -4189,7 +4189,7 @@ export class BrowserGuestManager {
       tab.owner.workspaceKey !== payload.workspaceKey ||
       tab.owner.sessionId !== payload.sessionId ||
       (!options?.skipRemoteSession &&
-        (tab.owner.remoteSessionId ?? "") !== (payload.remoteSessionId ?? ""))
+        (tab.owner.attachmentSessionId ?? "") !== (payload.attachmentSessionId ?? ""))
     ) {
       throw new Error(`browser tab '${payload.tabId}' is unavailable for renderer scope`);
     }

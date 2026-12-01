@@ -35,6 +35,7 @@ export async function exerciseSubagentHostBranches(
   updated: RefreshProfile,
 ) {
   const profilePath = join(getE2EAppDataPaths().storageRoot, "agents", `${base.name}.md`);
+  const hostPids = [peers.a.hostPid, peers.b.hostPid];
   const extraTurns = { a: 0, b: 0 };
   const previousListing: Record<string, string[]> = {};
   async function run(
@@ -150,7 +151,7 @@ export async function exerciseSubagentHostBranches(
   };
   async function received(
     action: () => Promise<void>,
-    pids = [peers.a.hostPid, peers.b.hostPid],
+    pids = hostPids,
     changedPaths: string[] = [],
   ) {
     const updated = await subagentUpdateCursor();
@@ -197,10 +198,10 @@ export async function exerciseSubagentHostBranches(
     ["e2e-subagent-refresh:reviewer", "plugin:e2e-subagent-refresh@e2e-fixture:reviewer", "plugin"],
   ] as const) {
     await browser.switchToWindow(peers.a.handle);
-    await received(() => setRefreshModelOverride(name, id, { ...updated, effort: base.effort }));
+    await setRefreshModelOverride(name, id, { ...updated, effort: base.effort }, hostPids);
     await both(`override_${tag}`, "override");
     await browser.switchToWindow(peers.b.handle);
-    await received(() => setRefreshModelOverride(name, id));
+    await setRefreshModelOverride(name, id, undefined, hostPids);
     await both(`clear_${tag}`, "default");
   }
   // 写盘失败：真实 UI 留在编辑表单，双方缓存/原文件不变，不发布持久化事件。
@@ -281,7 +282,7 @@ export async function exerciseSubagentHostBranches(
     });
     await browser.switchToWindow(peers.a.handle);
     if (tag === "state")
-      await received(() => setRefreshModelOverride("Explore", "Explore", updated));
+      await setRefreshModelOverride("Explore", "Explore", updated, hostPids);
     else {
       await received(async () => {
         const removed = await subagentUpdateCursor();
@@ -307,7 +308,7 @@ export async function exerciseSubagentHostBranches(
     await run("b", `${tag}_retried_b`, current);
     if (tag === "state") {
       await browser.switchToWindow(peers.a.handle);
-      await received(() => setRefreshModelOverride("Explore", "Explore"));
+      await setRefreshModelOverride("Explore", "Explore", undefined, hostPids);
     }
   }
 

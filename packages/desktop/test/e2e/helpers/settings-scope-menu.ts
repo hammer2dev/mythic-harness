@@ -6,7 +6,29 @@
  * 选择选项，不按显示文案或位置推断归属。
  */
 
+import { TID_SETTINGS_PAGE } from "@zcode/shared/test-ids";
+import { clickTestIdByDom } from "#e2e/helpers/desktop-app";
+
 const PROJECTS_TRIGGER = '[data-scope-projects-trigger="true"]';
+
+export async function openMcpSettingsFromCommandCenter(): Promise<void> {
+  await clickTestIdByDom("sidebar-search-open", {
+    timeout: 15_000,
+    timeoutMsg: "没有找到命令中心入口",
+  });
+  const search = $('[role="dialog"] [cmdk-input]');
+  await search.waitForDisplayed({ timeout: 15_000 });
+  await search.setValue(">MCP");
+  const command = $(
+    '//*[@role="dialog"]//*[@cmdk-item][normalize-space(.)="MCP Servers" or normalize-space(.)="MCP 服务器"]',
+  );
+  await command.waitForClickable({ timeout: 15_000 });
+  await command.click();
+  await $(`[data-testid="${TID_SETTINGS_PAGE}"][data-active-section="mcp"]`).waitForDisplayed({
+    timeout: 15_000,
+    timeoutMsg: "命令中心没有打开 MCP 设置",
+  });
+}
 
 /**
  * 在已打开的 Scope 菜单里点选 key。第一层没有该选项时，每轮打开下一个设备的「项目」

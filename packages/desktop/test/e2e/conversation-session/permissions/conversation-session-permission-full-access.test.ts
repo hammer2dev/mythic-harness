@@ -39,27 +39,6 @@ describe("PA158 审批完全访问", () => {
   for (const target of ["guarded", "yolo"] as const)
     it(`审批切到 ${target}，队列编辑与新会话继承所选权限`, async () => {
       await rm(join(DIRECTORY, "output.txt"), { force: true });
-      // 新隔离 HOME 会先进入职业引导，按真实 UI 完成准备，不能伪造业务快照。
-      await browser.waitUntil(
-        async () =>
-          browser.execute(() =>
-            Boolean(
-              document.querySelector(
-                '[data-testid="onboarding-page"],[data-testid="login-use-api-key-button"],[data-testid^="v4-session-pane-"]',
-              ),
-            ),
-          ),
-        { timeout: 30000 },
-      );
-      const onboarding = await $('[data-testid="onboarding-page"]');
-      if (await onboarding.isExisting()) {
-        for (let step = 0; step < 3; step += 1) {
-          await $(
-            '//main[@data-testid="onboarding-page"]//button[normalize-space()="Skip" or normalize-space()="跳过"]',
-          ).click();
-        }
-        await onboarding.waitForExist({ reverse: true });
-      }
       await prepareV4ConversationE2E({ skipProvider: true });
       // 同目录也可以有未归类任务；从项目入口创建，确保前后两份会话确实属于同一项目。
       await startDraftFromProject(DEFAULT_WORKSPACE);

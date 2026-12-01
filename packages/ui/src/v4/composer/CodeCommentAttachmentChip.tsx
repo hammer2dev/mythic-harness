@@ -6,7 +6,7 @@ import type { CodeCommentComposerAttachment } from "@/lib/codeCommentContext.js"
 import { ContextAttachmentPill } from "@/v4/composer/ContextAttachmentPill.js";
 
 function getContextKey(comment: CodeCommentComposerAttachment) {
-  return `${comment.workspaceIdentity?.trim() || comment.workspacePath}\0${comment.id}`;
+  return `${comment.workspacePath}\0${comment.id}`;
 }
 
 export function CodeCommentAttachmentChip({

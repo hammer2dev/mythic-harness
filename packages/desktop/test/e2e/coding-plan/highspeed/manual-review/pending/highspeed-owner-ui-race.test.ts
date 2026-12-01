@@ -48,9 +48,11 @@ describe("Highspeed owner 页面占位并发", () => {
       providerFamilyDomain: "bigmodel",
       providerFamilyDomainMigrated: true,
       providerFamilyConnectionSelections: { bigmodel: { kind: "individual-coding-plan" } },
-      lastWorkspaceSession: [
-        { kind: "local", workspacePath: DEFAULT_WORKSPACE, workspacePurpose: "project" },
-      ],
+      lastActiveWorkspace: {
+        kind: "local",
+        workspacePath: DEFAULT_WORKSPACE,
+        workspacePurpose: "project",
+      },
       lastActiveTabIndex: 0,
     });
     await browser.reloadSession();

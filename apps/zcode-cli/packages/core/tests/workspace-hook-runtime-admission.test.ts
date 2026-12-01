@@ -36,7 +36,7 @@ function snapshot(
 ): WorkspaceHookBundleSnapshot {
   return createWorkspaceHookBundleSnapshot({
     schemaVersion: 1,
-    workspaceIdentity: WORKSPACE,
+    workspacePath: WORKSPACE,
     discoveredAt: "2026-08-06T00:00:00.000Z",
     sourceFiles: [
       {
@@ -247,7 +247,7 @@ describe("Workspace Hook Runtime admission", () => {
 
     await runner.run(sessionStartInput(), { matchValue: "startup" });
     coordinator.revoke({
-      workspaceIdentity: WORKSPACE,
+      workspacePath: WORKSPACE,
       hookDeclarationDigests: [DIGEST_A],
     });
     await runner.run(sessionStartInput(), { matchValue: "startup" });
@@ -502,7 +502,7 @@ describe("Workspace Hook Runtime admission", () => {
     expect(order).toEqual(["activate:resume"]);
   });
 
-  it("跨 workspaceIdentity 的 replaceSnapshot 必须抛错(fail-loud 不变式)", () => {
+  it("跨 workspacePath 的 replaceSnapshot 必须抛错(fail-loud 不变式)", () => {
     const admission = createWorkspaceHookRuntimeAdmission({
       coordinator: createCoordinator({ trusted: true }),
       ready: Promise.resolve(),
@@ -511,7 +511,7 @@ describe("Workspace Hook Runtime admission", () => {
 
     const crossIdentitySnapshot = createWorkspaceHookBundleSnapshot({
       schemaVersion: 1,
-      workspaceIdentity: "local:/other-workspace",
+      workspacePath: "local:/other-workspace",
       discoveredAt: "2026-08-06T00:00:00.000Z",
       sourceFiles: [],
       hooks: [],
@@ -523,11 +523,11 @@ describe("Workspace Hook Runtime admission", () => {
       /across workspace identities/u,
     );
 
-    expect(admission.getCurrentSnapshot().workspaceIdentity).toBe(WORKSPACE);
+    expect(admission.getCurrentSnapshot().workspacePath).toBe(WORKSPACE);
     expect(admission.getCurrentSnapshot().bundleDigest).toBe(BUNDLE);
   });
 
-  it("同 workspaceIdentity 的 replaceSnapshot 成功替换快照", () => {
+  it("同 workspacePath 的 replaceSnapshot 成功替换快照", () => {
     const admission = createWorkspaceHookRuntimeAdmission({
       coordinator: createCoordinator({ trusted: true }),
       ready: Promise.resolve(),

@@ -13,7 +13,6 @@ import { V4PaneConversationProvider } from "@/v4/V4ConversationContext.js";
 export const SubagentSessionSidePane = memo(function SubagentSessionSidePane({
   tab,
   focused,
-  compactForRemoteControl = false,
   onOpenBrowserUrl,
   onOpenCodeViewer,
   onOpenFileLink,
@@ -22,7 +21,6 @@ export const SubagentSessionSidePane = memo(function SubagentSessionSidePane({
 }: {
   tab: SubagentSessionSidePaneTab;
   focused: boolean;
-  compactForRemoteControl?: boolean;
   onOpenBrowserUrl?: (url: string) => void;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
   onOpenFileLink?: (target: MessageFileLinkTarget) => void;
@@ -32,10 +30,9 @@ export const SubagentSessionSidePane = memo(function SubagentSessionSidePane({
   const scope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-      ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+      ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     }),
-    [tab.remoteSessionId, tab.workspaceIdentity, tab.workspacePath],
+    [tab.attachmentSessionId, tab.workspacePath],
   );
 
   return (
@@ -47,12 +44,10 @@ export const SubagentSessionSidePane = memo(function SubagentSessionSidePane({
         rootSessionId={tab.rootSessionId}
         readOnly
         allowWorkspaceFileRewind
-        compactForRemoteControl={compactForRemoteControl}
         focused={focused}
         telemetryVisible={focused}
         workspacePath={tab.workspacePath}
-        workspaceIdentity={tab.workspaceIdentity}
-        remoteSessionId={tab.remoteSessionId}
+        attachmentSessionId={tab.attachmentSessionId}
         onOpenBrowserUrl={onOpenBrowserUrl}
         onOpenCodeViewer={onOpenCodeViewer}
         onOpenFileLink={onOpenFileLink}

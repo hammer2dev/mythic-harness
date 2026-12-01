@@ -3,7 +3,6 @@ import type { TaskUsageState } from "@/store/zcodeSessionStoreTypes.js";
 
 interface TaskUsageKeyParams {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
 }
 
@@ -21,7 +20,7 @@ interface BuildTaskContextUsageUpdateParams {
 const taskContextUsageUpdateKeys = new Set<string>();
 
 function buildTaskUsageKey(params: TaskUsageKeyParams): string {
-  const workspaceKey = params.workspaceIdentity?.trim() || params.workspacePath;
+  const workspaceKey = params.workspacePath;
   return `${params.workspacePath}::${workspaceKey}::${params.taskId}`;
 }
 

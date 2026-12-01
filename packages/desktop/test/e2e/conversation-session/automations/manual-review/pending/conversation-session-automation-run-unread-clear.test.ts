@@ -322,7 +322,7 @@ function seedLegacyAutomationSelection(automationId: string): void {
       .prepare(
         `update automations set next_run_at = NULL, retry_at = null, running = 0,
            provider = 'zcode', model = ?, thought_level = 'high', model_selection = NULL,
-           workspace_key = ?, workspace_path = ?, workspace_identity = NULL,
+           workspace_key = ?, workspace_path = ?,
            project_id = NULL, additional_directories = NULL
          where automation_id = ?`,
       )

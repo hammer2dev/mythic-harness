@@ -132,7 +132,10 @@ async function setExpanded(id: string, expanded: boolean) {
     { timeout: 10000, timeoutMsg: `未找到工具摘要触发器：${id}` },
   );
   const trigger = await $(`[data-testid="tool-summary-trigger-${id}"]`);
-  if ((await trigger.getAttribute("aria-expanded")) !== String(expanded)) await trigger.click();
+  const needsToggle = (await trigger.getAttribute("aria-expanded")) !== String(expanded);
+  const actionAt = Date.now();
+  if (needsToggle) await trigger.click();
+  return actionAt;
 }
 
 async function assertOutputHidden(id: string) {
@@ -317,7 +320,7 @@ describe("Bash 直接文件输出补充 E2E", () => {
   });
 
   it("BDO07: 展开时实时刷新，收起不渲染输出，再展开显示最新内容", async function () {
-    this.timeout(60000);
+    this.timeout(90000);
     const id = "toolu_bdo_realtime";
     const marker = "E2E_BDO_REALTIME";
     const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
@@ -326,6 +329,7 @@ describe("Bash 直接文件输出补充 E2E", () => {
       stage: number;
       fileVisibleMs: number;
       previewVisibleMs: number;
+      activePreviewMs: number;
       height: number;
       lineHeight: number;
       bottomGap: number;
@@ -355,17 +359,19 @@ describe("Bash 直接文件输出补充 E2E", () => {
       // ready 由 producer 在两流写入后创建；release 前直接读原文件，不能用最终结果冒充实时输出。
       expect(await readFile(path, "utf8")).toBe(expectedOutput);
       const fileVisibleMs = Date.now() - writtenAt;
+      let previewExpectedAt = writtenAt;
       if (stage === 3) {
         // 收起期间跨过一次 1 秒进度轮询；新输出仍不能重新渲染正文。
         await browser.pause(1200);
         await assertOutputHidden(id);
-        await setExpanded(id, true);
+        previewExpectedAt = await setExpanded(id, true);
       }
       const preview = await $('[data-testid="bash-output-preview-full"]');
       if (stage === 4) {
         // 用户上滚后即使 CLI 已发布新一段，正在阅读的有界窗口也不能被替换。
         await browser.pause(1500);
         expect(await preview.getText()).toBe(frozenOutput);
+        previewExpectedAt = Date.now();
         await browser.execute(() => {
           const el = document.querySelector<HTMLElement>('[data-testid="bash-output-scroll"]')!;
           el.scrollTop = el.scrollHeight;
@@ -379,15 +385,18 @@ describe("Bash 直接文件输出补充 E2E", () => {
           timeoutMsg: `第 ${stage} 段 Bash 输出未在退出前刷新`,
         },
       );
-      const previewVisibleMs = Date.now() - writtenAt;
-      expect(previewVisibleMs).toBeLessThanOrEqual(stage === 1 ? 8000 : 5000);
+      const previewVisibleAt = Date.now();
+      const previewVisibleMs = previewVisibleAt - writtenAt;
+      // 收起或暂停滚动跟随时仍记录端到端耗时，刷新预算从重新允许展示开始。
+      const activePreviewMs = previewVisibleAt - previewExpectedAt;
+      expect(activePreviewMs).toBeLessThanOrEqual(stage === 1 ? 8000 : 5000);
       expect(process.kill(pid, 0)).toBe(true);
       expect((await listToolCallBlocks()).find((block) => block.toolCallId === id)?.status).toBe(
         "in_progress",
       );
       expect(await getLatestUpstreamToolResultByToolCallId(id)).toBeNull();
       const metrics = await scrollMetrics();
-      observations.push({ stage, fileVisibleMs, previewVisibleMs, ...metrics });
+      observations.push({ stage, fileVisibleMs, previewVisibleMs, activePreviewMs, ...metrics });
       console.log("BASH_REALTIME_VIEWPORT", JSON.stringify(observations.at(-1)));
       await writeFile(
         join(artifactDir, "bash-realtime-refresh.json"),

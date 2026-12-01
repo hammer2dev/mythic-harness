@@ -24,13 +24,13 @@ function mapWhiteboardsToMentionItems(
 
 export function useWhiteboardMentionProvider(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   query: string,
   enabled: boolean,
   emptyText: string,
   title: string,
 ): MentionCategoryResult {
-  const workspaceKey = buildWhiteboardWorkspaceKey({ workspacePath, workspaceIdentity });
+  const workspaceKey = buildWhiteboardWorkspaceKey({ workspacePath});
   const workspaceState = useWhiteboardStore((state) => state.workspaces[workspaceKey]);
   const boards = useMemo(() => {
     return (

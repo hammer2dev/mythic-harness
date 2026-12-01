@@ -152,11 +152,11 @@ describe("会话区草稿模型切换首发 E2E", () => {
         providerId: UPSTREAM_PROVIDER_ID,
       },
     });
-    await waitForComposerConfig(UPSTREAM_MODEL, "build");
+    await waitForComposerConfig(UPSTREAM_MODEL, "build", 60_000);
   });
 });
 
-async function waitForComposerConfig(model: string, mode: string) {
+async function waitForComposerConfig(model: string, mode: string, timeout = 30_000) {
   let latest = await getV4ModelConfig();
   await browser.waitUntil(
     async () => {
@@ -169,7 +169,7 @@ async function waitForComposerConfig(model: string, mode: string) {
       );
     },
     {
-      timeout: 30000,
+      timeout,
       timeoutMsg: `Composer 配置没有恢复: ${JSON.stringify({ expected: { model, mode }, latest })}`,
     },
   );

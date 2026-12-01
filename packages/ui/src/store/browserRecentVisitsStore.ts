@@ -4,7 +4,7 @@ import { writeSafeLocalStorage } from "@/lib/browserEnvironment.js";
 
 export interface BrowserVisitScope {
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
 }
 
@@ -265,7 +265,7 @@ export function getBrowserVisitScopeKey(scope: BrowserVisitScope): string | null
   const sessionId = scope.sessionId.trim();
   // unscoped 仅是 Browser IPC 的草稿编码，不能把无会话页面并入一个共享历史桶。
   if (!workspaceKey || !sessionId || sessionId === "unscoped") return null;
-  return JSON.stringify([workspaceKey, scope.remoteSessionId?.trim() ?? "", sessionId]);
+  return JSON.stringify([workspaceKey, scope.attachmentSessionId?.trim() ?? "", sessionId]);
 }
 
 export function readBrowserRecentVisits(scopeKey: string | null): BrowserVisitRecord[] {

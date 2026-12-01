@@ -24,8 +24,6 @@ export function createAppSessionControlBinding(
     kind: "app" as const,
     workspacePath: options.workspacePath,
     sessionId: options.sessionId,
-    ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-    ...(options.sourceServerId ? { sourceServerId: options.sourceServerId } : {}),
   };
   const context = (): AppSessionTrustedContext => ({
     callerId: options.sessionId,
@@ -42,8 +40,6 @@ export function createAppSessionControlBinding(
       trusted.caller === "client" ||
       trusted.rootSession.sessionId !== options.sessionId ||
       trusted.rootSession.workspacePath !== options.workspacePath ||
-      trusted.rootSession.workspaceIdentity !== options.workspaceIdentity ||
-      trusted.rootSession.sourceServerId !== options.sourceServerId ||
       !trusted.toolCallId
     ) {
       throw new SessionControlError(

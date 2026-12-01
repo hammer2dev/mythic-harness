@@ -1,21 +1,10 @@
-import { MobileRpcFrameGate } from "#e2e/helpers/mobile-rpc-frame-gate";
 import { DatabaseSync } from "node:sqlite";
-import { dirname, join } from "node:path";
-import { readFile, writeFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
-import { e2eMobileBrowserLaunchOptions } from "#e2e/helpers/e2e-mobile-browser-executable";
+import { join } from "node:path";
 import {
   getE2EAppDataPaths,
   setCurrentElectronRendererContentSize,
 } from "#e2e/helpers/desktop-app";
 import { getV4ModelConfig } from "#e2e/helpers/v4-conversation";
-import { openMobilePairingPage, seedMobileFixtureLogin } from "#e2e/helpers/mobile-pairing";
-import { obtainUnreadPairingUrl, showMobileTaskHome } from "#e2e/helpers/web-remote-unread";
-import { assertUpstreamThoughtLevelCapture } from "#e2e/helpers/upstream-capture";
-import type {
-  E2ENetworkCaptureArtifact,
-  E2ENetworkCaptureRecord,
-} from "#e2e/helpers/network-capture-proxy";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   prepareHighspeedDrawWorkspace,
@@ -68,6 +57,9 @@ describe("Highspeed card E2E", () => {
   });
 
   it("HS-E2E-01/07: 抽卡恢复不重播，锁定模型仍可调档并等待 ACK", async function () {
+    // 官方账号 Provider（account:bigmodel-team-coding-plan）随第一方账号功能退役，
+    // 模型菜单只剩 personal/registry Provider；抽卡请求依赖的 Team 账号上下文已不存在。
+    (this as unknown as { skip(): void }).skip();
     // 修复原因：Windows 上冷启动、Team 菜单就绪循环、抽卡、双宽度调档与手机配对串行执行，
     // 实测在调档阶段（尚未失败）即触达 180s 上限；放宽总时长，不改变任何断言。
     this.timeout(420000);
@@ -112,10 +104,6 @@ describe("Highspeed card E2E", () => {
       modelIndicatorVisible: true,
       phase: "stable",
     });
-
-    const endpoint = process.env.ZCODE_WEB_REMOTE_CONTROL_URL;
-    if (!endpoint) throw new Error("HS-E2E-07 缺少手机 fixture");
-    const pairingUrl = await obtainUnreadPairingUrl(new URL(endpoint).origin);
 
     // Highspeed 只锁模型身份。通过真实 RPC 门禁验证独立档位控件，不能注入草稿假装成功。
     const before = await getV4ModelConfig();
@@ -216,154 +204,6 @@ describe("Highspeed card E2E", () => {
           .find((window) => window.isVisible())
           ?.setSize(1280, 900);
       });
-    }
-
-    const chrome = await chromium.launch({
-      ...e2eMobileBrowserLaunchOptions(),
-      headless: true,
-    });
-    const gates = new Set<MobileRpcFrameGate>();
-    const outboundMessages = new Set<string>();
-    const heldCount = () => [...gates].reduce((count, gate) => count + gate.heldCount, 0);
-    let holding = false;
-    let configs = 0;
-    const release = () => {
-      holding = false;
-      gates.forEach((gate) => gate.release());
-    };
-    try {
-      const context = await chrome.newContext({
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-      });
-      await seedMobileFixtureLogin(context);
-      const page = await context.newPage();
-      page.setDefaultTimeout(15000);
-      await page.routeWebSocket(/\/api\/v1\/remote\/ws2(?:\?|$)/u, (route) => {
-        const server = route.connectToServer();
-        const outbound = new MobileRpcFrameGate(
-          (message) => server.send(message),
-          outboundMessages,
-        );
-        gates.add(outbound);
-        // 旧连接缓存随关闭销毁，避免释放时向已关闭 socket 发帧。
-        const dispose = () => {
-          outbound.dispose();
-          gates.delete(outbound);
-        };
-        route.onClose((code, reason) => {
-          dispose();
-          return server.close({ code, reason });
-        });
-        server.onClose((code, reason) => {
-          dispose();
-          return route.close({ code, reason });
-        });
-        route.onMessage((message) =>
-          outbound.receive(message, (payload, wire) => {
-            const config =
-              wire.includes("sendConversationCommandV4") &&
-              wire.includes('"type":"switchModelConfig"');
-            if (config && outbound.firstMessage(payload)) configs++;
-            return holding && config;
-          }),
-        );
-        server.onMessage((message) => route.send(message));
-      });
-      await openMobilePairingPage(page, pairingUrl, {
-        artifactDir: process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/highspeed-thought",
-        caseMarker: "HS-E2E-07",
-        phase: "pairing",
-        readySelector: '[data-testid="sidebar"], [data-mobile-page="chat"]',
-      });
-      await showMobileTaskHome(page);
-      const toggles = page.getByTestId("virtual-project-toggle");
-      for (let i = 0; i < (await toggles.count()); i++) {
-        const toggle = toggles.nth(i);
-        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-      }
-      await page.getByTestId(`task-item-${sessionId}`).first().click();
-      await page.locator('[data-highspeed-model-indicator="true"]').waitFor();
-      const input = page.getByTestId("v4-composer-input");
-      const marker = "E2E_HIGHSPEED_CARD_HIT_NEXT";
-      await input.fill(marker);
-      const trigger = page.getByTestId("chat-thought-level-select-trigger");
-      holding = true;
-      await trigger.click();
-      await page.getByTestId("chat-thought-level-select-item-max").click();
-      await browser.waitUntil(() => heldCount() > 0, { timeout: 10000 });
-      // 同 bridge 的后台目录 RPC 与未 ACK 重放不能解除门禁或增加逻辑命令数。
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await browser.waitUntil(
-        () => heldCount() > 1 && [...gates].some((gate) => gate.replayedHeldFrames > 0),
-        {
-          timeout: 15000,
-          timeoutMsg: "Highspeed 挂起期间未观察到后继 RPC 与原帧重放",
-        },
-      );
-      expect(await trigger.isDisabled()).toBe(true);
-      expect(await page.getByTestId("v4-composer-send").isDisabled()).toBe(true);
-      await page.keyboard.press("Control+t");
-      expect(configs).toBe(1);
-      release();
-      await expectThought(sessionId, "max");
-      await browser.waitUntil(() => trigger.isEnabled(), { timeout: 10000 });
-      await page.keyboard.press("Control+t");
-      await expectThought(sessionId, "low");
-      await browser.waitUntil(() => trigger.isEnabled(), { timeout: 10000 });
-      await trigger.click();
-      await page.getByTestId("chat-thought-level-select-item-max").click();
-      await expectThought(sessionId, "max");
-      await page.getByTestId("v4-composer-send").click();
-      // 本场景保留 Coding Plan HTTPS Endpoint，实际请求在数据面代理而非普通 Provider 代理。
-      const captureRoot = process.env.E2E_PROVIDER_CAPTURE_PATH;
-      if (!captureRoot) throw new Error("缺少抓包目录");
-      let capture: E2ENetworkCaptureRecord | undefined;
-      await browser.waitUntil(
-        async () => {
-          const artifact = JSON.parse(
-            await readFile(join(dirname(captureRoot), "coding-plan-data-plane.json"), "utf8"),
-          ) as E2ENetworkCaptureArtifact;
-          capture = artifact.records.find(
-            (record) =>
-              record.status === "complete" &&
-              record.statusCode === 200 &&
-              JSON.stringify(
-                (record.requestJson as { messages?: unknown } | undefined)?.messages ?? [],
-              ).includes(marker),
-          );
-          return Boolean(capture);
-        },
-        { timeout: 30000, timeoutMsg: "手机调档后未捕获到 Coding Plan 实际请求" },
-      );
-      const request = capture!.requestJson as Record<string, unknown>;
-      const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
-      if (artifactDir) {
-        await writeFile(
-          join(artifactDir, "highspeed-thought-request.json"),
-          JSON.stringify(
-            {
-              sessionId,
-              marker,
-              url: capture!.url,
-              statusCode: capture!.statusCode,
-              model: request.model,
-              thinking: request.thinking,
-              output_config: request.output_config,
-            },
-            null,
-            2,
-          ),
-        );
-      }
-      assertUpstreamThoughtLevelCapture(capture!, "max");
-      await browser.waitUntil(() => page.getByTestId("v4-composer-send").isVisible(), {
-        timeout: 30000,
-      });
-    } finally {
-      release();
-      await chrome.close();
     }
   });
 });

@@ -6,16 +6,8 @@ import {
   requestWorkspacePrimaryView,
 } from "@/project-sidebar/index.js";
 import { EnvironmentNavigation } from "@/agent-applications/index.js";
-import { DataSyncSection } from "@/data-sync/index.js";
-import { getWorkspaceSourceServerId } from "@/conversation-workspace-target/sourceIdentity.js";
 /* oxlint-disable eslint(max-lines) */
 import { ArrowLeft, type LucideIcon } from "lucide-react";
-import { useStore } from "zustand";
-import {
-  marketingNavigation,
-  finishMarketingNavigation,
-  marketingSettingsSections,
-} from "@/lib/marketingNavigation.js";
 import {
   useCallback,
   useEffect,
@@ -33,7 +25,7 @@ import type {
   IntegratedTerminalShellSelection,
   ZCodeInteractionBehavior,
 } from "@zcode/shared";
-import { BUILTIN_MODEL_PROVIDER_IDS, isLocale } from "@zcode/shared";
+import { isLocale } from "@zcode/shared";
 import {
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_PAGE,
@@ -45,29 +37,9 @@ import { toast } from "@/components/ui/toast.js";
 import { DesktopWindowFrame } from "@/DesktopWindowFrame.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { logger } from "@/logger.js";
 import { getPathLeaf } from "@/lib/path.js";
-import {
-  addPendingSettingsSectionListener,
-  clearPendingSettingsPluginOrigin,
-  clearPendingSettingsHookWorkspacePath,
-  clearPendingSettingsPluginScopeKey,
-  consumeInitialSettingsSection,
-  consumePendingSettingsSourceServerId,
-  consumePendingSettingsSourceServerDetails,
-  consumePendingSettingsPluginOrigin,
-  consumePendingSettingsHookWorkspacePath,
-  consumePendingSettingsPluginScopeKey,
-  consumePendingSettingsPluginTab,
-  consumePendingSettingsModelProviderTarget,
-  resolveSettingsSection,
-  setPendingSettingsSectionIntent,
-  writeLastSettingsSectionPreference,
-  type SettingsModelProviderTarget,
-  isPluginMarketSettingsSection,
-} from "@/lib/settingsNavigation.js";
+import { addPendingSettingsSectionListener, clearPendingSettingsPluginOrigin, clearPendingSettingsHookWorkspacePath, clearPendingSettingsPluginScopeKey, consumeInitialSettingsSection, consumePendingSettingsPluginOrigin, consumePendingSettingsHookWorkspacePath, consumePendingSettingsPluginScopeKey, consumePendingSettingsPluginTab, consumePendingSettingsModelProviderTarget, resolveSettingsSection, writeLastSettingsSectionPreference, type SettingsModelProviderTarget, isPluginMarketSettingsSection } from "@/lib/settingsNavigation.js";
 import { ArchiveManagement, useOptionalProjectDirectory } from "@/project-sidebar/index.js";
-import { resolveRecentRemoteProjectPreference } from "@/project-sidebar/remote-project-connection.js";
 import { ModelProviderSection } from "@/settings/ModelProviderSection.js";
 import { AppUsagePanel } from "@/settings/usage-stats/AppUsagePanel.js";
 
@@ -104,7 +76,6 @@ import { useZCodeStore } from "@/store/StoreProvider.js";
 import { useTabStore } from "@/store/TabStoreProvider.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 import type { Theme } from "@/useTheme.js";
-import { WindowsTopLeftLogo } from "@/WindowsTopLeftLogo.js";
 
 import { DesktopWindowControls } from "@/DesktopWindowControls.js";
 import { WorkspaceHelpMenuButton } from "@/WorkspaceHelpMenuButton.js";
@@ -114,7 +85,7 @@ import { useSelectDirectory } from "@/hooks/usePlatform.js";
 import { ServiceProvider, useServices } from "@/hooks/useServices.js";
 import { DEFAULT_APP_TOOL_SEARCH_MODE, type AppToolSearchMode } from "@zcode/shared";
 import { useSettings } from "@/hooks/useSettingService.js";
-import type { CreateTaskRequest, RemoteConnectionOpenPreference } from "@/app-shell/types.js";
+import type { CreateTaskRequest } from "@/app-shell/types.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { resolveModelProviderConnectivityWorkspacePath } from "@/lib/modelProviderConnectivityTarget.js";
 import {
@@ -125,9 +96,6 @@ import {
   isSettingsSectionAvailable,
   resolveSettingsSectionForPlatform,
 } from "@/settingsPageHelpers.js";
-import { SourceServerManagementPanel } from "@/settings/SourceServerManagementPanel.js";
-import { useSourceServerManagementSnapshot } from "@/hooks/useSourceServerManagementSnapshot.js";
-import { useOptionalRemoteWorkspaceController } from "@/remote/useRemoteWorkspaceController.js";
 import { AppearanceSectionContent } from "./settingsCodePreview.js";
 import type { SettingsSectionId } from "@/lib/settingsNavigation.js";
 import { requestPluginStoreOpen } from "@/lib/pluginStoreNavigation.js";
@@ -204,26 +172,21 @@ export function SettingsPage({
   isDesktop,
   isWindowsDesktop,
   isMacDesktop,
-  isWebRemoteControl = false,
   windowsWindowControlsRightPaddingPx: _windowsWindowControlsRightPaddingPx,
   captionWorkspacePath,
   onBack,
   onCreateTask,
   onOpenWorkspace,
-  onOpenRemoteWorkspace,
   allowOpenWorkspace = true,
 }: {
   isDesktop?: boolean;
   isWindowsDesktop?: boolean;
   isMacDesktop?: boolean;
-  isWebRemoteControl?: boolean;
   windowsWindowControlsRightPaddingPx?: number;
   captionWorkspacePath?: string | null;
   onBack?: () => void;
   onCreateTask?: (request?: CreateTaskRequest) => void;
   onOpenWorkspace?: () => void;
-  onOpenRemoteWorkspace?: (preference?: RemoteConnectionOpenPreference) => void;
-  /** 远程设备卡「新任务」：激活该设备已打开的 tab 并开新草稿（Root 注入）。 */
   allowOpenWorkspace?: boolean;
 }) {
   const { intl, localePreference, setLocalePreference } = useZCodeIntl();
@@ -237,10 +200,8 @@ export function SettingsPage({
     [isDesktop, isMacDesktop, isWindowsDesktop],
   );
   const isLinuxDesktop = Boolean(isDesktop && !isMacDesktop && !isWindowsDesktop);
-  const showPrimaryNavigation = !isWebRemoteControl;
   const usesInlineWindowControls = Boolean(isWindowsDesktop || isLinuxDesktop);
   const platform = usePlatform();
-  const remoteWorkspaceController = useOptionalRemoteWorkspaceController();
   const [activeSection, setActiveSection] = useState<SettingsSectionId>(() => {
     const initialSection = consumeInitialSettingsSection("general", {
       includeModelGatewayPreference: !isDesktop,
@@ -259,15 +220,9 @@ export function SettingsPage({
     }
     return visibleInitialSection;
   });
-  const [targetSourceServerId, setTargetSourceServerId] = useState(
-    consumePendingSettingsSourceServerId,
-  );
   const [searchTarget, setSearchTarget] = useState<{ id: SettingsSearchId } | null>(null);
   const [workspaceSidebarWidthPx] = useState(
     () => readStoredWorkspaceSidebarWidthPx() ?? WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX,
-  );
-  const [targetSourceServerDetails, setTargetSourceServerDetails] = useState(
-    consumePendingSettingsSourceServerDetails,
   );
   const [pluginTab, setPluginTab] = useState(() => consumePendingSettingsPluginTab());
   const settingsNavRef = useRef<HTMLElement>(null);
@@ -315,17 +270,6 @@ export function SettingsPage({
           linuxCloseToTrayCapability.gnomeLikeWithoutTray,
       }
     : undefined;
-  const marketingRequest = useStore(marketingNavigation, (state) => state.request);
-  useEffect(() => {
-    if (marketingRequest?.target.page !== "settings") return;
-    const target = marketingRequest.target;
-    const section = target.section ? marketingSettingsSections[target.section] : activeSection;
-    if (!settingsSections.some((item) => item.id === section)) {
-      finishMarketingNavigation(marketingRequest.id, new Error("marketing_navigation_unavailable"));
-    } else if (activeSection === section && !target.provider_id) {
-      finishMarketingNavigation(marketingRequest.id);
-    }
-  }, [activeSection, marketingRequest, settingsSections]);
   const [pluginNavigationOrigin, setPluginNavigationOrigin] = useState(() =>
     consumePendingSettingsPluginOrigin(),
   );
@@ -381,8 +325,8 @@ export function SettingsPage({
   );
   const navigateToSettingsSection = (section: SettingsSectionId, setting?: SettingsSearchId) => {
     setPluginNavigationOrigin(undefined);
-    setTargetSourceServerId(undefined);
-    // SG-01：worktree 审核上下文只属于「去审核」那次导航；侧栏或搜索进入钩子时按普通入口。
+    // 显式项目范围和 worktree 审核路径都只属于触发它们的那次导航。
+    setPluginScopeKey(undefined);
     setHookWorkspacePath(undefined);
     setSettingsSectionNavigationVersion((version) => version + 1);
     setActiveSettingsSection(section);
@@ -403,21 +347,20 @@ export function SettingsPage({
   const workspaceTabs = useMemo(() => tabs.filter(isWorkspaceTab), [tabs]);
   // Settings 打开后 activeTab 会变成 settings，本地反查 activeTab 读 identity 会稳定丢失。
   // 这里改为读取 tabStore 维护的“最近激活 workspace identity”，让插件管理继续命中正确远端。
-  const activeWorkspaceIdentity = useTabStore(
-    (state) => state.activeWorkspaceIdentity ?? undefined,
+  const activeWorkspaceKey = useTabStore(
+    (state) => state.activeWorkspaceKey ?? undefined,
   );
   const activeWorkspaceTab = useTabStore((state) => {
     const workspacePath = state.activeWorkspacePath;
     if (!workspacePath) {
       return null;
     }
-    const workspaceIdentity = state.activeWorkspaceIdentity ?? undefined;
     const matchingTabs = state.tabs
       .filter(isWorkspaceTab)
       .filter((tab) => tab.workspacePath === workspacePath);
     return (
       matchingTabs.find((tab) =>
-        workspaceIdentity ? tab.workspaceIdentity === workspaceIdentity : !tab.workspaceIdentity,
+        true,
       ) ??
       matchingTabs[0] ??
       null
@@ -427,36 +370,21 @@ export function SettingsPage({
     () =>
       resolveModelProviderConnectivityWorkspacePath({
         activeWorkspacePath,
-        activeWorkspaceIdentity,
+        activeWorkspaceKey,
         activeWorkspaceTab,
         workspaceTabs,
       }),
-    [activeWorkspaceIdentity, activeWorkspacePath, activeWorkspaceTab, workspaceTabs],
+    [activeWorkspaceKey, activeWorkspacePath, activeWorkspaceTab, workspaceTabs],
   );
-  const isRemoteModelProviderWorkspace = Boolean(
-    activeWorkspaceIdentity?.trim() ||
-    activeWorkspaceTab?.remoteSessionId?.trim() ||
-    activeWorkspaceTab?.remoteTarget,
-  );
+  const isRemoteModelProviderWorkspace = false;
   const selectDirectory = useSelectDirectory();
   const services = useServices();
   const localHostServices = useBaseWorkspaceServices();
   const projectDirectory = useOptionalProjectDirectory();
-  // SettingsPage 可能挂在远端 workspace 的 ServiceProvider 下；共享设置属于本机 Host，
-  // 读写必须固定走本机 settingService，否则会写进远端 setting。
+  // 共享设置属于本机 Host，读写固定走本机 settingService。
   const { settings: sharedSettings, update: updateSharedSettings } = useSettings({
     services: localHostServices,
   });
-  const sourceManagement = localHostServices.sourceServerManagementService;
-  const { snapshot: sourceManagementSnapshot } = useSourceServerManagementSnapshot(
-    sourceManagement,
-    {
-      onError: (error) =>
-        logger.warn("[SettingsPage] 读取 Source 状态失败", {
-          error: error instanceof Error ? error.message : String(error),
-        }),
-    },
-  );
   const memoryWorkspaceDisplayNames = useMemo(() => {
     const names = new Set<string>();
     // Memory Scope 的项目顺序以 settings.json recentProjects 为准；打开中的
@@ -516,10 +444,6 @@ export function SettingsPage({
         setActiveSettingsSection(section, activeSection);
         // 设置入口是一级路由边界。即使仍落在同一 section，也必须销毁旧的 New/Edit/Detail 子状态。
         setSettingsSectionNavigationVersion((version) => version + 1);
-        setTargetSourceServerId(section === "remoteDevices" ? detail?.sourceServerId : undefined);
-        setTargetSourceServerDetails(
-          section === "remoteDevices" && detail?.sourceServerDetails === true,
-        );
         // MCP 独立分区也接收工作区意图，否则会话内审核会误落到用户配置。
         setPluginScopeKey(detail?.pluginScopeKey);
         setHookWorkspacePath(detail?.hookWorkspacePath);
@@ -894,22 +818,6 @@ export function SettingsPage({
     },
     [updateSharedSettings],
   );
-  // 本机 offline push 开关：设置文件是唯一数据源，Main 每次上报前读取，不需要额外通知 Main。
-  const handleMobilePushEnabledChange = useCallback(
-    async (enabled: boolean) => {
-      await runSettingsActionAsync({
-        featureId: "settings.notification",
-        action: "toggle_mobile_push",
-        trigger: "switch",
-        operation: () => updateSharedSettings({ mobilePushEnabled: enabled }),
-        completed: {
-          resultSource: "shared_settings",
-          stateAfter: enabled ? "enabled" : "disabled",
-        },
-      });
-    },
-    [updateSharedSettings],
-  );
   const handleDesktopChromiumHardwareAccelerationChange = useCallback(
     async (enabled: boolean) => {
       await runSettingsActionAsync({
@@ -1171,31 +1079,29 @@ export function SettingsPage({
         isWindowsDesktop={isWindowsDesktop}
       >
         <div className="flex h-full min-h-0 w-full">
-          {showPrimaryNavigation ? (
-            <WorkspacePrimaryNavigation
-              active={primaryView}
-              hasWorkspace={Boolean(onBack)}
-              isDesktop={isDesktop}
-              onSelect={(view) => {
-                if (view === "model-gateway") {
-                  if (!gatewaySection) navigateToSettingsSection("modelProvider");
-                } else if (view === "settings") {
-                  if (gatewaySection) navigateToSettingsSection("general");
-                } else if (view === "environment") {
-                  if (desktopEnvironmentSection) return;
-                  if (onBack) {
-                    requestWorkspacePrimaryView(view);
-                    onBack();
-                  } else {
-                    navigateToSettingsSection("modelProvider");
-                  }
-                } else if (onBack) {
+          <WorkspacePrimaryNavigation
+            active={primaryView}
+            hasWorkspace={Boolean(onBack)}
+            isDesktop={isDesktop}
+            onSelect={(view) => {
+              if (view === "model-gateway") {
+                if (!gatewaySection) navigateToSettingsSection("modelProvider");
+              } else if (view === "settings") {
+                if (gatewaySection) navigateToSettingsSection("general");
+              } else if (view === "environment") {
+                if (desktopEnvironmentSection) return;
+                if (onBack) {
                   requestWorkspacePrimaryView(view);
                   onBack();
+                } else {
+                  navigateToSettingsSection("modelProvider");
                 }
-              }}
-            />
-          ) : null}
+              } else if (onBack) {
+                requestWorkspacePrimaryView(view);
+                onBack();
+              }
+            }}
+          />
           <div
             data-testid={TID_SETTINGS_PAGE}
             data-active-section={activeSection}
@@ -1208,8 +1114,6 @@ export function SettingsPage({
                 "sm:max-lg:grid-cols-[min(var(--workspace-sidebar-width),50vw)_minmax(0,1fr)]",
             )}
           >
-            {isWindowsDesktop && !showPrimaryNavigation ? <WindowsTopLeftLogo /> : null}
-
             {usesInlineWindowControls ? (
               <div
                 className={cn(
@@ -1223,15 +1127,10 @@ export function SettingsPage({
             ) : null}
             {/* 手机窄屏 Web 下 68px 图标栏会挤占内容宽度，compact-web 下改成顶部横向滚动导航条。
               spec：docs/settings-narrow-layout.md */}
-            <aside className={cn("min-w-0", isDesktop && showPrimaryNavigation && "bg-sidebar")}>
+            <aside className={cn("min-w-0", isDesktop && "bg-sidebar")}>
               <div className="flex h-full flex-col compact-web:flex-row compact-web:items-center">
-                <div
-                  className={cn(
-                    "h-12 [app-region:drag] compact-web:hidden",
-                    showPrimaryNavigation && "shrink-0",
-                  )}
-                />
-                {showPrimaryNavigation && isDesktop ? (
+                <div className="h-12 [app-region:drag] compact-web:hidden shrink-0" />
+                {isDesktop ? (
                   <div
                     aria-hidden="true"
                     className={cn(
@@ -1241,17 +1140,15 @@ export function SettingsPage({
                     )}
                   />
                 ) : null}
-                {showPrimaryNavigation ? (
-                  <WorkspaceSecondaryNavigationTitle
-                    active={primaryView}
-                    className={cn(
-                      "shrink-0 compact-web:sr-only",
-                      desktopEnvironmentSection ? "max-sm:sr-only" : "max-lg:sr-only",
-                      WORKSPACE_PAGE_TOP_PADDING_CLASSNAME,
-                    )}
-                  />
-                ) : null}
-                {onBack && (!gatewaySection || !showPrimaryNavigation) ? (
+                <WorkspaceSecondaryNavigationTitle
+                  active={primaryView}
+                  className={cn(
+                    "shrink-0 compact-web:sr-only",
+                    desktopEnvironmentSection ? "max-sm:sr-only" : "max-lg:sr-only",
+                    WORKSPACE_PAGE_TOP_PADDING_CLASSNAME,
+                  )}
+                />
+                {onBack && !gatewaySection ? (
                   <div className="px-2 pb-3 pt-3 compact-web:shrink-0 compact-web:py-1.5 compact-web:pr-0">
                     <ControlHintTooltip
                       title={intl.formatMessage({
@@ -1314,9 +1211,6 @@ export function SettingsPage({
                           isDesktop: Boolean(isDesktop),
                           isMacDesktop: Boolean(isMacDesktop),
                           isWindowsDesktop: Boolean(isWindowsDesktop),
-                          remoteSessionId: activeWorkspaceTab?.remoteSessionId,
-                          remoteTarget: activeWorkspaceTab?.remoteTarget,
-                          workspaceIdentity: activeWorkspaceIdentity,
                         }).supported,
                       }}
                       onSelect={({ section, setting }) =>
@@ -1498,12 +1392,11 @@ export function SettingsPage({
                           )}
                           data-workspace-page-content={gatewaySection ? "true" : undefined}
                         >
-                          {/* 数据同步自带标题与迁移入口，避免公共页头重复显示标题和间距。 */}
                           {gatewaySection ? (
                             showActiveSectionTitle && (
                               <WorkspacePageHeader title={activeSectionLabel} />
                             )
-                          ) : activeSection !== "dataSync" ? (
+                          ) : (
                             <div>
                               <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -1523,7 +1416,7 @@ export function SettingsPage({
                                 </div>
                               </div>
                             </div>
-                          ) : null}
+                          )}
                           <div className="space-y-8">
                             {activeSection === "general" ? (
                               <GeneralSectionContent
@@ -1539,8 +1432,6 @@ export function SettingsPage({
                                 keepAwakeWhileRunning={
                                   sharedSettings?.keepAwakeWhileRunning ?? false
                                 }
-                                mobilePushEnabled={sharedSettings?.mobilePushEnabled ?? true}
-                                onMobilePushEnabledChange={handleMobilePushEnabledChange}
                                 desktopChromiumHardwareAccelerationEnabled={
                                   desktopChromiumHardwareAccelerationEnabled
                                 }
@@ -1659,118 +1550,6 @@ export function SettingsPage({
                                 }
                                 replyLanguage={sharedSettings?.replyLanguage}
                               />
-                            ) : activeSection === "dataSync" ? (
-                              isDesktop ? (
-                                <DataSyncSection
-                                  snapshot={sourceManagementSnapshot}
-                                  deviceSyncStateService={localHostServices.deviceSyncStateService}
-                                  onOpenRemoteConnection={onOpenRemoteWorkspace}
-                                  onOpenMigration={requestMigrationDialog}
-                                />
-                              ) : null
-                            ) : activeSection === "remoteDevices" ? (
-                              sharedSettings && isDesktop && sourceManagement ? (
-                                <SourceServerManagementPanel
-                                  key={`remote:${settingsSectionNavigationVersion}`}
-                                  targetSourceServerId={targetSourceServerId}
-                                  targetSourceServerDetails={targetSourceServerDetails}
-                                  onTargetSourceServerFocused={() => {
-                                    setTargetSourceServerId(undefined);
-                                    setTargetSourceServerDetails(false);
-                                  }}
-                                  management={sourceManagement}
-                                  onCreateConnection={
-                                    onOpenRemoteWorkspace
-                                      ? () =>
-                                          onOpenRemoteWorkspace({ completion: "device-management" })
-                                      : undefined
-                                  }
-                                  onConnectProfile={
-                                    remoteWorkspaceController
-                                      ? (profileId) =>
-                                          remoteWorkspaceController.dispatch({
-                                            type: "connect-device",
-                                            profileId,
-                                            effect: "device-management",
-                                          })
-                                      : onOpenRemoteWorkspace
-                                        ? (profileId) =>
-                                            onOpenRemoteWorkspace({
-                                              preferredProfileId: profileId,
-                                              completion: "device-management",
-                                            })
-                                        : undefined
-                                  }
-                                  onDisconnectSource={
-                                    remoteWorkspaceController
-                                      ? (sourceServerId) =>
-                                          remoteWorkspaceController.dispatch({
-                                            type: "disconnect-device",
-                                            sourceServerId,
-                                          })
-                                      : undefined
-                                  }
-                                  onOpenProject={
-                                    onOpenRemoteWorkspace
-                                      ? async (sourceServerId, path, profileId) => {
-                                          // 仅传目录会被 Root 当成新建；复用侧栏唯一目录 owner，同步固定原入口。
-                                          const preference =
-                                            projectDirectory &&
-                                            resolveRecentRemoteProjectPreference(
-                                              projectDirectory.directory,
-                                              {
-                                                sourceServerId,
-                                                path,
-                                                profileId,
-                                              },
-                                            );
-                                          if (!preference) {
-                                            throw Object.assign(
-                                              new Error("remote-project.entry-not-found"),
-                                              {
-                                                code: "recent-project-unresolved",
-                                              },
-                                            );
-                                          }
-                                          onBack?.();
-                                          onOpenRemoteWorkspace(preference);
-                                        }
-                                      : undefined
-                                  }
-                                  onShowUpdateDetails={(sourceServerId) => {
-                                    setPendingSettingsSectionIntent("remoteDevices", {
-                                      sourceServerId,
-                                      sourceServerDetails: true,
-                                    });
-                                    openSettingsTab();
-                                  }}
-                                  workspaceTabs={workspaceTabs}
-                                  onShowInSidebar={(sourceServerId) => {
-                                    const target = workspaceTabs.find(
-                                      (tab) =>
-                                        getWorkspaceSourceServerId(tab, {
-                                          workspaceHistory:
-                                            sourceManagementSnapshot?.workspaceHistory,
-                                        }) === sourceServerId,
-                                    );
-                                    onBack?.();
-                                    if (target) {
-                                      // 已确认只需返回设备工作区；旧项目 DOM 标识已移除，不再异步查找并抢占焦点。
-                                      activateTab(target.id);
-                                    }
-                                  }}
-                                  settings={sharedSettings}
-                                  onUpdateSettings={updateSharedSettings}
-                                  hideProjectDeviceNames={hideProjectDeviceNames}
-                                  onHideProjectDeviceNamesChange={setHideProjectDeviceNames}
-                                />
-                              ) : (
-                                <p className="text-ui-sm text-remote-foreground-muted">
-                                  {intl.formatMessage({
-                                    id: sharedSettings ? "settings.source.empty" : "common.loading",
-                                  })}
-                                </p>
-                              )
                             ) : activeSection === "appearance" ? (
                               <AppearanceSectionContent
                                 isMacDesktop={Boolean(isDesktop && isMacDesktop)}
@@ -1826,7 +1605,6 @@ export function SettingsPage({
                             ) : activeSection === "memory" ? (
                               <MemorySettingsPage
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                                 isDesktop={Boolean(isDesktop)}
                                 workspaceDisplayNames={memoryWorkspaceDisplayNames}
                               />
@@ -1836,11 +1614,9 @@ export function SettingsPage({
                                 isDesktop={Boolean(isDesktop)}
                                 isMacDesktop={Boolean(isMacDesktop)}
                                 isWindowsDesktop={Boolean(isWindowsDesktop)}
-                                isWebRemoteControl={isWebRemoteControl}
                                 initialTab={pluginTab}
                                 initialScopeKey={pluginScopeKey}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                                 showMarketplaceBreadcrumb={
                                   pluginNavigationOrigin === "plugin-store"
                                 }
@@ -1856,9 +1632,7 @@ export function SettingsPage({
                                 key={`mcp:${settingsSectionNavigationVersion}`}
                                 mode="mcp"
                                 initialScopeKey={pluginScopeKey}
-                                isWebRemoteControl={isWebRemoteControl}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                                 onCreateTask={onCreateTask}
                                 onOpenPluginStore={(_returnScopeKey, intent) => {
                                   // 添加市场与浏览插件都先离开设置层，再显示商店。
@@ -1870,9 +1644,7 @@ export function SettingsPage({
                               <PluginsSection
                                 key={`skill:${settingsSectionNavigationVersion}`}
                                 mode="skill"
-                                isWebRemoteControl={isWebRemoteControl}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                                 onCreateTask={onCreateTask}
                                 onOpenPluginStore={(_returnScopeKey, intent) => {
                                   // 添加市场与浏览插件都先离开设置层，再显示商店。
@@ -1883,7 +1655,6 @@ export function SettingsPage({
                             ) : activeSection === "migration" ? (
                               <MigrationSection
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                                 isDesktop={isDesktop}
                               />
                             ) : activeSection === "archives" ? (
@@ -1906,19 +1677,15 @@ export function SettingsPage({
                               <SubagentsSection
                                 onManageModels={handleOpenModelProviderSettings}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                               />
                             ) : activeSection === "automations" ? (
                               <AutomationsSection
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                               />
                             ) : activeSection === "commands" ? (
                               <PluginsSection
                                 mode="command"
-                                isWebRemoteControl={isWebRemoteControl}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                                 onCreateTask={onCreateTask}
                                 onOpenPluginStore={(_returnScopeKey, intent) => {
                                   // 添加市场与浏览插件都先离开设置层，再显示商店。
@@ -1929,23 +1696,19 @@ export function SettingsPage({
                             ) : activeSection === "hooks" ? (
                               <HooksSection
                                 key={`hooks:${settingsSectionNavigationVersion}`}
-                                // 只有 worktree 审核意图才固定范围；其他入口保持原有默认范围。
-                                initialScopeKey={hookWorkspacePath ? pluginScopeKey : undefined}
+                                initialScopeKey={pluginScopeKey}
                                 reviewWorkspacePath={hookWorkspacePath}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                               />
                             ) : activeSection === "workspaceFileSearch" ? (
                               <WorkspaceFileSearchSection
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                               />
                             ) : activeSection === "browser" ? (
                               <BrowserSettingsSection
                                 isDesktop={Boolean(isDesktop)}
                                 isWindowsDesktop={isWindowsDesktop}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
                                 embeddedBrowserAllowInsecureCertificates={
                                   embeddedBrowserAllowInsecureCertificates
                                 }
@@ -1959,9 +1722,6 @@ export function SettingsPage({
                                 isMacDesktop={Boolean(isMacDesktop)}
                                 isWindowsDesktop={Boolean(isWindowsDesktop)}
                                 workspacePath={activeWorkspacePath}
-                                workspaceIdentity={activeWorkspaceIdentity}
-                                remoteSessionId={activeWorkspaceTab?.remoteSessionId}
-                                remoteTarget={activeWorkspaceTab?.remoteTarget}
                                 localWorkspacePath={activeWorkspaceTab?.localWorkspacePath}
                               />
                             ) : null}

@@ -9,8 +9,7 @@ import { resolveZCodePlugins, type ResolveZCodePluginsOptions } from "./plugins.
 import { collectDisabledPaths } from "./skill-command-overrides.js";
 
 export interface ListZCodeSkillsOptions {
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   pluginPreparation?: ResolveZCodePluginsOptions["pluginPreparation"];
   pluginDiscovery?: ResolveZCodePluginsOptions["pluginDiscovery"];
   env?: NodeJS.ProcessEnv;
@@ -108,8 +107,7 @@ async function createSkillDiscovery(options: ListZCodeSkillsOptions): Promise<
   const pluginOutcome = await resolveZCodePlugins({
     pluginPreparation: options.pluginPreparation,
     pluginDiscovery: options.pluginDiscovery,
-    workspaceIdentity: options.workspaceIdentity,
-    remoteSessionId: options.remoteSessionId,
+    attachmentSessionId: options.attachmentSessionId,
     configResult,
     env: options.env,
     logger: options.logger,

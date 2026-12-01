@@ -62,13 +62,6 @@ export function resolveConversationShareRouteLocale(pathname: string): "zh-CN" |
   return /^zh(?:-|$)/iu.test(navigator.language) ? "zh-CN" : "en-US";
 }
 
-export function buildShareImportDeepLink(shareCode: string): string {
-  if (!isSafeConversationShareCode(shareCode)) {
-    throw new TypeError("Invalid conversation share code");
-  }
-  return `zcode://share/import?code=${encodeURIComponent(shareCode)}`;
-}
-
 export interface ConversationSharePreviewClientOptions {
   baseUrl: string;
   fetchImpl?: typeof fetch;
@@ -107,7 +100,7 @@ export class ConversationSharePreviewClient {
     this.diagnostics = options.diagnostics ?? DEFAULT_DIAGNOSTICS;
   }
 
-  async getPreview(shareCode: string, accessToken?: string): Promise<ConversationSharePreview> {
+  async getPreview(shareCode: string): Promise<ConversationSharePreview> {
     if (!isSafeConversationShareCode(shareCode)) {
       throw new ConversationSharePreviewClientError({
         kind: "invalid_contract",
@@ -115,22 +108,17 @@ export class ConversationSharePreviewClient {
       });
     }
 
-    const headers = accessToken?.trim()
-      ? { Authorization: `Bearer ${accessToken.trim()}` }
-      : undefined;
-    const authenticated = headers !== undefined;
     const requestTarget = `${this.baseUrl}/shares/<redacted>/preview`;
     this.diagnostics.info("preview_request_started", {
       requestTarget,
       pageOrigin: globalThis.location?.origin ?? "unavailable",
-      authenticated,
       shareCodeLength: shareCode.length,
     });
     let response: Response;
     try {
       response = await this.fetchImpl(
         `${this.baseUrl}/shares/${encodeURIComponent(shareCode)}/preview`,
-        { method: "GET", ...(headers ? { headers } : {}) },
+        { method: "GET", credentials: "omit" },
       );
     } catch (error) {
       const errorName = error instanceof Error ? error.name : typeof error;
@@ -140,7 +128,6 @@ export class ConversationSharePreviewClient {
         .replaceAll(encodeURIComponent(shareCode), "<redacted>");
       this.diagnostics.warn("preview_request_failed", {
         requestTarget,
-        authenticated,
         errorName,
         errorMessage,
       });
@@ -153,7 +140,6 @@ export class ConversationSharePreviewClient {
 
     this.diagnostics.info("preview_response_received", {
       requestTarget,
-      authenticated,
       status: response.status,
       ok: response.ok,
       redirected: response.redirected,

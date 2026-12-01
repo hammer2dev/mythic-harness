@@ -15,7 +15,6 @@ import { createServiceDescriptor } from "../descriptors.js";
 export interface ISubagentsService {
   list(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     provider?: ZCodeProvider;
     mode?: SubagentsListMode;
   }): Promise<AgentsListResult>;

@@ -8,7 +8,6 @@ import { useSkillStore } from "@/store/skillStore.js";
 
 export async function refreshSharedSkillStoreForWorkspace(params: {
   workspacePath: string | null | undefined;
-  workspaceIdentity?: string | null;
   skillsService: ISkillsService;
   provider?: ZCodeProvider;
 }): Promise<void> {
@@ -17,7 +16,7 @@ export async function refreshSharedSkillStoreForWorkspace(params: {
     return;
   }
   const skillStore = useSkillStore.getState();
-  const normalizedWorkspaceIdentity = params.workspaceIdentity?.trim() || null;
+  const normalizedWorkspaceKey = null;
   const normalizedProvider = normalizeAgentProviderToZCodeAgent(
     params.provider ?? ZCODE_AGENT_PROVIDER,
   );
@@ -25,14 +24,12 @@ export async function refreshSharedSkillStoreForWorkspace(params: {
 
   if (
     skillStore.workspacePath === workspacePath &&
-    skillStore.workspaceIdentity === normalizedWorkspaceIdentity &&
     skillStore.loadedWorkspacePath === workspacePath &&
-    skillStore.loadedWorkspaceIdentity === normalizedWorkspaceIdentity &&
     normalizeAgentProviderToZCodeAgent(skillStore.provider) === normalizedProvider &&
     skillStore.loadedProvider === normalizedProvider
   ) {
     refreshes.push(
-      skillStore.refresh(params.skillsService, normalizedWorkspaceIdentity ?? undefined),
+      skillStore.refresh(params.skillsService, normalizedWorkspaceKey ?? undefined),
     );
   }
 

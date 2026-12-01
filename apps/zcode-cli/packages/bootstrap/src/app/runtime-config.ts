@@ -42,7 +42,6 @@ export function resolveAppRuntimeConfig(input: {
   subagentProfiles?: readonly AgentProfile[];
   storageRoot?: string;
   workingDirectory: string;
-  workspaceIdentity?: string;
 }): ResolvedAppRuntimeConfig {
   const {
     cliStorageRoot,
@@ -53,7 +52,6 @@ export function resolveAppRuntimeConfig(input: {
     subagentOutputRootDir,
     subagentProfiles = [],
     workingDirectory,
-    workspaceIdentity,
   } = input;
   const userInstructions = options.runtimeConfig?.userInstructions ?? { workingDirectory };
   const registrySelection = resolveInitialRegistrySelection(options);
@@ -165,7 +163,6 @@ export function resolveAppRuntimeConfig(input: {
         : { extractionEnabled: options.runtimeConfig.memory.extractionEnabled }),
       ...(input.storageRoot ? { storageRoot: input.storageRoot } : {}),
       use: options.runtimeConfig?.memory?.use ?? configResult.config.memory.use,
-      workspaceIdentity: workspaceIdentity?.trim() || undefined,
     },
   };
   return {
@@ -256,11 +253,7 @@ export function runtimeConfigLogContext(
   workingDirectory: string,
 ) {
   const memoryRoot = runtimeConfig.memory?.cliStorageRoot
-    ? getProjectMemoryRoot(
-        runtimeConfig.memory.cliStorageRoot,
-        workingDirectory,
-        runtimeConfig.memory.workspaceIdentity,
-      )
+    ? getProjectMemoryRoot(runtimeConfig.memory.cliStorageRoot, workingDirectory)
     : undefined;
   return {
     mcpEnabled: runtimeConfig.mcp?.enabled !== false,

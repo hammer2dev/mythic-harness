@@ -2810,7 +2810,6 @@ describe("ZCodeProtocolAgentServer", () => {
     const store = await createSqliteSessionStore({ dbPath: ":memory:" });
     const importedWorkspace = {
       ...workspace,
-      workspaceIdentity: "ssh:example:/workspace/app",
     };
     try {
       const server = new ZCodeProtocolAgentServer({
@@ -2854,7 +2853,7 @@ describe("ZCodeProtocolAgentServer", () => {
       await expect(
         store.getSession("claude-import-test-session" as SessionId),
       ).resolves.toMatchObject({
-        workspaceID: importedWorkspace.workspaceIdentity,
+        directory: importedWorkspace.workspacePath,
       });
       expect(messageTexts(created.messages)).toEqual(["继续这个导入会话", "可以继续。"]);
 
@@ -3550,13 +3549,12 @@ describe("ZCodeProtocolAgentServer", () => {
     expect(createdAppOptions[0]?.runtimeConfig?.modelStreaming).toBe("on");
   });
 
-  it("passes the opaque workspace identity into protocol app Memory config", async () => {
+  it("passes attachment session into protocol app runtime config", async () => {
     const createdAppOptions: ZCodeAppOptions[] = [];
-    const remoteWorkspace = {
-      workspaceIdentity: "ssh:example:/workspace/app",
-      workspaceKey: "ssh:example:/workspace/app",
+    const attachmentWorkspace = {
+      workspaceKey: "/workspace/app",
       workspacePath: "/workspace/app",
-      remoteSessionId: "remote-session-1",
+      attachmentSessionId: "remote-session-1",
     };
 
     await createWorkspaceZCodeApp(
@@ -3570,19 +3568,12 @@ describe("ZCodeProtocolAgentServer", () => {
         notify: () => undefined,
         sessions: new Map(),
       },
-      remoteWorkspace,
-      {
-        runtimeConfig: {
-          workingDirectory: remoteWorkspace.workspacePath,
-        },
-      },
+      attachmentWorkspace,
+      { runtimeConfig: { workingDirectory: attachmentWorkspace.workspacePath } },
     );
 
-    expect(createdAppOptions[0]?.runtimeConfig?.memory?.workspaceIdentity).toBe(
-      remoteWorkspace.workspaceIdentity,
-    );
-    expect(createdAppOptions[0]?.runtimeConfig?.remoteSessionId).toBe(
-      remoteWorkspace.remoteSessionId,
+    expect(createdAppOptions[0]?.runtimeConfig?.attachmentSessionId).toBe(
+      attachmentWorkspace.attachmentSessionId,
     );
   });
 
@@ -3830,45 +3821,6 @@ describe("ZCodeProtocolAgentServer", () => {
     expect(createdAppOptions[0]?.runtimeConfig?.toolDisallowlist).toEqual(["Bash"]);
   });
 
-  it("远程 SSH/WSL workspace 默认禁用全部 Cron 工具并保留调用方 denylist", async () => {
-    const createdAppOptions: ZCodeAppOptions[] = [];
-    const server = new ZCodeProtocolAgentServer({
-      createZCodeApp: (options) => {
-        createdAppOptions.push(options);
-        return createFakeApp(options);
-      },
-      cwd: workspace.workspacePath,
-      version: "test-version",
-    });
-
-    for (const [index, workspaceIdentity] of [
-      "remote:ssh:example.test:22:dev:/workspace/app",
-      "remote:wsl:Ubuntu-24.04:dev:/workspace/app",
-    ].entries()) {
-      await requestResult(server, {
-        id: index + 1,
-        method: zcodeProtocolMethods.sessionCreate,
-        params: {
-          workspace: {
-            ...workspace,
-            workspaceIdentity,
-            workspaceKey: workspaceIdentity,
-          },
-          toolDenylist: ["Bash"],
-        },
-      });
-
-      expect(createdAppOptions[index]?.runtimeConfig?.toolDisallowlist).toEqual([
-        "Bash",
-        "CronCreate",
-        "CronList",
-        "CronUpdate",
-        "CronDelete",
-        "CronPauseSelf",
-      ]);
-    }
-  });
-
   it("reads materialization preferences once per root runtime and keeps active resumes stable", async () => {
     const createdAppOptions: ZCodeAppOptions[] = [];
     let nativeSearchEnabled = false;
@@ -3988,85 +3940,72 @@ describe("ZCodeProtocolAgentServer", () => {
     }
   });
 
-  // 远端 Host 同样持有子智能体快照：是否接入只看 Host 声明的能力，不按 workspace 身份排除远程。
-  it.each([
-    undefined,
-    "remote:ssh:example.test:22:dev:/workspace/app",
-    "remote:server:example-server:/workspace/app",
-  ])(
-    "injects pull access into advertised local and remote sessions (%s)",
-    async (workspaceIdentity) => {
-      const options: ZCodeAppOptions[] = [];
-      const reads: unknown[] = [];
-      let content = "old";
-      const server = new ZCodeProtocolAgentServer({
-        createZCodeApp: (input) => {
-          options.push(input);
-          return createFakeApp(input);
-        },
-        cwd: workspace.workspacePath,
-        version: "test-version",
-      });
-      server.setNotificationSink((message) => {
-        if (!("id" in message)) return;
-        if (message.method === zcodeProtocolMethods.sessionRequestRuntimePreferences) {
-          void server.handleMessage({
-            id: message.id,
-            result: {
-              nativeSearchEnhancementsEnabled: true,
-              memoryEnabled: false,
-              subagentRuntimeConfigEnabled: true,
-            },
-          });
-        }
-        if (message.method === zcodeProtocolMethods.subagentsReadRuntimeConfig) {
-          reads.push(message.params);
-          void server.handleMessage({
-            id: message.id,
-            result: {
-              kind: "ready",
-              // Host 返回已解析快照；磁盘文档及启停状态不再跨这个协议边界。
-              profiles: [
-                {
-                  name: "reviewer",
-                  description: "review",
-                  path: "/agents/reviewer.md",
-                  source: "user",
-                  systemPrompt: content,
-                },
-              ],
-              builtInModelSelectionOverrides: {},
-              pluginAgentModelSelectionOverrides: {},
-            },
-          });
-        }
-      });
-      await requestResult(server, {
-        id: 1,
-        method: zcodeProtocolMethods.sessionCreate,
-        params: {
-          workspace: {
-            ...workspace,
-            ...(workspaceIdentity ? { workspaceIdentity, workspaceKey: workspaceIdentity } : {}),
+  it("injects pull access into advertised local sessions", async () => {
+    const options: ZCodeAppOptions[] = [];
+    const reads: unknown[] = [];
+    let content = "old";
+    const server = new ZCodeProtocolAgentServer({
+      createZCodeApp: (input) => {
+        options.push(input);
+        return createFakeApp(input);
+      },
+      cwd: workspace.workspacePath,
+      version: "test-version",
+    });
+    server.setNotificationSink((message) => {
+      if (!("id" in message)) return;
+      if (message.method === zcodeProtocolMethods.sessionRequestRuntimePreferences) {
+        void server.handleMessage({
+          id: message.id,
+          result: {
+            nativeSearchEnhancementsEnabled: true,
+            memoryEnabled: false,
+            subagentRuntimeConfigEnabled: true,
           },
-        },
-      });
-      expect(reads).toEqual([]);
-      const reader = options[0]?.readSubagentRuntimeConfig;
-      expect(reader).toBeTypeOf("function");
-      const input = {
-        signal: new AbortController().signal,
-        traceContext: { traceId: createTraceId(), sessionId: options[0]!.sessionId! },
-      };
-      expect((await reader!(input)).profiles[0]?.systemPrompt).toBe("old");
-      content = "new";
-      expect((await reader!(input)).profiles[0]?.systemPrompt).toBe("new");
-      expect(reads).toEqual([
-        { sessionId: options[0]!.sessionId },
-        { sessionId: options[0]!.sessionId },
-      ]);
-    },
-  );
+        });
+      }
+      if (message.method === zcodeProtocolMethods.subagentsReadRuntimeConfig) {
+        reads.push(message.params);
+        void server.handleMessage({
+          id: message.id,
+          result: {
+            kind: "ready",
+            // Host 返回已解析快照；磁盘文档及启停状态不再跨这个协议边界。
+            profiles: [
+              {
+                name: "reviewer",
+                description: "review",
+                path: "/agents/reviewer.md",
+                source: "user",
+                systemPrompt: content,
+              },
+            ],
+            builtInModelSelectionOverrides: {},
+            pluginAgentModelSelectionOverrides: {},
+          },
+        });
+      }
+    });
+    await requestResult(server, {
+      id: 1,
+      method: zcodeProtocolMethods.sessionCreate,
+      params: { workspace },
+    });
+    expect(reads).toEqual([]);
+    const reader = options[0]?.readSubagentRuntimeConfig;
+    expect(reader).toBeTypeOf("function");
+    const input = {
+      signal: new AbortController().signal,
+      traceContext: { traceId: createTraceId(), sessionId: options[0]!.sessionId! },
+    };
+    expect((await reader!(input)).profiles[0]?.systemPrompt).toBe("old");
+    content = "new";
+    expect((await reader!(input)).profiles[0]?.systemPrompt).toBe("new");
+    expect(reads).toEqual([
+      { sessionId: options[0]!.sessionId },
+      { sessionId: options[0]!.sessionId },
+    ]);
+  });
 
   it("keeps native search on but defaults Memory off when no Host client is attached", async () => {
     const createdAppOptions: ZCodeAppOptions[] = [];
@@ -5059,8 +4998,6 @@ describe("ZCodeProtocolAgentServer", () => {
     let sendInputSettled = false;
     let receivedInputId: string | undefined;
     let receivedBrowserAmbientContext: unknown;
-    let receivedOffPeakTaskId: string | undefined;
-    let receivedOffPeakRunType: string | undefined;
     const sendInputCompletion = new Promise<void>((resolve) => {
       resolveSendInput = resolve;
     });
@@ -5070,14 +5007,20 @@ describe("ZCodeProtocolAgentServer", () => {
           sendInput: async (_input, options) => {
             receivedInputId = options?.inputId;
             receivedBrowserAmbientContext = options?.browserAmbientContext;
-            receivedOffPeakTaskId = options?.offPeakTaskId;
-            receivedOffPeakRunType = options?.offPeakRunType;
             await sendInputCompletion;
             sendInputSettled = true;
             return { kind: "rejected", reason: "no_active_turn" };
           },
         }),
       cwd: workspace.workspacePath,
+      pluginPreparation: {
+        startupDegraded: false,
+        signal: new AbortController().signal,
+        resolvePlugins: (resolve) => resolve(),
+        prepare: async () => [],
+        invalidate() {},
+        async dispose() {},
+      },
     });
 
     const created = zcodeSessionStateSnapshotSchema.parse(
@@ -5095,8 +5038,6 @@ describe("ZCodeProtocolAgentServer", () => {
         sessionId: created.session.sessionId,
         content: "hello",
         inputId: "t-sess_test-run",
-        offPeakTaskId: "off-peak-task-1",
-        offPeakRunType: "resume",
         browserAmbientContext: {
           tabCount: 1,
           currentUrl: "https://example.com/current",
@@ -5111,14 +5052,15 @@ describe("ZCodeProtocolAgentServer", () => {
       ),
     ]);
 
-    expect(raceResult.status).toBe("resolved");
+    expect(raceResult).toMatchObject({
+      status: "resolved",
+      response: { result: { accepted: true, sessionId: created.session.sessionId } },
+    });
     expect(receivedInputId).toBe("t-sess_test-run");
     expect(receivedBrowserAmbientContext).toEqual({
       tabCount: 1,
       currentUrl: "https://example.com/current",
     });
-    expect(receivedOffPeakTaskId).toBe("off-peak-task-1");
-    expect(receivedOffPeakRunType).toBe("resume");
     expect(sendInputSettled).toBe(false);
     resolveSendInput();
     await sendInputCompletion;

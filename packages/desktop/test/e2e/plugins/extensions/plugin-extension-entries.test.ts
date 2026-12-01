@@ -8,7 +8,12 @@
 // 视图与 MCP App 页面的 DOM、MCP server 写的调用记录。
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { TID_NAV_PRIMARY_ITEM, TID_WORKSPACE_FILE_TREE_ROW, testId } from "@zcode/shared/test-ids";
+import {
+  TID_NAV_PRIMARY_ITEM,
+  TID_V4_SESSION_PANE,
+  TID_WORKSPACE_FILE_TREE_ROW,
+  testId,
+} from "@zcode/shared/test-ids";
 import { DEFAULT_WORKSPACE, clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart-runtime";
 import {
@@ -24,6 +29,7 @@ import {
   approveV4Permission,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  V4_MAIN_PANE_ID,
   waitForV4Pane,
 } from "#e2e/helpers/v4-conversation";
 import {
@@ -313,15 +319,7 @@ async function stopExtensionHost(): Promise<string> {
 }
 
 describe("PLM-EXT-P2B 插件入口：主导航与文件查看器", () => {
-  after(async () => {
-    await writeFile(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR ?? process.cwd(), "plm-ext-p2b-evidence.json"),
-      JSON.stringify(evidence, null, 2),
-    ).catch(() => undefined);
-    await clearAppData();
-  });
-
-  it("主导航：视图与 MCP App 条目、根草稿与正式会话、扩展进程停止", async function () {
+  before(async function () {
     this.timeout(600000);
     requirePluginManualReview();
     expect(process.env.E2E_PROVIDER_CAPTURE_MODE).toBe("replay");
@@ -336,6 +334,18 @@ describe("PLM-EXT-P2B 插件入口：主导航与文件查看器", () => {
       "the entries extension should activate",
       60000,
     );
+  });
+
+  after(async () => {
+    await writeFile(
+      join(process.env.ZCODE_E2E_ARTIFACT_DIR ?? process.cwd(), "plm-ext-p2b-evidence.json"),
+      JSON.stringify(evidence, null, 2),
+    ).catch(() => undefined);
+    await clearAppData();
+  });
+
+  it("主导航：视图与 MCP App 条目、根草稿与正式会话、扩展进程停止", async function () {
+    this.timeout(600000);
     evidence.staticTable = await log.waitFor(
       (line) => line.includes("[extensions]") && /static table rev=\d+ .*items=/.test(line),
       "the window host should read the static table",
@@ -555,6 +565,11 @@ describe("PLM-EXT-P2B 插件入口：主导航与文件查看器", () => {
     );
     screenshots.push(await capture("file-view-zh-CN-zai-light"));
 
+    // Surface 查看器需要可用会话，独立运行时等真实草稿预热及投影就绪。
+    const sessionPane = testId(TID_V4_SESSION_PANE, V4_MAIN_PANE_ID);
+    await $(
+      `[data-testid="${sessionPane}"][data-session-lifecycle="ready"][data-projection-seq]:not([data-projection-seq=""])`,
+    ).waitForExist({ timeout: 60_000 });
     // (f) file.viewer 的 surface：.e2edoc → MCP App 页面（每个文件一个标签），页面就绪后宿主调 open_document。
     await activateFileManagerTab();
     await clickFileTreeRow(DOC_FILE);

@@ -26,11 +26,18 @@ import {
   readMarkdownFrontmatters,
 } from "./markdown-frontmatter.js";
 import { loadPluginMcpServerDefinitions } from "./mcp.js";
+import { isRetiredDesktopAccountMcp } from "./mcp-official-auth.js";
 import { scanSkillFilesUnderRoot } from "../skills/scan.js";
 import type { LoadedPlugin } from "./types.js";
 
 // 组件分组类型定义已上移到 @zcode/contracts（PluginMetadata 需要引用），这里再导出保持对外契约稳定。
 export type { PluginComponentGroup, PluginComponentItem, PluginComponentKind };
+
+interface PluginComponentEnumerationOptions {
+  diagnostics?: PluginDiagnostic[];
+  env?: NodeJS.ProcessEnv;
+  loaded?: LoadedPlugin;
+}
 
 /**
  * 在已解析的插件根目录上枚举各类组件的名称与描述。纯文件读取，跨平台只用 node:path/fs。
@@ -40,7 +47,7 @@ export type { PluginComponentGroup, PluginComponentItem, PluginComponentKind };
 export async function enumeratePluginComponents(
   rootPath: string,
   manifest: PluginManifest | null,
-  options: { diagnostics?: PluginDiagnostic[]; loaded?: LoadedPlugin } = {},
+  options: PluginComponentEnumerationOptions = {},
 ): Promise<PluginComponentGroup[]> {
   const groups: PluginComponentGroup[] = [];
   const agentItems = await collectMarkdownComponents(
@@ -193,22 +200,19 @@ async function collectHookComponents(
 /** mcp：复用 loader 读取 `.mcp.json` + `manifest.mcpServers` 的纯读解析，只展示原始 server 名。 */
 async function collectMcpComponents(
   manifest: PluginManifest | null,
-  options: { diagnostics?: PluginDiagnostic[]; loaded?: LoadedPlugin },
+  options: PluginComponentEnumerationOptions,
 ): Promise<PluginComponentItem[]> {
-  if (options.loaded) {
-    return Object.keys(
-      await loadPluginMcpServerDefinitions({
+  const definitions = options.loaded
+    ? await loadPluginMcpServerDefinitions({
         diagnostics: options.diagnostics ?? [],
         loaded: options.loaded,
-      }),
-    )
-      .map((name) => name.trim())
-      .filter((name) => name.length > 0)
-      .map((name) => ({ name }));
-  }
-  if (!manifest || !isRecord(manifest.mcpServers)) return [];
-  return Object.keys(manifest.mcpServers)
-    .map((name) => name.trim())
+      })
+    : isRecord(manifest?.mcpServers)
+      ? manifest.mcpServers
+      : {};
+  return Object.entries(definitions)
+    .filter(([, server]) => !isRetiredDesktopAccountMcp(server, options.env))
+    .map(([name]) => name.trim())
     .filter((name) => name.length > 0)
     .map((name) => ({ name }));
 }

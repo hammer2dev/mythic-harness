@@ -29,9 +29,10 @@ import {
   expectToolSearchLoaded,
   expectToolSearchUnloaded,
   expectToolResultPair,
+  TOOLSEARCH_KEY_PROVIDER,
   TOOLSEARCH_MODEL,
   TOOLSEARCH_PLAIN_PROVIDER,
-  TOOLSEARCH_PLAN_PROVIDER,
+  TOOLSEARCH_PROVIDER_HEADER,
 } from "#e2e/helpers/toolsearch-desktop";
 import {
   toolSearchBlocks,
@@ -78,6 +79,7 @@ describe("ToolSearch Settings 的启动与恢复策略", () => {
       `E2E_TOOLSEARCH_SETTINGS_SEARCH 搜索 ${TOOLSEARCH_DEFERRED_TOOL} 并读取。`,
     );
     expect(native).toHaveLength(3);
+    expect(native[0]?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_KEY_PROVIDER);
     expectToolSearchUnloaded(native[0]!);
     expectToolSearchLoaded(native[1]!);
     expectSuccessfulTodo(native[2]!);
@@ -88,14 +90,16 @@ describe("ToolSearch Settings 的启动与恢复策略", () => {
     const [autoLocal] = await toolSearchTurn(
       "E2E_TOOLSEARCH_SETTINGS_PLAIN 普通 provider 使用本地搜索。",
     );
+    expect(autoLocal?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_PLAIN_PROVIDER);
     expectLocal(autoLocal!);
     expect(JSON.stringify(autoLocal!.requestJson.messages)).toContain("<functions>");
-    await switchV4Model(TOOLSEARCH_PLAN_PROVIDER, TOOLSEARCH_MODEL, "");
+    await switchV4Model(TOOLSEARCH_KEY_PROVIDER, TOOLSEARCH_MODEL, "");
 
     await setMode("local", autoSession);
     const [stillAuto] = await toolSearchTurn(
       "E2E_TOOLSEARCH_SETTINGS_ACTIVE_AUTO 当前策略仍为 Auto。",
     );
+    expect(stillAuto?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_KEY_PROVIDER);
     expectToolSearchLoaded(stillAuto!);
     await newToolSearchTask();
     const local = await toolSearchTurn(

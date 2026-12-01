@@ -18,7 +18,6 @@ const TAB_SELECTOR = "[data-side-pane-tab-id]";
 const VIEWPORT_SELECTOR = "[data-side-pane-tabs-viewport]";
 const CONTENT_SELECTOR = "[data-side-pane-tabs-content]";
 const ADD_TRIGGER_SELECTOR = "[data-side-pane-add-tab-trigger]";
-const TOOLTIP_SELECTOR = '[data-slot="tooltip-content"]';
 const DRAFT_SUGGESTED_PROMPTS_SLOT_SELECTOR = '[data-v4-draft-suggested-prompts-slot="true"]';
 const SIDEBAR_TOGGLE_SELECTOR = '[data-testid="desktop-top-sidebar-toggle"]';
 const PRIMARY_NAVIGATION_SELECTOR = '[data-testid="workspace-primary-navigation"]';
@@ -436,18 +435,29 @@ describe("Side Pane Tab responsive interactions", () => {
         const terminal = document.querySelector('[data-workspace-terminal-frame="true"]')!;
         const rail = document.querySelector('[data-testid="workspace-primary-navigation"]')!;
         const sidebar = document.querySelector("#sidebar > aside")!;
-        return [
-          getComputedStyle(left).backgroundColor,
-          getComputedStyle(right).backgroundColor,
-          getComputedStyle(terminal).backgroundColor,
-          getComputedStyle(rail).backgroundColor,
-          getComputedStyle(sidebar).backgroundColor,
-        ];
+        const readToken = (element: Element, token: string) => {
+          const probe = document.createElement("span");
+          probe.style.color = `var(${token})`;
+          element.append(probe);
+          const color = getComputedStyle(probe).color;
+          probe.remove();
+          return color;
+        };
+        return {
+          left: getComputedStyle(left).backgroundColor,
+          right: getComputedStyle(right).backgroundColor,
+          terminal: getComputedStyle(terminal).backgroundColor,
+          rail: getComputedStyle(rail).backgroundColor,
+          sidebar: getComputedStyle(sidebar).backgroundColor,
+          railToken: readToken(rail, "--color-primary-navigation"),
+          sidebarToken: readToken(sidebar, "--color-sidebar"),
+        };
       });
-      expect(colors[0]).toBe(colors[1]);
-      expect(colors[0]).toBe(colors[2]);
-      expect(colors[0]).not.toBe("rgba(0, 0, 0, 0)");
-      expect(colors[3]).toBe(colors[4]);
+      expect(colors.left).toBe(colors.right);
+      expect(colors.left).toBe(colors.terminal);
+      expect(colors.left).not.toBe("rgba(0, 0, 0, 0)");
+      expect(colors.rail).toBe(colors.railToken);
+      expect(colors.sidebar).toBe(colors.sidebarToken);
       expect(await primaryNavigation.$("img").getSize("width")).toBe(22);
       expect(Number((await sidebarToggle.$("img").getCSSProperty("opacity")).value)).toBe(1);
       await expect($('#terminal [data-terminal-action="split-right"]')).toBeDisplayed();
@@ -920,22 +930,34 @@ describe("Side Pane Tab responsive interactions", () => {
     const tabs = await $$(TAB_SELECTOR);
     const [firstTab, secondTab] = tabs;
     if (!firstTab || !secondTab) throw new Error("Expected two Side Pane tabs");
+    const [firstId, secondId] = await Promise.all([
+      firstTab.getAttribute("data-side-pane-tab-id"),
+      secondTab.getAttribute("data-side-pane-tab-id"),
+    ]);
+    if (!firstId || !secondId) throw new Error("Expected two Side Pane tab IDs");
+    const tabIds = [firstId, secondId];
+    await $('[data-workspace-conversation-frame="true"]').moveTo();
 
     await firstTab.moveTo();
     await browser.pause(1_000);
-    expect(await countDisplayedTooltips()).toBe(0);
+    expect(await readTabTooltipState(tabIds)).toEqual([
+      { hovered: true, title: null },
+      { hovered: false, title: null },
+    ]);
 
     await secondTab.moveTo();
     await browser.pause(700);
-    expect(await countDisplayedTooltips()).toBe(0);
+    expect(await readTabTooltipState(tabIds)).toEqual([
+      { hovered: false, title: null },
+      { hovered: true, title: null },
+    ]);
 
     await browser.pause(1_000);
     // 终端标题可能重复且包含序号；读取 Tooltip 语义节点，避免外层 textContent 包含双份文案。
-    expect(await countDisplayedTooltips()).toBe(1);
-    const tooltipTitle = await browser.execute(() =>
-      document.querySelector('[data-slot="tooltip-content"] [role="tooltip"]')?.textContent?.trim(),
-    );
-    expect(tooltipTitle).toBe(await secondTab.$("[data-side-pane-tab-title]").getText());
+    expect(await readTabTooltipState(tabIds)).toEqual([
+      { hovered: false, title: null },
+      { hovered: true, title: await secondTab.$("[data-side-pane-tab-title]").getText() },
+    ]);
   });
 
   it("SPT-E2E-006 closes an inactive tab with the middle mouse button without activating it", async () => {
@@ -1449,14 +1471,35 @@ async function readTabStripMetrics(): Promise<TabStripMetrics> {
   );
 }
 
-async function countDisplayedTooltips(): Promise<number> {
-  return browser.execute(
-    (tooltipSelector) =>
-      Array.from(document.querySelectorAll<HTMLElement>(tooltipSelector)).filter(
-        (tooltip) => window.getComputedStyle(tooltip).visibility !== "hidden",
-      ).length,
-    TOOLTIP_SELECTOR,
-  );
+async function readTabTooltipState(tabIds: string[]) {
+  return browser.execute((ids) => {
+    const tabs = Array.from(document.querySelectorAll<HTMLElement>("[data-side-pane-tab-id]"));
+    const openTooltips = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-slot="tooltip-content"][data-state$="open"]'),
+    );
+    return ids.map((id) => {
+      const tab = tabs.find((candidate) => candidate.dataset.sidePaneTabId === id);
+      if (!tab) return { hovered: false, title: null };
+      const title = tab.querySelector("[data-side-pane-tab-title]")?.textContent?.trim();
+      const rect = tab.getBoundingClientRect();
+      const center = (rect.left + rect.right) / 2;
+      // dnd-kit owns the tab's aria-describedby. Match the tooltip's title and anchor instead.
+      const tooltip = openTooltips.find((candidate) => {
+        if (candidate.querySelector('[role="tooltip"]')?.textContent?.trim() !== title) {
+          return false;
+        }
+        const box = candidate.getBoundingClientRect();
+        const gap = candidate.dataset.side === "top" ? rect.top - box.bottom : box.top - rect.bottom;
+        return (
+          center >= box.left &&
+          center <= box.right &&
+          Math.abs(center - (box.left + box.right) / 2) <= rect.width / 2 &&
+          Math.abs(gap) <= 8
+        );
+      });
+      return { hovered: tab.matches(":hover"), title: tooltip && title ? title : null };
+    });
+  }, tabIds);
 }
 
 async function readIndependentPanelMetrics() {

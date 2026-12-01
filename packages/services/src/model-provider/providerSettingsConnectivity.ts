@@ -3,7 +3,6 @@ import type { ProviderSettingsConnectivityTester } from "./providerFacadeService
 
 interface FormalModelConnectivityInput {
   readonly workspacePath: string;
-  readonly workspaceIdentity?: string;
   readonly selection: {
     readonly providerId: string;
     readonly modelId: string;
@@ -25,8 +24,7 @@ export function createProviderSettingsConnectivityTester(dependencies: {
     try {
       await dependencies.testModelConnectivity({
         workspacePath: input.workspacePath,
-        ...(input.workspaceIdentity ? { workspaceIdentity: input.workspaceIdentity } : {}),
-        selection: {
+                selection: {
           providerId: input.providerId,
           modelId: input.modelId,
         },

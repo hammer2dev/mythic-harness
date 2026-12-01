@@ -1,4 +1,9 @@
 import { access, readFile } from "node:fs/promises";
+import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 import { join } from "node:path";
 import { decodeCustomModelValue, encodeCustomModelValue } from "@zcode/shared";
 import {
@@ -113,6 +118,8 @@ describe("Settings subagent 创建/编辑文件持久化 E2E", () => {
 
     // 模型选择控件和 Subagent 的 model overlay 都依赖已初始化的 Provider/Registry。
     await prepareV4ConversationE2E();
+    // 打开项目后设置页默认仍是「本机 · 用户」；项目范围在用例内显式切换。
+    await startDraftFromProject(DEFAULT_WORKSPACE);
     await setRendererLocale("en-US");
     await openSubagentSettings();
   });
@@ -221,7 +228,9 @@ describe("Settings subagent 创建/编辑文件持久化 E2E", () => {
     const artifactBeforeDelete = await readFile(artifactPath, "utf8");
 
     await deleteProviderModel(UPSTREAM_PROVIDER_ID, UPSTREAM_MODEL);
-    await openSubagentSettingsSection();
+    // 供应商页面是工作区「环境」主视图；回到工作区后重新从设置入口进入子智能体页。
+    await leaveModelProviderSettings();
+    await openSubagentSettings();
     await openCustomAgentForm(USER_REMOVED_MODEL.name);
 
     const form = $(SUBAGENT_FORM_SELECTOR);
@@ -277,10 +286,7 @@ async function openSubagentSettingsSection() {
 }
 
 async function deleteProviderModel(providerId: string, modelId: string) {
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15_000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
+  await openModelProviderSettings();
   await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`), {
     timeout: 15_000,
     timeoutMsg: `模型供应商导航没有出现 ${providerId}`,

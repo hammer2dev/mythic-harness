@@ -14,7 +14,8 @@ const emptyRejection = process.env.ZCODE_E2E_AUTH_EXPIRY_RESPONSE_KIND === "empt
 const provider = process.env.ZCODE_E2E_AUTH_EXPIRY_PROVIDER === "zai" ? "zai" : "bigmodel";
 const preserveSession = process.env.ZCODE_E2E_AUTH_VALIDATION_HEADER === "1";
 
-describe("用户资料 access token 登录过期", () => {
+// 第一方账号功能已下线，本套用例保留历史场景。
+describe.skip("用户资料 access token 登录过期", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

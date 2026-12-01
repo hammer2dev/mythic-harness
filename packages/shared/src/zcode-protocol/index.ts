@@ -426,8 +426,7 @@ export const TOPIC_RESOURCE_RELAY_CHANNEL = "host-topic-resource";
 export const zcodeTopicResourceRelayRequestSchema = zcodeTopicResourceReadParamsSchema
   .extend({
     workspacePath: z.string().min(1).max(4096),
-    workspaceIdentity: z.string().min(1).max(4096),
-    remoteSessionId: z.string().min(1).max(256),
+    attachmentSessionId: z.string().min(1).max(256),
     trace: zcodeProtocolTraceSchema.optional(),
   })
   .strict();
@@ -2850,8 +2849,7 @@ export const zcodeBrowserListParamsSchema = z
     turnId: nonEmptyString.optional(),
     workspaceKey: nonEmptyString,
     workspacePath: nonEmptyString,
-    workspaceIdentity: nonEmptyString.optional(),
-    remoteSessionId: nonEmptyString.optional(),
+    attachmentSessionId: nonEmptyString.optional(),
     clientMode: browserClientModeSchema,
     sessionContext: browserSessionContextKindSchema,
   })
@@ -2872,8 +2870,7 @@ export const zcodeBrowserExecuteParamsSchema = z
     browserGeneration: z.number().int().nonnegative().optional(),
     workspaceKey: nonEmptyString.optional(),
     workspacePath: nonEmptyString.optional(),
-    workspaceIdentity: nonEmptyString.optional(),
-    remoteSessionId: nonEmptyString.optional(),
+    attachmentSessionId: nonEmptyString.optional(),
     clientMode: browserClientModeSchema.optional(),
     sessionContext: browserSessionContextKindSchema.optional(),
     command: browserCommandSchema,
@@ -3808,8 +3805,7 @@ export const zcodePluginStoreListingSchema = z
      */
     extensionSummary: zcodePluginExtensionSummarySchema.optional(),
     /**
-     * 目录条目声明的可见区域：`cn` 国内、`global` 海外；缺省表示所有区域可见。
-     * CLI 只透传这两个值（未知值在 CLI 读目录时丢弃），UI 按当前登录区域过滤商店浏览列表。
+     * 目录条目的区域元数据。CLI 只透传 `cn` 和 `global`，商店统一展示匿名目录。
      */
     regions: z.array(zcodePluginStoreRegionSchema).optional(),
   })

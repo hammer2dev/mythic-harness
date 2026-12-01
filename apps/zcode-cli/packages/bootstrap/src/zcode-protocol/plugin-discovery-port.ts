@@ -50,8 +50,8 @@ export function createProtocolPluginDiscoveryPort(
   const options = {
     workingDirectory: workspace.workspacePath,
     logger: server.logger,
-    workspaceIdentity: workspace.workspaceIdentity,
-    remoteSessionId: workspace.remoteSessionId,
+    env: server.deps.env,
+    attachmentSessionId: workspace.attachmentSessionId,
     pluginDiscovery: server.deps.pluginDiscovery,
     pluginPreparation: server.deps.pluginPreparation,
   };

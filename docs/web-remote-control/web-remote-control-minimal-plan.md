@@ -1,5 +1,7 @@
 # Mobile Remote Access 最小跑通规划（历史方案）
 
+> 历史记录。手机远控已退役。以下外部 relay 和二维码路由记录停用前的设计。
+
 > **已废弃：** 本文描述的是已经移除的仓库内 relay 和远控专用 Host 方案，仅作为历史记录保留。
 > 当前实现按 endpoint 选择外部 relay：production 为 `wss://zcode.z.ai/ws`，标准 test 为
 > `wss://zcode.z.ai/ws`。默认二维码入口按 App 版本选择 `/remote/v3` 或 `/remote/v4`；

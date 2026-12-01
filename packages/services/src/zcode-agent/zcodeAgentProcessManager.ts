@@ -28,6 +28,7 @@ import {
 import {
   ZCODE_AGENT_RUNTIME,
   ZCODE_AGENT_PROVIDER,
+  ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV,
   ZCODE_RUNTIME_ENV_KEY,
   resolveWorkspaceKey,
   resolveZCodeRuntimeEnv,
@@ -45,7 +46,6 @@ import { readZCodeStdioTapDevState } from "./zcodeStdioTapDevConfig.js";
 import type { ZCodeAgentPresentationSurface } from "./zcodeAgentPresentationSurface.js";
 import { shouldSpawnInDetachedProcessGroup } from "../process/processTreeTerminator.js";
 import type { RuntimeProcessLifecycleReporter } from "../process/runtimeProcessLifecycle.js";
-import { buildAgentWorkspaceIdentityEnv } from "../runtime-tools/agentProxyEnv.js";
 
 export interface ZCodeAgentCommand {
   /** 本地配套 CLI bundle 的存储专用 Worker 入口；远端/自定义命令不推断能力。 */
@@ -61,7 +61,6 @@ export interface ZCodeAgentCommand {
 export interface ZCodeAgentCommandResolverContext {
   presentationSurface?: ZCodeAgentPresentationSurface;
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
 }
 
@@ -69,7 +68,7 @@ export type ZCodeAgentCommandResolver = (
   context: ZCodeAgentCommandResolverContext,
 ) => Promise<ZCodeAgentCommand | null> | ZCodeAgentCommand | null;
 
-type RuntimeWorkspace = { workspacePath: string; workspaceIdentity?: string };
+type RuntimeWorkspace = { workspacePath: string; };
 const SHARED_TASK_RUNTIME_KEY = "shared-local-tasks";
 interface RuntimeBinding {
   workspace: RuntimeWorkspace;
@@ -105,12 +104,11 @@ export interface ZCodeAgentProcessManagerOptions {
    * 每次 spawn agent 子进程前解析的额外环境变量（在 process.env 之后、workspace 变量之前合入）。
    * 用于把设置页的代理等配置注入子进程；按 spawn 时读取，天然「下次启动生效」。
    *
-   * context 携带本次 spawn 的 workspace 标识三元组（workspacePath/workspaceIdentity/workspaceKey）。
+   * context 携带本次 spawn 的 workspace 标识三元组（workspacePath/workspacePath/workspaceKey）。
    * Helper lifecycle 不再回收或重启已有 Agent。
    */
   resolveSpawnEnv?: (context: {
     workspacePath: string;
-    workspaceIdentity?: string;
     workspaceKey: string;
   }) => Promise<Record<string, string | undefined>> | Record<string, string | undefined>;
   /**
@@ -119,7 +117,6 @@ export interface ZCodeAgentProcessManagerOptions {
    */
   waitForSpawnAdmission?: (context: {
     workspacePath: string;
-    workspaceIdentity?: string;
     workspaceKey: string;
     signal?: AbortSignal;
   }) => Promise<void> | void;
@@ -143,7 +140,6 @@ interface ManagedZCodeAgentProcess {
   terminationIntent?: AgentProcessTerminationIntent;
   workspace: {
     workspacePath: string;
-    workspaceIdentity?: string;
   };
 }
 
@@ -235,7 +231,6 @@ export interface ZCodeAgentRuntimeRestartedEvent {
 
 export interface ZCodeAgentRuntimeLifecycleEvent {
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
   runtimeIdentity: ZCodeAgentRuntimeIdentity;
   state: "available" | "unavailable";
@@ -247,7 +242,6 @@ export interface ZCodeAgentRuntimeLifecycleEvent {
  */
 export interface ZCodeAgentRuntimeExitedEvent {
   workspacePath: string;
-  workspaceIdentity?: string;
   workspaceKey: string;
   runtimeIdentity: ZCodeAgentRuntimeIdentity;
   exitCode: number | null;
@@ -562,7 +556,6 @@ export class ZCodeAgentProcessManager {
 
   getStorageStartupState(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): ZCodeAgentStorageStartupSnapshot | null {
     const managed = this.processesByWorkspaceKey.get(this.processKey(params));
     return managed
@@ -629,17 +622,14 @@ export class ZCodeAgentProcessManager {
     const pending = this.bindingFlights.get(key);
     if (pending) return pending;
     const flight = Promise.resolve().then(async () => {
-      const shared = await (!params.workspaceIdentity
-        ? this.useSharedTaskRuntime?.(params)
-        : false);
+      const shared = Boolean(await this.useSharedTaskRuntime?.(params));
       if (this.disposed) throw new Error("ZCode agent process manager is disposed.");
       if (this.bindingFlights.get(key) !== flight)
         throw new Error("ZCode agent workspace allocation was cancelled.");
       const binding = {
         workspace: {
           workspacePath: params.workspacePath,
-          ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-        },
+                  },
         processKey: shared ? SHARED_TASK_RUNTIME_KEY : key,
       };
       // 旧进程树必须释放完毕，才能重新读取项目事实并分配。
@@ -1024,7 +1014,6 @@ export class ZCodeAgentProcessManager {
 
   async getClient(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeProtocolClient> {
     if (this.disposed) {
       throw new Error("ZCode agent process manager is disposed.");
@@ -1105,7 +1094,6 @@ export class ZCodeAgentProcessManager {
    */
   getExistingClient(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): ZCodeProtocolClient | undefined {
     const managed = this.processesByWorkspaceKey.get(this.processKey(params));
     return managed && !managed.child.killed && !managed.client.isDisposed
@@ -1117,14 +1105,12 @@ export class ZCodeAgentProcessManager {
   listManagedProcesses(): Array<{
     pid: number;
     workspacePath: string;
-    workspaceIdentity?: string;
     lane?: string;
     client: ZCodeProtocolClient;
   }> {
     const result: Array<{
       pid: number;
       workspacePath: string;
-      workspaceIdentity?: string;
       lane?: string;
       client: ZCodeProtocolClient;
     }> = [];
@@ -1134,10 +1120,7 @@ export class ZCodeAgentProcessManager {
       result.push({
         pid: managed.runtimePid,
         workspacePath: managed.workspace.workspacePath,
-        ...(managed.workspace.workspaceIdentity
-          ? { workspaceIdentity: managed.workspace.workspaceIdentity }
-          : {}),
-        ...(this.lane ? { lane: this.lane } : {}),
+                ...(this.lane ? { lane: this.lane } : {}),
         client: managed.client,
       });
     }
@@ -1146,7 +1129,7 @@ export class ZCodeAgentProcessManager {
 
   /** Agent service 首次通过 provider/model 门禁后调用；同一 runtime 只上报一次。 */
   markReady(
-    params: { workspacePath: string; workspaceIdentity?: string },
+    params: { workspacePath: string; },
     client: ZCodeProtocolClient,
   ): void {
     const managed = this.processesByWorkspaceKey.get(this.processKey(params));
@@ -1162,7 +1145,6 @@ export class ZCodeAgentProcessManager {
   private async startClient(
     params: {
       workspacePath: string;
-      workspaceIdentity?: string;
     },
     workspaceKey: string,
     startGeneration: number,
@@ -1238,13 +1220,13 @@ export class ZCodeAgentProcessManager {
       [ZCODE_RUNTIME_ENV_KEY]: runtimeEnv,
       ...spawnEnv,
       ...effectiveCommand.env,
+      [ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV]: spawnEnv[ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV],
       // 管理入口由执行端 Host 决定，不能继承 shell 或部署命令中的桌面提示到远端。
       [ZCODE_PREINSTALLED_TOOLS_AVAILABLE_ENV]: spawnEnv[ZCODE_PREINSTALLED_TOOLS_AVAILABLE_ENV],
       ...(spawnEnv[ZCODE_PREINSTALLED_TOOLS_AVAILABLE_ENV] ? { PATH: spawnEnv.PATH } : {}),
       // 生成文件根目录由执行端 Host 唯一决定，保证 Agent 写入与 Host 读取授权一致。
       [GEN_UI_OUTPUT_ROOT_ENV]: join(getAppConfigDir(), GEN_UI_OUTPUT_DIRECTORY),
-      // 身份/隔离语义使用 workspaceIdentity；cwd 继续使用 workspacePath。
-      ...buildAgentWorkspaceIdentityEnv(params.workspaceIdentity),
+      // 身份/隔离语义使用 workspacePath；cwd 继续使用 workspacePath。
       ...buildE2EAgentCoverageEnv(),
     };
     const windowsRuntime =
@@ -1429,8 +1411,7 @@ export class ZCodeAgentProcessManager {
       startedAt,
       workspace: {
         workspacePath: params.workspacePath,
-        ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
-      },
+              },
     };
     this.processesByWorkspaceKey.set(workspaceKey, managed);
     this.ownedProcesses.add(managed);
@@ -1704,7 +1685,6 @@ export class ZCodeAgentProcessManager {
 
   async getRuntimeIdentity(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeAgentRuntimeIdentity> {
     const workspaceKey = this.processKey(params);
     const managed = this.processesByWorkspaceKey.get(workspaceKey);
@@ -1718,7 +1698,6 @@ export class ZCodeAgentProcessManager {
 
   async canStart(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<{ available: boolean; workspaceKey: string; reason?: string }> {
     const workspaceKey = resolveWorkspaceKey(params);
     try {
@@ -1745,7 +1724,6 @@ export class ZCodeAgentProcessManager {
 
   async disposeWorkspace(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
   }): Promise<void> {
     this.bindingFlights.delete(resolveWorkspaceKey(params));
     const workspaceKey = this.processKey(params);

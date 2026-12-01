@@ -17,15 +17,9 @@ import {
   TID_EXTENSION_PERMISSIONS,
   TID_EXTENSION_PERMISSIONS_ACTION,
   TID_EXTENSION_PERMISSIONS_REVOKE,
-  TID_SETTINGS_BACK_BUTTON,
   TID_SIDE_PANE_EXTENSION_GRANT,
 } from "@zcode/shared/test-ids";
-import {
-  DEFAULT_WORKSPACE,
-  clearAppData,
-  clickTestIdByDom,
-  getE2EAppDataPaths,
-} from "#e2e/helpers/desktop-app";
+import { DEFAULT_WORKSPACE, clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { resolveE2EStorageRoot } from "#e2e/helpers/e2e-runtime-paths";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart-runtime";
 import { createExtensionLog, openLauncher } from "#e2e/helpers/extension-host-views";
@@ -38,6 +32,7 @@ import {
 import {
   capturePluginManualReview,
   clickPluginControl,
+  leavePluginManagementSettings,
   openInstalledPluginSettingsDetail,
   openPluginManagementSettings,
   requirePluginManualReview,
@@ -551,10 +546,7 @@ describe("PLM-EXT-P3A 扩展的会话读权限、授权与审计", () => {
     expect(String(evidence.revokedList)).toContain("error=not-granted");
 
     // (h) 启动页又显示「需要授权」。
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "settings back button should be visible",
-    });
+    await leavePluginManagementSettings();
     await waitForVisibleGrantRow(
       PLUGIN_ID,
       "the launcher should show the needs-consent row again after revoking",

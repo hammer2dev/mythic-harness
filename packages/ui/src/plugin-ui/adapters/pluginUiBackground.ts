@@ -1,5 +1,5 @@
 import type { IServiceAccessor } from "@zcode/services";
-import { isRemoteWorkspaceIdentity, type IPlatformService } from "@zcode/shared";
+import { type IPlatformService } from "@zcode/shared";
 import { logger } from "@/logger.js";
 import { buildPluginUiSurfaceKey } from "@/plugin-ui/contract.js";
 import { resolvePluginUiLogicalScope } from "@/plugin-ui/domain/pluginUiLogicalScope.js";
@@ -17,11 +17,10 @@ export function attachPluginUiToolResults(
   if (!platform.pluginSandbox || !services.pluginUiBridgeService) return () => {};
   let disposed = false;
   const subscription = services.zcodeAgentService.onDynamicPluginUiToolResult()((result) => {
-    if (disposed || isRemoteWorkspaceIdentity(result.workspaceIdentity ?? "")) return;
+    if (disposed) return;
     const presentation = { ...result.ui, serverName: result.serverName };
     const scope = {
       workspacePath: result.workspacePath,
-      workspaceIdentity: result.workspaceIdentity,
       sessionId: result.sessionId,
       scope: resolvePluginUiLogicalScope(presentation, {
         kind: "toolCall",

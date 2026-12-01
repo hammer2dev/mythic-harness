@@ -6,7 +6,6 @@ import type { SessionWorkflowRunSummary } from "@zcode/shared/zcode-protocol-v4"
 
 export interface WorkflowRunOpenTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string;
   run: SessionWorkflowRunSummary;
 }

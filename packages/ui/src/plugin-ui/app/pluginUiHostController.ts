@@ -90,7 +90,6 @@ export function createPluginUiHostController(
   /** 经桥的请求共用的归属范围：workspace + session + 本插件 server。 */
   const baseScope = () => ({
     workspacePath: deps.scope.workspacePath,
-    ...(deps.scope.workspaceIdentity ? { workspaceIdentity: deps.scope.workspaceIdentity } : {}),
     sessionId: deps.scope.sessionId,
     pluginId: deps.presentation.pluginId,
     serverName: deps.presentation.serverName,

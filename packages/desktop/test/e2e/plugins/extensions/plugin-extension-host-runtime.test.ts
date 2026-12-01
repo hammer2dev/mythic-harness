@@ -379,6 +379,25 @@ describe("PLM-EXT-2A 扩展进程基础设施与插槽", () => {
     );
 
     // 点击执行命令：作用域为当前会话（草稿为预热会话），扩展按该会话写入文字。
+    await browser.waitUntil(
+      () =>
+        browser.execute(
+          (slotTestId, itemId) => {
+            const slot = document.querySelector(
+              `[data-testid="${slotTestId}"][data-extension-item="${itemId}"]`,
+            );
+            const pane = slot?.closest<HTMLElement>("[data-session-pane-root]");
+            return (
+              pane?.dataset.sessionId === "draft" &&
+              pane.dataset.sessionLifecycle === "ready" &&
+              Boolean(pane.dataset.projectionSeq)
+            );
+          },
+          TID_EXTENSION_COMPOSER_STATUS,
+          STATUS_ITEM,
+        ),
+      { timeout: 60_000, timeoutMsg: "composer slot should have a ready draft conversation" },
+    );
     await clickSlot(STATUS_ITEM);
     await waitForSlotText(STATUS_ITEM, "E2E #1");
     evidence.commandLog = await waitForLog(

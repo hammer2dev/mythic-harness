@@ -11,8 +11,7 @@ import { verdictWorkspaceHookReviewRequest } from "@zcode/shared/workspace-hook-
 export interface WorkspaceHookCommandBinding {
   sessionId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sendCommand(envelope: CommandEnvelope): Promise<CommandAck>;
   onCommandSettled?: (commandId: string) => void;
 }
@@ -91,14 +90,13 @@ export const useWorkspaceHookReviewStore = create<WorkspaceHookReviewState>((set
 export function findWorkspaceHookReviewBinding(
   bindings: Record<string, WorkspaceHookReviewBinding>,
   workspacePath?: string | null,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): WorkspaceHookReviewBinding | undefined {
   return Object.values(bindings)
     .filter((binding) =>
       matchesWorkspaceBinding({
-        bindingWorkspaceIdentity: binding.request.workspaceIdentity,
+        bindingWorkspaceKey: undefined,
         bindingWorkspacePath: binding.workspacePath,
-        workspaceIdentity,
         workspacePath,
       }),
     )
@@ -122,7 +120,6 @@ export function findWorkspaceHookReviewBindingForItem(
   bindings: Record<string, WorkspaceHookReviewBinding>,
   input: {
     workspacePath?: string | null;
-    workspaceIdentity?: string;
     bundleDigest: string;
     reviewItemId: string;
   },
@@ -131,9 +128,8 @@ export function findWorkspaceHookReviewBindingForItem(
     .filter(
       (binding) =>
         matchesWorkspaceBinding({
-          bindingWorkspaceIdentity: binding.request.workspaceIdentity,
+          bindingWorkspaceKey: undefined,
           bindingWorkspacePath: binding.workspacePath,
-          workspaceIdentity: input.workspaceIdentity,
           workspacePath: input.workspacePath,
         }) &&
         binding.request.bundleDigest === input.bundleDigest &&
@@ -149,7 +145,6 @@ export function findWorkspaceHookReviewBindingForItem(
 export function waitForWorkspaceHookReviewBindingForItem(
   input: {
     workspacePath?: string | null;
-    workspaceIdentity?: string;
     bundleDigest: string;
     reviewItemId: string;
   },
@@ -189,35 +184,33 @@ export function waitForWorkspaceHookReviewBindingForItem(
 export function findWorkspaceHookCommandBinding(
   bindings: Record<string, WorkspaceHookCommandBinding>,
   workspacePath?: string | null,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): WorkspaceHookCommandBinding | undefined {
   return Object.values(bindings).find((binding) =>
     matchesWorkspaceBinding({
-      bindingWorkspaceIdentity: binding.workspaceIdentity,
+      bindingWorkspaceKey: undefined,
       bindingWorkspacePath: binding.workspacePath,
-      workspaceIdentity,
       workspacePath,
     }),
   );
 }
 
 function matchesWorkspaceBinding(input: {
-  bindingWorkspaceIdentity?: string;
+  bindingWorkspaceKey?: string;
   bindingWorkspacePath: string;
-  workspaceIdentity?: string;
   workspacePath?: string | null;
 }): boolean {
-  const workspaceKey = input.workspaceIdentity?.trim() || input.workspacePath;
+  const workspaceKey = input.workspacePath;
   if (!workspaceKey) return false;
-  const bindingWorkspaceIdentity = input.bindingWorkspaceIdentity?.trim();
-  if (bindingWorkspaceIdentity) {
+  const bindingWorkspaceKey = input.bindingWorkspaceKey?.trim();
+  if (bindingWorkspaceKey) {
     // identity 命中或 path 命中的 OR 判定不够：同一路径的远程 tab 因 path
     // 相等会被本地 Settings 选成信任提交通道，形成跨 workspace 误授权。
     // 修法：binding 一旦带 identity 就只能严格匹配 workspaceKey；只有自身无
     // identity 的旧本地 binding 才允许按 path fallback。
-    return bindingWorkspaceIdentity === workspaceKey;
+    return bindingWorkspaceKey === workspaceKey;
   }
   // 当前查询本身携带 identity 时同样禁止降级到 path；否则未知远程 identity 会误选
   // 一个无 identity 的本地旧 binding。
-  return !input.workspaceIdentity?.trim() && input.bindingWorkspacePath === input.workspacePath;
+  return input.bindingWorkspacePath === input.workspacePath;
 }

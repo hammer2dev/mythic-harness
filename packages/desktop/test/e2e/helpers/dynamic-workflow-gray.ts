@@ -1,5 +1,4 @@
 import {
-  TID_AUTOMATIONS_PAGE_TAB,
   TID_SETTINGS_DYNAMIC_WORKFLOW_MODE_ITEM,
   TID_SETTINGS_DYNAMIC_WORKFLOW_MODE_TRIGGER,
   type DynamicWorkflowMode,
@@ -46,12 +45,10 @@ export const SLASH_WORKFLOW_OPTION_ID = "slash:workflow";
 export const PLUS_GOAL_OPTION_ID = "add-goal";
 export const PLUS_WORKFLOW_OPTION_ID = "add-workflow";
 
-/** 自动化页内容容器；灰度两档都在场，用来把「页面没渲染」和「标签不在场」区分开。 */
+/** 定时任务页面的内容容器。工作流灰度关闭时，定时任务页面仍可达。 */
 export const AUTOMATIONS_CONTENT_SELECTOR = "[data-automations-content]";
 
-export function automationsPageTabTestId(tab: "automation" | "workflow"): string {
-  return testId(TID_AUTOMATIONS_PAGE_TAB, tab);
-}
+export const WORKFLOWS_NAV_TEST_ID = "workspace-primary-workflows";
 
 /** 读 case-local 配置网关的观测端点，证明 Host 真的从这台 mock 取过灰度快照。 */
 export async function readDynamicWorkflowGrayMockStatus(): Promise<DynamicWorkflowConfigMockStatus> {
@@ -131,7 +128,7 @@ export async function openAutomationsPage(): Promise<void> {
   });
 }
 
-export function hasTestIdInDom(target: string): Promise<boolean> {
+function hasTestIdInDom(target: string): Promise<boolean> {
   return browser.execute(
     (current) =>
       Array.from(document.querySelectorAll<HTMLElement>("[data-testid]")).some(

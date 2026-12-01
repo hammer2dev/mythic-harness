@@ -1,4 +1,4 @@
-import type { HostQuitBlocker, HostRemoteConversationTelemetryResponse } from "@zcode/shared";
+import type { HostQuitBlocker } from "@zcode/shared";
 import {
   createSystemCredentialCipher,
   executeCredentialCipherRequest,
@@ -18,8 +18,6 @@ import {
   type HostMcpTelemetryResponse,
   type HostSessionCreateTelemetryResponse,
   type HostPluginTelemetryResponse,
-  type ProviderProvisioningLaneStatus,
-  type RemoteTarget,
   type TaskRealtimeHostDeliveryKind,
   type WorkspacePurpose,
   CREDENTIAL_KEY_SHARE_UNAVAILABLE_ERROR_CODE,
@@ -69,7 +67,6 @@ import {
   unregisterHostAgentProcess,
   unregisterHostProcess,
 } from "./resourceManagerWindow.js";
-import type { RemoteAssetDirs } from "./desktopRuntimeEnv.js";
 import type { TaskRealtimeBus } from "./taskRealtimeBus.js";
 
 export interface WindowBootstrapOptions {
@@ -91,13 +88,10 @@ export interface HostInitMessage {
   deviceMid?: string;
   feedbackApiBase?: string;
   workspacePath?: string;
-  workspaceIdentity?: string;
   agentWarmupTargets?: Array<{
     workspacePath: string;
-    workspaceIdentity?: string;
   }>;
   agentSpawnFallbackCwd?: string;
-  remoteAssets?: RemoteAssetDirs;
   /** Main 持有的 Agent 回复语言（null 为未设置）；后续变化由 reply-language-changed 推送。 */
   replyLanguage: string | null;
   /** Main 解析后的 ZCode Built-in Provider Config 路径；Host/Services 不感知 Electron 安装布局。 */
@@ -108,7 +102,7 @@ export interface HostInitMessage {
 }
 
 export interface SpawnHostProcessOptions {
-  internalChannel?: typeof InternalChannels.ServicePort | typeof InternalChannels.ScopedServicePort;
+  internalChannel?: typeof InternalChannels.ServicePort;
   internalPayload?: unknown;
   registerBroadcast?: boolean;
   taskRealtime?: {
@@ -192,7 +186,6 @@ export function spawnHostProcess(
       child: ElectronUtilityProcess,
       event: {
         workspacePath: string;
-        workspaceIdentity?: string;
         runningTaskCount: number;
       },
     ) => void;
@@ -203,7 +196,6 @@ export function spawnHostProcess(
     onAgentProcessSpawned?: (event: HostAgentProcessSpawnedResponse) => void;
     onMcpTelemetry?: (event: HostMcpTelemetryResponse) => void;
     onPluginTelemetry?: (event: HostPluginTelemetryResponse) => void;
-    onRemoteConversationTelemetry?: (event: HostRemoteConversationTelemetryResponse) => void;
     onSessionCreateTelemetry?: (event: HostSessionCreateTelemetryResponse) => void;
     onCuaOperationStateChanged?: (
       source: ElectronUtilityProcess,
@@ -220,19 +212,9 @@ export function spawnHostProcess(
       failureKind?: "transient" | "permanent";
     }) => void;
     /** host → main：闲时任务派发结果，转交给 scheduler 结算（与 cron 独立）。 */
-    onOffPeakRunResult?: (result: {
-      offPeakTaskId: string;
-      ok: boolean;
-      lifecycleManaged?: true;
-      conversationId?: string;
-      sessionId?: string;
-      error?: string;
-      failureKind?: "transient" | "permanent";
-    }) => void;
     /** host 中 manual run 落库后请求 main 立即唤醒 scheduler。 */
     onCronSchedulerWakeRequested?: (automationId: string) => void;
     /** host 中闲时任务翻 schedulable 后请求 main 立即唤醒 scheduler。 */
-    onOffPeakSchedulerWakeRequested?: (offPeakTaskId?: string) => void;
     // browser-use：main 用 WebContentsView+CDP 执行一条命令。实现由宿主注入；缺省则 backend_unavailable。
     handleBrowserExecuteRequest?: (params: {
       win: BrowserWindow;
@@ -244,8 +226,6 @@ export function spawnHostProcess(
       turnId?: string;
       workspaceKey?: string;
       workspacePath?: string;
-      workspaceIdentity?: string;
-      remoteSessionId?: string;
       clientMode?: "desktop-continuous" | "web-remote-replayable";
       sessionContext?: "live" | "cached";
       command: unknown;
@@ -256,14 +236,6 @@ export function spawnHostProcess(
     registerPluginSandbox?: (
       input: PluginSandboxRegisterRequestPayload,
     ) => PluginSandboxHandle | Promise<PluginSandboxHandle>;
-    /** 数据同步页经本机 Host 读取 / 重试 Main 协调器的 Provisioning lane（按 sourceServerId）。 */
-    providerProvisioningLanes?: {
-      getStatus(
-        sourceServerId: string,
-        options: { waitForIdle: boolean },
-      ): Promise<ProviderProvisioningLaneStatus>;
-      retry(sourceServerId: string): Promise<ProviderProvisioningLaneStatus>;
-    };
   },
   options?: SpawnHostProcessOptions,
 ): ElectronUtilityProcess {
@@ -309,8 +281,6 @@ export function spawnHostProcess(
     `[spawnHostProcess] BIGMODEL_OAUTH_APP_SECRET source: ${process.env.BIGMODEL_OAUTH_APP_SECRET ? "process" : dependencies.hostProcessLocalEnv.BIGMODEL_OAUTH_APP_SECRET ? "dotenv" : "fallback"}`,
   );
 
-  // 远程连接与本地服务共享 window Host，进程级 stdout 没有请求身份。
-  // 连接进度改由 HostResponseTypes.RemoteWorkspaceConnectionLog 按 requestId 上报。
   const hostLogRelay = createHostLogRelay(
     label,
     dependencies.logger as Parameters<typeof createHostLogRelay>[1],
@@ -442,10 +412,6 @@ export function spawnHostProcess(
       return;
     }
 
-    if (result.data.type === HostResponseTypes.RemoteConversationTelemetry) {
-      dependencies.onRemoteConversationTelemetry?.(result.data);
-      return;
-    }
     if (result.data.type === HostResponseTypes.SessionCreateTelemetry) {
       dependencies.onSessionCreateTelemetry?.(result.data);
       return;
@@ -517,35 +483,6 @@ export function spawnHostProcess(
       return;
     }
 
-    if (result.data.type === HostResponseTypes.ProviderProvisioningLaneRequest) {
-      const request = result.data;
-      const lanes = dependencies.providerProvisioningLanes;
-      const reply = (status: ProviderProvisioningLaneStatus) =>
-        child.postMessage({
-          type: HostMessageTypes.ProviderProvisioningLaneResult,
-          requestId: request.requestId,
-          status,
-        });
-      // 没有协调器（例如未接线的测试宿主）时回「无 lane」：Host 请求总有应答，不靠超时收尾。
-      if (!lanes) {
-        reply({ lane: "none" });
-        return;
-      }
-      void (
-        request.action === "retry"
-          ? lanes.retry(request.sourceServerId)
-          : lanes.getStatus(request.sourceServerId, { waitForIdle: request.action === "wait" })
-      ).then(reply, (error: unknown) => {
-        // 协调器的查询与重试不会抛出；万一抛出也要应答，避免 Renderer 一直停在「同步中」。
-        dependencies.logger.warn("[provider-provisioning] lane request failed", {
-          action: request.action,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        reply({ lane: "none" });
-      });
-      return;
-    }
-
     if (result.data.type === HostResponseTypes.FeedbackLogArchiveRequest) {
       const request = result.data;
       void createFeedbackLogArchiveFromExportLogs(request.sourceDir)
@@ -594,8 +531,6 @@ export function spawnHostProcess(
               turnId: result.data.turnId,
               workspaceKey: result.data.workspaceKey,
               workspacePath: result.data.workspacePath,
-              workspaceIdentity: result.data.workspaceIdentity,
-              remoteSessionId: result.data.remoteSessionId,
               clientMode: result.data.clientMode,
               sessionContext: result.data.sessionContext,
               command: result.data.command,
@@ -664,28 +599,12 @@ export function spawnHostProcess(
       return;
     }
 
-    if (result.data.type === HostResponseTypes.OffPeakRunResult) {
-      dependencies.onOffPeakRunResult?.({
-        offPeakTaskId: result.data.offPeakTaskId,
-        ok: result.data.ok,
-        lifecycleManaged: result.data.lifecycleManaged,
-        conversationId: result.data.conversationId,
-        sessionId: result.data.sessionId,
-        error: result.data.error,
-        failureKind: result.data.failureKind,
-      });
-      return;
-    }
 
     if (result.data.type === HostResponseTypes.CronSchedulerWakeRequest) {
       dependencies.onCronSchedulerWakeRequested?.(result.data.automationId);
       return;
     }
 
-    if (result.data.type === HostResponseTypes.OffPeakSchedulerWakeRequest) {
-      dependencies.onOffPeakSchedulerWakeRequested?.(result.data.offPeakTaskId);
-      return;
-    }
 
     if (result.data.type === HostResponseTypes.QuitBlockersChanged) {
       if (result.data.blockers.length > 0) {
@@ -711,7 +630,6 @@ export function spawnHostProcess(
     if (result.data.type === HostResponseTypes.WorkspaceRunningTaskCountChanged) {
       dependencies.onWorkspaceRunningTaskCountChanged?.(child, {
         workspacePath: result.data.workspacePath,
-        workspaceIdentity: result.data.workspaceIdentity,
         runningTaskCount: result.data.runningTaskCount,
       });
       return;
@@ -739,9 +657,7 @@ export function spawnHostProcess(
     } else {
       win.webContents.postMessage(
         options?.internalChannel ?? InternalChannels.ServicePort,
-        options?.internalChannel === InternalChannels.ScopedServicePort
-          ? (options.internalPayload ?? null)
-          : { databaseStartupId: databaseStartupRelay.startupId },
+        { databaseStartupId: databaseStartupRelay.startupId },
         [port1],
       );
     }

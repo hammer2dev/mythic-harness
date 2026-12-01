@@ -1,5 +1,7 @@
 # Web 远程控制概览与外部 Relay 架构
 
+> 历史记录。桌面远控、配对和手机控制已退役。当前 Desktop 与独立 Web 的连接方式见 [运行时边界](../agents/runtime-boundaries.md)。
+
 本文描述当前有效实现。旧的仓库内 relay、窗口 control socket、bridge token、HTTP bootstrap API 已移除，不再作为兼容路径。
 
 ## 产品概览

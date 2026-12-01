@@ -166,10 +166,7 @@ export function createSessionControls(deps: SessionControlsDeps): SessionControl
             withTrustedZCodeAgentV4Connection(
               {
                 workspacePath: target.workspacePath,
-                ...(target.workspaceIdentity
-                  ? { workspaceIdentity: target.workspaceIdentity }
-                  : {}),
-                envelope: createHostCommandEnvelope({
+                                envelope: createHostCommandEnvelope({
                   type: "resolveInteraction",
                   payload: { interactionId: input.interactionId, answer: input.answer },
                   sessionId: target.sessionId,
@@ -219,10 +216,7 @@ export function createSessionControls(deps: SessionControlsDeps): SessionControl
                   withTrustedZCodeAgentV4Connection(
                     {
                       workspacePath: target.workspacePath,
-                      ...(target.workspaceIdentity
-                        ? { workspaceIdentity: target.workspaceIdentity }
-                        : {}),
-                      envelope,
+                                            envelope,
                     },
                     {
                       connectionId: `extension-host:${call.gen}:${call.pluginId}`,

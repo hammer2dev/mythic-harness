@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Key } from "webdriverio";
 import { DEFAULT_WORKSPACE, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
 
 async function setTheme(theme: string) {
@@ -39,6 +40,13 @@ async function emulate(width?: number, forcedColors = false) {
   );
 }
 
+function expectOneCssPixelBorder(computedWidth: string, nativeDevicePixelRatio: number) {
+  // Chromium 将非零边框向下对齐到物理像素，至少绘制一像素，再以 CSS px 返回。
+  const actualDevicePixels = Number.parseFloat(computedWidth) * nativeDevicePixelRatio;
+  const expectedDevicePixels = Math.max(1, Math.floor(nativeDevicePixelRatio));
+  expect(actualDevicePixels).toBeCloseTo(expectedDevicePixels, 5);
+}
+
 describe("组合输入框焦点", () => {
   afterEach(async () => {
     await writeFile(
@@ -56,12 +64,13 @@ describe("组合输入框焦点", () => {
   });
   it("CC-FOCUS-01：深浅主题和窄屏只保留外层胶囊边框", async () => {
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 45_000);
+    const nativeDevicePixelRatio = await browser.execute(() => window.devicePixelRatio);
     for (const theme of ["zai-light", "zai-dark"]) {
       await setTheme(theme);
       const search = $('[data-testid="sidebar-search-open"]');
       await search.waitForDisplayed();
       await $('[data-testid="plugin-store-sidebar-open"]').moveTo();
-      const entrance = await browser.execute(() => {
+      const { buttonGap, listDividerWidth, ...entrance } = await browser.execute(() => {
         const button = document.querySelector<HTMLElement>('[data-testid="sidebar-search-open"]')!;
         button.blur();
         const filter = document.querySelector<HTMLElement>('[data-testid="sidebar-view-menu"]')!;
@@ -122,23 +131,24 @@ describe("组合输入框焦点", () => {
         titleHasSecondaryColor: true,
         titleTopSpacing: "12px",
         titleBottomSpacing: "8px",
-        listDividerWidth: "1px",
         independentHeader: true,
         tag: "BUTTON",
         searchWidth: 24,
         searchHeight: 24,
-        buttonGap: 4,
         filterWidth: 24,
         filterHeight: 24,
         ordered: true,
         text: "",
       });
-      const divider = await browser.execute(() => {
+      expectOneCssPixelBorder(listDividerWidth, nativeDevicePixelRatio);
+      expect(Math.abs(buttonGap - 4)).toBeLessThanOrEqual(0.1);
+      const { endGap, sidebarBorderWidth, ...divider } = await browser.execute(() => {
         const region = document.querySelector<HTMLElement>(
           '[data-testid="sidebar-task-list-region"]',
         )!;
         const extension = document.querySelector<HTMLElement>("[data-sidebar-divider-extension]")!;
         const handle = document.querySelector<HTMLElement>('[data-testid="resizable-handle"]')!;
+        const sidebar = region.closest<HTMLElement>("[data-workspace-sidebar-panel] > aside")!;
         const regionRect = region.getBoundingClientRect();
         const extensionRect = extension.getBoundingClientRect();
         const handleRect = handle.getBoundingClientRect();
@@ -150,6 +160,7 @@ describe("组合输入框焦点", () => {
         return {
           startGap: extensionRect.left - regionRect.right,
           endGap: handleRect.right - extensionRect.right,
+          sidebarBorderWidth: getComputedStyle(sidebar).borderRightWidth,
           verticalGap: extensionRect.top - regionRect.top,
           height: extensionRect.height,
           width: handleRect.width,
@@ -162,13 +173,17 @@ describe("组合输入框焦点", () => {
       });
       expect(divider).toEqual({
         startGap: 0,
-        endGap: 0,
         verticalGap: 0,
         height: 1,
         width: 4,
         pointerEvents: "none",
         sameColor: true,
       });
+      // 横线从桌面侧栏的右边框内侧开始，末端与拖拽柄之差包含右边框的宽度。
+      expectOneCssPixelBorder(sidebarBorderWidth, nativeDevicePixelRatio);
+      const endGapDevicePixels =
+        Math.abs(endGap - Number.parseFloat(sidebarBorderWidth)) * nativeDevicePixelRatio;
+      expect(endGapDevicePixels).toBeLessThanOrEqual(1);
       await browser.saveScreenshot(
         join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `sidebar-title-actions-${theme}.png`),
       );
@@ -238,7 +253,7 @@ describe("组合输入框焦点", () => {
           ),
         );
         await input.click();
-        const focusStyle = await browser.execute(() => {
+        const { shellBorderWidth, ...focusStyle } = await browser.execute(() => {
           const input = document.querySelector('[role="dialog"] [cmdk-input]')!;
           return {
             focusVisible: input.matches(":focus-visible"),
@@ -253,9 +268,9 @@ describe("组合输入框焦点", () => {
           focusVisible: true,
           outlineStyle: "none",
           boxShadow: "none",
-          shellBorderWidth: "1px",
           width,
         });
+        expectOneCssPixelBorder(shellBorderWidth, nativeDevicePixelRatio);
         await browser.saveScreenshot(
           join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `command-center-focus-${theme}-${width}.png`),
         );
@@ -266,6 +281,8 @@ describe("组合输入框焦点", () => {
 
   it("DIALOG-FOCUS-01：项目名称沿用共享 Input 焦点边框，点击和 Tab 不叠加 outline", async () => {
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 45_000);
+    // CDP 可以覆盖 window.devicePixelRatio，但 CSSOM 仍按窗口原生像素比量化边框。
+    const nativeDevicePixelRatio = await browser.execute(() => window.devicePixelRatio);
     try {
       // 窄屏会收起侧栏；先打开共享弹窗，再在同一弹窗切换主题与宽度，不创建项目。
       await emulate(1200);
@@ -293,7 +310,9 @@ describe("组合输入框焦点", () => {
             expect(await input.isFocused()).toBe(false);
             await browser.keys(["Shift", "Tab"]);
             expect(await input.isFocused()).toBe(true);
-            await input.setValue("E2E_DIALOG_FOCUS");
+            // 受控输入可能恢复 WebDriver 清空前的值，继续向当前焦点发键来替换旧值。
+            await browser.keys([process.platform === "darwin" ? Key.Command : Key.Control, "a"]);
+            await browser.keys("E2E_DIALOG_FOCUS");
             expect(await input.getValue()).toBe("E2E_DIALOG_FOCUS");
             const focusStyle = await browser.execute(() => {
               const input = document.querySelector('[data-testid="virtual-project-name"]')!;
@@ -320,7 +339,7 @@ describe("组合输入框焦点", () => {
             expect(focusStyle.focusVisible).toBe(true);
             expect(focusStyle.outlineStyle).toBe("none");
             expect(focusStyle.boxShadow).toBe("none");
-            expect(focusStyle.inputBorderWidth).toBe("1px");
+            expectOneCssPixelBorder(focusStyle.inputBorderWidth, nativeDevicePixelRatio);
             expect(focusStyle.parentBorderWidth).toBe("0px");
             if (!forcedColors)
               expect(focusStyle.inputBorderColor).toBe(focusStyle.expectedBorderColor);

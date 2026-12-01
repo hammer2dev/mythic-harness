@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
 import {
   TID_TASK_SETTINGS_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
   TID_MODEL_PROVIDER_NAV_ITEM,
   testId,
 } from "@zcode/shared/test-ids";
@@ -16,8 +15,14 @@ import {
   waitForCodingPlanWebviewBodyTextIncludes,
   waitForCodingPlanWebviewDisplayed,
 } from "#e2e/helpers/coding-plan-upgrade-webview";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 describe("BigModel Coding Plan 升级页个人套餐售罄 E2E", () => {
+  // 官方账号 Provider（zhipu-account）与 Start/Team 套餐 UI 随第一方账号功能退役，环境供应商列表已过滤这些行。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
+
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
@@ -35,7 +40,7 @@ describe("BigModel Coding Plan 升级页个人套餐售罄 E2E", () => {
 
     await waitForDefaultWorkspaceReady(30000);
     await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-    await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+    await openModelProviderSettings();
     // 品牌入口已迁到 Account ID，旧 API Key 模式已删除；沿当前订阅入口验证售罄。
     await clickTestIdByDom(
       testId(TID_MODEL_PROVIDER_NAV_ITEM, `preset:${BUILTIN_MODEL_PROVIDER_IDS.bigmodelStartPlan}`),

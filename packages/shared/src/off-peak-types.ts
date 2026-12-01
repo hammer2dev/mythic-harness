@@ -135,10 +135,9 @@ export interface ZCodeOffPeakTask {
     legacyModelId?: string;
     legacyReasoningLevel?: string;
   };
-  /** workspaceIdentity?.trim() || workspacePath */
+  /** workspacePath */
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   status: ZCodeOffPeakTaskStatus;
   /** FIFO 序依据（服务端权威序由取号顺序决定，本地仅展示/派发排序用）。 */
   queuedAt: number;
@@ -178,7 +177,6 @@ export interface ZCodeOffPeakTaskCreateParams {
   permissionMode: ZCodeTaskMode;
   modelSelection: ModelSelection;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 会话内创建：绑定创建时所在会话，首跑 resume 该会话（对齐 CronCreate targetTaskId）。表单创建不传。 */
   boundSessionId?: string;
 }

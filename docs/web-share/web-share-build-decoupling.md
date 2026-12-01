@@ -4,13 +4,13 @@
 
 - 状态：已实现
 - 范围：Share 静态落地页的构建依赖
-- 不改变：Share API、OAuth 协议、Desktop 导入、手机 `/remote`、完整 Web 入口
+- 范围之外：Share API、Desktop 导入、普通 Web 客户端。
 
 ## 当前问题
 
 历史版本的 `build:web-share` 曾通过 `packages/web/src/main.tsx` 构建完整 Web 应用。
 当前已切换为独立的 `@zcode/web-share` 入口；Share 仅复用 `@zcode/share-ui`、协议类型、
-认证/Share API 客户端和只读 presentation，不再进入完整 Web 的 CUA 依赖闭包。
+匿名 Share API 客户端和只读 presentation，不再进入完整 Web 与 CUA 依赖闭包。
 
 ```text
 历史：@zcode/web -> @zcode/client / @zcode/ui -> @zcode/services -> @zcode/zcode-cua
@@ -20,9 +20,9 @@
 
 ## 目标边界
 
-- `@zcode/web-share` 只包含 Share 路由、Preview API、OAuth callback 和只读时间线。
+- `@zcode/web-share` 提供匿名分享路由、Preview API 客户端和只读时间线，原账号地址显示停用状态。
 - Share 构建不声明、解析或下载 `@zcode/services` 与 `@zcode/zcode-cua`。
-- `@zcode/share-ui` 提供 Share 所需的只读 presentation 入口；Desktop/Remote 继续使用完整
+- `@zcode/share-ui` 提供 Share 所需的只读 presentation 入口；Desktop 与普通 Web 使用完整
   `@zcode/ui`。
 - Share 与完整 Web 共用协议类型和已确认的只读展示实现，不共用运行态 service。
 - 只读时间线复用的 `message.tsx` 静态引用了文件链接菜单，会把 `@zcode/rpc` 带进闭包。Share 用 vite
@@ -31,12 +31,11 @@
 - `packages/shared/src/app-control` 值导入 `@zcode/session-control/contracts`。Share 用 vite 别名指向
   `packages/session-control/src/contract.ts`，Dockerfile 复制该包的 `src` 与 `package.json`（其 `imports`
   字段解析 `#session-control/*` 子路径）；唯一三方依赖 zod 已由 shared 安装。
-- 新增的 `@zcode/*` 值导入进入 Share 闭包时，必须同时登记 vite 别名和 Dockerfile `COPY`，并用
-  `docker build -f Dockerfile.web-share .` 验证；本地完整工作区构建会掩盖缺失。无法拉取基础镜像时，可按
-  Dockerfile 的 COPY 清单在空目录重建文件布局后执行同样的 install 与 build，效果等同。
-- Remote v4 构建从 workspace 内的 `packages/zcode-cua` 构建 CUA，不涉及私有 Git 与凭据。
+- 新增进入 Share 构建的 `@zcode/*` 值导入时，更新必要的 Vite 别名并运行 `pnpm build:web-share`。
 
-## 构建链路
+## 历史镜像构建链路
+
+以下为原 Docker 镜像的构建记录。当前检出的构建入口是 `pnpm build:web-share`。
 
 ```text
 Dockerfile.web-share
@@ -55,8 +54,8 @@ Jenkins Pod 内 BuildKit 会退回 native snapshotter，安装后的每一层都
 
 ## 验收
 
-- Share 镜像构建命令不包含 CUA secret。
+- Share 构建命令不包含 CUA secret。
 - Share 构建不访问任何 Git 仓库。
-- `/cn/share`、`/share`、callback、mock fixture 和资源路径保持可用。
-- 完整 Web 和 Remote v4 的构建依赖边界不变。
-- Share 页面不创建 Host、Agent、service 或 remote session。
+- `/cn/share`、`/share`、开发 mock 和静态资源可用，原账号 callback 显示停用提示。
+- 普通 Web 仍通过自己的入口构建。
+- Share 页面不创建 Host、Agent 或 service。

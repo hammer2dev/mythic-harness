@@ -271,7 +271,8 @@ async function captureHiDpi(label: string): Promise<string> {
   return path;
 }
 
-describe("PLM-REGION-001 插件商店按登录区域定向展示", () => {
+// 第一方账号功能已下线，本套用例保留历史场景。
+describe.skip("PLM-REGION-001 插件商店按登录区域定向展示", () => {
   after(async () => {
     await releaseActiveProviderGate().catch(() => {});
     await browser.electron.restoreAllMocks();

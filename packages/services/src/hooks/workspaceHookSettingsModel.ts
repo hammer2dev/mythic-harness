@@ -161,7 +161,6 @@ function toHook(input: {
 export function fromProjectSnapshot(input: {
   sources: WorkspaceHookSourceInput[];
   snapshot: WorkspaceHookBundleSnapshotData | undefined;
-  workspaceIdentity: string;
   workspacePath: string;
   persistentTrustedDigests?: ReadonlySet<string>;
 }): Hook[] {
@@ -181,7 +180,6 @@ export function fromProjectSnapshot(input: {
         projectPath: input.workspacePath,
       },
       workspaceHook: {
-        workspaceIdentity: input.workspaceIdentity,
         bundleDigest: snapshot.bundleDigest,
         hookDeclarationDigest: entry.hookDeclarationDigest,
         // 入口脚本不存在或无法读取时没有可审核的内容（D24），与 Runtime 评估同为 blocked_untrusted。

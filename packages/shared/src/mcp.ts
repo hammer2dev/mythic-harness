@@ -410,7 +410,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export interface WorkspaceMcpTrustDecision {
   workspacePath: string;
-  workspaceIdentity?: string;
   serverName: string;
   declarationDigest: string;
   trusted: boolean;

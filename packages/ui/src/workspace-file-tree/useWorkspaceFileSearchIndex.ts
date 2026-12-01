@@ -18,19 +18,17 @@ interface WorkspaceFileSearchIndexState {
 
 export function useWorkspaceFileSearchIndex({
   workspacePath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
   enabled,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   enabled: boolean;
 }): WorkspaceFileSearchIndexState {
   const { fileService } = useWorkspaceServices(
     workspacePath,
-    workspaceRemoteSessionId,
-    workspaceIdentity,
+    workspaceAttachmentSessionId,
+    undefined,
   );
   // packed 直存（Host 返回列式字符串）：树渲染用 useMemo unpack，搜索态直透 worker。
   const [packed, setPacked] = useState("");
@@ -50,7 +48,7 @@ export function useWorkspaceFileSearchIndex({
     setLoaded(false);
     setError(null);
     requestVersionRef.current += 1;
-  }, [workspaceIdentity, workspacePath, workspaceRemoteSessionId]);
+  }, [workspacePath, workspaceAttachmentSessionId]);
 
   const refresh = useCallback(() => {
     setRefreshVersion((current) => current + 1);

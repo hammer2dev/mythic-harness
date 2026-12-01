@@ -11,7 +11,6 @@ import { getServiceAuthorityId } from "@/store/serviceAuthorityKey.js";
 
 export interface SubagentsContextSnapshot {
   workspacePath: string;
-  workspaceIdentity: string | null;
   provider: ZCodeProvider;
   agents: AgentSummary[];
   capability: AgentsCapability | null;
@@ -26,13 +25,13 @@ interface SubagentsContextStoreState {
     workspacePath: string,
     provider: ZCodeProvider,
     subagentsService: ISubagentsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<void>;
   refresh: (
     workspacePath: string,
     provider: ZCodeProvider,
     subagentsService: ISubagentsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<void>;
   setEnabled: (
     workspacePath: string,
@@ -40,7 +39,7 @@ interface SubagentsContextStoreState {
     agentId: string,
     enabled: boolean,
     subagentsService: ISubagentsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<void>;
 }
 
@@ -51,11 +50,11 @@ let nextRequestId = 0;
 export function getSubagentsContextKey(
   workspacePath: string,
   provider: ZCodeProvider,
-  workspaceIdentity: string | null | undefined,
+  _unused: string | null | undefined,
   subagentsService: ISubagentsService,
 ): string {
   const authority = getServiceAuthorityId(subagentsService);
-  return `${authority}::${workspaceIdentity?.trim() || workspacePath}::${normalizeAgentProviderToZCodeAgent(provider)}`;
+  return `${authority}::${workspacePath}::${normalizeAgentProviderToZCodeAgent(provider)}`;
 }
 
 function updateContext(
@@ -71,7 +70,7 @@ function loadAgents(
   workspacePath: string,
   provider: ZCodeProvider,
   subagentsService: ISubagentsService,
-  workspaceIdentity?: string,
+  _unused?: string,
   bypassCache = false,
 ): ReturnType<ISubagentsService["list"]> {
   if (!bypassCache) {
@@ -79,7 +78,7 @@ function loadAgents(
     if (current) return current;
   }
   const request = subagentsService
-    .list({ workspacePath, workspaceIdentity, provider })
+    .list({ workspacePath, provider })
     .finally(() => {
       if (inFlightLoads.get(key) === request) inFlightLoads.delete(key);
     });
@@ -92,7 +91,6 @@ async function loadContext(
     workspacePath: string;
     provider: ZCodeProvider;
     subagentsService: ISubagentsService;
-    workspaceIdentity?: string;
     bypassCache: boolean;
   },
   set: (
@@ -101,11 +99,10 @@ async function loadContext(
   get: () => SubagentsContextStoreState,
 ): Promise<void> {
   const provider = normalizeAgentProviderToZCodeAgent(params.provider);
-  const workspaceIdentity = params.workspaceIdentity?.trim() || undefined;
   const key = getSubagentsContextKey(
     params.workspacePath,
     provider,
-    workspaceIdentity,
+    undefined,
     params.subagentsService,
   );
   const existing = get().contexts[key];
@@ -114,7 +111,6 @@ async function loadContext(
   set((state) =>
     updateContext(state, key, {
       workspacePath: params.workspacePath,
-      workspaceIdentity: workspaceIdentity ?? null,
       provider,
       agents: existing?.agents ?? [],
       capability: existing?.capability ?? null,
@@ -129,14 +125,13 @@ async function loadContext(
       params.workspacePath,
       provider,
       params.subagentsService,
-      workspaceIdentity,
+      undefined,
       params.bypassCache,
     );
     if (latestRequestIds.get(key) !== requestId) return;
     set((state) =>
       updateContext(state, key, {
         workspacePath: params.workspacePath,
-        workspaceIdentity: workspaceIdentity ?? null,
         provider,
         agents: result.agents,
         capability: result.capability,
@@ -150,7 +145,6 @@ async function loadContext(
     const message = error instanceof Error ? error.message : String(error);
     logger.error("[subagents] workspace context load failed", {
       workspacePath: params.workspacePath,
-      workspaceIdentity,
       provider,
       error: message,
     });
@@ -158,7 +152,6 @@ async function loadContext(
       updateContext(state, key, {
         ...(state.contexts[key] ?? {
           workspacePath: params.workspacePath,
-          workspaceIdentity: workspaceIdentity ?? null,
           provider,
           agents: [],
           capability: null,
@@ -173,11 +166,11 @@ async function loadContext(
 
 export const useSubagentsContextStore = create<SubagentsContextStoreState>((set, get) => ({
   contexts: {},
-  async initialize(workspacePath, provider, subagentsService, workspaceIdentity) {
+  async initialize(workspacePath, provider, subagentsService, _unused) {
     const key = getSubagentsContextKey(
       workspacePath,
       provider,
-      workspaceIdentity,
+      undefined,
       subagentsService,
     );
     // Bugfix：多个可见 pane 会各自挂载 Subagents 消费者。旧单例把“当前 workspace”
@@ -185,27 +178,27 @@ export const useSubagentsContextStore = create<SubagentsContextStoreState>((set,
     // 分桶后，每个 effect 只订阅自己的稳定快照。
     if (get().contexts[key]) return;
     await loadContext(
-      { workspacePath, provider, subagentsService, workspaceIdentity, bypassCache: false },
+      { workspacePath, provider, subagentsService, bypassCache: false },
       set,
       get,
     );
   },
-  async refresh(workspacePath, provider, subagentsService, workspaceIdentity) {
+  async refresh(workspacePath, provider, subagentsService, _unused) {
     await loadContext(
-      { workspacePath, provider, subagentsService, workspaceIdentity, bypassCache: true },
+      { workspacePath, provider, subagentsService, bypassCache: true },
       set,
       get,
     );
   },
-  async setEnabled(workspacePath, provider, agentId, enabled, subagentsService, workspaceIdentity) {
+  async setEnabled(workspacePath, provider, agentId, enabled, subagentsService, _unused) {
     try {
       await subagentsService.setEnabled({ agentId, enabled });
-      await get().refresh(workspacePath, provider, subagentsService, workspaceIdentity);
+      await get().refresh(workspacePath, provider, subagentsService, undefined);
     } catch (error) {
       const key = getSubagentsContextKey(
         workspacePath,
         provider,
-        workspaceIdentity,
+        undefined,
         subagentsService,
       );
       const message = error instanceof Error ? error.message : String(error);

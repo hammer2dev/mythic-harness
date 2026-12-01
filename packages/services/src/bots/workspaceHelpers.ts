@@ -1,7 +1,7 @@
 import { ALL_BOT_WORKSPACES, type BotConfig, type BotWorkspaceRef } from "@zcode/shared";
 
-export function getWorkspaceKey(workspacePath: string, workspaceIdentity?: string): string {
-  return workspaceIdentity?.trim() || workspacePath;
+export function getWorkspaceKey(workspacePath: string): string {
+  return workspacePath;
 }
 
 export function getWorkspaceLabel(workspacePath: string): string {
@@ -10,14 +10,12 @@ export function getWorkspaceLabel(workspacePath: string): string {
 
 export function createWorkspaceRef(
   workspacePath: string,
-  workspaceIdentity?: string,
 ): BotWorkspaceRef {
-  const id = getWorkspaceKey(workspacePath, workspaceIdentity);
+  const id = getWorkspaceKey(workspacePath);
   return {
     id,
     label: getWorkspaceLabel(workspacePath),
     workspacePath,
-    workspaceIdentity,
   };
 }
 
@@ -61,8 +59,7 @@ function resolveCanonicalWorkspaceId(
   if (exact) return exact.id;
   const candidates = workspaces.filter(
     (workspace) =>
-      workspace.workspaceIdentity === trimmed ||
-      (!workspace.workspaceIdentity && workspace.rootPaths?.includes(trimmed)) ||
+      Boolean(workspace.rootPaths?.includes(trimmed)) ||
       workspace.workspacePath === trimmed,
   );
   return candidates.length === 1 ? candidates[0]!.id : trimmed;
@@ -115,7 +112,7 @@ export function resolveWorkspaceByValue(
     (workspace) =>
       normalizeText(workspace.label) === normalized ||
       workspace.workspacePath === trimmed ||
-      getWorkspaceKey(workspace.workspacePath, workspace.workspaceIdentity) === trimmed,
+      getWorkspaceKey(workspace.workspacePath) === trimmed,
   );
   return matches.length === 1 ? matches[0]! : null;
 }

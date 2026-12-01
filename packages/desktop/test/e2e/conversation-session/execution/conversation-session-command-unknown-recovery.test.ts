@@ -124,7 +124,7 @@ async function seedPendingSendText(
   commandId: string,
   text: string,
   withComposer = false,
-  workspace?: { workspacePath: string; workspaceIdentity: string | null },
+  workspace?: { workspacePath: string },
 ) {
   await browser.execute(
     (
@@ -189,7 +189,6 @@ async function seedPendingSendText(
 
 function readActiveWorkspace(): Promise<{
   workspacePath: string;
-  workspaceIdentity: string | null;
 }> {
   return browser.execute(() => {
     const tabs = (
@@ -197,7 +196,6 @@ function readActiveWorkspace(): Promise<{
         __zcodeTabStoreE2E?: {
           getState(): {
             activeWorkspacePath: string | null;
-            activeWorkspaceIdentity: string | null;
           };
         };
       }
@@ -205,7 +203,6 @@ function readActiveWorkspace(): Promise<{
     if (!tabs?.activeWorkspacePath) throw new Error("PV4-25U 缺少活动 workspace 身份");
     return {
       workspacePath: tabs.activeWorkspacePath,
-      workspaceIdentity: tabs.activeWorkspaceIdentity,
     };
   });
 }

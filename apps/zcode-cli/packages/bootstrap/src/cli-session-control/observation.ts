@@ -147,8 +147,7 @@ export class CliOperationObservations {
     const candidate = this.inputs.get(operation.commandId);
     const input =
       candidate?.snapshot.operation.session.sessionId === operation.session.sessionId &&
-      candidate.snapshot.operation.session.workspacePath === operation.session.workspacePath &&
-      candidate.snapshot.operation.session.workspaceIdentity === operation.session.workspaceIdentity
+      candidate.snapshot.operation.session.workspacePath === operation.session.workspacePath
         ? candidate
         : undefined;
     if (input && input.listeners.size >= MAX_FEEDS_PER_INPUT)

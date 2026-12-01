@@ -5,29 +5,16 @@ import { useSidebarSectionsStore } from "@/store/sidebarSectionsStore.js";
 import { projectKey } from "@/project-sidebar/view.js";
 import { SidebarNativeTooltip, ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { ProjectIdentityHoverCard } from "@/project-sidebar/ProjectIdentityHoverCard.js";
-import { remoteHostLabel } from "@/project-sidebar/RemoteHostSection.js";
 import { memo } from "react";
 import type { useSortable } from "@dnd-kit/sortable";
-import {
-  Ellipsis,
-  FolderMinus,
-  ListTree,
-  Pin,
-  PinOff,
-  Pencil,
-  Settings,
-  Trash2,
-  MessageCirclePlus,
-} from "lucide-react";
+import { Ellipsis, ListTree, Pin, PinOff, Pencil, Trash2, MessageCirclePlus } from "lucide-react";
 import { ProjectFolderIcon } from "@/project-sidebar/ProjectFolderIcon.js";
-import { sourceServerConnectionStateSchema } from "@zcode/shared";
 import type {
   ProjectTask,
   VirtualProject,
   ProjectSidebarProps,
   ProjectAvailability,
   ProjectRowAction,
-  RemoteProjectHost,
 } from "@/project-sidebar/contract.js";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
@@ -47,8 +34,6 @@ import {
 } from "@/components/ui/context-menu.js";
 import { ProjectTaskRows } from "@/project-sidebar/ProjectTaskRows.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { resolveRemoteConnectionPresentation } from "@/lib/remoteConnectionPresentation.js";
-import { RemoteConnectionStateIcon } from "@/remote-connection/RemoteConnectionStateIcon.js";
 import { ManagedWorktreeCreatingRows } from "@/managed-worktrees/index.js";
 
 // 修复原因：memo 内容的内联默认对象/数组会在每次渲染时新建引用，触发引用稳定性门禁。
@@ -57,10 +42,6 @@ const EMPTY_ADDITIONAL_ACTIONS: ProjectRowAction[] = [];
 
 export type ProjectNodeProps = {
   project: VirtualProject;
-  remoteHost?: RemoteProjectHost;
-  deviceLabel?: string;
-  hideDeviceName?: boolean;
-  diagnostics?: { error?: string };
   expanded: boolean;
   onExpandedChange(value: boolean): void;
   tasks: ProjectTask[];
@@ -71,23 +52,16 @@ export type ProjectNodeProps = {
   onEdit(): void;
   onDelete(): void;
   onPin(): void;
-  onMove(task: { workspacePath: string; workspaceIdentity?: string; taskId: string }): void;
+  onMove(task: { workspacePath: string; taskId: string }): void;
   onSelect: ProjectSidebarProps["onSelectTask"];
   refresh(): Promise<void>;
   availability?: ProjectAvailability;
-  onRemoveEntry?(): void;
-  /** 仅桌面端远程项目提供：从菜单或待处理详情跳到“设置 › 远程设备”。 */
-  onOpenDeviceSettings?(): void;
 };
 
 // 原因：useSortable 的激活/测量/落点更新曾让 41 个项目的菜单和 Tooltip 连续重渲染。
 // 外壳只把稳定的激活器属性传入 memo 内容，位移和蓝线变化不穿透到整棵内容树。
 export const ProjectNodeContent = memo(function ProjectNodeContent({
   project,
-  remoteHost,
-  deviceLabel,
-  hideDeviceName = false,
-  diagnostics,
   tasks,
   hasUnread = false,
   onCreate,
@@ -98,18 +72,14 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
   onSelect,
   refresh,
   availability = DEFAULT_AVAILABILITY,
-  onRemoveEntry,
-  onOpenDeviceSettings,
   additionalActions = EMPTY_ADDITIONAL_ACTIONS,
   editable,
   isOpen,
   attributes,
   listeners,
   setActivatorNodeRef,
-  dragEnabled,
 }: ProjectNodeProps &
   Pick<ReturnType<typeof useSortable>, "attributes" | "listeners" | "setActivatorNodeRef"> & {
-    dragEnabled: boolean;
     editable: boolean;
     canOpen: boolean;
     isOpen: boolean;
@@ -118,17 +88,6 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
   const [creatingSection, setCreatingSection] = useState(false);
   const createSection = useSidebarSectionsStore((state) => state.createSection);
   const msg = (id: string) => intl.formatMessage({ id: `project.${id}` });
-  // 修复原因：新项目行曾无条件显示本地文件夹；远程图标只读 Host 现有投影，复用统一五态。
-  const remotePresentation = remoteHost
-    ? resolveRemoteConnectionPresentation({
-        state:
-          sourceServerConnectionStateSchema.safeParse(remoteHost.lastConnectionStatus).data ??
-          remoteHost.connectionStatus,
-        attached: availability.online,
-        upgradeTarget: remoteHost.upgradeTarget,
-        projectError: diagnostics?.error ?? remoteHost.lastConnectionError,
-      })
-    : undefined;
   const primaryRootDisabledReason =
     project.primaryRootStatus === "missing"
       ? msg("primaryRootMissing")
@@ -140,16 +99,6 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
   // 原因：右键是快捷入口的补充；与更多菜单共用操作定义，避免再次删掉 hover 功能。
   const management: ProjectRowAction[] = [
     ...additionalActions,
-    ...(onOpenDeviceSettings
-      ? [
-          {
-            id: "device-settings",
-            label: msg("deviceSettings"),
-            icon: Settings,
-            run: onOpenDeviceSettings,
-          },
-        ]
-      : []),
     ...(editable
       ? [
           { id: "edit", label: msg("edit"), icon: Pencil, run: onEdit },
@@ -161,10 +110,6 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
           },
           { id: "delete", label: msg("delete"), icon: Trash2, run: onDelete, destructive: true },
         ]
-      : []),
-    // 可编辑的远程项目菜单与本地项目一致；从本机移除只在不能删除项目时（离线、legacy 单 root）兜底。
-    ...(!editable && availability.entryId && onRemoveEntry
-      ? [{ id: "remove-entry", label: msg("removeEntry"), icon: FolderMinus, run: onRemoveEntry }]
       : []),
   ];
   // 单目录分支曾省略路径；统一展示完整 rootPath，让右键菜单始终明确文件目标。
@@ -195,12 +140,8 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
       <ContextMenu modal={false}>
         {/* 标题区域不含行尾按钮，作为锚点时浮层会遮住操作；以整行边界定位，保留更多/新建入口可点击。 */}
         <ProjectIdentityHoverCard
-          host={remoteHost}
           title={project.name}
-          deviceName={deviceLabel}
           paths={project.roots.map((root) => root.rootPath)}
-          connectionError={diagnostics?.error}
-          onOpenDeviceSettings={onOpenDeviceSettings}
         >
           <ContextMenuTrigger asChild>
             <div
@@ -226,11 +167,11 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
                 <CollapsibleTrigger asChild>
                   <Button
                     ref={setActivatorNodeRef}
-                    {...(dragEnabled ? attributes : {})}
-                    {...(dragEnabled ? listeners : {})}
+                    {...attributes}
+                    {...listeners}
                     variant="ghost"
                     className={cn(
-                      dragEnabled ? "touch-none" : "touch-pan-y",
+                      "touch-none",
                       "flex h-8 min-w-0 flex-1 justify-start gap-2 rounded-lg pl-2.5 pr-1 text-left text-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-foreground",
                       primaryRootDisabledReason && "opacity-50",
                     )}
@@ -249,15 +190,11 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
                           project.pinned && "group-hover/project-row:hidden",
                         )}
                       >
-                        {remotePresentation ? (
-                          <RemoteConnectionStateIcon presentation={remotePresentation} project />
-                        ) : (
-                          <ProjectFolderIcon
-                            rootCount={project.roots.length}
-                            open={isOpen}
-                            className="size-4 shrink-0 text-foreground-subtle"
-                          />
-                        )}
+                        <ProjectFolderIcon
+                          rootCount={project.roots.length}
+                          open={isOpen}
+                          className="size-4 shrink-0 text-foreground-subtle"
+                        />
                       </span>
                       {project.pinned ? (
                         <Pin className="hidden size-4 text-foreground-subtle group-hover/project-row:block" />
@@ -268,14 +205,6 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
                       <span className="truncate text-ui-base text-foreground-subtle">
                         {project.name}
                       </span>
-                      {remoteHost && !hideDeviceName ? (
-                        <span
-                          data-testid="project-device"
-                          className="max-w-24 truncate text-ui-sm text-remote-foreground-muted"
-                        >
-                          {deviceLabel || remoteHostLabel(remoteHost)}
-                        </span>
-                      ) : null}
                     </span>
                     {!isOpen && availability.online && hasUnread ? (
                       <span
@@ -299,20 +228,8 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
                     {/* 修复原因：待处理设备曾统一显示“离线”，与普通离线无法区分；改为展示模型短状态。
                         连接中/失败同样曾落入“离线”分支，出现图标在转、文字写离线的矛盾；只有普通离线显示“离线”。 */}
                     {!availability.online ? (
-                      <span
-                        data-testid="project-status-label"
-                        className={cn(
-                          "text-ui-sm",
-                          remotePresentation?.status === "pending" && !availability.unresolved
-                            ? remotePresentation.foreground
-                            : "text-foreground-subtle",
-                        )}
-                      >
-                        {availability.unresolved
-                          ? msg("unresolved")
-                          : remotePresentation && remotePresentation.status !== "offline"
-                            ? intl.formatMessage({ id: remotePresentation.shortMessageId })
-                            : msg("offline")}
+                      <span data-testid="project-status-label" className="text-ui-sm text-foreground-subtle">
+                        {availability.unresolved ? msg("unresolved") : msg("offline")}
                       </span>
                     ) : null}
                   </Button>

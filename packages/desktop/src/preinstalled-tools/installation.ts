@@ -576,10 +576,14 @@ export class PreinstalledToolOwner {
         error: String(error),
       });
     } finally {
-      try {
-        if (moved && !published) await guardedRemoveDirectories([installationDir]);
-        await removePreinstalledDirectory(staging);
-      } catch (error) {
+      // 版本目录的占用检查失败时，私有 staging 仍然可以清理。
+      const [versionCleanup, stagingCleanup] = await Promise.allSettled([
+        moved && !published ? guardedRemoveDirectories([installationDir]) : undefined,
+        removePreinstalledDirectory(staging),
+      ]);
+      const cleanup = versionCleanup.status === "rejected" ? versionCleanup : stagingCleanup;
+      if (cleanup.status === "rejected") {
+        const error: unknown = cleanup.reason;
         if (!published)
           outcome = {
             status: "failed",

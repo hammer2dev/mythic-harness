@@ -403,7 +403,7 @@ export class PendingCommandRegistry {
         if (!workspace || !entry.sessionId) return false;
         const draft = readV4ComposerDraft(
           workspace.workspacePath,
-          workspace.workspaceIdentity,
+          undefined,
           V4_DRAFT_SCOPE_ROOT,
           composer.scope,
         );
@@ -420,12 +420,12 @@ export class PendingCommandRegistry {
             draft.text !== sentText &&
             !readV4ComposerDraft(
               workspace.workspacePath,
-              workspace.workspaceIdentity,
+              undefined,
               entry.sessionId,
             ) &&
             !persistV4ComposerDraft(
               workspace.workspacePath,
-              workspace.workspaceIdentity,
+              undefined,
               entry.sessionId,
               draft,
             )
@@ -435,7 +435,7 @@ export class PendingCommandRegistry {
         if (
           !clearV4ComposerDraft(
             workspace.workspacePath,
-            workspace.workspaceIdentity,
+            undefined,
             V4_DRAFT_SCOPE_ROOT,
             composer.scope,
           )

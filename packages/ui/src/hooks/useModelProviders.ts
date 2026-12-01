@@ -2,7 +2,6 @@ import { useState, useCallback, useMemo, useRef } from "react";
 import type { ProviderSettingsFormProvider } from "@/lib/providerSettingsFormTypes.js";
 import type { ProviderSettingsCreateInput } from "@zcode/provider";
 import type { ModelConnectivityResult } from "@zcode/shared";
-import type { ProviderSettingsView } from "@zcode/services";
 import { useServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 import { useProviderSettingsServiceView } from "@/hooks/useProviderSettingsView.js";
@@ -19,7 +18,6 @@ import type { ProviderOrderView } from "@/lib/modelProviderOrdering.js";
 
 export function useModelProviders(target: {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 本地 Provider Settings 的连通性测试使用的本地 cwd；不复用远程激活路径。 */
   connectivityWorkspacePath?: string;
   /** 远程激活时不能回退到远程 workspacePath；没有本地 cwd 时改用本机 Host 的对话目录。 */
@@ -29,6 +27,7 @@ export function useModelProviders(target: {
 }) {
   const { providerSettingsService, fileService } = useServices();
   const providerSettingsRead = useProviderSettingsServiceView(providerSettingsService);
+  const { commit: commitProviderSettingsView } = providerSettingsRead;
   const providerSettingsView =
     providerSettingsRead.state.status === "ready" ? providerSettingsRead.state.view : null;
   const effectiveModelProviders = useMemo(
@@ -46,15 +45,6 @@ export function useModelProviders(target: {
       }),
     [effectiveModelProviders, providerSettingsView],
   );
-  const commitProviderSettingsView = useCallback(
-    (view: ProviderSettingsView): void => {
-      // 远端 mutation 的返回值是目标 Environment 已刷新后的权威 View，
-      // 只依赖 onDidChange 会在 attachment 换代/事件丢失时留下删除前的 UI 快照。
-      // 统一在 Hook 边界提交返回 View，仍由 useProviderSettingsServiceView 做 Service/revision 守卫。
-      providerSettingsRead.commit(view);
-    },
-    [providerSettingsRead.commit],
-  );
   const [refreshing, setRefreshing] = useState(false);
   const latestRefreshTokenRef = useRef(0);
 
@@ -63,10 +53,14 @@ export function useModelProviders(target: {
     latestRefreshTokenRef.current = refreshToken;
     setRefreshing(true);
     try {
-      const view = await providerSettingsService.refresh("settings-manual");
+      const view = await providerSettingsService.refresh("settings-manual", {
+        requireBuiltinRefresh: true,
+      });
       commitProviderSettingsView(view);
+      return true;
     } catch (err) {
       logger.error("[useModelProviders] 加载模型供应商失败", err);
+      return false;
     } finally {
       // 用户连续触发刷新时，旧请求可能先返回。
       // 若不做 token 守卫，旧请求 finally 会把 refreshing 提前置 false，导致标题 loading 提示闪灭。
@@ -202,7 +196,7 @@ export function useModelProviders(target: {
     async (providerId: string, modelId: string): Promise<ModelConnectivityResult> => {
       // 远程激活时 target.workspacePath 是远端路径，不能作为本机 Agent cwd。
       const remoteActive = Boolean(
-        target.connectivityWorkspaceRequired || target.workspaceIdentity?.trim(),
+        target.connectivityWorkspaceRequired || undefined,
       );
       let workspacePath =
         target.connectivityWorkspacePath?.trim() || (remoteActive ? "" : target.workspacePath);
@@ -238,7 +232,6 @@ export function useModelProviders(target: {
       target.connectivityWorkspacePath,
       target.connectivityWorkspaceRequired,
       target.workspacePath,
-      target.workspaceIdentity,
     ],
   );
 

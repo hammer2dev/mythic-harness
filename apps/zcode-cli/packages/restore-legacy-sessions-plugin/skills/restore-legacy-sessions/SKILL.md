@@ -81,7 +81,7 @@ Do not write data during selection. Before any apply step:
 - Create timestamped backups of `tasks-index.sqlite` and `db.sqlite`.
 - Keep writes idempotent; never overwrite a new real session that already contains user continuation messages.
 - Preserve task-index `pinned`, `archived`, `deleted`, and `title_overridden`.
-- Use `workspaceKey = workspaceIdentity?.trim() || workspacePath` for identity/isolation semantics.
+- Use the normalized `workspacePath` for the task-index `workspace_key` and isolation semantics.
 - Write task-index `provider = "glm"` and CLI message `providerID = "glm"` regardless of the snapshot provider.
 - Keep `task-index.meta_json.taskId = restoredTaskId`; never leave it as the old snapshot `meta.taskId`.
 - Leave task-index `migration_source` empty for ACP-era restores. If a previous restore wrote `legacy-session`, clear it before validating visibility.

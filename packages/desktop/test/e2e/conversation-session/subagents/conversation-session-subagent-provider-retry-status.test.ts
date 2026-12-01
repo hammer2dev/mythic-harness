@@ -1,12 +1,9 @@
-import {
-  TID_CHAT_LOADING,
-  TID_V4_SESSION_PANE,
-  TID_V4_SUBAGENT_OPEN_SIDE_PANE,
-  testId,
-} from "@zcode/shared/test-ids";
+import { TID_CHAT_LOADING, TID_V4_SESSION_PANE, testId } from "@zcode/shared/test-ids";
+import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import { clearAppData } from "#e2e/helpers/desktop-app";
-import { waitForUpstreamRequest } from "#e2e/helpers/conversation-session-network";
+import { getUpstreamRequestEvidence } from "#e2e/helpers/conversation-session-network";
 import { waitForToolCallBlockByToolCallId } from "#e2e/helpers/conversation-session-tool";
+import { openStatusCapsule } from "#e2e/helpers/status-capsule";
 import {
   prepareV4ConversationE2E,
   sendV4Prompt,
@@ -18,9 +15,9 @@ const PARENT_MARKER = "E2E_SUBAGENT_PROVIDER_RETRY_PARENT";
 const PARENT_DONE = "E2E_SUBAGENT_PROVIDER_RETRY_PARENT_DONE";
 const CHILD_MARKER = "E2E_SUBAGENT_PROVIDER_RETRY_CHILD";
 const CHILD_DONE = "E2E_SUBAGENT_PROVIDER_RETRY_CHILD_DONE";
+const CHILD_SUCCESS_FIXTURE = "subagent-provider-retry-child-success";
 const TOOL_CALL_ID = "toolu_e2e_subagent_provider_retry_agent";
 const MAIN_PANE_SELECTOR = `[data-testid="${testId(TID_V4_SESSION_PANE, "workspace-main")}"]`;
-const CHILD_PANE_SELECTOR = '[data-session-id^="sess_subagent_"]';
 
 describe("Main/Subagent provider retry 时间线状态 E2E", () => {
   after(async () => {
@@ -55,22 +52,26 @@ describe("Main/Subagent provider retry 时间线状态 E2E", () => {
       (state) => !hasRetryText(state.text),
       "Main 收到有效工具进展后 retry 状态没有清除",
     );
-    await waitForUpstreamRequest(
-      { lastUserMessageIncludes: [CHILD_MARKER] },
-      "subagent retry child 首个请求没有到达 replay server",
-      60000,
+    await browser.waitUntil(
+      async () =>
+        (await getUpstreamRequestEvidence({ lastUserMessageIncludes: [CHILD_MARKER] })).some(
+          (record) => record.status === "complete" && record.statusCode === 429,
+        ),
+      { timeout: 60000, interval: 100, timeoutMsg: "没有捕获到 child 首次限流响应 429" },
     );
-    await openChildSidePane();
+    const childId = await openRunningChildSidePane();
+    const childPaneSelector = `[data-session-id="${childId}"]`;
 
     const retryState = await waitForVisiblePane(
-      CHILD_PANE_SELECTOR,
+      childPaneSelector,
       (state) => state.hasGenericLoading && !hasRetryText(state.liveTailText),
       "child 前两次以内的 retry 没有按 loading 展示且隐藏重连文案",
     );
     expect(retryState.hasGenericLoading).toBe(true);
+    await releaseControlledReplay(CHILD_SUCCESS_FIXTURE);
 
     await waitForVisiblePane(
-      CHILD_PANE_SELECTOR,
+      childPaneSelector,
       (state) => state.text.includes(CHILD_DONE) && !hasRetryText(state.text),
       "child 恢复正文进展后 retry 状态没有清除",
       60000,
@@ -86,16 +87,16 @@ describe("Main/Subagent provider retry 时间线状态 E2E", () => {
   });
 });
 
-async function openChildSidePane() {
-  const block = await waitForToolCallBlockByToolCallId(TOOL_CALL_ID, 30000);
-  const action = await $(`[data-testid="${block.testId}"]`).$(
-    `[data-testid^="${TID_V4_SUBAGENT_OPEN_SIDE_PANE}-"]`,
+async function openRunningChildSidePane(): Promise<string> {
+  await openStatusCapsule("activity");
+  const trigger = $(
+    '[data-status-capsule-content="activity"] [data-running-subagent-session-trigger="true"]',
   );
-  await action.waitForDisplayed({
-    timeout: 15000,
-    timeoutMsg: "running child 没有右侧会话入口",
-  });
-  await action.click();
+  await trigger.waitForClickable({ timeout: 15000, timeoutMsg: "运行中的子智能体没有右侧会话入口" });
+  const childId = await trigger.getAttribute("data-child-session-id");
+  if (!childId) throw new Error("运行中的子智能体入口缺少会话 ID");
+  await trigger.click();
+  return childId;
 }
 
 interface VisiblePaneState {

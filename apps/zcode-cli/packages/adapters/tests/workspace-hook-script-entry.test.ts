@@ -45,7 +45,6 @@ async function snapshotOf(workspace: string) {
   const { sources } = await readWorkspaceHookProjectSources({ workingDirectory: workspace });
   const scriptStates = await readWorkspaceHookScriptStates({ workspacePath: workspace, sources });
   return buildWorkspaceHookBundleSnapshot({
-    workspaceIdentity: workspace,
     workspacePath: workspace,
     sources,
     runtimeRoot: resolveWorkspaceHookRuntimeRoot([...sources.map((source) => source.hooks)]),
@@ -296,7 +295,6 @@ describe("workspace hook snapshot 绑定入口脚本（D24）", () => {
     const runtimeRoot = resolveWorkspaceHookRuntimeRoot([...sources.map((s) => s.hooks)]);
     const withStates = await snapshotOf(workspace);
     const withoutStates = buildWorkspaceHookBundleSnapshot({
-      workspaceIdentity: workspace,
       workspacePath: workspace,
       sources,
       runtimeRoot,
@@ -331,7 +329,6 @@ describe("workspace hook snapshot 绑定入口脚本（D24）", () => {
     await writeFile(join(workspace, "x.sh"), "echo hi\n", "utf8");
     const { sources } = await readWorkspaceHookProjectSources({ workingDirectory: workspace });
     const snapshot = buildWorkspaceHookBundleSnapshot({
-      workspaceIdentity: workspace,
       workspacePath: workspace,
       sources,
       runtimeRoot: resolveWorkspaceHookRuntimeRoot([...sources.map((s) => s.hooks)]),

@@ -17,13 +17,11 @@ import { SettingsSegmentedTabs } from "@/settings/SettingsSegmentedTabs.js";
 
 export {
   AutomationAddScheduleIcon,
-  AutomationCancelActionIcon,
   AutomationChevronDownIcon,
   AutomationClockIcon,
   AutomationContinueIcon,
   AutomationEditActionIcon,
   AutomationExternalLinkIcon,
-  AutomationIdleTimeIcon,
   AutomationInfoIcon,
   AutomationMoreHorizontalIcon,
   AutomationPauseActionIcon,
@@ -42,7 +40,7 @@ export const AUTOMATION_FORM_FIELD_CLASSNAME = "flex flex-col gap-1.5";
 
 export type AutomationSettingsHistoryTab = "settings" | "history";
 
-/** 定时与闲时共用运行历史空态，防止透明留白与卡片容器样式再次漂移。 */
+/** 定时任务运行历史的空态卡片。 */
 export function AutomationHistoryEmptyState({
   children,
 }: {
@@ -55,7 +53,7 @@ export function AutomationHistoryEmptyState({
   );
 }
 
-/** 定时与闲时设置页复用 Hooks scope tabs 的 pill 视觉，避免详情页分段样式漂移。 */
+/** 设置与历史沿用 Hooks Scope 的切换样式。 */
 export function AutomationSettingsHistoryTabs({
   value,
   settingsLabel,
@@ -101,11 +99,11 @@ export function AutomationKeepAwakeNotice({
         <AutomationInfoIcon className="size-4" />
       </span>
       <p className="min-w-0 flex-1 text-ui-base leading-5">
-        {intl.formatMessage({ id: "offPeak.keepAwakeBanner" })}
+        {intl.formatMessage({ id: "automations.keepAwakeBanner" })}
       </p>
       <AutomationSwitchToggle
         checked={checked}
-        ariaLabel={intl.formatMessage({ id: "offPeak.keepAwakeBanner" })}
+        ariaLabel={intl.formatMessage({ id: "automations.keepAwakeBanner" })}
         onChange={onChange}
         color="blue"
         size="sm"

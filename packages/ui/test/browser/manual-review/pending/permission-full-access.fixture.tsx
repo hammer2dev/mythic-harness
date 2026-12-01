@@ -139,7 +139,6 @@ function MobileProjectApproval() {
         <V4InteractionDialogs
           sessionId="s"
           workspacePath="/example"
-          isWebRemoteControl={innerWidth < 600}
           snapshot={snapshot}
           resolveRecentScope={async () => {
             if (params.has("holdScope")) await scopeGate.promise;
@@ -171,7 +170,6 @@ function Fixture() {
       <PermissionDialog
         workspacePath="/example"
         request={request}
-        isWebRemoteControl={innerWidth < 600}
         onRespond={(_id, option) => setResponse(option.optionId)}
       />
       <ConfirmDialogHost />

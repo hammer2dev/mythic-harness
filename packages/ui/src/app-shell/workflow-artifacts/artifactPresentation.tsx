@@ -237,13 +237,11 @@ export function buildPresetLabels(
  */
 export function canRevealArtifactInWorkspace(params: {
   sourcePath?: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }): boolean {
   return (
     Boolean(params.sourcePath?.trim()) &&
-    !params.workspaceIdentity?.trim() &&
-    !params.remoteSessionId
+    !params.attachmentSessionId
   );
 }
 

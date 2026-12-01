@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "caseName": "side-pane-draft-promotion",
+  "spec": "./test/e2e/ui-shell/panels/side-pane-draft-promotion.test.ts",
+  "fixtures": [
+    {
+      "id": "side-pane-draft-promotion-expanded",
+      "description": "展开 Browser 侧栏时提交草稿",
+      "metadata": {
+        "kind": "main",
+        "source": "synthetic",
+        "timingPolicy": "fast-text",
+        "syntheticReason": "用固定文本完成真实模型请求，让侧栏验收专注于首发升迁和标签页状态。"
+      },
+      "maxMatches": 1,
+      "match": {
+        "method": "POST",
+        "pathIncludes": "/messages",
+        "lastUserMessageIncludes": ["E2E_SIDE_PANE_DRAFT_PROMOTION_"],
+        "lastUserMessageExcludes": [
+          "E2E_SIDE_PANE_DRAFT_PROMOTION_COLLAPSED_",
+          "E2E_SIDE_PANE_DRAFT_PROMOTION_NEW_TAB_"
+        ],
+        "bodyExcludes": ["Generate a concise title", "CRITICAL: Respond with TEXT ONLY"]
+      },
+      "response": {
+        "statusCode": 200,
+        "text": {
+          "id": "side-pane-draft-promotion-expanded",
+          "inputTokens": 32,
+          "outputTokens": 5,
+          "text": "SIDE_PANE_DRAFT_PROMOTION_OK"
+        }
+      }
+    },
+    {
+      "id": "side-pane-draft-promotion-collapsed",
+      "description": "折叠 Browser 侧栏时提交草稿",
+      "metadata": {
+        "kind": "main",
+        "source": "synthetic",
+        "timingPolicy": "fast-text",
+        "syntheticReason": "用固定文本完成真实模型请求，让侧栏验收专注于首发升迁和标签页状态。"
+      },
+      "maxMatches": 1,
+      "match": {
+        "method": "POST",
+        "pathIncludes": "/messages",
+        "lastUserMessageIncludes": ["E2E_SIDE_PANE_DRAFT_PROMOTION_COLLAPSED_"],
+        "bodyExcludes": ["Generate a concise title", "CRITICAL: Respond with TEXT ONLY"]
+      },
+      "response": {
+        "statusCode": 200,
+        "text": {
+          "id": "side-pane-draft-promotion-collapsed",
+          "inputTokens": 32,
+          "outputTokens": 5,
+          "text": "SIDE_PANE_DRAFT_PROMOTION_OK"
+        }
+      }
+    },
+    {
+      "id": "side-pane-draft-promotion-new-tab",
+      "description": "侧栏只有新标签页时提交草稿",
+      "metadata": {
+        "kind": "main",
+        "source": "synthetic",
+        "timingPolicy": "fast-text",
+        "syntheticReason": "用固定文本完成真实模型请求，让侧栏验收专注于首发升迁和标签页状态。"
+      },
+      "maxMatches": 1,
+      "match": {
+        "method": "POST",
+        "pathIncludes": "/messages",
+        "lastUserMessageIncludes": ["E2E_SIDE_PANE_DRAFT_PROMOTION_NEW_TAB_"],
+        "bodyExcludes": ["Generate a concise title", "CRITICAL: Respond with TEXT ONLY"]
+      },
+      "response": {
+        "statusCode": 200,
+        "text": {
+          "id": "side-pane-draft-promotion-new-tab",
+          "inputTokens": 32,
+          "outputTokens": 5,
+          "text": "SIDE_PANE_DRAFT_PROMOTION_OK"
+        }
+      }
+    }
+  ]
+}

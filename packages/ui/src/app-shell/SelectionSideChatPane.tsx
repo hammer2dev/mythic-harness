@@ -24,10 +24,9 @@ export const SelectionSideChatPane = memo(function SelectionSideChatPane({
   const scope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-      ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+      ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     }),
-    [tab.remoteSessionId, tab.workspaceIdentity, tab.workspacePath],
+    [tab.attachmentSessionId, tab.workspacePath],
   );
   // 父级 tabs.map 原来为每个 memo pane 创建内联闭包，任意父级渲染都会
   // 破坏 onUnavailable 引用稳定性；由叶子按稳定 tab id 收口回调。
@@ -43,8 +42,7 @@ export const SelectionSideChatPane = memo(function SelectionSideChatPane({
         focused={focused}
         telemetryVisible={focused}
         workspacePath={tab.workspacePath}
-        workspaceIdentity={tab.workspaceIdentity}
-        remoteSessionId={tab.remoteSessionId}
+        attachmentSessionId={tab.attachmentSessionId}
         onOpenBrowserUrl={onOpenBrowserUrl}
         onOpenCodeViewer={onOpenCodeViewer}
         onOpenFileLink={onOpenFileLink}

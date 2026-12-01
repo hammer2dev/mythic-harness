@@ -90,7 +90,7 @@ export function TaskSearchDialog({
   onSelectTask: (
     targetWorkspacePath: string,
     taskId: string,
-    targetWorkspaceIdentity?: string,
+    targetWorkspaceKey?: string,
   ) => void;
   onSelectSearchResult?: (
     task: TaskSearchResultItem,
@@ -122,14 +122,14 @@ export function TaskSearchDialog({
   const workspaceLabelByKey = useMemo(
     () =>
       new Map(
-        workspaceTabs.map((tab) => [tab.workspaceIdentity?.trim() || tab.workspacePath, tab.label]),
+        workspaceTabs.map((tab) => [tab.workspacePath, tab.label]),
       ),
     [workspaceTabs],
   );
   const hasQuery = trimmedQuery.length > 0;
   const getTaskResultKey = useCallback(
-    (task: Pick<TaskSearchResultItem, "workspaceIdentity" | "workspacePath" | "taskId">) =>
-      `${task.workspaceIdentity?.trim() || task.workspacePath}:${task.taskId}`,
+    (task: Pick<TaskSearchResultItem, "workspacePath" | "taskId">) =>
+      `${task.workspacePath}:${task.taskId}`,
     [],
   );
   const visibleResults = useMemo<TaskSearchResultRow[]>(() => {
@@ -215,7 +215,7 @@ export function TaskSearchDialog({
         searchSnippet: row.searchSnippet?.trim() || row.task.searchSnippet?.trim() || undefined,
         snippetIndex: row.snippetIndex,
       });
-      onSelectTask(row.task.workspacePath, row.task.taskId, row.task.workspaceIdentity);
+      onSelectTask(row.task.workspacePath, row.task.taskId, undefined);
       setOpen(false);
       setQuery("");
     },
@@ -223,7 +223,7 @@ export function TaskSearchDialog({
   );
   const selectTaskHeader = useCallback(
     (task: TaskSearchResultItem) => {
-      onSelectTask(task.workspacePath, task.taskId, task.workspaceIdentity);
+      onSelectTask(task.workspacePath, task.taskId, undefined);
       setOpen(false);
       setQuery("");
     },
@@ -337,7 +337,7 @@ export function TaskSearchDialog({
                 const task = result.task;
                 const title = getTaskTitle(task, intl.formatMessage({ id: "taskList.untitled" }));
                 const workspaceLabel =
-                  workspaceLabelByKey.get(task.workspaceIdentity?.trim() || task.workspacePath) ??
+                  workspaceLabelByKey.get(task.workspacePath) ??
                   task.workspacePath;
                 const searchSnippet = hasQuery ? result.searchSnippet?.trim() : undefined;
                 const isExpandRow = result.kind === "expand";

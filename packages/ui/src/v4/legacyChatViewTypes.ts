@@ -3,7 +3,6 @@ export interface ChatSearchResultHighlightRequest {
   requestId: number;
   taskId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   query: string;
   snippet?: string;
   snippetIndex?: number;

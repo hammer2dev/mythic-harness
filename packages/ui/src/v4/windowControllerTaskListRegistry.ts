@@ -56,8 +56,8 @@ function directoryFacts(row: WindowHostControllerTaskRow): string {
 
 function taskAddressKey(address: WindowHostControllerTaskRow["address"]): string {
   return JSON.stringify([
-    address.remoteSessionId ?? "local",
-    address.workspaceIdentity?.trim() || address.workspacePath,
+    address.attachmentSessionId ?? "local",
+    address.workspacePath,
     address.taskId,
   ]);
 }
@@ -66,10 +66,10 @@ function queryContainsWorkspace(
   query: ZCodeTaskListQuery,
   address: WindowHostControllerTaskRow["address"],
 ): boolean {
-  if (query.workspaceScopes === "host") return !address.sourceServerId && !address.remoteSessionId;
-  const workspaceKey = address.workspaceIdentity?.trim() || address.workspacePath;
+  if (query.workspaceScopes === "host") return !address.sourceServerId && !address.attachmentSessionId;
+  const workspaceKey = address.workspacePath;
   return query.workspaceScopes.some(
-    (scope) => (scope.workspaceIdentity?.trim() || scope.workspacePath) === workspaceKey,
+    (scope) => (scope.workspacePath) === workspaceKey,
   );
 }
 

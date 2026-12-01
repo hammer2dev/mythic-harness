@@ -1,169 +1,190 @@
-import { ModelConfig, ProviderConfig } from "@zcode/provider";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
-import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
+import { clearAppData, getE2EAppDataPaths, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
+import { startConversationModelProviderReplayServer } from "#e2e/helpers/model-provider-replay";
+import {
+  restartIntoWorkspace,
+  seedGlobalAgentReasoningLevel,
+  seedPersistedModelSelection,
+  seedReplayProvider,
+  seedTurboAgentStartupModel,
+  waitForDraftThoughtLevelState,
+  waitForSelectedModel,
+  waitForV4DraftModelConfig,
+} from "#e2e/helpers/model-provider-restart";
 import {
   selectUpstreamProviderModelById,
   selectUpstreamThoughtLevelValue,
 } from "#e2e/helpers/upstream-provider";
 import {
-  E2E_BIGMODEL_PLAN_PROVIDER_ID,
-  E2E_PLAN_DEFAULT_MODEL,
-  E2E_PLAN_TURBO_MODEL,
-  restartIntoWorkspace,
-  seedTurboAgentStartupModel,
-  seedGlobalAgentReasoningLevel,
-  seedBigModelOAuthCredential,
-  seedBigModelConnectionSelection,
-  seedPersistedModelSelection,
-  waitForDraftThoughtLevelState,
-  waitForSelectedModel,
-  waitForV4DraftModelConfig,
-} from "#e2e/helpers/model-provider-restart";
-import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
+  prepareV4ConversationE2E,
+  waitForV4WorkspacePresentationReady,
+} from "#e2e/helpers/v4-conversation";
 
-describe("模型 Provider Turbo 跨能力切换 E2E", () => {
+const CASE_NAME = "conversation-session-model-provider-turbo-switch";
+const PROVIDER_ID = "e2e-turbo-switch-api-key";
+const PROVIDER_NAME = "Turbo Switch API Key E2E";
+const DEFAULT_MODEL = "GLM-5.2";
+const TURBO_MODEL = "GLM-5-Turbo";
+const DEFAULT_LEVELS = ["disabled", "high", "max"];
+const TURBO_LEVELS = ["disabled", "enabled"];
+
+type WorkspacePresentationGate = { held: number; release(): void };
+type GateWindow = Window & { __turboWorkspacePresentationGate?: WorkspacePresentationGate };
+
+describe("模型 Provider Turbo 思考档位切换 E2E", () => {
+  let replay: Awaited<ReturnType<typeof startConversationModelProviderReplayServer>>;
+
+  before(async () => {
+    replay = await startConversationModelProviderReplayServer(CASE_NAME);
+  });
+
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
+    await replay?.stop();
   });
 
   beforeEach(async () => {
     await prepareV4ConversationE2E({ skipProvider: true });
   });
 
-  it("I38/MP-T04: workspace 迟到回包不能污染 Turbo draft 能力", async function () {
-    this.timeout(180000);
-    await prepareTurboDraft("disabled");
-    await selectUpstreamThoughtLevelValue("enabled");
-    await browser.pause(1500);
-    await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
-    await waitForDraftThoughtLevelState({ current: "enabled", values: ["disabled", "enabled"] });
-  });
-
-  it("I39/MP-T05: GLM-5.2 切 Turbo 时原子更新思考能力", async function () {
-    this.timeout(180000);
+  async function prepareDraft(modelId: string, thoughtLevel: "disabled" | "enabled" | "high") {
     await seedPersistedModelSelection({
-      modelId: E2E_PLAN_DEFAULT_MODEL,
-      providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-      reasoningLevel: "high",
+      providerId: PROVIDER_ID,
+      modelId,
+      reasoningLevel: thoughtLevel,
     });
-    await restartWithTurboProviderFixture({ thoughtLevel: "high" });
-    await selectUpstreamProviderModelById(E2E_PLAN_TURBO_MODEL, {
-      providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-      providerName: "BigModel Coding Plan E2E",
-      providerGroupKey: JSON.stringify([
-        "bigmodel",
-        "team-coding-plan",
-        "product-team-a",
-        "org-team-a",
-        "proj-team-a",
-      ]),
-      includePlainModelFallback: false,
+    await restartIntoWorkspace({
+      afterElectronProcessExit: async () => {
+        await seedReplayProvider({
+          apiFormat: "anthropic-messages",
+          baseURL: replay.baseUrl,
+          id: PROVIDER_ID,
+          name: PROVIDER_NAME,
+          models: [
+            { id: DEFAULT_MODEL, reasoningLevel: { values: DEFAULT_LEVELS } },
+            { id: TURBO_MODEL, reasoningLevel: { values: TURBO_LEVELS } },
+          ],
+        });
+        await seedTurboAgentStartupModel(PROVIDER_ID, modelId);
+        await seedGlobalAgentReasoningLevel(thoughtLevel);
+      },
     });
-    await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
-    // Bug 根因：V4 草稿跨模型切换以 toolbar projection 为显示真值，不再把乐观
-    // 配置反写旧 zcodeSessionStore.configOptions。原子切换应读取 V4 稳定投影。
-    await waitForV4DraftModelConfig({ model: E2E_PLAN_TURBO_MODEL, thought: "enabled" });
-    await waitForDraftThoughtLevelState({ current: "enabled", values: ["disabled", "enabled"] });
-  });
-
-  it("I42/MP-T06: Turbo 切 GLM-5.2 时丢弃源模型 thought", async function () {
-    this.timeout(180000);
-    await seedPersistedModelSelection({
-      modelId: E2E_PLAN_TURBO_MODEL,
-      providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-      reasoningLevel: "enabled",
-    });
-    await restartWithTurboProviderFixture({
-      startupModel: E2E_PLAN_TURBO_MODEL,
-      thoughtLevel: "enabled",
-      // I39 的旧 Agent 仍持有 SQLite writer；必须等完整进程树退出后再隔离全局偏好，
-      // 否则退出阶段的迟到写回会把 enabled 覆盖成上一 case 的 high。
-    });
-    await selectUpstreamProviderModelById(E2E_PLAN_DEFAULT_MODEL, {
-      providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-      providerName: "BigModel Coding Plan E2E",
-      providerGroupKey: JSON.stringify([
-        "bigmodel",
-        "team-coding-plan",
-        "product-team-a",
-        "org-team-a",
-        "proj-team-a",
-      ]),
-      includePlainModelFallback: false,
-    });
-    await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_DEFAULT_MODEL);
-    await waitForV4DraftModelConfig({ model: E2E_PLAN_DEFAULT_MODEL, thought: "max" });
+    await waitForSelectedModel(PROVIDER_ID, modelId);
     await waitForDraftThoughtLevelState({
-      current: "max",
-      values: ["disabled", "high", "max"],
+      current: thoughtLevel,
+      values: modelId === TURBO_MODEL ? TURBO_LEVELS : DEFAULT_LEVELS,
     });
+  }
+
+  it("I38/MP-T04: workspace 迟到回包不污染 Turbo draft 配置", async function () {
+    this.timeout(180000);
+    await prepareDraft(TURBO_MODEL, "disabled");
+    const { workspace } = getE2EAppDataPaths();
+    const stopHolding = await holdWorkspacePresentationOnReload(workspace);
+    try {
+      await browser.refresh();
+      await waitForWorkspaceApp(workspace, 60000);
+      await browser.waitUntil(
+        () =>
+          browser.execute(
+            () => ((window as GateWindow).__turboWorkspacePresentationGate?.held ?? 0) > 0,
+          ),
+        { timeout: 30000, timeoutMsg: "Turbo draft did not request workspace presentation" },
+      );
+      await waitForSelectedModel(PROVIDER_ID, TURBO_MODEL);
+      await waitForDraftThoughtLevelState({ current: "disabled", values: TURBO_LEVELS });
+      await selectUpstreamThoughtLevelValue("enabled");
+      await waitForDraftThoughtLevelState({ current: "enabled", values: TURBO_LEVELS });
+      await browser.execute(() =>
+        (window as GateWindow).__turboWorkspacePresentationGate?.release(),
+      );
+      await waitForV4WorkspacePresentationReady(workspace);
+      await waitForSelectedModel(PROVIDER_ID, TURBO_MODEL);
+      await waitForDraftThoughtLevelState({ current: "enabled", values: TURBO_LEVELS });
+    } finally {
+      await stopHolding();
+    }
+  });
+
+  it("I39/MP-T05: GLM-5.2 到 Turbo 时原子更新思考档位", async function () {
+    this.timeout(180000);
+    await prepareDraft(DEFAULT_MODEL, "high");
+    await selectModel(TURBO_MODEL);
+    await waitForSelectedModel(PROVIDER_ID, TURBO_MODEL);
+    await waitForV4DraftModelConfig({ model: TURBO_MODEL, thought: "enabled" });
+    await waitForDraftThoughtLevelState({ current: "enabled", values: TURBO_LEVELS });
+  });
+
+  it("I42/MP-T06: Turbo 到 GLM-5.2 时不保留源模型 thought", async function () {
+    this.timeout(180000);
+    await prepareDraft(TURBO_MODEL, "enabled");
+    await selectModel(DEFAULT_MODEL);
+    await waitForSelectedModel(PROVIDER_ID, DEFAULT_MODEL);
+    await waitForV4DraftModelConfig({ model: DEFAULT_MODEL, thought: "max" });
+    await waitForDraftThoughtLevelState({ current: "max", values: DEFAULT_LEVELS });
   });
 });
 
-async function prepareTurboDraft(thoughtLevel: "disabled" | "enabled") {
-  await seedPersistedModelSelection({
-    modelId: E2E_PLAN_TURBO_MODEL,
-    providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-    reasoningLevel: thoughtLevel,
+function selectModel(modelId: string) {
+  return selectUpstreamProviderModelById(modelId, {
+    providerId: PROVIDER_ID,
+    providerName: PROVIDER_NAME,
+    includePlainModelFallback: false,
   });
-  await restartWithTurboProviderFixture({
-    startupModel: E2E_PLAN_TURBO_MODEL,
-    thoughtLevel,
-  });
-  await waitForSelectedModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, E2E_PLAN_TURBO_MODEL);
-  await waitForDraftThoughtLevelState({ current: thoughtLevel, values: ["disabled", "enabled"] });
 }
 
-async function restartWithTurboProviderFixture(options: {
-  startupModel?: string;
-  thoughtLevel: "disabled" | "enabled" | "high";
-}) {
-  // Bug 根因：direct seed 与旧 Host/Agent 的退出写回并发时，新 provider 目录会被
-  // 旧快照覆盖。所有磁盘 fixture 都放到 Electron 进程树退出后的同一屏障中。
-  await restartIntoWorkspace({
-    afterElectronProcessExit: async () => {
-      await seedBigModelConnectionSelection({
-        kind: "team-coding-plan",
-        productId: "product-team-a",
-        organizationId: "org-team-a",
-        projectId: "proj-team-a",
-      });
-      await seedBigModelOAuthCredential();
-      // 这两款模型已退出账号默认目录；能力切换专项自行声明成员，继续使用真实 Built-in Option Spec。
-      const repository = new NodePersonalProviderConfigRepository({
-        filePath: getE2EAppDataPaths().configFile,
-        pollingIntervalMs: false,
-      });
-      try {
-        const models = [E2E_PLAN_DEFAULT_MODEL, E2E_PLAN_TURBO_MODEL];
-        await repository.update((current) => ({
-          ...current,
-          providers: current.providers.setRule({
-            providerId: E2E_BIGMODEL_PLAN_PROVIDER_ID,
-            config: (
-              current.providers.get(E2E_BIGMODEL_PLAN_PROVIDER_ID) ?? new ProviderConfig()
-            ).overlay(new ProviderConfig({ personalModelIds: models })),
-          }),
-          models: models.reduce(
-            (rules, modelId) =>
-              rules.setExact(
-                E2E_BIGMODEL_PLAN_PROVIDER_ID,
-                modelId,
-                (
-                  rules.getExact(E2E_BIGMODEL_PLAN_PROVIDER_ID, modelId) ?? new ModelConfig()
-                ).overlay(new ModelConfig({ enabled: true })),
-              ),
-            current.models,
-          ),
-        }));
-      } finally {
-        repository.dispose();
+async function holdWorkspacePresentationOnReload(workspacePath: string) {
+  // 拦住请求时序，放行后仍使用真实 Host 返回的 mode 和 slash 目录。
+  const workspaceField = `"workspacePath":${JSON.stringify(workspacePath)}`.toLowerCase();
+  const source = `(() => {
+    const original = MessagePort.prototype.postMessage;
+    const held = [];
+    const workspaceWireField = ${JSON.stringify(workspaceField)};
+    window.__turboWorkspacePresentationGate = {
+      held: 0,
+      release() {
+        MessagePort.prototype.postMessage = original;
+        for (const send of held.splice(0)) send();
+      },
+    };
+    MessagePort.prototype.postMessage = function (...args) {
+      const data = args[0];
+      const bytes = data instanceof ArrayBuffer ? new Uint8Array(data)
+        : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
+      const wire = bytes ? new TextDecoder().decode(bytes).toLowerCase() : "";
+      if (wire.includes("readworkspacepresentation") && wire.includes(workspaceWireField)) {
+        window.__turboWorkspacePresentationGate.held += 1;
+        held.push(() => Reflect.apply(original, this, args));
+        return;
       }
-      if (options.startupModel) {
-        await seedTurboAgentStartupModel(E2E_BIGMODEL_PLAN_PROVIDER_ID, options.startupModel);
-      }
-      await seedGlobalAgentReasoningLevel(options.thoughtLevel);
-    },
-  });
+      return Reflect.apply(original, this, args);
+    };
+  })();`;
+  const gate = await browser.electron.execute(async (electron, source) => {
+    const target = electron.BrowserWindow.getAllWindows().find((win) =>
+      win.webContents.getURL().includes("/renderer/index.html"),
+    );
+    if (!target) throw new Error("I38 找不到 Desktop renderer");
+    const debuggerSession = target.webContents.debugger;
+    if (!debuggerSession.isAttached()) debuggerSession.attach("1.3");
+    await debuggerSession.sendCommand("Page.enable");
+    const result = await debuggerSession.sendCommand("Page.addScriptToEvaluateOnNewDocument", {
+      source,
+    });
+    return { windowId: target.id, identifier: result.identifier as string };
+  }, source);
+  return async () => {
+    try {
+      await browser.execute(() =>
+        (window as GateWindow).__turboWorkspacePresentationGate?.release(),
+      );
+    } finally {
+      await browser.electron.execute(async (electron, { windowId, identifier }) => {
+        await electron.BrowserWindow.fromId(windowId)?.webContents.debugger.sendCommand(
+          "Page.removeScriptToEvaluateOnNewDocument",
+          { identifier },
+        );
+      }, gate);
+    }
+  };
 }

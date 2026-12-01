@@ -179,20 +179,6 @@ describe("AgentRuntime project Memory context", () => {
     expect(result.fileSystemPort.files[indexPath]).toBe(indexContent);
   });
 
-  it("uses an opaque workspace identity instead of interpreting it as a path", async () => {
-    const workspaceIdentity = "ssh://host/workspace";
-    const result = await executeMemoryTurn({ workspaceIdentity });
-    const rootDir = resolveProjectMemoryRoot({
-      cliStorageRoot: CLI_STORAGE_ROOT,
-      workspaceIdentity,
-      workspacePath: WORKSPACE_PATH,
-    });
-
-    expect(result.providerText).toContain(`\`${rootDir}/\``);
-    expect(rootDir).toContain("/project-");
-    expect(rootDir).not.toContain("/workspace-");
-  });
-
   it("leaves legacy summary/topics and explicit remember producers outside the active path", async () => {
     const legacyParent = resolveProjectMemoryRoot({
       cliStorageRoot: CLI_STORAGE_ROOT,
@@ -235,7 +221,6 @@ async function executeMemoryTurn(
     modelReply?: (request: any, callIndex: number) => any;
     prompt?: string;
     taskType?: SessionTaskType;
-    workspaceIdentity?: string;
   } = {},
 ): Promise<{ fileSystemPort: MemoryFileSystem; providerText: string; providerTexts: string[] }> {
   const fileSystemPort = options.fileSystemPort ?? new MemoryFileSystem(options.files ?? {});
@@ -247,7 +232,6 @@ async function executeMemoryTurn(
         cliStorageRoot: CLI_STORAGE_ROOT,
         enabled: true,
         use: true,
-        workspaceIdentity: options.workspaceIdentity,
         ...options.memory,
       },
       taskType: options.taskType,

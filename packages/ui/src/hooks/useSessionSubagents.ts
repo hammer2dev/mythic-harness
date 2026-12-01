@@ -45,9 +45,8 @@ export function resolveEndedSubagentRefreshTargetCount(options: {
 export function useSessionSubagents(options: {
   enabled?: boolean;
   refreshKey?: string | number | null;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId?: string | null;
-  workspaceIdentity?: string;
   workspacePath: string;
 }) {
   const services = useServices();
@@ -73,17 +72,15 @@ export function useSessionSubagents(options: {
       }
       return zcodeAgentService.listSessionSubagents({
         workspacePath: options.workspacePath,
-        ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
-        ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+        ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
         sessionId: options.sessionId,
         endedLimit,
         ...(endedCursor ? { endedCursor } : {}),
       });
     },
     [
-      options.remoteSessionId,
+      options.attachmentSessionId,
       options.sessionId,
-      options.workspaceIdentity,
       options.workspacePath,
       zcodeAgentService,
     ],
@@ -136,7 +133,7 @@ export function useSessionSubagents(options: {
       logger.warn("[subagent-directory] 读取子智能体目录失败", {
         error: message,
         sessionId: options.sessionId,
-        workspaceKey: options.workspaceIdentity?.trim() || options.workspacePath,
+        workspaceKey: options.workspacePath,
       });
       setState((current) => ({ ...current, error: message, loading: false }));
     } finally {
@@ -144,9 +141,8 @@ export function useSessionSubagents(options: {
     }
   }, [
     enabled,
-    options.remoteSessionId,
+    options.attachmentSessionId,
     options.sessionId,
-    options.workspaceIdentity,
     options.workspacePath,
     requestPage,
   ]);
@@ -193,9 +189,8 @@ export function useSessionSubagents(options: {
       requestVersionRef.current += 1;
     };
   }, [
-    options.remoteSessionId,
+    options.attachmentSessionId,
     options.sessionId,
-    options.workspaceIdentity,
     options.workspacePath,
   ]);
 

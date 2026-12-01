@@ -1,7 +1,6 @@
 import { documentViewerInstance } from "@/plugin-ui/contract.js";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import { toast } from "@/components/ui/toast.js";
-import { isRemoteWorkspaceIdentity } from "@zcode/shared";
 import { useRecommendedUiPlugins } from "@/plugin-ui/adapters/useRecommendedUiPlugins.js";
 import {
   resolveItemDisplayName,
@@ -21,8 +20,7 @@ import { resolvePluginUiSurfaceTitle } from "@/plugin-ui/adapters/usePluginUiSur
 
 export interface PluginUiLauncherItemsProps {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   /** 所属 pane 的有效 session，包含已就绪的草稿预热。 */
   sessionId: string | null;
   paneId?: string;
@@ -126,8 +124,8 @@ export function PluginUiLauncherItems(props: PluginUiLauncherItemsProps) {
           }
           if (
             !platform?.pluginSandbox ||
-            props.remoteSessionId ||
-            isRemoteWorkspaceIdentity(props.workspaceIdentity ?? "")
+            props.attachmentSessionId ||
+            false
           ) {
             toast(intl.formatMessage({ id: "settings.plugins.store.ui.unsupported" }));
             return;
@@ -147,8 +145,7 @@ export function PluginUiLauncherItems(props: PluginUiLauncherItemsProps) {
             ...documentViewerInstance(resolved.resourceUri),
             title: resolvePluginUiSurfaceTitle(resolved.title, locale),
             workspacePath: props.workspacePath,
-            ...(props.workspaceIdentity ? { workspaceIdentity: props.workspaceIdentity } : {}),
-            remoteSessionId: props.remoteSessionId ?? null,
+            attachmentSessionId: props.attachmentSessionId ?? null,
           });
         };
         if (props.variant === "menu") {

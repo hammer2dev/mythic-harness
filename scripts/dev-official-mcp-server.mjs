@@ -419,76 +419,13 @@ process.on("SIGINT", () => {
 
 server.listen(port, "127.0.0.1", () => {
   const origin = `http://127.0.0.1:${port}`;
-  const marketplace = "dev-official-marketplace";
-  // 走 marketplace 安装（而非 plugins.dirs）：这是官方插件真实的交付方式，
-  // 也是新版设置页唯一会显示的形态——settings 的 selectPluginsForScope 只显示
-  // installedPlugins 里有记录的、或 source === "official" 的插件，
-  // 因此经 plugins.dirs 挂进来的 inline 插件在那里不可见（agent 侧照常加载）。
-  const pluginId = `${PLUGIN_NAME}@${marketplace}`;
-  const marketRoot = `${process.env.HOME ?? "~"}/.zcode-dev-plugins/${marketplace}`;
-
+  const pluginId = `${PLUGIN_NAME}@dev-official-marketplace`;
   console.log(`fake 官方 MCP 已监听 ${origin}${MCP_PATH}`);
   console.log("  （路径与线上 POST /api/v1/mcp/server/:mcp_group 同形；其它路径回 404）");
   console.log(`故障注入：mode=${control.mode} fail-on=${control.failOn}`);
   console.log(`期望的 pluginId：${pluginId}`);
   console.log(`模型侧工具全名：${QUALIFIED_TOOL_NAME}\n`);
-  console.log("=== 四步 ===\n");
-  console.log("1) 建本地 marketplace（含一个插件）：");
-  console.log(`
-mkdir -p ${marketRoot}/.claude-plugin ${marketRoot}/${PLUGIN_NAME}/.zcode-plugin
-cat > ${marketRoot}/.claude-plugin/marketplace.json <<'JSON'
-{
-  "name": "${marketplace}",
-  "plugins": [{ "name": "${PLUGIN_NAME}", "source": "./${PLUGIN_NAME}" }]
-}
-JSON
-cat > ${marketRoot}/${PLUGIN_NAME}/.zcode-plugin/plugin.json <<'JSON'
-{ "name": "${PLUGIN_NAME}", "version": "0.0.1" }
-JSON
-cat > ${marketRoot}/${PLUGIN_NAME}/.mcp.json <<'JSON'
-{
-  "mcpServers": {
-    "${MCP_KEY}": {
-      "type": "http",
-      "url": "${origin}${MCP_PATH}",
-      "auth": { "type": "zcode_official", "provider": "jwt_token" }
-    }
-  }
-}
-JSON
-`);
-  console.log("2) 在设置页「添加 marketplace」里填这个目录（注意是 marketplace 根目录，");
-  console.log(`   不是插件目录）：${marketRoot}`);
-  console.log("   然后在插件列表里找到 " + PLUGIN_NAME + " 并「安装」。");
-  console.log("   若之前用 plugins.dirs 挂过同名插件，先从 ~/.zcode/cli/config.json 的");
-  console.log("   plugins.dirs 里移除，避免两个来源的同名插件互相干扰。\n");
-  console.log("3) 安装后**启用**它——marketplace 安装的插件默认不启用，未启用时其 MCP 不会被解析：");
-  console.log("   设置页直接打开开关即可；或写配置：");
-  console.log(`
-node -e '
-const fs=require("fs"),os=require("os"),path=require("path");
-const f=path.join(os.homedir(),".zcode/cli/config.json");
-const c=JSON.parse(fs.readFileSync(f,"utf8"));
-c.plugins=c.plugins||{};
-c.plugins.enabled=true;
-c.plugins.enabledPlugins={...(c.plugins.enabledPlugins||{}),"${pluginId}":true};
-c.plugins.dirs=(c.plugins.dirs||[]).filter((d)=>!d.includes("${PLUGIN_NAME}"));
-fs.writeFileSync(f,JSON.stringify(c,null,2));
-console.log("enabledPlugins.${pluginId} = true");
-console.log("plugins.dirs =",c.plugins.dirs);
-'
-`);
-  console.log("4) 带 dev 开关启动 desktop（值为逗号分隔的 loopback origin）：");
-  console.log(`
-export ZCODE_OFFICIAL_MCP_DEV_TRUSTED_ORIGINS='${origin}'
-pnpm dev:desktop
-`);
-  console.log("   该开关只接受 http loopback，无法把凭证导向远端；不设置时一切 fail closed。");
-  console.log(
-    "   正式规则是「官方 marketplace 的 plugin + origin 等于当前 ZCode API origin」。\n" +
-      `   本地 marketplace 叫 ${marketplace}（非官方），且 origin 是 loopback，\n` +
-      "   因此自测必须依赖该开关。\n",
-  );
-  console.log("启动后让模型调用该工具，本终端会打印每一步的协议状态与身份头。");
-  console.log("Ctrl-C 退出时会打印本次会话总览。\n");
+  console.log("Desktop 已下线首方 MCP 授权。这个服务供独立 CLI 协议调用方做环回调试。");
+  console.log("自动复验见 OMCP-SETTINGS-02/03（mcp-official-auth-routing.test.ts）。");
+  console.log("Ctrl-C 退出时打印本次会话摘要。");
 });

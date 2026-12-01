@@ -31,16 +31,16 @@ export function registerV4ComposerDraftReader(workspaceKey: string, read: DraftR
 
 export function captureV4ComposerDraftHandoff(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
   clientNamespace = "desktop",
 ): ComposerDraftHandoff {
-  const sourceWorkspaceKey = getWorkspaceKey(workspacePath, workspaceIdentity);
+  const sourceWorkspaceKey = getWorkspaceKey(workspacePath);
   // 重建 Root 后编辑器可能尚未挂载；交接回退也要读取同一客户端的项目草稿。
-  const scope = readComposerWorkspaceScope(workspacePath, workspaceIdentity, clientNamespace);
+  const scope = readComposerWorkspaceScope(workspacePath, undefined, clientNamespace);
   return {
     sourceWorkspaceKey,
     ...(draftReaders.get(sourceWorkspaceKey)?.() ?? {
-      draft: readV4ComposerDraft(workspacePath, workspaceIdentity, V4_DRAFT_SCOPE_ROOT, scope) ?? {
+      draft: readV4ComposerDraft(workspacePath, undefined, V4_DRAFT_SCOPE_ROOT, scope) ?? {
         text: "",
       },
       attachments: readComposerAttachmentScope(
@@ -53,11 +53,11 @@ export function captureV4ComposerDraftHandoff(
 /** 手机切项目会重建 Root；这里只暂存一次性交接命令，File 不落盘。 */
 export function stageV4ComposerDraftAttachments(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   draftFocusVersion: number,
   handoff: ComposerDraftHandoff,
 ): void {
-  const targetKey = getWorkspaceKey(workspacePath, workspaceIdentity);
+  const targetKey = getWorkspaceKey(workspacePath);
   // 同目录的新项目也有独立的附件 scope；显式创建交接不能因 cwd 相同而跳过。
   incomingAttachments.set(targetKey, { draftFocusVersion, attachments: handoff.attachments });
 }
@@ -74,15 +74,15 @@ export function consumeV4ComposerDraftAttachments(
 
 interface ComposerDraftWorkspaceTransferRequest {
   sourceWorkspacePath: string;
-  sourceWorkspaceIdentity?: string;
+  sourceWorkspaceKey?: string;
   targetWorkspacePath: string;
-  targetWorkspaceIdentity?: string;
+  targetWorkspaceKey?: string;
 }
 
 let pendingRequest: ComposerDraftWorkspaceTransferRequest | null = null;
 
-function getWorkspaceKey(path: string, identity?: string): string {
-  return identity?.trim() || path;
+function getWorkspaceKey(path: string): string {
+  return path;
 }
 
 export function requestV4ComposerDraftWorkspaceTransfer(
@@ -98,10 +98,10 @@ export function consumeV4ComposerDraftWorkspaceTransferRequest(
     return false;
   }
   const matches =
-    getWorkspaceKey(pendingRequest.sourceWorkspacePath, pendingRequest.sourceWorkspaceIdentity) ===
-      getWorkspaceKey(transition.sourceWorkspacePath, transition.sourceWorkspaceIdentity) &&
-    getWorkspaceKey(pendingRequest.targetWorkspacePath, pendingRequest.targetWorkspaceIdentity) ===
-      getWorkspaceKey(transition.targetWorkspacePath, transition.targetWorkspaceIdentity);
+    getWorkspaceKey(pendingRequest.sourceWorkspacePath) ===
+      getWorkspaceKey(transition.sourceWorkspacePath) &&
+    getWorkspaceKey(pendingRequest.targetWorkspacePath) ===
+      getWorkspaceKey(transition.targetWorkspacePath);
   if (matches) {
     pendingRequest = null;
   }

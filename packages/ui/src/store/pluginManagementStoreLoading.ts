@@ -1,9 +1,5 @@
 import type { IPluginManagementService } from "@zcode/services";
-import {
-  remoteHostIdFromWorkspaceIdentity,
-  parseRemoteWorkspaceIdentity,
-  type ZCodePluginScope,
-} from "@zcode/shared";
+import { type ZCodePluginScope } from "@zcode/shared";
 import { logger } from "@/logger.js";
 import type { PluginManagementState } from "@/store/pluginManagementStore.js";
 
@@ -13,10 +9,10 @@ function toMessage(error: unknown): string {
 
 export function buildWorkspaceKey(
   workspacePath: string,
-  workspaceIdentity: string | null,
+  _unused: string | null,
   authorityKey: string | null,
 ): string {
-  return `${authorityKey?.trim() || "workspace"}\0${workspaceIdentity?.trim() || workspacePath}`;
+  return `${authorityKey?.trim() || "workspace"}\0${workspacePath}`;
 }
 
 // 只共享同服务、同身份、同配置投影的在途查询；每个视图仍独立写回和保存错误态。
@@ -27,7 +23,6 @@ const loadsByService = new WeakMap<
 export interface PluginManagementChange {
   owner?: () => PluginManagementState;
   workspacePath: string;
-  workspaceIdentity: string | null;
   authorityKey: string | null;
   scope: ZCodePluginScope;
 }
@@ -58,7 +53,7 @@ export function notifyPluginManagementChange(change: PluginManagementChange): vo
 export function isPluginManagementChangeRelevant(
   state: Pick<
     PluginManagementState,
-    "workspacePath" | "workspaceIdentity" | "authorityKey" | "configScope"
+    "workspacePath" | "authorityKey" | "configScope"
   >,
   change: PluginManagementChange,
 ): boolean {
@@ -66,20 +61,12 @@ export function isPluginManagementChangeRelevant(
   if (change.scope === "workspace") {
     return (
       state.configScope !== "user" &&
-      buildWorkspaceKey(state.workspacePath, state.workspaceIdentity, state.authorityKey) ===
-        buildWorkspaceKey(change.workspacePath, change.workspaceIdentity, change.authorityKey)
+      buildWorkspaceKey(state.workspacePath, null, state.authorityKey) ===
+        buildWorkspaceKey(change.workspacePath, null, change.authorityKey)
     );
   }
-  const hostKey = (target: { workspaceIdentity: string | null; authorityKey: string | null }) => {
-    const identity = target.workspaceIdentity ?? "";
-    const sourceServerId = parseRemoteWorkspaceIdentity(identity)?.sourceServerId;
-    // Source 用户设置没有项目 identity，但和该 Source 下项目共享用户配置。
-    return (
-      target.authorityKey ??
-      (sourceServerId
-        ? `source-settings:${sourceServerId}`
-        : (remoteHostIdFromWorkspaceIdentity(identity) ?? "local"))
-    );
+  const hostKey = (target: { authorityKey: string | null }) => {
+    return target.authorityKey ?? "local";
   };
   return hostKey(state) === hostKey(change);
 }
@@ -108,10 +95,10 @@ export async function runWorkspaceOperation(
   get: () => PluginManagementState,
   pluginService: IPluginManagementService,
   operationId: string,
-  operation: (workspace: { workspacePath: string; workspaceIdentity?: string }) => Promise<void>,
+  operation: (workspace: { workspacePath: string; }) => Promise<void>,
   scope: ZCodePluginScope = "user",
 ): Promise<boolean> {
-  const { workspacePath, workspaceIdentity, authorityKey, configScope } = get();
+  const { workspacePath, authorityKey, configScope } = get();
   if (!workspacePath) return false;
   const finish = beginPluginOperation(set, get, operationId);
   const operationVersion = get().operationVersion;
@@ -119,7 +106,6 @@ export async function runWorkspaceOperation(
     const current = get();
     return (
       current.workspacePath === workspacePath &&
-      current.workspaceIdentity === workspaceIdentity &&
       current.authorityKey === authorityKey &&
       current.configScope === configScope
     );
@@ -129,14 +115,12 @@ export async function runWorkspaceOperation(
   try {
     await operation({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
     });
     // 并发刷新不能把已成功落盘的安装报告成失败；结果只受当前目标上下文约束。
     if (!isCurrentContext()) {
       await notifyPluginManagementChange({
         owner: get,
         workspacePath,
-        workspaceIdentity,
         authorityKey,
         scope,
       });
@@ -144,7 +128,6 @@ export async function runWorkspaceOperation(
     }
     await loadInto(set, get, {
       workspacePath,
-      workspaceIdentity,
       authorityKey,
       configScope,
       pluginService,
@@ -153,7 +136,6 @@ export async function runWorkspaceOperation(
     await notifyPluginManagementChange({
       owner: get,
       workspacePath,
-      workspaceIdentity,
       authorityKey,
       scope,
     });
@@ -173,7 +155,6 @@ export async function runWorkspaceOperation(
 
 interface PluginLoadParams {
   workspacePath: string;
-  workspaceIdentity: string | null;
   authorityKey: string | null;
   configScope: ZCodePluginScope | null;
   pluginService: IPluginManagementService;
@@ -192,7 +173,7 @@ export async function loadInto(
   }
   const workspaceKey = buildWorkspaceKey(
     params.workspacePath,
-    params.workspaceIdentity,
+    null,
     params.authorityKey,
   );
   const loadKey = `${workspaceKey}\0${params.configScope ?? "effective"}`;
@@ -209,7 +190,6 @@ export async function loadInto(
     const current = get();
     if (
       current.workspacePath !== params.workspacePath ||
-      current.workspaceIdentity !== params.workspaceIdentity ||
       current.authorityKey !== params.authorityKey ||
       current.configScope !== params.configScope
     )
@@ -232,12 +212,10 @@ async function runLoadInto(
   const [listResult, overviewResult] = await Promise.allSettled([
     params.pluginService.listPlugins({
       workspacePath: params.workspacePath,
-      ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
       ...(params.configScope ? { configScope: params.configScope } : {}),
     }),
     params.pluginService.getPluginsOverview({
       workspacePath: params.workspacePath,
-      ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
       ...(params.configScope ? { configScope: params.configScope } : {}),
     }),
   ]);

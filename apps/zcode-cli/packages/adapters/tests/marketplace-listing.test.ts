@@ -125,8 +125,7 @@ describe("marketplace store listing", () => {
     expect(parseEntryStoreListing({ publisherType: true })).toBeUndefined();
   });
 
-  // 按登录区域定向展示（docs/plugin-marketplace-ui-ux.md）：只保留 cn/global 并去重；
-  // 未知值忽略不报错，缺省、非数组、过滤后为空都不写，表示全部区域可见。
+  // Catalog region metadata keeps known unique values and omits invalid or empty input.
   it("keeps only known store regions and omits the field when nothing is left", () => {
     expect(parseEntryStoreListing({ regions: ["cn"] })).toEqual({ regions: ["cn"] });
     expect(parseEntryStoreListing({ regions: ["global"] })).toEqual({ regions: ["global"] });

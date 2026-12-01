@@ -58,7 +58,6 @@ export function WorkspaceSidebarFooterUsageSummary({
   enabled,
   onUsageClick,
   onUpgradeClick,
-  workspaceIdentity,
   workspacePath,
 }: {
   enabled: boolean;
@@ -67,12 +66,10 @@ export function WorkspaceSidebarFooterUsageSummary({
     providerId: SidebarUsageCodingPlanProviderId,
     funnelContext: CodingPlanFunnelContext,
   ) => void;
-  workspaceIdentity?: string;
   workspacePath?: string;
 }) {
   const state = useWorkspaceSidebarFooterUsageSummaryState({
     enabled,
-    workspaceIdentity,
     workspacePath,
   });
   return (
@@ -86,11 +83,9 @@ export function WorkspaceSidebarFooterUsageSummary({
 
 export function useWorkspaceSidebarFooterUsageSummaryState({
   enabled,
-  workspaceIdentity,
   workspacePath,
 }: {
   enabled: boolean;
-  workspaceIdentity?: string;
   workspacePath?: string;
 }) {
   const { settings: sharedSettings } = useSettings();
@@ -102,7 +97,7 @@ export function useWorkspaceSidebarFooterUsageSummaryState({
   const providerSourcesLoading = providerSettingsRead.state.status !== "ready";
   const selectedSupplierKey = useZCodeSessionStore((state) =>
     workspacePath
-      ? selectWorkspaceZCodeState(state, workspacePath, workspaceIdentity).selectedSupplierKey
+      ? selectWorkspaceZCodeState(state, workspacePath, undefined).selectedSupplierKey
       : "",
   );
   const availableCodingPlanProviders = useMemo(

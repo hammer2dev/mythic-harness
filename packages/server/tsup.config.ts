@@ -33,7 +33,6 @@ function createSharedDefines() {
 }
 
 export const SERVER_HTTP_EXTERNAL_DEPENDENCIES = [
-  "ssh2",
   "node-pty",
   "@napi-rs/keyring",
   "undici",
@@ -53,8 +52,7 @@ export const SERVER_HTTP_EXTERNAL_DEPENDENCIES = [
   // Bugfix: node-forge（appCaCert 自签 CA 链路）内部动态 require("crypto")，
   // 与 desktop tsup.config 的处理一致，必须外置交给 Node 原生加载。
   "node-forge",
-  // 修复：云内容 ZIP 解包链路（services/cloud-content）引入 CJS 包 yauzl，内联进 ESM bundle 后
-  // entry-http.js 加载即报 Dynamic require of "fs" is not supported；与 desktop 相同，外置交给 Node 原生加载。
+  // yauzl 是 CommonJS，内联进 ESM 会导致动态 require("fs") 失败。保留 Node 原生加载。
   "yauzl",
 ];
 
@@ -78,10 +76,10 @@ export default defineConfig({
     "@zcode/services/node",
     "@zcode/client",
   ],
-  // ssh2 / node-pty 含 .node native addon，不能被 esbuild 处理。
+  // node-pty 含 .node native addon，不能被 esbuild 处理。
   // undici / axios 这类 CJS 依赖被内联进 ESM bundle 后，运行时会走到
   // require("assert") / require("util") / require("url") 等动态 require，Node 的 ESM wrapper 下会直接报 Dynamic require not supported。
-  // HTTP server 场景保留为外部依赖，交给 Node 原生加载；remote 单文件 bundle 仍由 build-remote.ts 负责内联。
+  // HTTP server 将这些依赖交给 Node 原生加载。
   external: SERVER_HTTP_EXTERNAL_DEPENDENCIES,
   define: createSharedDefines(),
   // esbuild 不认识 tsconfig.json 里的 es2025，用专门的 tsconfig.build.json 消除 warning

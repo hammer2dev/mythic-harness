@@ -5,12 +5,10 @@ import {
   E2E_REPLY_TOKEN,
   approveV4Permission,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
-  waitForV4ComposerText,
   waitForV4PermissionDialog,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import {
   getLatestUpstreamToolResultByToolCallId,
@@ -62,9 +60,7 @@ describe("会话区 Plan mode MCP 权限边界 E2E", () => {
       `Do not call ExitPlanMode. Finish only after the MCP boundary is handled.`,
     ].join(" ");
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "Plan mode MCP 首发后输入框没有清空");
-    await waitForV4UserMessageContaining(PROMPT_MARKER);
+    await sendV4PromptAndWaitAccepted(prompt, PROMPT_MARKER, "Plan mode MCP 首发未被接受");
     await waitForUpstreamRequest(
       {
         includes: [PROMPT_MARKER, LOOKUP_TOOL_NAME, RESET_TOOL_NAME],

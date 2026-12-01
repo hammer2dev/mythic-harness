@@ -27,7 +27,6 @@
 | https://api.z.ai/api/anthropic                 | https://api.z.ai/api/anthropic                 |
 | https://open.bigmodel.cn/api/anthropic         | https://open.bigmodel.cn/api/anthropic                  |
 | https://zcode.z.ai/api/v1/zcode-plan/anthropic | https://zcode.z.ai/api/v1/zcode-plan/anthropic |
-| https://zcode.z.ai/api/v1/off-peak/anthropic   | https://zcode.z.ai/api/v1/off-peak/anthropic   |
 | https://zcode.z.ai/api/v1/highspeed/anthropic  | https://zcode.z.ai/api/v1/highspeed/anthropic  |
 
 - 每次从完整生产配置重新生成，不增量修改旧测试配置，不维护第二份模型能力。
@@ -47,7 +46,7 @@
 签名准入另外在现有 Adapter 增加 `api.z.ai`、`zcode.z.ai` 精确 hostname，
 `bigmodel.cn` 已由既有 `*.bigmodel.cn` 覆盖。不扩大到整个 `*.z.ai`，
 也不改变公共 Family 分类工具的其他消费者。与产品环境开关无关，仅依实际 URL 判断。
-账号 Start／Off-Peak 的不签名例外优先于域名；个人／团队及显式套餐 Key 继续走原入口。
+账号 Start 的不签名例外优先于域名；个人／团队及显式套餐 Key 继续走原入口。
 
 ```text
 ZCODE_ENV + 对应完整 JSON

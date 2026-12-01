@@ -495,7 +495,7 @@ describe("createMcpAdapter", () => {
       const first = pool.acquireLease(),
         second = pool.acquireLease();
       const config = { type: "stdio" as const, command: "node", isolation: "workspace" as const };
-      const scope = { workspaceIdentity: "shared" };
+      const scope = { workspaceAnchor: "shared" };
       const starting = first.connectServer("demo", config, scope);
       try {
         await entered.promise;
@@ -579,7 +579,7 @@ describe("createMcpAdapter", () => {
     const a = pool.acquireLease(),
       b = pool.acquireLease();
     const config = { type: "stdio" as const, command: "node", isolation: "workspace" as const };
-    const options = { workspaceIdentity: "shared" };
+    const options = { workspaceAnchor: "shared" };
     const abort = new AbortController();
     const initial = a.connectServer("demo", config, { ...options, signal: abort.signal });
     try {

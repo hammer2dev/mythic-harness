@@ -23,10 +23,9 @@ function buildWorkspaceScopes(workspaceTabs: WorkspaceTabState[]): ZCodeTaskList
   for (const tab of workspaceTabs) {
     const scope = {
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
     };
     scopes.set(
-      JSON.stringify([tab.workspaceIdentity?.trim() || tab.workspacePath, tab.workspacePath]),
+      JSON.stringify([tab.workspacePath, tab.workspacePath]),
       scope,
     );
   }
@@ -61,7 +60,7 @@ export function useGlobalTaskList(params: {
   const workspaceSignature = JSON.stringify(
     params.workspaceTabs
       .map(
-        (tab) => [tab.workspaceIdentity?.trim() || tab.workspacePath, tab.workspacePath] as const,
+        (tab) => [tab.workspacePath, tab.workspacePath] as const,
       )
       .sort(
         ([leftKey, leftPath], [rightKey, rightPath]) =>
@@ -73,9 +72,9 @@ export function useGlobalTaskList(params: {
       .map(
         (tab) =>
           [
-            tab.workspaceIdentity?.trim() || tab.workspacePath,
             tab.workspacePath,
-            tab.remoteSessionId?.trim() || null,
+            tab.workspacePath,
+            tab.attachmentSessionId?.trim() || null,
           ] as const,
       )
       .sort(
@@ -99,10 +98,10 @@ export function useGlobalTaskList(params: {
           const workspace = selectWorkspaceZCodeState(
             state,
             tab.workspacePath,
-            tab.workspaceIdentity,
+            undefined,
           );
           return [
-            tab.workspaceIdentity?.trim() || tab.workspacePath,
+            tab.workspacePath,
             workspace.taskListVersion,
           ] as const;
         })
@@ -199,8 +198,8 @@ export function useGlobalTaskList(params: {
 
   useEffect(() => {
     // 远程 workspace 从断开占位恢复为在线 session 时 identity/path 不变，
-    // taskListVersion 也可能尚未变化，旧缓存因此永久保留连接前的空结果。remoteSessionId
-    // 只作为 source 代际触发重查，不改变 workspaceIdentity 与 Controller 查询契约。
+    // taskListVersion 也可能尚未变化，旧缓存因此永久保留连接前的空结果。attachmentSessionId
+    // 只作为 source 代际触发重查，不改变 workspacePath 与 Controller 查询契约。
     void load({
       controllerRevision,
       taskListVersionSignature,
@@ -208,7 +207,7 @@ export function useGlobalTaskList(params: {
     });
   }, [controllerRevision, load, taskListVersionSignature, workspaceSourceGenerationSignature]);
 
-  const hasRemoteScope = params.workspaceTabs.some((tab) => Boolean(tab.workspaceIdentity));
+  const hasRemoteScope = params.workspaceTabs.some((tab) => Boolean(tab.attachmentSessionId));
   return {
     items,
     total,

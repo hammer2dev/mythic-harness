@@ -1,8 +1,8 @@
-import { TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
-import { clearAppData, clickTestIdByDom, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
+import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import {
   clickPluginControl,
   getPluginList,
+  leavePluginManagementSettings,
   openInstalledPluginSettingsAdvanced,
   openPluginManagementSettings,
   selectPluginSettingsScope,
@@ -93,7 +93,7 @@ describe("WPL-001/003/004/005 Workspace Plugin enabled runtime E2E", () => {
     );
     expect(pluginConfigOptions(await readWorkspacePluginConfig())).toEqual({});
     await browser.keys(["Escape"]);
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
+    await leavePluginManagementSettings();
 
     const list = await getPluginList(DEFAULT_WORKSPACE);
     const plugin = list.plugins.find((item) => item.id === PLUGIN_MCP_PLUGIN_ID);

@@ -62,8 +62,7 @@ export interface BrowserDiscoveryContext {
   requestId: string;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
   turnId?: string;
   clientMode: BrowserClientMode;

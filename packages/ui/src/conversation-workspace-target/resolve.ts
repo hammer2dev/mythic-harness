@@ -11,7 +11,6 @@ export async function resolveConversationWorkspaceTarget(
 ): Promise<ConversationWorkspaceTarget> {
   const activeWorkspaceKey = resolveWorkspaceKey({
     workspacePath: params.activeWorkspacePath ?? "",
-    workspaceIdentity: params.activeWorkspaceIdentity ?? undefined,
   });
   // 本地 identity 为空时不能通配同路径远端 tab，否则会误触远端保护；按完整 workspaceKey 匹配。
   const activeTab = params
@@ -23,7 +22,7 @@ export async function resolveConversationWorkspaceTarget(
   // 远程项目不允许解除项目绑定；入口已隐藏，这里拦住陈旧回调，不能静默切换执行设备。
   if (
     activeTab &&
-    (activeTab.remoteTarget || activeTab.remoteSessionId || activeTab.workspaceIdentity)
+    (activeTab.remoteTarget || activeTab.attachmentSessionId || undefined)
   ) {
     throw new Error("Remote projects require a project workspace");
   }

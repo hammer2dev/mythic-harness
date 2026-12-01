@@ -1,19 +1,20 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BUILTIN_MODEL_PROVIDER_IDS, encodeCustomModelValue, generateTraceId } from "@zcode/shared";
+import { encodeCustomModelValue, generateTraceId } from "@zcode/shared";
 import { createWorkerSelectionIntegration } from "#e2e/helpers/worker-selection-integration";
 import {
   createBotsServiceHarness,
   createFeishuConfig,
 } from "#e2e/bots/helpers/bots-service-harness";
 import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
+import { restartIntoWorkspace } from "#e2e/helpers/model-provider-restart";
+import { resolveSeededReplayBaseUrl } from "#e2e/helpers/custom-openai-provider-store";
 import {
-  restartIntoWorkspace,
-  seedBigModelConnectionSelection,
-  seedBigModelOAuthCredential,
-  E2E_PLAN_NON_DEFAULT_MODEL,
-} from "#e2e/helpers/model-provider-restart";
+  seedPersonalProviderConfig,
+  type PersonalProviderConfigSeed,
+} from "#e2e/helpers/model-provider-restart-config";
 import {
+  getUpstreamApiKey,
   UPSTREAM_MODEL,
   UPSTREAM_PROVIDER_ID,
   UPSTREAM_THOUGHT_LEVEL,
@@ -25,7 +26,13 @@ import {
   waitForV4AssistantMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 
-const profileName = "e2e-worker-account-reviewer";
+const profileName = "e2e-worker-key-reviewer";
+const original = {
+  providerId: "e2e-worker-key-a",
+  modelId: "GLM-5.3-Flash",
+  options: { reasoningLevel: "high" },
+};
+const effective = { ...original, providerId: "e2e-worker-key-b" };
 const parentMarker = "E2E_W99_EXPLICIT_PARENT";
 const childMarker = "E2E_W99_EXPLICIT_CHILD";
 const finalMarker = "E2E_W99_PARENT_DONE";
@@ -36,15 +43,15 @@ describe("Todo99 Worker 有效选择真实执行", () => {
     await clearAppData();
   });
 
-  it("W99-E01: 显式子代理按 Worker 当前 Team 执行，原 profile 和父模型不变", async function () {
+  it("W99-E01: 显式子代理使用独立 API Key 模型，原 profile 和父模型不变", async function () {
     this.timeout(180000);
     const paths = getE2EAppDataPaths();
     const profilePath = join(paths.storageRoot, "agents", `${profileName}.md`);
     const originalProfile = [
       "---",
       `name: ${profileName}`,
-      "description: Review the requested marker with the configured account model.",
-      `model: ${encodeCustomModelValue(BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan, E2E_PLAN_NON_DEFAULT_MODEL)}`,
+      "description: Review the requested marker with the configured API Key model.",
+      `model: ${encodeCustomModelValue(effective.providerId, effective.modelId)}`,
       "thoughtLevel: high",
       "tools: Read",
       "maxTurns: 1",
@@ -55,13 +62,7 @@ describe("Todo99 Worker 有效选择真实执行", () => {
     await prepareV4ConversationE2E();
     await restartIntoWorkspace({
       afterElectronProcessExit: async () => {
-        await seedBigModelConnectionSelection({
-          kind: "team-coding-plan",
-          productId: "product-team-a",
-          organizationId: "org-team-a",
-          projectId: "proj-team-a",
-        });
-        await seedBigModelOAuthCredential();
+        await seedPersonalProviderConfig(paths.configFile, await workerProvider(effective.providerId));
         await mkdir(join(paths.storageRoot, "agents"), { recursive: true });
         await writeFile(profilePath, originalProfile, "utf8");
       },
@@ -81,11 +82,11 @@ describe("Todo99 Worker 有效选择真实执行", () => {
         record.querySource === "subagent" && JSON.stringify(record.request).includes(childMarker),
     );
     expect(child?.model).toEqual({
-      providerId: BUILTIN_MODEL_PROVIDER_IDS.bigmodelTeamCodingPlan,
-      modelId: E2E_PLAN_NON_DEFAULT_MODEL,
+      providerId: effective.providerId,
+      modelId: effective.modelId,
     });
     expect(child?.request.body).toMatchObject({
-      model: E2E_PLAN_NON_DEFAULT_MODEL,
+      model: effective.modelId,
       output_config: { effort: "high" },
     });
     expect(child?.error).toBeUndefined();
@@ -100,17 +101,16 @@ describe("Todo99 Worker 有效选择真实执行", () => {
 
   it("W99-E02/03/06: 绑定 Bot 的下一轮、附件和立即设置贯穿真实 Host/Worker", async function () {
     this.timeout(180000);
-    const host = await createWorkerSelectionIntegration();
+    const host = await createWorkerSelectionIntegration("w99-bot-" + Date.now(), {
+      personal: {
+        providers: [
+          await workerProvider(original.providerId),
+          await workerProvider(effective.providerId),
+        ],
+        defaultModelSelection: effective,
+      },
+    });
     try {
-      const original = {
-        providerId: BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan,
-        modelId: E2E_PLAN_NON_DEFAULT_MODEL,
-        options: { reasoningLevel: "high" },
-      };
-      const effective = {
-        ...original,
-        providerId: BUILTIN_MODEL_PROVIDER_IDS.bigmodelTeamCodingPlan,
-      };
       const created = await host.task.createTask({
         workspacePath: host.workspacePath,
         modelSelection: original,
@@ -181,12 +181,15 @@ describe("Todo99 Worker 有效选择真实执行", () => {
         expect((await waitRequest("E2E_W99_BOT_INITIAL")).model.providerId).toBe(
           original.providerId,
         );
-        await host.selectAccount(effective.providerId);
+        expect((await host.modelSelectionService.getView()).preferredSelection?.providerId).toBe(
+          effective.providerId,
+        );
         expect(await host.task.getTaskModelSelection({ taskId: created.taskId })).toEqual(original);
         await sendBot("E2E_W99_BOT_NEXT");
         const next = await waitRequest("E2E_W99_BOT_NEXT");
-        expect(next.model.providerId).toBe(effective.providerId);
+        expect(next.model).toEqual({ providerId: original.providerId, modelId: original.modelId });
         expect(next.request.body).toMatchObject({ output_config: { effort: "high" } });
+        expect(next.error).toBeUndefined();
         expect(harness.readState().bots["feishu-e2e"]?.draftOptions).toBeUndefined();
 
         await sendBot(`/model ${encodeCustomModelValue(effective.providerId, effective.modelId)}`);
@@ -263,18 +266,15 @@ describe("Todo99 Worker 有效选择真实执行", () => {
   });
 
   it("W99-E04: Worker 保留完整旧状态时明确拒绝新选择，交付后新提交可执行", async function () {
-    this.timeout(90000);
-    const host = await createWorkerSelectionIntegration();
+    this.timeout(180000);
+    const stagedProvider = await workerProvider(effective.providerId);
+    const host = await createWorkerSelectionIntegration("w99-lag-" + Date.now(), {
+      personal: {
+        providers: [await workerProvider(original.providerId)],
+        defaultModelSelection: original,
+      },
+    });
     try {
-      const original = {
-        providerId: BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan,
-        modelId: E2E_PLAN_NON_DEFAULT_MODEL,
-        options: { reasoningLevel: "high" },
-      };
-      const effective = {
-        ...original,
-        providerId: BUILTIN_MODEL_PROVIDER_IDS.bigmodelTeamCodingPlan,
-      };
       const created = await host.task.createTask({
         workspacePath: host.workspacePath,
         modelSelection: original,
@@ -299,10 +299,9 @@ describe("Todo99 Worker 有效选择真实执行", () => {
           await logWorkerFailure(host, target, "E2E_W99_LAG_INITIAL");
           throw error;
         });
-      await host.setDeliveryPaused(true);
-      await host.selectAccount(effective.providerId);
+      await host.stagePersonalProvider(stagedProvider);
       expect(
-        (await host.modelSelectionService.getView({ selection: original })).effectiveSelection,
+        (await host.modelSelectionService.getView({ selection: effective })).effectiveSelection,
       ).toEqual(effective);
       const beforeRejected = await host.agent.readSession(target);
       // 当前模型准入先于 turn 创建。旧用例等待 turn.failed，会把正确的拒绝 ACK
@@ -327,15 +326,31 @@ describe("Todo99 Worker 有效选择真实执行", () => {
         ),
       ).toBe(false);
       expect(await host.task.getTaskModelSelection({ taskId: created.taskId })).toEqual(original);
-      await host.setDeliveryPaused(false);
-      // 复用既有读取同步检查确认交付后再作新提交；没有给普通发送加等待机制。
-      await host.agent.readSession(target);
-      await host.task.sendPrompt({
-        taskId: created.taskId,
-        content: "E2E_W99_LAG_RECOVERED",
-        traceId: generateTraceId("w99"),
-        modelSelection: effective,
-      });
+      await host.publishPersonalProvider(stagedProvider);
+      // Personal 配置由真实 Worker 的文件轮询读入。只重试明确未准入的提交。
+      await browser.waitUntil(
+        async () => {
+          try {
+            await host.task.sendPrompt({
+              taskId: created.taskId,
+              content: "E2E_W99_LAG_RECOVERED",
+              traceId: generateTraceId("w99"),
+              modelSelection: effective,
+            });
+            return true;
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              error.name === "ZCodeV4CommandRejectedError" &&
+              (error as Error & { ack?: { reasonCode?: string } }).ack?.reasonCode === "modelUnavailable"
+            ) {
+              return false;
+            }
+            throw error;
+          }
+        },
+        { timeout: 15000, timeoutMsg: "Worker 未读取已发布的 API Key 模型" },
+      );
       let records: ModelIoRecord[] = [];
       await browser.waitUntil(
         async () => {
@@ -348,13 +363,30 @@ describe("Todo99 Worker 有效选择真实执行", () => {
               !record.error,
           );
         },
-        { timeout: 30000, timeoutMsg: "重新提交没有发出 Team 请求" },
+        { timeout: 30000, timeoutMsg: "重新提交未使用已发布的 API Key 模型" },
+      );
+      await browser.waitUntil(
+        async () => (await host.agent.readSession(target)).session.status === "idle",
+        { timeout: 15000, timeoutMsg: "重新提交未完成" },
       );
     } finally {
       await host.dispose();
     }
   });
 });
+
+async function workerProvider(providerId: string): Promise<PersonalProviderConfigSeed> {
+  const baseURL = await resolveSeededReplayBaseUrl();
+  if (!baseURL) throw new Error("Worker API Key 模型缺少本地模型回放地址");
+  return {
+    id: providerId,
+    label: providerId,
+    baseURL,
+    apiKey: getUpstreamApiKey(),
+    apiFormat: "anthropic-messages",
+    models: [{ id: original.modelId, reasoningLevel: { values: ["low", "high", "max"] } }],
+  };
+}
 
 type ModelIoRecord = {
   querySource?: string;

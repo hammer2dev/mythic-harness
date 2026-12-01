@@ -17,6 +17,17 @@ async function runtimeLogReader() {
   return read;
 }
 
+export async function readWindowsRuntimeHostPids(): Promise<Map<number, number>> {
+  const read = await runtimeLogReader();
+  const aliases = new Map<number, number>();
+  // native helper 启动日志直接记录启动者和 helper 的配对，避免临时查询 OS 进程表。
+  for (const match of (await read()).matchAll(/Windows runtime host spawned (\{[^}\r\n]+\})/gu)) {
+    const { helperPid, hostPid } = JSON.parse(match[1]!) as { helperPid: number; hostPid: number };
+    aliases.set(helperPid, hostPid);
+  }
+  return aliases;
+}
+
 /** 观察现有 Host 日志，不查询/改写生产缓存，也不为模型额外制造父 turn。 */
 export async function subagentUpdateCursor() {
   const read = await runtimeLogReader();

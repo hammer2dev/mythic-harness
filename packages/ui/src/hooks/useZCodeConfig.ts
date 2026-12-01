@@ -15,7 +15,7 @@ import type { ConfigOptionsStatus } from "@/store/zcodeSessionStoreTypes.js";
 import { useTabStore } from "@/store/TabStoreProvider.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 
-function useActiveWorkspaceIdentity(workspacePath: string): string | undefined {
+function useActiveWorkspaceKey(workspacePath: string): string | undefined {
   return useTabStore((state) => {
     if (!state.activeTabId) {
       return undefined;
@@ -26,7 +26,7 @@ function useActiveWorkspaceIdentity(workspacePath: string): string | undefined {
       return undefined;
     }
 
-    return activeTab.workspaceIdentity;
+    return undefined;
   });
 }
 
@@ -34,16 +34,16 @@ function useActiveWorkspaceIdentity(workspacePath: string): string | undefined {
 export function useToolbarConfigOptions(
   workspacePath: string,
   taskId: string | null,
-  workspaceIdentity?: string,
+  _unused?: string,
 ) {
-  const activeWorkspaceIdentity = useActiveWorkspaceIdentity(workspacePath);
-  const resolvedWorkspaceIdentity = workspaceIdentity ?? activeWorkspaceIdentity;
+  const activeWorkspaceKey = useActiveWorkspaceKey(workspacePath);
+  const resolvedWorkspaceKey = activeWorkspaceKey;
   const { configOptions, configOptionsStatus } = useZCodeSessionStore(
     useShallow((state) => {
       const workspaceState = selectWorkspaceZCodeState(
         state,
         workspacePath,
-        resolvedWorkspaceIdentity,
+        resolvedWorkspaceKey,
       );
       if (taskId && workspaceState.activeTaskId === taskId) {
         const taskConfigOptions = workspaceState.taskConfigOptionsByTaskId[taskId];

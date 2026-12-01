@@ -1,3 +1,10 @@
+import {
+  TID_V4_ROW,
+  TID_V4_SESSION_PANE,
+  TID_V4_STOP,
+  TID_V4_TIMELINE,
+  testId,
+} from "@zcode/shared/test-ids";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   getUpstreamRequestEvidence,
@@ -17,7 +24,7 @@ import {
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
   waitForV4Pane,
-  waitForV4TimelineContaining,
+  V4_MAIN_PANE_ID,
 } from "#e2e/helpers/v4-conversation";
 
 const TEST_TIMEOUT_MS = 180_000;
@@ -140,44 +147,129 @@ describe("SSE event 中途停发的真实 Desktop E2E diagnostic", () => {
   }
 });
 
-async function runStallScenario(scenario: StallScenario): Promise<void> {
-  await sendV4Prompt(`${scenario.marker}: observe the provider stream without adding assumptions.`);
-  const stallRequestIndex = scenario.stallRequestIndex ?? 0;
-  await browser.waitUntil(
-    async () => {
-      const evidence = await getUpstreamRequestEvidence({ includes: [scenario.marker] });
-      return evidence[stallRequestIndex]?.fixtureId === scenario.firstFixtureId;
+interface StallUiInterval {
+  startedAt: number;
+  endedAt: number | null;
+  cutoffSeenAt: number | null;
+  rowCount: number;
+  timelineTail: string;
+}
+
+type StallProbeWindow = Window & {
+  __e2eSseStallProbe?: () => StallUiInterval[];
+};
+
+async function observeStallUi(cutoffMarker: string | null): Promise<() => Promise<StallUiInterval[]>> {
+  await browser.execute(
+    (paneTestId, stopTestId, timelineTestId, rowPrefix, cutoff) => {
+      const target = window as StallProbeWindow;
+      const intervals: StallUiInterval[] = [];
+      let active: StallUiInterval | undefined;
+      const capture = () => {
+        const pane = document.querySelector<HTMLElement>(`[data-testid="${paneTestId}"]`);
+        const now = Date.now();
+        if (!pane?.querySelector(`[data-testid="${stopTestId}"]`)) {
+          if (active) active.endedAt = now;
+          active = undefined;
+          return;
+        }
+        const timeline = pane.querySelector<HTMLElement>(`[data-testid="${timelineTestId}"]`);
+        if (!active) {
+          active = {
+            startedAt: now,
+            endedAt: null,
+            cutoffSeenAt: null,
+            rowCount: pane.querySelectorAll(`[data-testid^="${rowPrefix}-"]`).length,
+            timelineTail: (timeline?.innerText ?? "").slice(-240),
+          };
+          intervals.push(active);
+        }
+        if (cutoff && active.cutoffSeenAt === null && timeline?.innerText.includes(cutoff)) {
+          active.cutoffSeenAt = now;
+        }
+      };
+      const observer = new MutationObserver(capture);
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["data-session-id"],
+      });
+      capture();
+      target.__e2eSseStallProbe = () => {
+        capture();
+        observer.disconnect();
+        return intervals;
+      };
     },
-    {
-      timeout: 30_000,
-      timeoutMsg: `${scenario.id} 目标 stall 请求没有进入 replay server`,
-    },
+    testId(TID_V4_SESSION_PANE, V4_MAIN_PANE_ID),
+    TID_V4_STOP,
+    TID_V4_TIMELINE,
+    TID_V4_ROW,
+    cutoffMarker,
   );
+  return () =>
+    browser.execute(() => {
+      const target = window as StallProbeWindow;
+      const intervals = target.__e2eSseStallProbe?.() ?? [];
+      delete target.__e2eSseStallProbe;
+      return intervals;
+    });
+}
 
-  if (scenario.cutoffMarker === "E2E_SSE_STALL_TEXT_PARTIAL") {
-    // 正文 cutoff 必须先真实投影到 live UI，不能只凭 fixture 声称越过 visible boundary。
-    await waitForV4TimelineContaining(scenario.cutoffMarker, 2_000);
-  } else {
-    // 其余 cutoff 不强制要求当前 UI 显示 reasoning/tool partial，但给事件进入 runtime 留出窗口。
-    await browser.pause(180);
+async function runStallScenario(scenario: StallScenario): Promise<void> {
+  const cutoff =
+    scenario.cutoffMarker === "E2E_SSE_STALL_TEXT_PARTIAL" ? scenario.cutoffMarker : null;
+  // 在 Renderer 内记录实际 Stop 按钮的可见区间，避免恢复后才读取短暂的 streaming 状态。
+  const readStallUi = await observeStallUi(cutoff);
+  const stallRequestIndex = scenario.stallRequestIndex ?? 0;
+  let outcomeObservedAt: number;
+  let stallUi: StallUiInterval[];
+  try {
+    await sendV4Prompt(`${scenario.marker}: observe the provider stream without adding assumptions.`);
+    await browser.waitUntil(
+      async () => {
+        const evidence = await getUpstreamRequestEvidence({ includes: [scenario.marker] });
+        return evidence[stallRequestIndex]?.fixtureId === scenario.firstFixtureId;
+      },
+      {
+        timeout: 30_000,
+        timeoutMsg: `${scenario.id} 目标 stall 请求没有进入 replay server`,
+      },
+    );
+    outcomeObservedAt = await waitForOutcome(scenario);
+  } finally {
+    stallUi = await readStallUi().catch(() => []);
   }
-
-  const stallPane = await getV4PaneSnapshot();
-  const stallRuntime = await getV4ConversationState();
-  expect(stallPane.canStop).toBe(true);
-  expect(stallRuntime.state).toBe("streaming");
-
-  const outcomeElapsedMs = await waitForOutcome(scenario);
-  expect(outcomeElapsedMs).toBeGreaterThanOrEqual(IDLE_TIMEOUT_LOWER_BOUND_MS);
-  // fixture 的下一个 ping 在 5s；必须在它到达前由 idle timeout 触发恢复或 terminal，
-  // 否则测到的是 delayed EOF，而不是“无 event”保护。
-  expect(outcomeElapsedMs).toBeLessThan(LATE_SENTINEL_OFFSET_MS);
-
   let evidence = await getUpstreamRequestEvidence({ includes: [scenario.marker] });
-  expect(evidence[stallRequestIndex]?.fixtureId).toBe(scenario.firstFixtureId);
+  const stalled = evidence[stallRequestIndex];
+  expect(stalled?.fixtureId).toBe(scenario.firstFixtureId);
   expect(evidence.length).toBeLessThanOrEqual(stallRequestIndex + 2);
 
   const second = evidence[stallRequestIndex + 1];
+  // 用 replay 记录的请求时间计时。读取 renderer 快照时，idle timeout 可能已经触发。
+  const stalledAt = Date.parse(stalled!.startedAt);
+  const outcomeAt = second ? Date.parse(second.startedAt) : outcomeObservedAt;
+  // Stop 是运行投影的可操作控制。必须在 stalled 请求与恢复之间真实可见。
+  const stall = stallUi.find(
+    (interval) =>
+      interval.startedAt < outcomeAt &&
+      (interval.endedAt ?? outcomeObservedAt) > stalledAt &&
+      (!cutoff ||
+        (interval.cutoffSeenAt !== null &&
+          interval.cutoffSeenAt >= stalledAt &&
+          interval.cutoffSeenAt < outcomeAt)),
+  );
+  if (!stall) {
+    throw new Error(
+      `${scenario.id} 在 stall 与恢复之间没有记录到所需的运行态：${JSON.stringify({ stalledAt, outcomeAt, cutoff, stallUi })}`,
+    );
+  }
+  const outcomeElapsedMs = outcomeAt - stalledAt;
+  expect(outcomeElapsedMs).toBeGreaterThanOrEqual(IDLE_TIMEOUT_LOWER_BOUND_MS);
+  // fixture 的下一个 ping 在 5s，恢复请求或终态必须早于它。
+  expect(outcomeElapsedMs).toBeLessThan(LATE_SENTINEL_OFFSET_MS);
   if (scenario.recovery === "required") {
     expect(second).toBeDefined();
   }
@@ -234,7 +326,7 @@ async function runStallScenario(scenario: StallScenario): Promise<void> {
       status: record.status,
     })),
     settled: summarizeRuntime(settledPane, settledRuntime),
-    stall: summarizeRuntime(stallPane, stallRuntime),
+    stall: { ...stall, canStop: true, state: "streaming" },
     toolBlockCount: toolBlocks.length,
     toolResult: toolResult
       ? {
@@ -249,7 +341,6 @@ async function runStallScenario(scenario: StallScenario): Promise<void> {
 }
 
 async function waitForOutcome(scenario: StallScenario): Promise<number> {
-  const startedAtMs = Date.now();
   const recoveryRequestCount = (scenario.stallRequestIndex ?? 0) + 2;
   await browser.waitUntil(
     async () => {
@@ -267,7 +358,7 @@ async function waitForOutcome(scenario: StallScenario): Promise<number> {
       timeoutMsg: `${scenario.id} 在 ${OUTCOME_TIMEOUT_MS}ms 内既未恢复也未进入 terminal`,
     },
   );
-  return Date.now() - startedAtMs;
+  return Date.now();
 }
 
 function summarizeRuntime(

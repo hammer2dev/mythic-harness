@@ -4,16 +4,17 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
+  clickTestIdByWebDriver,
   getE2EAppDataPaths,
   seedSettings,
 } from "#e2e/helpers/desktop-app";
+import { sel } from "#e2e/helpers/selectors";
 import {
   restartIntoWorkspace,
   seedReplayProvider,
@@ -25,6 +26,7 @@ import {
   startE2ENetworkCaptureProxy,
   type E2ENetworkCaptureResponseMock,
 } from "#e2e/helpers/network-capture-proxy";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 describe("Todo127 Built-in 设置刷新整链", () => {
   after(async () => {
@@ -35,6 +37,7 @@ describe("Todo127 Built-in 设置刷新整链", () => {
   it("BR117-N02：刷新进入目标 Registry，后续执行使用新配置且 Personal 不变", async function () {
     this.timeout(150_000);
     const providerId = "e2e-builtin-refresh";
+    const providerName = "E2E Builtin Refresh";
     const modelId = "E2E_BUILTIN_REFRESH_MODEL";
     const bodies: Record<string, unknown>[] = [];
     const server = createServer(async (request, response) => {
@@ -91,20 +94,21 @@ describe("Todo127 Built-in 设置刷新整链", () => {
         body: "",
       };
       const newCdn = { ...oldCdn, path: "/release-b.json" };
+      const failedCdn = { ...oldCdn, path: "/release-error.json", statusCode: 500 };
       clientConfig.data.configs.builtin_provider_config_json =
         "https://builtin-cdn.e2e.invalid/release-a.json";
       control.body = JSON.stringify(clientConfig);
       proxy = await startE2ENetworkCaptureProxy({
         artifactPath: join(artifacts, "network.json"),
         caDir: join(root, "ca"),
-        responseMocks: [control, oldCdn, newCdn],
+        responseMocks: [control, oldCdn, newCdn, failedCdn],
       });
       const network = proxy;
       await restartIntoWorkspace({
         afterElectronProcessExit: async () => {
           await seedReplayProvider({
             id: providerId,
-            name: "E2E Builtin Refresh",
+            name: providerName,
             apiKey: "e2e-only",
             baseURL: `http://127.0.0.1:${address.port}/v1`,
             models: [modelId],
@@ -144,9 +148,16 @@ describe("Todo127 Built-in 设置刷新整链", () => {
       const selectionBefore = await readLastSelectedAgentConfig();
       expect(selectionBefore?.model).toBe(`${providerId}/${modelId}`);
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
-      await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
-      const row = () => $(`[data-model-provider-model-id="${modelId}"]`);
+      await openModelProviderSettings();
+      const openProvider = () =>
+        clickTestIdByWebDriver(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
+      const dialog = () => $(sel("model-provider-dialog"));
+      const closeProvider = async () => {
+        await dialog().$('[data-slot="dialog-close"]').click();
+        await dialog().waitForExist({ reverse: true });
+      };
+      const row = () => dialog().$(`[data-model-provider-model-id="${modelId}"]`);
+      await openProvider();
       await browser.waitUntil(async () => (await row().getText()).includes("500K"), {
         timeout: 30_000,
         timeoutMsg: "初始 HTTPS release 未进入设置 Registry",
@@ -160,26 +171,47 @@ describe("Todo127 Built-in 设置刷新整链", () => {
         await button.waitForClickable({ timeout: 15_000 });
         expect(bodies[count - 1]?.model).toBe(modelId);
         expect(bodies[count - 1]?.top_p).toBe(marker);
-        await browser.waitUntil(
-          async () => {
-            const text = await browser.execute(() => document.body.innerText);
-            return text.includes("connected") || text.includes("连接成功");
-          },
-          { timeout: 15_000, timeoutMsg: "连接测试未成功完成" },
-        );
+        const feedback = dialog().$('[data-provider-detail-feedback-state="success"]');
+        await feedback.waitForDisplayed({ timeout: 15_000 });
+        expect(await feedback.getText()).toContain(`${providerName} / ${modelId}`);
+        await feedback.$("button").click();
+        await feedback.waitForExist({ reverse: true, timeout: 1_200 });
       };
       await probe(1, 0.17);
       clientConfig.data.configs.builtin_provider_config_json =
         "https://builtin-cdn.e2e.invalid/release-b.json";
       control.body = JSON.stringify(clientConfig);
-      const refresh = $('button[aria-label="刷新"],button[aria-label="Refresh"]');
-      await refresh.waitForClickable({ timeout: 15_000 });
-      await refresh.click();
+      // 刷新位于列表中。和用户一样先关闭配置弹窗，再刷新并重新打开。
+      await closeProvider();
+      await clickTestIdByWebDriver("model-provider-refresh");
+      await $(sel("model-provider-refresh")).waitForEnabled({ timeout: 30_000 });
+      await openProvider();
       await browser.waitUntil(async () => (await row().getText()).includes("700K"), {
         timeout: 30_000,
         timeoutMsg: "手动刷新未发布新 Registry 到设置页",
       });
       await probe(2, 0.37);
+
+      await closeProvider();
+      clientConfig.data.configs.builtin_provider_config_json =
+        "https://builtin-cdn.e2e.invalid/release-error.json";
+      control.body = JSON.stringify(clientConfig);
+      await clickTestIdByWebDriver("model-provider-refresh");
+      await browser.waitUntil(
+        () =>
+          browser.execute(() => {
+            const dismiss = document.querySelector<HTMLButtonElement>(
+              '[data-provider-detail-feedback-state="failure"][role="alert"] button',
+            );
+            if (!dismiss?.checkVisibility()) return false;
+            dismiss.click();
+            return true;
+          }),
+        { timeout: 30_000, timeoutMsg: "未显示可关闭的供应商刷新失败提示" },
+      );
+      await openProvider();
+      expect(await row().getText()).toContain("700K");
+      await probe(3, 0.37);
       expect(await readFile(paths.configFile, "utf8")).toBe(before);
       expect(await readLastSelectedAgentConfig()).toEqual(selectionBefore);
       await writeFile(

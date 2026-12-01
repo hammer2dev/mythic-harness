@@ -1,4 +1,4 @@
-// SPR07–09：生产 React + 真实组件；数据/平台在服务边界隔离，不改产品引用。
+// SPR07/09：生产 React + 真实组件；数据/平台在服务边界隔离，不改产品引用。
 import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -27,7 +27,6 @@ before(async () => {
     for (const path of [
       "packages/ui/src/v4/ConversationComposer.tsx",
       "packages/ui/src/LexicalChatInput.tsx",
-      "packages/ui/src/hooks/useWebRemoteControlStatus.ts",
     ]) {
       const { stdout } = await promisify(execFile)(
         "git",
@@ -84,32 +83,6 @@ after(async () => {
   await server?.close();
 });
 
-async function pendingUpdates(page) {
-  return page.evaluate(() => {
-    const element = document.querySelector('[data-testid="status-owner"]');
-    let fiber = element[Object.keys(element).find((key) => key.startsWith("__reactFiber"))];
-    for (; fiber; fiber = fiber.return) {
-      for (const candidate of [fiber, fiber.alternate]) {
-        let hook = candidate?.memoizedState;
-        while (hook) {
-          if (hook.queue && hook.memoizedState?.status) {
-            let count = 0,
-              start = hook.queue.pending,
-              update = start;
-            if (update)
-              do {
-                count++;
-                update = update.next;
-              } while (update && update !== start && count < 10000);
-            return count;
-          }
-          hook = hook.next;
-        }
-      }
-    }
-    throw new Error("Status hook queue not found");
-  });
-}
 for (const mobile of [false, true]) {
   const name = mobile ? "mobile" : "desktop";
   test("SPR07 historical projection release / " + name, async () => {
@@ -186,63 +159,6 @@ for (const mobile of [false, true]) {
       }
       assert.deepEqual(errors, []);
     } finally {
-      await page.close();
-    }
-  });
-  test("SPR08 remote status queue and lifecycle / " + name, async () => {
-    const page = await browser.newPage({ viewport: { width: mobile ? 390 : 1280, height: 900 } });
-    const evidence = {};
-    try {
-      await page.goto(server.resolvedUrls.local[0] + "?kind=status");
-      await page.getByTestId("status").waitFor();
-      await page.waitForTimeout(150);
-      evidence.before = await pendingUpdates(page);
-      await page.evaluate(() =>
-        window.retentionFixture.platforms[0].emit({ status: "idle" }, 1000),
-      );
-      await page.waitForTimeout(100);
-      evidence.after = await pendingUpdates(page);
-      await page.evaluate(() => {
-        const p = window.retentionFixture.platforms[0];
-        p.emit({ status: "idle", mobileConnected: true });
-        p.emit({ status: "idle", mobileConnected: false });
-        p.emit({ status: "idle", mobileConnected: true });
-      });
-      await page.waitForFunction(() =>
-        document
-          .querySelector('[data-testid="status"]')
-          .textContent.includes('"mobileConnected":true'),
-      );
-      await page.evaluate(() => window.retentionFixture.platforms[0].defer());
-      await page.waitForTimeout(100);
-      await page.getByRole("button", { name: "Enable", exact: true }).click();
-      await page.waitForFunction(
-        () => document.querySelector('[data-testid="status"]').textContent === '{"status":"idle"}',
-      );
-      await page.evaluate(() => window.retentionFixture.platforms[0].resolve());
-      assert.equal(await page.getByTestId("status").textContent(), '{"status":"idle"}');
-      await page.evaluate(() => window.retentionFixture.replacePlatform());
-      await page.getByRole("button", { name: "Enable", exact: true }).click();
-      await page.evaluate(() =>
-        window.retentionFixture.platforms[1].emit({ status: "idle", mobileConnected: true }),
-      );
-      await page.waitForFunction(() =>
-        document
-          .querySelector('[data-testid="status"]')
-          .textContent.includes('"mobileConnected":true'),
-      );
-      await page.evaluate(() => {
-        window.retentionFixture.platforms[0].resolve();
-        window.retentionFixture.unmount();
-      });
-      evidence.platforms = await page.evaluate(() =>
-        window.retentionFixture.platforms.map((p) => p.stats()),
-      );
-      assert(evidence.platforms.every((p) => p.listeners === 0));
-      assert(evidence.platforms[0].polls >= 2, "Real polling exercised");
-      assert(evidence.after <= 1, "Identical status updates retained: " + evidence.after);
-    } finally {
-      await writeFile(artifacts + "/" + name + "-status.json", JSON.stringify(evidence, null, 2));
       await page.close();
     }
   });

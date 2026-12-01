@@ -142,14 +142,13 @@ function carriesExtensionInputSource(envelope: { type: string; payload: unknown 
 }
 
 function workspaceKey(target: ZCodeAgentWorkspaceTarget): string {
-  return target.workspaceIdentity?.trim() || target.workspacePath;
+  return target.workspacePath;
 }
 
 function workspaceTarget(target: ZCodeAgentWorkspaceTarget): ZCodeAgentWorkspaceTarget {
   return {
     workspacePath: target.workspacePath,
-    ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-  };
+      };
 }
 
 type SubscriptionKind = "conversation" | "sessions-index" | "workspace-config";
@@ -925,8 +924,7 @@ export function createZCodeAgentConnectionScope(
       if (
         role !== "terminal-client" ||
         context.clientMode !== "desktop-continuous" ||
-        params.workspaceIdentity?.trim() ||
-        params.remoteSessionId
+        params.attachmentSessionId
       )
         return RpcEvent.None;
       return base.onDynamicLocalTtftFacts(workspaceTarget(params));
@@ -986,10 +984,6 @@ export function createZCodeAgentConnectionScope(
       // 资源事实不属于会话流，桌面 continuous 与手机 replayable attachment 均不能订阅。
       if (disposed || role !== "trusted-host-relay") return RpcEvent.None;
       return base.onDynamicMcpResourceSamples();
-    },
-    onDynamicRemoteConversationTelemetry() {
-      if (disposed || role !== "trusted-host-relay") return RpcEvent.None;
-      return base.onDynamicRemoteConversationTelemetry();
     },
     onDynamicMcpTelemetry() {
       assertOpen();

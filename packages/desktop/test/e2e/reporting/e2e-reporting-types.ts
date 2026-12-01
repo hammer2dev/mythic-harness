@@ -38,6 +38,7 @@ export type E2ELifecyclePhase =
   | "before-suite"
   | "after"
   | "after-session"
+  | "test-hook"
   | "complete";
 
 export interface E2ELifecycleEvent {
@@ -45,6 +46,8 @@ export interface E2ELifecycleEvent {
   completedAt: string;
   durationMs: number;
   error?: string;
+  hookName?: string;
+  testTitle?: string;
   phase: E2ELifecyclePhase;
   specs: string[];
   startedAt: string;
@@ -60,6 +63,7 @@ export interface E2ELifecyclePhaseSummary {
 
 export interface E2ELifecycleSummary {
   byPhase: Partial<Record<E2ELifecyclePhase, E2ELifecyclePhaseSummary>>;
+  failures: E2ELifecycleEvent[];
 }
 
 export interface TestResultLine {

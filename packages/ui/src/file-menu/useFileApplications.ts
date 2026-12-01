@@ -8,7 +8,7 @@ import { logger } from "@/logger.js";
 export function useFileApplications(target: FileApplicationTarget | null, isRemote = false) {
   const platform = usePlatform();
   const { intl } = useZCodeIntl();
-  const key = target ? `${target.path}\u0000${target.workspaceIdentity ?? ""}` : "";
+  const key = target ? `${target.path}\u0000${""}` : "";
   const targetRef = useRef(target);
   targetRef.current = target;
   const platformRef = useRef(platform);

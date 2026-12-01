@@ -206,7 +206,7 @@ SHR16/SHR18-SHR21 通过，新增 SHR22 在两个独立 Host 的新 prompt 断�
 生产代码保持不变，未提交。Windows Desktop 未运行。详细命令、PID、请求和校验日志见
 [路径复现记录](../packages/desktop/.e2e-artifacts/desktop-e2e-20260918095507282-p34362-d7288e0c52e18805/path-repro-validation/README.md)。
 
-保留六组 manual-review/pending E2E 和以下业务断言，不做 CI 准入：
+保留以下业务断言。六组用例已进入正式 Desktop E2E；准入记录和范围见 [覆盖矩阵](testing/conversation-session-e2e-coverage-matrix.md)。
 
 | 场景               | 保留或迁移的证据                                                                                                                           |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -1,5 +1,7 @@
 # Marketing Touch E2E 补齐实施规范
 
+> 2026-11-30 营销触达退役。删除 delivery、anonymous、entitlement、rewards 和 task-completion E2E。以下是历史实施与验证记录。
+
 正式回放维护（2026-10-15）：隔离 fixture 从已完成职业引导的账号启动；全局触达只等待应用壳，不要求固定项目已激活。MTA-05 按主 action 的稳定 test id 点击；Start Plan 导航会将按钮文案改为本地化的 View plan，不再硬编码 fixture 的 Run action；目标应选中独立的 Start Plan 节点。营销升级 fixture 在领取前保留可查询的个人项目和短期 Token，订阅列表仍为空；否则全局套餐入口检查会把凭据未知当成未就绪，四条升级路径都无法开始。其它领取 fixture 的前置状态保持原合同。
 
 ### 任务完成触发刷新（2026-09-18）

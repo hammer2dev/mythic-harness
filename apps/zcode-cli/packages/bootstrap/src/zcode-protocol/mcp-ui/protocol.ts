@@ -242,7 +242,7 @@ export async function openMcpUiInstance(
     throw new ProtocolRequestError(-32001, "MCP App connection is unavailable");
   const lease = mcpUiInstances.open(
     {
-      workspace: params.workspace.workspaceIdentity?.trim() || params.workspace.workspacePath,
+      workspace: params.workspace.workspacePath,
       accountContext: params.accountContext,
       sessionId: params.sessionId,
       pluginId: params.pluginId,

@@ -199,12 +199,12 @@ function applyTaskResults(
   });
 }
 
-export function useSettingsSync(params: { workspacePath?: string; workspaceIdentity?: string }) {
+export function useSettingsSync(params: { workspacePath?: string; }) {
   const { settingsSyncService } = useServices();
   const zcodeSessionService = useZCodeSessionService(
     params.workspacePath,
     undefined,
-    params.workspaceIdentity,
+    undefined,
   );
   const runningImportRef = useRef(0);
   const discoveryRequestRef = useRef(0);
@@ -226,7 +226,6 @@ export function useSettingsSync(params: { workspacePath?: string; workspaceIdent
       try {
         const rawDiscovery = await settingsSyncService.detect({
           workspacePath: params.workspacePath,
-          workspaceIdentity: params.workspaceIdentity,
         });
         if (!isCurrent()) return;
         const discovery = normalizeDiscovery(rawDiscovery);
@@ -292,7 +291,7 @@ export function useSettingsSync(params: { workspacePath?: string; workspaceIdent
         }));
       }
     },
-    [params.workspaceIdentity, params.workspacePath, settingsSyncService],
+    [params.workspacePath, settingsSyncService],
   );
 
   useEffect(() => {
@@ -508,7 +507,6 @@ export function useSettingsSync(params: { workspacePath?: string; workspaceIdent
           ? settingsSyncService
               .importSelected({
                 workspacePath: params.workspacePath,
-                workspaceIdentity: params.workspaceIdentity,
                 selections: importableSelections,
               })
               .then((imported) =>
@@ -544,7 +542,6 @@ export function useSettingsSync(params: { workspacePath?: string; workspaceIdent
         if (selections.some((selection) => selection.category === "skills")) {
           await invalidateDeferredDraftSessionForSkillChange({
             workspacePath: params.workspacePath,
-            workspaceIdentity: params.workspaceIdentity,
             reason: "settings-sync-skill-import",
           });
         }
@@ -592,7 +589,6 @@ export function useSettingsSync(params: { workspacePath?: string; workspaceIdent
       }
     },
     [
-      params.workspaceIdentity,
       params.workspacePath,
       settingsSyncService,
       zcodeSessionService,

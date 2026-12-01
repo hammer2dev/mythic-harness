@@ -390,10 +390,8 @@ function Fixture() {
               }
               totalCount={displayedRows.length}
               centerEmptyStateWithDock={draft}
-              compactEmptyStateWithDock={query.get("mobile") === "true"}
               sessionKey={session}
               scrollMemoryKey={`fixture::main::${session}`}
-              compactForRemoteControl={query.get("mobile") === "true"}
               scrollToBottomActionRef={back}
               scrollToQueryActionRef={locate}
               rowContext={{

@@ -22,13 +22,13 @@ type WorkspaceShellZCodeState = Pick<
 > &
   ReturnType<typeof getWorkspaceDisplayedTaskState>;
 
-export function useWorkspaceShellZCodeState(workspaceAbsPath: string, workspaceIdentity?: string) {
+export function useWorkspaceShellZCodeState(workspaceAbsPath: string, _unused?: string) {
   // App 之前直接订阅整个 workspaceZCodeState，streaming 每个 chunk 都会改 taskMessagesByTaskId。
   // 这会把侧边栏、Header、Git 派生逻辑一起拖进同步重渲染，性能 trace 里那串 long task 就是这样被放大的。
   // 这里把外壳真正依赖的字段收敛成浅比较选择器，避免消息流惊动无关 UI。
   const workspaceShellZCodeState = useZCodeSessionStore(
     useShallow((state): WorkspaceShellZCodeState => {
-      const workspaceState = selectWorkspaceZCodeState(state, workspaceAbsPath, workspaceIdentity);
+      const workspaceState = selectWorkspaceZCodeState(state, workspaceAbsPath, undefined);
       const displayedTaskState = getWorkspaceDisplayedTaskState(workspaceState);
       return {
         activeTaskId: workspaceState.activeTaskId,
@@ -47,7 +47,7 @@ export function useWorkspaceShellZCodeState(workspaceAbsPath: string, workspaceI
   );
 
   const reloadSessionDisabled = useZCodeSessionStore((state) => {
-    const workspaceState = selectWorkspaceZCodeState(state, workspaceAbsPath, workspaceIdentity);
+    const workspaceState = selectWorkspaceZCodeState(state, workspaceAbsPath, undefined);
     const actionScope = resolveWorkspaceModelConfigSyncScope(workspaceState);
     return hasBusyTaskInWorkspaceProvider(
       actionScope.provider,

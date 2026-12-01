@@ -55,7 +55,6 @@ import { logger } from "@/logger.js";
 import { WORKSPACE_FILE_TREE_VIRTUAL_ROW_HEIGHT_PX } from "@/workspace-file-tree/constants.js";
 import { getFileManagerLabel } from "@/workspace-file-tree/helpers.js";
 import { useInstalledFileTreeEditors } from "@/workspace-file-tree/useInstalledFileTreeEditors.js";
-import { useWorkspaceOpenInEditorTarget } from "@/hooks/useWorkspaceOpenInEditorTarget.js";
 import {
   resolveWorkspaceEditorSelection,
   resolveWorkspaceFileManagerEditor,
@@ -89,9 +88,8 @@ export function getWorkspaceFileTreeDirectoryLoadDepth(
 
 export function WorkspaceFileTree({
   workspacePath,
+  attachmentSessionId,
   workspaceName,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
   revealPath,
   temporaryExternalDirectory = false,
   canOpenLocalFileManager = false,
@@ -124,37 +122,25 @@ export function WorkspaceFileTree({
   }, []);
   const treeData = useWorkspaceFileTreeData({
     workspacePath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
-    enableWorkspaceFeatures: !temporaryExternalDirectory,
+    workspaceAttachmentSessionId: attachmentSessionId,
+      enableWorkspaceFeatures: !temporaryExternalDirectory,
   });
   const { installedEditors } = useInstalledFileTreeEditors();
-  const isRemoteWorkspaceFileTree = Boolean(workspaceRemoteSessionId || workspaceIdentity);
-  const { remoteTarget } = useWorkspaceOpenInEditorTarget({
-    workspacePath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
-  });
   const availableEditors = useMemo(
     () =>
-      isRemoteWorkspaceFileTree && !remoteTarget
-        ? []
-        : resolveWorkspaceEditorSelection({
-            installedEditors,
-            selectedEditorId: null,
-            remoteTarget,
-          }).availableEditors,
-    [installedEditors, isRemoteWorkspaceFileTree, remoteTarget],
+      resolveWorkspaceEditorSelection({
+        installedEditors,
+        selectedEditorId: null,
+      }).availableEditors,
+    [installedEditors],
   );
-  const wslFileManagerEditor = resolveWorkspaceFileManagerEditor(availableEditors, remoteTarget);
+  const wslFileManagerEditor = resolveWorkspaceFileManagerEditor(availableEditors);
   const canOpenInFileManager =
-    Boolean(wslFileManagerEditor) || (canOpenLocalFileManager && !isRemoteWorkspaceFileTree);
+    canOpenLocalFileManager;
   const hasFileSearchQuery = fileSearchQuery.trim().length > 0;
   const searchIndex = useWorkspaceFileSearchIndex({
     workspacePath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
-    enabled: hasFileSearchQuery,
+      enabled: hasFileSearchQuery,
   });
   const {
     entries: searchIndexEntries,
@@ -203,7 +189,7 @@ export function WorkspaceFileTree({
     setSelectedPath(null);
     setFileSearchQuery("");
     setShowChangedOnly(false);
-  }, [workspaceIdentity, workspacePath]);
+  }, [workspacePath]);
 
   useEffect(() => {
     if (!treeData.gitStatusAvailable) {
@@ -422,13 +408,7 @@ export function WorkspaceFileTree({
     if (!canOpenInFileManager) {
       return;
     }
-    const result = wslFileManagerEditor
-      ? await platform.openInEditor(wslFileManagerEditor.id, workspacePath, {
-          pathKind: "directory",
-          remoteTarget,
-          workspaceIdentity,
-        })
-      : await platform.openInFileManager(workspacePath);
+    const result = await platform.openInFileManager(workspacePath);
     if (!result.success) {
       logger.warn("[WorkspaceFileTree] 打开 workspace 路径失败", {
         path: workspacePath,
@@ -440,10 +420,7 @@ export function WorkspaceFileTree({
     canOpenInFileManager,
     intl,
     platform,
-    remoteTarget,
-    workspaceIdentity,
     workspacePath,
-    wslFileManagerEditor,
   ]);
 
   const handleCopyPath = useCallback(async () => {
@@ -604,11 +581,8 @@ export function WorkspaceFileTree({
     getPathLeaf(workspacePath) ||
     intl.formatMessage({ id: "workspaceFileTree.title" });
   const editorState = {
-    workspaceRemoteSessionId,
-    canOpenLocalFileManager,
+      canOpenLocalFileManager,
     installedEditors: availableEditors,
-    isRemoteWorkspaceFileTree,
-    remoteTarget,
     htmlClickOpensBrowser: localSettings?.fileTreeHtmlClickOpensBrowser === true,
   };
 
@@ -765,7 +739,6 @@ export function WorkspaceFileTree({
             contextMenuLabels={fileContextMenuLabels}
             editorState={editorState}
             workspacePath={workspacePath}
-            workspaceIdentity={workspaceIdentity}
             onSelect={setSelectedPath}
             onToggleDirectory={handleToggleDirectory}
             onRevealRow={handleRevealStickyFolderRow}
@@ -790,7 +763,6 @@ export function WorkspaceFileTree({
             })}
             workspaceTitle={workspaceTitle}
             workspacePath={workspacePath}
-            workspaceIdentity={workspaceIdentity}
             selectedPath={selectedPath}
             gitStatusByPath={treeData.gitStatusByPath}
             ignoredPathSet={treeData.ignoredPathSet}

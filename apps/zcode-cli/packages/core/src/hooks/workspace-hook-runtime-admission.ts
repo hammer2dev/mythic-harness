@@ -36,7 +36,6 @@ export type WorkspaceHookDispatchDecision =
 export interface WorkspaceHookAdmissionState {
   pendingCount: number;
   bundleDigest: string;
-  workspaceIdentity?: string;
 }
 
 export type WorkspaceHookAdmissionStateCallback = (state: WorkspaceHookAdmissionState) => void;
@@ -107,7 +106,7 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
       if (!this.activated) {
         this.activated = true;
         this.emitTelemetryOnce("workspace_hook.feature_disabled", {
-          workspaceIdentity: this.snapshot.workspaceIdentity,
+          workspacePath: this.snapshot.workspacePath,
           reasonCode: "workspace_hooks_feature_disabled",
           source,
         });
@@ -134,7 +133,7 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
   evaluateDispatch(input: WorkspaceHookDispatchInput): WorkspaceHookDispatchDecision {
     if (!this.matchesSnapshot(input)) {
       this.emitTelemetryOnce("workspace_hook.snapshot_mismatch", {
-        workspaceIdentity: this.snapshot.workspaceIdentity,
+        workspacePath: this.snapshot.workspacePath,
         reasonCode: "workspace_hooks_snapshot_mismatch",
         bundleDigest: input.bundleDigest,
         declarationDigest: input.hookDeclarationDigest,
@@ -155,7 +154,7 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
     }
     if (this.bootstrapFailed) {
       this.emitTelemetryOnce("workspace_hook.trust_store_failure", {
-        workspaceIdentity: this.snapshot.workspaceIdentity,
+        workspacePath: this.snapshot.workspacePath,
         reasonCode: "workspace_hooks_trust_store_corrupt",
       });
       return {
@@ -166,7 +165,7 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
     if (
       !this.validatedRevision ||
       !this.coordinator.validateSecurityRevision(
-        this.snapshot.workspaceIdentity,
+        this.snapshot.workspacePath,
         this.validatedRevision,
       )
     ) {
@@ -181,7 +180,7 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
     );
     if (!item || item.hookDeclarationDigest !== input.hookDeclarationDigest) {
       this.emitTelemetryOnce("workspace_hook.snapshot_mismatch", {
-        workspaceIdentity: this.snapshot.workspaceIdentity,
+        workspacePath: this.snapshot.workspacePath,
         bundleDigest: this.snapshot.bundleDigest,
         declarationDigest: input.hookDeclarationDigest,
         reasonCode: "workspace_hooks_snapshot_mismatch",
@@ -195,7 +194,7 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
     const reasonCode = item.reasonCode ?? "workspace_hooks_blocked_untrusted";
     if (reasonCode === "workspace_hooks_blocked_by_policy") {
       this.emitTelemetryOnce("workspace_hook.policy_blocked", {
-        workspaceIdentity: this.snapshot.workspaceIdentity,
+        workspacePath: this.snapshot.workspacePath,
         bundleDigest: this.snapshot.bundleDigest,
         declarationDigest: item.hookDeclarationDigest,
         reasonCode,
@@ -249,8 +248,8 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
   }
 
   replaceSnapshot(snapshot: WorkspaceHookBundleSnapshot): void {
-    if (snapshot.workspaceIdentity !== this.snapshot.workspaceIdentity) {
-      // 不变式：调用方只能用同一 workspaceIdentity 的快照替换当前快照。跨 identity
+    if (snapshot.workspacePath !== this.snapshot.workspacePath) {
+      // 不变式：调用方只能用同一 workspaceAnchor 的快照替换当前快照。跨 identity
       // 替换意味着调用方混淆了 workspace 边界——这是编程错误而非运行时条件，故抛错
       // 而非静默 no-op 或返回软结果（fail-loud）。调用方必须：
       //   1. 在调用前完成其自身的写入提交（本 Runtime 不回滚外部写入）；
@@ -302,8 +301,8 @@ export class WorkspaceHookRuntimeAdmission implements WorkspaceHookRuntimeAdmiss
     this.onAdmissionStateChanged({
       pendingCount,
       bundleDigest: this.snapshot.bundleDigest,
-      ...(this.snapshot.workspaceIdentity
-        ? { workspaceIdentity: this.snapshot.workspaceIdentity }
+      ...(this.snapshot.workspacePath
+        ? { workspacePath: this.snapshot.workspacePath }
         : {}),
     });
   }

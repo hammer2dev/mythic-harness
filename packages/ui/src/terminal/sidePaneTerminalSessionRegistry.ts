@@ -84,7 +84,7 @@ export interface SidePaneTerminalSessionEntry {
   connection?: ReturnType<typeof createSidePaneTerminalConnection>;
   cwd: string;
   /**
-   * 该 terminal 所属的 workspaceKey（= workspaceIdentity?.trim() || workspacePath）。
+   * 该 terminal 所属的 workspaceKey（= workspacePath）。
    * 仅用于 workspace tab 真正关闭时按 workspaceKey 批量回收（对称下侧 openWorkspaceKeys 回收）。
    * 切 workspace 不会触发回收，只有该 workspace 从 openWorkspaceKeys 移除才回收。
    */

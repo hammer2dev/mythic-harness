@@ -11,7 +11,6 @@ export interface CodeCommentRange {
 export interface CodeCommentPayload extends CodeCommentRange {
   id?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   sourcePath?: string;
   sourceTitle: string;
   selectedText: string;
@@ -27,7 +26,6 @@ export interface CodeCommentComposerAttachment extends CodeCommentPayload {
 export interface CodeCommentRemovePayload {
   id: string;
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface CodeCommentPreview extends CodeCommentRange {
@@ -48,12 +46,12 @@ type CodeCommentRemoveFromChatEvent = CustomEvent<CodeCommentRemovePayload>;
 
 const removedCodeCommentKeys = new Set<string>();
 
-export function getCodeCommentWorkspaceKey(workspacePath: string, workspaceIdentity?: string) {
-  return workspaceIdentity?.trim() || workspacePath;
+export function getCodeCommentWorkspaceKey(workspacePath: string, _unused?: string) {
+  return workspacePath;
 }
 
 function getCodeCommentRemovalKey(payload: CodeCommentRemovePayload) {
-  return `${getCodeCommentWorkspaceKey(payload.workspacePath, payload.workspaceIdentity)}\0${payload.id}`;
+  return `${getCodeCommentWorkspaceKey(payload.workspacePath, undefined)}\0${payload.id}`;
 }
 
 export function isCodeCommentMarkedRemoved(payload: CodeCommentRemovePayload) {
@@ -95,9 +93,7 @@ export function isCodeCommentRemovePayload(payload: unknown): payload is CodeCom
     typeof (payload as CodeCommentRemovePayload).id === "string" &&
     (payload as CodeCommentRemovePayload).id.length > 0 &&
     typeof (payload as CodeCommentRemovePayload).workspacePath === "string" &&
-    (payload as CodeCommentRemovePayload).workspacePath.length > 0 &&
-    ((payload as CodeCommentRemovePayload).workspaceIdentity === undefined ||
-      typeof (payload as CodeCommentRemovePayload).workspaceIdentity === "string")
+    (payload as CodeCommentRemovePayload).workspacePath.length > 0
   );
 }
 
@@ -108,8 +104,6 @@ export function isCodeCommentPayload(payload: unknown): payload is CodeCommentPa
     payload !== null &&
     typeof candidate.workspacePath === "string" &&
     candidate.workspacePath.length > 0 &&
-    (candidate.workspaceIdentity === undefined ||
-      typeof candidate.workspaceIdentity === "string") &&
     typeof candidate.sourcePath === "string" &&
     candidate.sourcePath.length > 0 &&
     typeof candidate.sourceTitle === "string" &&
@@ -182,7 +176,7 @@ function parseCodeCommentItem(
   rawItem: string,
   index: number,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): CodeCommentComposerAttachment | null {
   const fileMatch = /^File:\s*(.+)$/m.exec(rawItem);
   const linesMatch = /^Lines:\s*(.+)$/m.exec(rawItem);
@@ -213,7 +207,6 @@ function parseCodeCommentItem(
   return {
     id: `parsed-code-comment-${index + 1}-${range.startLine}-${range.endLine}`,
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     sourcePath,
     sourceTitle: getSourceTitle(sourcePath),
     startLine: range.startLine,
@@ -227,7 +220,6 @@ export function parsePromptCodeComments(
   content: string,
   options: {
     workspacePath: string;
-    workspaceIdentity?: string;
   },
 ): ParsedCodeCommentPrompt {
   // 这里不能使用 multiline 的 `$`，否则非贪婪匹配会在第一行 `## Comment 1` 后提前停止，
@@ -253,7 +245,7 @@ export function parsePromptCodeComments(
     .filter(Boolean);
   const codeCommentAttachments = rawItems
     .map((item, index) =>
-      parseCodeCommentItem(item, index, options.workspacePath, options.workspaceIdentity),
+      parseCodeCommentItem(item, index, options.workspacePath, undefined),
     )
     .filter((item): item is CodeCommentComposerAttachment => item !== null);
 

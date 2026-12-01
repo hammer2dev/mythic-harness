@@ -6,13 +6,13 @@ import { logger } from "@/logger.js";
 export function useBotGroupTask(
   taskId: string | null,
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ) {
   const { botsService, broadcastService } = useServices();
   const [context, setContext] = useState<BotContextState | null>(null);
   const [provider, setProvider] = useState<FeishuBotProvider>();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   useEffect(() => {
     let disposed = false;
     let revision = 0;
@@ -28,9 +28,8 @@ export function useBotGroupTask(
         const nextContext =
           states.find(
             (state) =>
-              (state.group?.taskWorkspaces?.[taskId]?.workspaceIdentity?.trim() ||
-                state.group?.taskWorkspaces?.[taskId]?.workspacePath ||
-                state.workspaceIdentity?.trim() ||
+              (state.group?.taskWorkspaces?.[taskId]?.workspacePath ||
+                undefined ||
                 state.workspacePath) === workspaceKey && state.group?.taskIds.includes(taskId),
           ) ?? null;
         setContext(nextContext);
@@ -136,7 +135,6 @@ export function useBotGroupTask(
           threadId: context.group.threadId,
           taskId,
           workspacePath,
-          workspaceIdentity,
           messageId,
         });
       } catch (error) {
@@ -145,7 +143,7 @@ export function useBotGroupTask(
         setBusyId(null);
       }
     },
-    [botsService, context, taskId, workspacePath, workspaceIdentity],
+    [botsService, context, taskId, workspacePath],
   );
   return { context, provider, busyId, retry, reconcile, retryPreparation };
 }

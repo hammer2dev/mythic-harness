@@ -6,9 +6,8 @@ import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   getV4Messages,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
-  waitForV4ComposerText,
   waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import { waitForUpstreamRequest } from "#e2e/helpers/conversation-session-network";
@@ -38,9 +37,7 @@ describe("conversation session plan approval feedback user message", () => {
     ].join(" ");
     const feedback = `${FEEDBACK_MARKER}_${runId}: add explicit test coverage before implementation.`;
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "composer should clear after sending prompt");
-    await waitForV4UserMessageContaining(PROMPT_MARKER);
+    await sendV4PromptAndWaitAccepted(prompt, PROMPT_MARKER, "Plan approval prompt was not accepted");
 
     await waitForUpstreamRequest(
       {

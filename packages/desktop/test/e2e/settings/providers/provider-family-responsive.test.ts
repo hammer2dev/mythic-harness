@@ -8,8 +8,6 @@ import {
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_SETTINGS_PAGE,
   TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
 import {
@@ -19,6 +17,7 @@ import {
 } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart";
 import { sel } from "#e2e/helpers/selectors";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import { PROVIDER_RESPONSIVE_TEAM_NAME } from "#e2e/fixtures/provider-family-responsive";
 
 const TEAM_KEY = "team:bigmodel:product-team-a:org-team-a:proj-team-a";
@@ -55,9 +54,7 @@ async function visible(testID: string) {
 }
 
 async function openProviderSettings() {
-  await (await visible(TID_TASK_SETTINGS_BUTTON)).click();
-  await (await visible(TID_SETTINGS_PAGE)).waitForDisplayed();
-  await (await visible(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"))).click();
+  await openModelProviderSettings();
   // 当前家庭由隔离配置恢复；重新进入时不能再次点击导航，避免测试主动覆盖待验证的套餐选择。
   // 等待应用的真实刷新状态结束，避免初次加载替换选项节点而产生 stale element。
   await browser.waitUntil(
@@ -80,6 +77,10 @@ async function setScenario(enabled: boolean) {
 }
 
 describe("供应商真实应用响应式回归", () => {
+  // 官方账号 Provider（zhipu-account）已从环境供应商列表过滤，Start Plan family 详情 UI 不再渲染。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
   it("CTP-12: 长团队名宽窄布局、独立 Start 导航和团队选择持久化", async function () {
     this.timeout(180000);
     await setScenario(true);

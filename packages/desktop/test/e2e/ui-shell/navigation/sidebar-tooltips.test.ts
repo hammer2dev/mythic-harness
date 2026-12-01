@@ -57,16 +57,16 @@ describe("SBT sidebar tooltip delay", () => {
         );
         const element = document.querySelector(selector)!;
         element.addEventListener(
-          "pointermove",
+          "pointerenter",
           (event) => {
             const pointer = event as PointerEvent;
             state.__sidebarTooltipPointer = { x: pointer.clientX, y: pointer.clientY };
             const start = performance.now();
             const observer = new MutationObserver(() => {
-              const tooltip = document.querySelector(
-                '[data-slot="tooltip-content"][data-state$="open"]',
-              );
-              if (!tooltip) return;
+              // TaskRowActionButton attaches the tooltip to a span around its button.
+              const tooltipId = element.closest("[aria-describedby]")?.getAttribute("aria-describedby");
+              const tooltip = tooltipId ? document.getElementById(tooltipId) : null;
+              if (!tooltip?.closest('[data-slot="tooltip-content"][data-state$="open"]')) return;
               state.__sidebarTooltipProbe = {
                 elapsed: performance.now() - start,
                 text: tooltip.textContent ?? "",
@@ -74,7 +74,12 @@ describe("SBT sidebar tooltip delay", () => {
               observer.disconnect();
             });
             state.__sidebarTooltipObserver = observer;
-            observer.observe(document.body, { subtree: true, childList: true });
+            observer.observe(document.body, {
+              subtree: true,
+              childList: true,
+              attributes: true,
+              attributeFilter: ["aria-describedby", "data-state"],
+            });
           },
           { once: true },
         );
@@ -85,6 +90,11 @@ describe("SBT sidebar tooltip delay", () => {
           () => browser.execute(() => Boolean((window as TooltipWindow).__sidebarTooltipProbe)),
           { timeout: 5000, timeoutMsg: `Tooltip did not open: ${selector}` },
         );
+        const timing = await browser.execute(() => (window as TooltipWindow).__sidebarTooltipProbe!);
+        measurements.push({ selector, ...timing });
+        if (sidebarDelay) expect(timing.elapsed).toBeGreaterThanOrEqual(275);
+        expect(timing.elapsed).toBeLessThan(1500);
+        expect(timing.text.trim().length).toBeGreaterThan(0);
       } catch (error) {
         await browser.saveScreenshot(join(artifacts, "failure.png"));
         const diagnostic = await browser.execute((selector) => {
@@ -92,6 +102,7 @@ describe("SBT sidebar tooltip delay", () => {
           const rect = element.getBoundingClientRect();
           return {
             selector,
+            measurement: (window as TooltipWindow).__sidebarTooltipProbe,
             pointer: (window as TooltipWindow).__sidebarTooltipPointer,
             hits: (window as TooltipWindow).__sidebarTooltipHits,
             element: element.outerHTML,
@@ -105,11 +116,6 @@ describe("SBT sidebar tooltip delay", () => {
         await writeFile(join(artifacts, "failure.json"), JSON.stringify(diagnostic, null, 2));
         throw error;
       }
-      const timing = await browser.execute(() => (window as TooltipWindow).__sidebarTooltipProbe!);
-      measurements.push({ selector, ...timing });
-      if (sidebarDelay) expect(timing.elapsed).toBeGreaterThanOrEqual(275);
-      expect(timing.elapsed).toBeLessThan(1500);
-      expect(timing.text.trim().length).toBeGreaterThan(0);
     };
     for (const selector of selectors) await checkHint(selector);
     await browser.saveScreenshot(join(artifacts, "sidebar.png"));
@@ -117,12 +123,13 @@ describe("SBT sidebar tooltip delay", () => {
     // 用原生 pointer 路径验证提前移出，不通过直接派发事件绕过命中测试。
     await browser.action("pointer").move({ x: 1000, y: 500 }).perform();
     await browser.pause(350);
-    await $('[data-testid="sidebar-search-open"]').moveTo();
+    const search = $('[data-testid="sidebar-search-open"]');
+    await search.moveTo();
     await browser.pause(100);
-    expect(await $$('[data-slot="tooltip-content"]').length).toBe(0);
+    expect(await search.getAttribute("aria-describedby")).toBeNull();
     await browser.action("pointer").move({ x: 1000, y: 500 }).perform();
     await browser.pause(350);
-    expect(await $$('[data-slot="tooltip-content"]').length).toBe(0);
+    expect(await search.getAttribute("aria-describedby")).toBeNull();
 
     await $(`${project} [data-testid="virtual-project-files"]`).click();
     const panel = '[data-testid="workspace-file-tree-panel"]';

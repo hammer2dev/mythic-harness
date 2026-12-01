@@ -19,6 +19,7 @@ import {
   getV4Messages,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   type V4CompactMarkerSnapshot,
   waitForV4ComposerText,
@@ -255,8 +256,7 @@ async function assertAutoCompactBeforeEditRerun(runId: number) {
   const seedPrompt = `${seedMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
   const editedPrompt = `${editMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
 
-  await sendV4Prompt(contextPrompt);
-  await waitForV4ComposerText("", "auto compact edit context 发送后输入框没有清空");
+  await sendV4PromptAndWaitAccepted(contextPrompt, contextMarker, "auto compact edit context 未接收");
   await waitForUpstreamRequestContaining(contextMarker, 30000);
   await waitForV4ConversationState(
     (snapshot) => snapshot.state === "idle" && snapshot.queueCount === 0,
@@ -264,8 +264,11 @@ async function assertAutoCompactBeforeEditRerun(runId: number) {
     90000,
   );
 
-  await sendV4Prompt(secondContextPrompt);
-  await waitForV4ComposerText("", "auto compact edit second context 发送后输入框没有清空");
+  await sendV4PromptAndWaitAccepted(
+    secondContextPrompt,
+    secondContextMarker,
+    "auto compact edit second context 未接收",
+  );
   await waitForUpstreamRequestContaining(secondContextMarker, 30000);
   await waitForV4ConversationState(
     (snapshot) => snapshot.state === "idle" && snapshot.queueCount === 0,
@@ -273,8 +276,7 @@ async function assertAutoCompactBeforeEditRerun(runId: number) {
     90000,
   );
 
-  await sendV4Prompt(seedPrompt);
-  await waitForV4ComposerText("", "auto compact edit seed 发送后输入框没有清空");
+  await sendV4PromptAndWaitAccepted(seedPrompt, seedMarker, "auto compact edit seed 未接收");
   await waitForUpstreamRequestContaining(seedMarker, 30000);
   await waitForV4ConversationState(
     (snapshot) => snapshot.state === "idle" && snapshot.queueCount === 0,
@@ -297,8 +299,7 @@ async function assertAutoCompactBeforeEditRerun(runId: number) {
 async function seedAutoCompactHistory(runId: number, scope: string) {
   const marker = `E2E_AUTO_COMPACT_CONTEXT_SEED_WARMUP_${scope}_${runId}`;
   const prompt = `${marker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-  await sendV4Prompt(prompt);
-  await waitForV4ComposerText("", `${scope} auto compact warmup 后输入框没有清空`);
+  await sendV4PromptAndWaitAccepted(prompt, marker, `${scope} auto compact warmup 未接收`);
   await waitForUpstreamRequestContaining(marker, 30000);
   await waitForV4ConversationState(
     (snapshot) => snapshot.state === "idle" && snapshot.queueCount === 0,

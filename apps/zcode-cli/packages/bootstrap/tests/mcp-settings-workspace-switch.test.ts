@@ -254,7 +254,6 @@ it("设置授权只通知相同 workspace 的活跃会话，刷新失败不改�
   );
   const authority = createWorkspaceMcpTrust({
     workingDirectory: workspace,
-    workspaceIdentity: "identity-A",
     env: {},
   });
   const digest = (await authority.inspect()).probe!.declarationDigest;
@@ -284,7 +283,6 @@ it("设置授权只通知相同 workspace 的活跃会话，刷新失败不改�
     workspace: {
       workspaceKey: "identity-A",
       workspacePath: workspace,
-      workspaceIdentity: "identity-A",
     },
     serverName: "probe",
     declarationDigest: digest,

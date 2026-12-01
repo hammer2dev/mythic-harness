@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "noEmit": true,
     "outDir": "out/host",
     "rootDir": "src/host",
     "lib": ["es2025"]

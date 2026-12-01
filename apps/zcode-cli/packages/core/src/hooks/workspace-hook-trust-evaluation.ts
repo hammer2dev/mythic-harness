@@ -22,7 +22,7 @@ export function evaluateWorkspaceHookEntry(input: {
   storeStatus: WorkspaceHookTrustStoreStatus;
 }): WorkspaceHookEffectiveState {
   const { entry, snapshot, policy } = input;
-  const key = trustKey(snapshot.workspaceIdentity, entry.hookDeclarationDigest);
+  const key = trustKey(snapshot.workspacePath, entry.hookDeclarationDigest);
   const persistent = input.persistentRecords.get(key);
   let trustState: WorkspaceHookTrustState;
   // 入口脚本不存在或无法读取（D24）：没有可审核的内容，即使存在匹配 record 也不放行。
@@ -57,7 +57,7 @@ export function evaluateWorkspaceHookEntry(input: {
     admissionClass: mapped.admissionClass,
     effectiveRunnable:
       mapped.admissionClass === "admitted" && entry.configuredEnabled && policy.mode !== "deny",
-    workspaceIdentity: snapshot.workspaceIdentity,
+    workspacePath: snapshot.workspacePath,
     bundleDigest: snapshot.bundleDigest,
     hookDeclarationDigest: entry.hookDeclarationDigest,
     sourcePaths: [
@@ -71,8 +71,8 @@ export function evaluateWorkspaceHookEntry(input: {
   });
 }
 
-export function trustKey(workspaceIdentity: string, hookDeclarationDigest: string): string {
-  return `${workspaceIdentity}\u0000${hookDeclarationDigest}`;
+export function trustKey(workspaceAnchor: string, hookDeclarationDigest: string): string {
+  return `${workspaceAnchor}\u0000${hookDeclarationDigest}`;
 }
 
 function hasStaleSlotRecord(
@@ -83,7 +83,7 @@ function hasStaleSlotRecord(
   const source = snapshot.sourceFiles[entry.sourceFileIndex];
   if (!source) return false;
   for (const record of records) {
-    if (record.workspaceIdentity !== snapshot.workspaceIdentity) continue;
+    if (record.workspacePath !== snapshot.workspacePath) continue;
     if (record.hookDeclarationDigest === entry.hookDeclarationDigest) continue;
     if (
       record.sourceDiscoveryOrderAtGrant === undefined ||

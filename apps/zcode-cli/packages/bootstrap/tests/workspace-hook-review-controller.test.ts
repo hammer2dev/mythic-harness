@@ -29,7 +29,7 @@ function snapshot(
   const enabled = input.enabled ?? true;
   return createWorkspaceHookBundleSnapshot({
     schemaVersion: 1,
-    workspaceIdentity: WORKSPACE,
+    workspacePath: WORKSPACE,
     discoveredAt: "2026-08-06T00:00:00.000Z",
     sourceFiles: [
       {
@@ -99,7 +99,7 @@ function fixture(
     initialSnapshot?: WorkspaceHookBundleSnapshot;
     rebuildError?: Error;
     policyProvider?: InMemoryWorkspaceHookPolicyProvider;
-    resolveTargetTrustIdentity?: (workspaceIdentity: string) => Promise<string>;
+    resolveTargetTrustIdentity?: (workspacePath: string) => Promise<string>;
     workspaceKey?: string;
   } = {},
 ) {
@@ -132,7 +132,7 @@ function fixture(
   const store = {
     grant: vi.fn(async (next: any[]) => {
       records = [
-        ...records.filter((record) => record.workspaceIdentity !== WORKSPACE),
+        ...records.filter((record) => record.workspacePath !== WORKSPACE),
         ...next,
       ];
       return { schemaVersion: 1 as const, records };
@@ -188,7 +188,7 @@ async function pendingRequest(value: ReturnType<typeof fixture>) {
   const activation = value.admission.activate("startup");
   const current = value.admission.getCurrentSnapshot();
   await value.controller.requestReview({
-    workspaceIdentity: current.workspaceIdentity,
+    workspacePath: current.workspacePath,
     bundleDigest: current.bundleDigest,
   });
   await vi.waitFor(() => {
@@ -214,7 +214,7 @@ describe("WorkspaceHookReviewController", () => {
 
     await expect(
       value.controller.requestReview({
-        workspaceIdentity: current.workspaceIdentity,
+        workspacePath: current.workspacePath,
         bundleDigest: current.bundleDigest,
       }),
     ).resolves.toMatchObject({ accepted: true });
@@ -253,7 +253,7 @@ describe("WorkspaceHookReviewController", () => {
 
     await expect(
       value.controller.requestReview({
-        workspaceIdentity: current.workspaceIdentity,
+        workspacePath: current.workspacePath,
         bundleDigest: current.bundleDigest,
       }),
     ).resolves.toEqual({
@@ -271,7 +271,7 @@ describe("WorkspaceHookReviewController", () => {
     const value = fixture();
     const current = value.admission.getCurrentSnapshot();
     const target = {
-      workspaceIdentity: current.workspaceIdentity,
+      workspacePath: current.workspacePath,
       bundleDigest: current.bundleDigest,
     };
 
@@ -289,7 +289,7 @@ describe("WorkspaceHookReviewController", () => {
       const value = fixture();
       const current = value.admission.getCurrentSnapshot();
       const target = {
-        workspaceIdentity: current.workspaceIdentity,
+        workspacePath: current.workspacePath,
         bundleDigest: current.bundleDigest,
       };
 
@@ -331,7 +331,7 @@ describe("WorkspaceHookReviewController", () => {
         sessionId: request.sessionId,
         taskId: request.taskId,
         runId: request.runId,
-        workspaceIdentity: request.workspaceIdentity,
+        workspacePath: request.workspacePath,
         bundleDigest: request.bundleDigest,
         reviewFlowId: request.reviewFlowId,
         generation: request.generation,
@@ -379,7 +379,7 @@ describe("WorkspaceHookReviewController", () => {
       sessionId: request.sessionId,
       taskId: request.taskId,
       runId: request.runId,
-      workspaceIdentity: request.workspaceIdentity,
+      workspacePath: request.workspacePath,
       bundleDigest: request.bundleDigest,
       reviewFlowId: request.reviewFlowId,
       generation: request.generation,
@@ -415,7 +415,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -446,10 +446,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -487,7 +484,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -535,10 +532,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation + 1,
@@ -567,10 +561,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -610,10 +601,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -647,10 +635,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -675,21 +660,21 @@ describe("WorkspaceHookReviewController", () => {
 
     await expect(
       value.controller.requestReview({
-        workspaceIdentity: WORKTREE_KEY,
+        workspacePath: WORKTREE_KEY,
         bundleDigest: "b".repeat(64),
       }),
     ).resolves.toMatchObject({ accepted: true });
     await expect(
       value.controller.revokeCurrent({
         sessionId: "session-1",
-        workspaceIdentity: WORKTREE_KEY,
+        workspacePath: WORKTREE_KEY,
         bundleDigest: "b".repeat(64),
         hookDeclarationDigests: [DIGEST],
       }),
     ).resolves.toMatchObject({ accepted: true });
     // revoke 写入的仍是 Trust identity（源仓库），不是 worktree 的 workspaceKey。
     expect(value.store.revoke).toHaveBeenCalledWith({
-      workspaceIdentity: WORKSPACE,
+      workspacePath: WORKSPACE,
       hookDeclarationDigests: [DIGEST],
     });
     expect(resolveTargetTrustIdentity).toHaveBeenCalledWith(WORKTREE_KEY);
@@ -697,7 +682,7 @@ describe("WorkspaceHookReviewController", () => {
     // resolver 不认的其他路径仍按 mismatch 拒绝。
     await expect(
       value.controller.requestReview({
-        workspaceIdentity: "/other/workspace",
+        workspacePath: "/other/workspace",
         bundleDigest: "b".repeat(64),
       }),
     ).resolves.toEqual({ accepted: false, reasonCode: "workspace_hooks_snapshot_mismatch" });
@@ -714,7 +699,7 @@ describe("WorkspaceHookReviewController", () => {
     // UI Banner 用自己的 workspaceKey（worktree 路径）发起 requestReview。
     await expect(
       value.controller.requestReview({
-        workspaceIdentity: WORKTREE_KEY,
+        workspacePath: WORKTREE_KEY,
         bundleDigest: "b".repeat(64),
       }),
     ).resolves.toMatchObject({ accepted: true });
@@ -728,8 +713,8 @@ describe("WorkspaceHookReviewController", () => {
     );
     if (!requested || !("request" in requested.payload)) throw new Error("expected review request");
     const request = requested.payload.request;
-    // UI 的 matchesWorkspaceBinding 用 request.workspaceIdentity 与 workspaceKey 比较。
-    expect(request.workspaceIdentity).toBe(WORKTREE_KEY);
+    // UI 的 matchesWorkspaceBinding 用 request.workspacePath 与 workspaceKey 比较。
+    expect(request.workspacePath).toBe(WORKTREE_KEY);
 
     // UI 回显 request 构造 respond target：flow 校验通过，Trust 仍写入源仓库 Trust identity。
     await expect(
@@ -740,14 +725,14 @@ describe("WorkspaceHookReviewController", () => {
     ).resolves.toMatchObject({ accepted: true });
     await activation;
     expect(value.store.grant).toHaveBeenCalledWith([
-      expect.objectContaining({ workspaceIdentity: WORKSPACE, hookDeclarationDigest: DIGEST }),
+      expect.objectContaining({ workspacePath: WORKSPACE, hookDeclarationDigest: DIGEST }),
     ]);
     const admissionUpdates = value.events.filter(
       (event) => event.type === SessionEventType.WorkspaceHookAdmissionUpdated,
     );
     expect(admissionUpdates.length).toBeGreaterThan(0);
     for (const event of admissionUpdates) {
-      expect(event.payload).toMatchObject({ workspaceIdentity: WORKTREE_KEY });
+      expect(event.payload).not.toHaveProperty("workspacePath");
     }
   });
 
@@ -757,13 +742,13 @@ describe("WorkspaceHookReviewController", () => {
     await expect(
       value.controller.revokeCurrent({
         sessionId: "session-1",
-        workspaceIdentity: WORKSPACE,
+        workspacePath: WORKSPACE,
         bundleDigest: "b".repeat(64),
         hookDeclarationDigests: [DIGEST],
       }),
     ).resolves.toEqual({ accepted: true, reviewItemIds: ["item-0"] });
     expect(value.store.revoke).toHaveBeenCalledWith({
-      workspaceIdentity: WORKSPACE,
+      workspacePath: WORKSPACE,
       hookDeclarationDigests: [DIGEST],
     });
   });
@@ -783,10 +768,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -805,10 +787,7 @@ describe("WorkspaceHookReviewController", () => {
         sessionId: request.sessionId,
         taskId: request.taskId,
         runId: request.runId,
-        ...(request.remoteSessionId
-          ? { remoteSessionId: request.remoteSessionId }
-          : {}),
-        workspaceIdentity: request.workspaceIdentity,
+        workspacePath: request.workspacePath,
         bundleDigest: request.bundleDigest,
         hookDeclarationDigests: [DIGEST],
       }),
@@ -846,10 +825,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -862,10 +838,7 @@ describe("WorkspaceHookReviewController", () => {
         sessionId: request.sessionId,
         taskId: request.taskId,
         runId: request.runId,
-        ...(request.remoteSessionId
-          ? { remoteSessionId: request.remoteSessionId }
-          : {}),
-        workspaceIdentity: request.workspaceIdentity,
+        workspacePath: request.workspacePath,
         bundleDigest: request.bundleDigest,
         hookDeclarationDigests: [DIGEST],
       });
@@ -906,10 +879,7 @@ describe("WorkspaceHookReviewController", () => {
         sessionId: request.sessionId,
         taskId: request.taskId,
         runId: request.runId,
-        ...(request.remoteSessionId
-          ? { remoteSessionId: request.remoteSessionId }
-          : {}),
-        workspaceIdentity: request.workspaceIdentity,
+        workspacePath: request.workspacePath,
         bundleDigest: request.bundleDigest,
         hookDeclarationDigests: [DIGEST],
       }),
@@ -935,10 +905,7 @@ describe("WorkspaceHookReviewController", () => {
           sessionId: request.sessionId,
           taskId: request.taskId,
           runId: request.runId,
-          ...(request.remoteSessionId
-            ? { remoteSessionId: request.remoteSessionId }
-            : {}),
-          workspaceIdentity: request.workspaceIdentity,
+          workspacePath: request.workspacePath,
           bundleDigest: request.bundleDigest,
           reviewFlowId: request.reviewFlowId,
           generation: request.generation,
@@ -958,7 +925,7 @@ describe("WorkspaceHookReviewController", () => {
     await expect(
       value.controller.revokeCurrent({
         sessionId: "session-1",
-        workspaceIdentity: WORKSPACE,
+        workspacePath: WORKSPACE,
         bundleDigest: "c".repeat(64),
         hookDeclarationDigests: [DIGEST],
       }),
@@ -969,7 +936,7 @@ describe("WorkspaceHookReviewController", () => {
     await expect(
       value.controller.revokeCurrent({
         sessionId: "session-1",
-        workspaceIdentity: WORKSPACE,
+        workspacePath: WORKSPACE,
         bundleDigest: "b".repeat(64),
         hookDeclarationDigests: ["d".repeat(64)],
       }),
@@ -988,10 +955,7 @@ describe("WorkspaceHookReviewController", () => {
       sessionId: request.sessionId,
       taskId: request.taskId,
       runId: request.runId,
-      ...(request.remoteSessionId
-        ? { remoteSessionId: request.remoteSessionId }
-        : {}),
-      workspaceIdentity: request.workspaceIdentity,
+      workspacePath: request.workspacePath,
       bundleDigest: request.bundleDigest,
       reviewFlowId: request.reviewFlowId,
       generation: request.generation,
@@ -1035,10 +999,7 @@ describe("WorkspaceHookReviewController", () => {
       sessionId: request.sessionId,
       taskId: request.taskId,
       runId: request.runId,
-      ...(request.remoteSessionId
-        ? { remoteSessionId: request.remoteSessionId }
-        : {}),
-      workspaceIdentity: request.workspaceIdentity,
+      workspacePath: request.workspacePath,
       bundleDigest: request.bundleDigest,
       reviewFlowId: request.reviewFlowId,
       generation: request.generation,
@@ -1086,10 +1047,7 @@ describe("WorkspaceHookReviewController", () => {
         sessionId: request.sessionId,
         taskId: request.taskId,
         runId: request.runId,
-        ...(request.remoteSessionId
-          ? { remoteSessionId: request.remoteSessionId }
-          : {}),
-        workspaceIdentity: request.workspaceIdentity,
+        workspacePath: request.workspacePath,
         bundleDigest: request.bundleDigest,
         reviewFlowId: request.reviewFlowId,
         generation: request.generation,

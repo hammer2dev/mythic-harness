@@ -65,15 +65,16 @@ describe("桌面侧栏主导航", () => {
           theme,
           locale,
         );
-        const navigation = $('[data-testid="sidebar-primary-navigation"]');
+        const navigation = $('[data-testid="workspace-primary-navigation"]');
         await navigation.waitForDisplayed();
         const automation = navigation.$(`[data-testid="${TID_AUTOMATIONS_OPEN}"]`);
         const plugins = navigation.$('[data-testid="plugin-store-sidebar-open"]');
         await automation.waitForDisplayed();
         await plugins.waitForDisplayed();
-        expect(await navigation.$(`[data-testid="${TID_TASK_NEW_BUTTON}"]`).isDisplayed()).toBe(
-          true,
-        );
+        await navigation.$('[data-testid="workspace-primary-chat"]').click();
+        await $('[data-testid="sidebar-primary-navigation"]')
+          .$(`[data-testid="${TID_TASK_NEW_BUTTON}"]`)
+          .waitForDisplayed();
         await automation.click();
         await browser.waitUntil(
           async () => (await automation.getAttribute("aria-pressed")) === "true",

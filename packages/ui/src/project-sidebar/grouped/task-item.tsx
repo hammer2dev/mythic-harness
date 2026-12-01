@@ -52,15 +52,15 @@ function GroupedTaskItemComponent({
   task,
   groupId,
   groups,
-  remoteSessionId,
+  attachmentSessionId,
   isActive,
-  isMobileActive,
   workspaceLabel,
   onSelectTask,
   onCloseTask,
   onOpenFileTree,
   onMoveTaskToGroup,
   onMoveTaskToTop,
+  onTogglePinTask,
   onStartRenameTask,
   onArchiveTask,
   onMarkTaskAsUnread,
@@ -72,15 +72,15 @@ function GroupedTaskItemComponent({
   task: ZCodeTaskMeta;
   groupId?: string;
   groups: TaskGroupMenuItem[];
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   isActive: boolean;
-  isMobileActive: boolean;
   workspaceLabel: string;
-  onSelectTask: (workspacePath: string, taskId: string, workspaceIdentity?: string) => void;
+  onSelectTask: (workspacePath: string, taskId: string, _unused?: string) => void;
   onCloseTask: (task: ZCodeTaskMeta) => void;
   onOpenFileTree?: (task: ZCodeTaskMeta) => void;
   onMoveTaskToGroup: (task: ZCodeTaskMeta, groupId: string | null) => void;
   onMoveTaskToTop: (task: ZCodeTaskMeta) => void;
+  onTogglePinTask: (task: ZCodeTaskMeta) => void;
   onStartRenameTask: (task: ZCodeTaskMeta) => void;
   onArchiveTask: (task: ZCodeTaskMeta) => void;
   onMarkTaskAsUnread: (task: ZCodeTaskMeta) => void;
@@ -95,15 +95,15 @@ function GroupedTaskItemComponent({
         task={task}
         currentGroupId={groupId}
         groups={groups}
-        remoteSessionId={remoteSessionId}
+        attachmentSessionId={attachmentSessionId}
         isActive={isActive}
-        isMobileActive={isMobileActive}
         workspaceLabel={workspaceLabel}
         onSelectTask={onSelectTask}
         onCloseTask={onCloseTask}
         onOpenFileTree={onOpenFileTree}
         onMoveTaskToGroup={onMoveTaskToGroup}
         onMoveTaskToTop={onMoveTaskToTop}
+        onTogglePinTask={onTogglePinTask}
         onStartRenameTask={onStartRenameTask}
         onArchiveTask={onArchiveTask}
         onMarkTaskAsUnread={onMarkTaskAsUnread}

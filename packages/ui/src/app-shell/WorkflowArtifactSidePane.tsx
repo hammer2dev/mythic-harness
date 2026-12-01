@@ -202,8 +202,7 @@ function WorkflowArtifactView({
     sourcePath !== undefined &&
     canRevealArtifactInWorkspace({
       sourcePath,
-      ...(tab.workspaceIdentity === undefined ? {} : { workspaceIdentity: tab.workspaceIdentity }),
-      ...(tab.remoteSessionId === undefined ? {} : { remoteSessionId: tab.remoteSessionId }),
+      ...(tab.attachmentSessionId === undefined ? {} : { attachmentSessionId: tab.attachmentSessionId }),
     })
       ? joinFilePath(tab.workspacePath, sourcePath)
       : undefined;
@@ -430,10 +429,9 @@ export const WorkflowArtifactSidePane = memo(function WorkflowArtifactSidePane({
   const scope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-      ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+      ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     }),
-    [tab.remoteSessionId, tab.workspaceIdentity, tab.workspacePath],
+    [tab.attachmentSessionId, tab.workspacePath],
   );
 
   return (

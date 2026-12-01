@@ -594,10 +594,10 @@ export function inspectSessionDeletions(
   );
   const factQuery = db.prepare("select id,time_updated,time_deleted from session where id=?");
   const sessionWorkspace = db.prepare(
-    "select directory as path,workspace_id as identity from session where id=?",
+    "select directory as path, project_id as projectId from session where id=?",
   );
   const purgeWorkspace = db.prepare(
-    "select workspace_path as path,workspace_identity as identity from session_purge where session_id=?",
+    "select workspace_path as path from session_purge where session_id=?",
   );
   return roots.map((state) => {
     const { ids, receipt, forks } = state;
@@ -615,7 +615,7 @@ export function inspectSessionDeletions(
     const workspace = sessionWorkspace.get(state.root) ?? purgeWorkspace.get(state.root);
     return {
       workspacePath: workspace?.path as string | undefined,
-      workspaceIdentity: (workspace?.identity ?? undefined) as string | undefined,
+      projectId: (workspace as { projectId?: string } | undefined)?.projectId,
       revision,
       sessionIds: ids,
       forks,
@@ -650,7 +650,7 @@ export function beginSessionDeletion(
       if (snapshot.revision !== revision || !snapshot.sessionIds.length)
         throw Object.assign(new Error("session-data.changed"), { code: "changed" });
       const insert = db.prepare(
-        "insert into session_purge(session_id,root_id,operation_id,retained_artifacts,workspace_path,workspace_identity,state) values(?,?,?,?,?,?,'deleting')",
+        "insert into session_purge(session_id,root_id,operation_id,retained_artifacts,workspace_path,state) values(?,?,?,?,?,'deleting')",
       );
       for (const id of snapshot.sessionIds)
         insert.run(
@@ -661,7 +661,6 @@ export function beginSessionDeletion(
             retained.filter((ref) => ref.sessionId === id).map((ref) => ref.artifactId),
           ),
           snapshot.workspacePath ?? "",
-          snapshot.workspaceIdentity ?? null,
         );
     }
     db.exec("commit");

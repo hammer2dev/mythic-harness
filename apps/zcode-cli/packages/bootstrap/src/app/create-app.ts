@@ -53,7 +53,7 @@ import {
   type ExecutionShellSelection,
   type MessageId,
 } from "@zcode/contracts";
-import { isRemoteWorkspaceIdentity, resolveZCodeRuntimeEnv } from "@zcode/shared";
+import { resolveZCodeRuntimeEnv } from "@zcode/shared";
 import {
   ZCODE_ATTACHMENT_FAULT_CODES,
   ZCodeAttachmentFaultError,
@@ -193,9 +193,6 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
   // createConfig 是同步函数，resolver 要异步读取 .git 链接，所以在这里先算好再传入。
   const workspaceHookTrustIdentity = await resolveWorkspaceHookTrustIdentityForWorkspace({
     workspacePath: workingDirectory,
-    ...(options.runtimeConfig?.memory?.workspaceIdentity?.trim()
-      ? { workspaceIdentity: options.runtimeConfig.memory.workspaceIdentity.trim() }
-      : {}),
     ...(options.env ? { env: options.env } : {}),
   });
   const configResult = resolveEffectiveConfigResult(
@@ -203,7 +200,6 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       env: options.env,
       projectConfigPath: options.projectConfigPath,
       workingDirectory,
-      workspaceIdentity: options.runtimeConfig?.memory?.workspaceIdentity,
       workspaceHookTrustIdentity,
       skipUserConfig: options.skipUserConfig,
       userConfigPath: options.userConfigPath,
@@ -315,7 +311,7 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       if (
         sessionControl ||
         options.runtimeConfig?.parentSessionId ||
-        options.runtimeConfig?.workspaceIdentity
+        undefined
       ) {
         throw new Error("Standalone session control requires an independent local CLI root");
       }
@@ -385,7 +381,6 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
     // 继承同一 resolver（docs/git/worktree.md §6.6.3）。远程 workspace 的 Trust identity 是
     // 不透明身份而不是目录，保持按工作目录派生；映射失败时 resolver 已退回工作目录。
     const projectDirectory =
-      !options.runtimeConfig?.memory?.workspaceIdentity?.trim() &&
       workspaceHookTrustIdentity !== workingDirectory
         ? workspaceHookTrustIdentity
         : undefined;
@@ -447,7 +442,6 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       subagentProfiles,
       storageRoot,
       workingDirectory,
-      workspaceIdentity: options.runtimeConfig?.memory?.workspaceIdentity,
     });
     // 过去仅凭宿主目录注入 Gen UI 上下文，插件关闭后仍污染模型请求；复用已解析的插件启用态。
     if (
@@ -487,7 +481,7 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       // 独立 CLI 缺省同旧规则：远程 identity 优先，否则工作目录。
       workspaceKey:
         options.workspaceKey ??
-        (options.runtimeConfig?.memory?.workspaceIdentity?.trim() || workingDirectory),
+        (workingDirectory),
       workspaceHookTrustEnabled: options.workspaceHookTrustEnabled,
       runtimeRoot: configResult.sources.project.workspaceHookRuntimeRoot ?? {
         // Fallback 只在 config-factory 未导出时生效（理论上不会发生）。
@@ -577,7 +571,6 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       });
     const mcpPort = createWorkspaceMcpTrust({
       workingDirectory,
-      workspaceIdentity: options.runtimeConfig?.memory?.workspaceIdentity,
       userConfigPath: options.userConfigPath,
       projectConfigPath: options.projectConfigPath,
       skipUserConfig: options.skipUserConfig,
@@ -608,10 +601,9 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       });
     // 本 app 只服务一个 session：它的子进程统一带上这个 session 的官方命令端点 env。
     const officialCommandEnv = options.officialCommandEnv;
-    const officialCommandIdentity = options.runtimeConfig?.memory?.workspaceIdentity;
+    const officialCommandIdentity = undefined;
     const officialCommandWorkspace = {
       workspacePath: workingDirectory,
-      ...(officialCommandIdentity ? { workspaceIdentity: officialCommandIdentity } : {}),
     };
     const executionPort = officialCommandEnv
       ? withOfficialCommandEnv(
@@ -1074,8 +1066,7 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       providerRuntimeHeadersPort: options.providerRuntimeHeadersPort,
       readReplyLanguage: options.readReplyLanguage,
       resolveEffectiveModelSelection: options.resolveEffectiveModelSelection,
-      isRemoteWorkspace: () =>
-        isRemoteWorkspaceIdentity(runtimeConfig.memory?.workspaceIdentity ?? ""),
+      isRemoteWorkspace: () => false,
       permissionBroker: options.permissionBroker,
       permissionService,
       workflowPort: scriptWorkflowFacade.workflowPort,
@@ -1084,7 +1075,6 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       modelCatalogPort,
       sessionControl,
       automationPort: options.automationPort,
-      offPeakPort: options.offPeakPort,
       topicResourcePort: options.topicResourcePort,
       pluginDiscoveryPort: options.pluginDiscoveryPort,
       appVersion,
@@ -1290,8 +1280,11 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
             sessionId: input.sessionId,
             taskId: input.taskId,
             runId: input.runId,
-            ...(input.remoteSessionId ? { remoteSessionId: input.remoteSessionId } : {}),
-            workspaceIdentity: input.workspaceIdentity,
+            ...(input.attachmentSessionId ? { attachmentSessionId: input.attachmentSessionId } : {}),
+            // 外部 workspaceAnchor 与 review request 使用同一规则（受管 worktree 会话是项目 key）；
+            // 用 workingDirectory 兜底会把 worktree 路径带进 respond/toggle，与 request 的
+            // workspacePath 不一致而被判 snapshot_mismatch。
+            workspacePath: input.workspacePath ?? options.workspaceKey ?? workingDirectory,
             bundleDigest: input.bundleDigest,
             reviewFlowId: input.reviewFlowId,
             generation: input.generation,
@@ -1309,8 +1302,8 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
             sessionId: input.sessionId,
             taskId: input.taskId,
             runId: input.runId,
-            ...(input.remoteSessionId ? { remoteSessionId: input.remoteSessionId } : {}),
-            workspaceIdentity: input.workspaceIdentity,
+            ...(input.attachmentSessionId ? { attachmentSessionId: input.attachmentSessionId } : {}),
+            workspacePath: input.workspacePath ?? options.workspaceKey ?? workingDirectory,
             bundleDigest: input.bundleDigest,
             reviewFlowId: input.reviewFlowId,
             generation: input.generation,
@@ -1331,8 +1324,8 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
                 sessionId: input.sessionId,
                 taskId: input.taskId,
                 runId: input.runId,
-                ...(input.remoteSessionId ? { remoteSessionId: input.remoteSessionId } : {}),
-                workspaceIdentity: input.workspaceIdentity,
+                ...(input.attachmentSessionId ? { attachmentSessionId: input.attachmentSessionId } : {}),
+                workspacePath: input.workspacePath ?? options.workspaceKey ?? workingDirectory,
                 bundleDigest: input.bundleDigest,
                 reviewFlowId: input.reviewFlowId,
                 generation: input.generation,
@@ -1346,7 +1339,6 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
         }),
       requestWorkspaceHookReview: (input) =>
         workspaceHookRuntimeSecurity?.requestReview({
-          workspaceIdentity: input.workspaceIdentity,
           bundleDigest: input.bundleDigest,
         }) ??
         Promise.resolve({

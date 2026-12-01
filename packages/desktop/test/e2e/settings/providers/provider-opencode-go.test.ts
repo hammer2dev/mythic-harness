@@ -17,7 +17,7 @@ import {
   clickTestIdByWebDriver,
   getE2EAppDataPaths,
 } from "#e2e/helpers/desktop-app";
-import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
+import { restartIntoWorkspace } from "#e2e/helpers/model-provider-restart";
 import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import { sel } from "#e2e/helpers/selectors";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
@@ -32,6 +32,7 @@ describe("Todo149 OpenCode Go 模板创建", () => {
     const selectedModelId = "gpt-5.6-luna";
     const unselectedModelId = "deepseek-v4.1-flash";
     const fixtureKey = "E2E_GO_FAKE_KEY";
+    let authenticatedCatalogRequests = 0;
     const catalog = createServer((request, response) => {
       if (
         request.url !== "/v1/models" ||
@@ -40,6 +41,7 @@ describe("Todo149 OpenCode Go 模板创建", () => {
         response.writeHead(404).end();
         return;
       }
+      authenticatedCatalogRequests += 1;
       response
         .writeHead(200, { "content-type": "application/json" })
         .end(JSON.stringify({ data: [{ id: selectedModelId }, { id: unselectedModelId }] }));
@@ -51,16 +53,6 @@ describe("Todo149 OpenCode Go 模板创建", () => {
     });
     try {
       await prepareV4ConversationE2E({ skipProvider: true });
-      await restartIntoWorkspace({
-        afterElectronProcessExit: () =>
-          seedReplayProvider({
-            id: "e2e-go-seed",
-            name: "E2E Go seed",
-            apiKey: "E2E_GO_FAKE",
-            baseURL: "https://e2e.invalid/v1",
-            models: [],
-          }),
-      });
       await openModelProviderSettings();
       const templateId = "opencode-go-responses";
       const address = catalog.address();
@@ -84,8 +76,45 @@ describe("Todo149 OpenCode Go 模板创建", () => {
         `http://127.0.0.1:${address.port}/v1`,
       );
       await $(sel(TID_MODEL_PROVIDER_API_KEY_INPUT)).setValue(fixtureKey);
+      const catalogFetch = $(sel("model-catalog-fetch"));
+      await catalogFetch.scrollIntoView({ block: "center" });
+      await browser.execute(() => {
+        const dialog = document.querySelector('[data-testid="model-provider-dialog"]');
+        if (!(dialog instanceof HTMLElement)) throw new Error("Provider dialog is missing");
+        for (const eventName of ["pointerdown", "pointerup", "click"])
+          dialog.addEventListener(
+            eventName,
+            (event) => {
+              const target = event.target;
+              if (target instanceof Element)
+                dialog.setAttribute(
+                  `data-e2e-catalog-${eventName}`,
+                  target.closest("[data-testid]")?.getAttribute("data-testid") ?? target.tagName,
+                );
+            },
+            { capture: true, once: true },
+          );
+      });
       await clickTestIdByWebDriver("model-catalog-fetch");
-      await $(sel("model-catalog-status")).waitForDisplayed({ timeout: 20_000 });
+      const catalogStatus = $(sel("model-catalog-status"));
+      const catalogError = $(`${sel("model-provider-dialog")} section > p[role="alert"]`);
+      try {
+        await browser.waitUntil(
+          async () => (await catalogStatus.isDisplayed()) || (await catalogError.isDisplayed()),
+          { timeout: 20_000 },
+        );
+      } catch (error) {
+        const dialog = $(sel("model-provider-dialog"));
+        const target = await dialog.getAttribute("data-e2e-catalog-pointerdown");
+        const release = await dialog.getAttribute("data-e2e-catalog-pointerup");
+        const click = await dialog.getAttribute("data-e2e-catalog-click");
+        throw new Error(
+          `The model catalog did not finish loading: pointerdown=${target}, pointerup=${release}, click=${click}, authenticated requests=${authenticatedCatalogRequests}`,
+          { cause: error },
+        );
+      }
+      if (await catalogError.isDisplayed()) throw new Error(await catalogError.getText());
+      expect(authenticatedCatalogRequests).toBeGreaterThan(0);
       expect(await rowIds()).toEqual([]);
       await clickTestIdByWebDriver(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
       const addModel = $(sel("model-catalog-add-dialog"));

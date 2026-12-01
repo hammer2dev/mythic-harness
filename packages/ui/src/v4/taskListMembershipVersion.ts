@@ -40,7 +40,6 @@ const recentBumpAtByKey = new Map<string, number>();
 
 interface MembershipBumpEventLike {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId?: string;
   reason: string;
   taskMeta?: {
@@ -56,7 +55,7 @@ export function bumpTaskListMembershipVersionForWorkspaceEvent(
     bumpTaskListMembershipVersion();
     return;
   }
-  const workspaceKey = event.workspaceIdentity?.trim() || event.workspacePath;
+  const workspaceKey = event.workspacePath;
   const dedupeKey = [
     workspaceKey,
     event.taskId,

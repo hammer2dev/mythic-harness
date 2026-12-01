@@ -1,7 +1,7 @@
-import type { PersistedWorkspaceSessionEntry } from "./protocol.js";
+import type { LocalWorkspaceSessionEntry } from "./protocol.js";
 
 function findLocalWorkspaceSessionIndex(
-  persistedSessions: readonly PersistedWorkspaceSessionEntry[],
+  persistedSessions: readonly LocalWorkspaceSessionEntry[],
   startIndex: number,
   endIndexExclusive: number,
 ): number | null {
@@ -15,7 +15,7 @@ function findLocalWorkspaceSessionIndex(
 }
 
 export function resolveStartupLocalWorkspaceSessionIndex(
-  persistedSessions: readonly PersistedWorkspaceSessionEntry[],
+  persistedSessions: readonly LocalWorkspaceSessionEntry[],
   lastActiveTabIndex: number | undefined,
 ): number | null {
   if (persistedSessions.length === 0) {

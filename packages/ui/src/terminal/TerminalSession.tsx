@@ -128,7 +128,7 @@ export function TerminalSession({
    */
   persistentKey?: string;
   /**
-   * workspace 身份隔离 key（= workspaceIdentity?.trim() || workspacePath）。
+   * workspace 身份隔离 key（= workspacePath）。
    * 仅 persistentKey 路径用：写入 registry entry.workspaceKey，
    * 供 workspace tab 真正关闭时按 workspaceKey 批量回收 PTY（对称下侧 openWorkspaceKeys 回收）。
    * 不传时 fallback 到 cwd。下侧 terminal 不传 persistentKey，此值不生效。

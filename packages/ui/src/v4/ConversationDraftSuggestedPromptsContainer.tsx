@@ -35,14 +35,12 @@ import {
   type DraftSuggestedPromptItem,
 } from "@/v4/ConversationDraftSuggestedPrompts.js";
 import { buildDraftSuggestedPluginMention } from "@/v4/draftSuggestedPromptPrefill.js";
-import { resolveDraftSuggestedPromptText } from "@/v4/draftSuggestedPromptItems.js";
 import {
   DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS,
-  DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK,
+  resolveDraftSuggestedPromptText,
 } from "@/v4/draftSuggestedPromptItems.js";
 import {
   resolveDraftSuggestedPluginFlowStage,
-  resolveSuggestedPluginClientBoundary,
   type ConversationDraftSuggestedPromptsContainerProps,
   type DraftSuggestedPluginFlow,
   type DraftSuggestedPluginOperation,
@@ -83,11 +81,9 @@ export function ConversationDraftSuggestedPromptsContainer({
   className,
   proactive = false,
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
   onOpenAutomations,
   isDesktop = false,
-  isWebRemoteControl = false,
 }: Props) {
   const { intl, locale } = useZCodeIntl();
   const platform = usePlatform();
@@ -130,14 +126,14 @@ export function ConversationDraftSuggestedPromptsContainer({
   };
   const resolution = useWorkspaceServicesResolution(
     workspacePath,
-    remoteSessionId,
-    workspaceIdentity,
+    attachmentSessionId,
+    undefined,
   );
   // Plugin RPC 是异步的；草稿、Popover 和 chip 都只允许最后一次点击收尾。
   const requestVersionRef = useRef(0);
   const activeOperationRef = useRef<DraftSuggestedPluginOperation | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   const allItems = useDraftSuggestedPromptItems({
     clientScenesService: resolution.services.clientScenesService,
     rpcReady: resolution.rpcReady,
@@ -147,7 +143,6 @@ export function ConversationDraftSuggestedPromptsContainer({
     () =>
       (proactive ? recommendedItems : allItems).filter(
         (item) =>
-          !item.actions?.includes(DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK) &&
           (!item.actions?.includes(DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS) ||
             Boolean(onOpenAutomations)),
       ),
@@ -167,16 +162,15 @@ export function ConversationDraftSuggestedPromptsContainer({
   );
   const waitForComposerTextInsertApplied = useComposerTextInsertApplied(
     workspacePath,
-    workspaceIdentity,
+    undefined,
   );
 
   const targetParams = useCallback(
     () => ({
       workspacePath,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
-      ...(resolution.remoteSessionId ? { remoteSessionId: resolution.remoteSessionId } : {}),
+      ...(resolution.attachmentSessionId ? { attachmentSessionId: resolution.attachmentSessionId } : {}),
     }),
-    [resolution.remoteSessionId, workspaceIdentity, workspacePath],
+    [resolution.attachmentSessionId, workspacePath],
   );
 
   const cancelOperation = useCallback(
@@ -214,7 +208,7 @@ export function ConversationDraftSuggestedPromptsContainer({
       const active = activeOperationRef.current;
       if (active) void cancelOperation(active);
     };
-  }, [cancelOperation, clearOperationFeedback, resolution.remoteSessionId, workspaceKey]);
+  }, [cancelOperation, clearOperationFeedback, resolution.attachmentSessionId, workspaceKey]);
 
   const prependResolvedPlugin = useCallback(
     (plugin: { stableId: string; label: string }, requestVersion: number, icon?: string) => {
@@ -227,12 +221,12 @@ export function ConversationDraftSuggestedPromptsContainer({
         .requestComposerTextInsert(
           workspacePath,
           mention.markdown,
-          workspaceIdentity,
+          undefined,
           mention,
           "prepend-if-missing",
         );
     },
-    [workspaceIdentity, workspacePath],
+    [workspacePath],
   );
 
   const replacePlainPrompt = useCallback(
@@ -240,15 +234,15 @@ export function ConversationDraftSuggestedPromptsContainer({
       if (
         requestVersion !== requestVersionRef.current ||
         (expectedRevision !== undefined &&
-          getComposerDraftRevision(workspacePath, workspaceIdentity) !== expectedRevision)
+          getComposerDraftRevision(workspacePath) !== expectedRevision)
       ) {
         return null;
       }
       return useZCodeSessionStore
         .getState()
-        .requestComposerTextInsert(workspacePath, prompt, workspaceIdentity);
+        .requestComposerTextInsert(workspacePath, prompt, undefined);
     },
-    [workspaceIdentity, workspacePath],
+    [workspacePath],
   );
 
   const replaceWithResolvedPluginAndPrompt = useCallback(
@@ -261,7 +255,7 @@ export function ConversationDraftSuggestedPromptsContainer({
     ) => {
       if (
         requestVersion !== requestVersionRef.current ||
-        getComposerDraftRevision(workspacePath, workspaceIdentity) !== expectedRevision
+        getComposerDraftRevision(workspacePath) !== expectedRevision
       ) {
         return null;
       }
@@ -274,29 +268,29 @@ export function ConversationDraftSuggestedPromptsContainer({
           : `${buildDraftSuggestedPluginMention(plugin, icon).markdown} ${prompt}`;
         return useZCodeSessionStore
           .getState()
-          .requestComposerTextInsert(workspacePath, text, workspaceIdentity);
+          .requestComposerTextInsert(workspacePath, text, undefined);
       }
       const mention = buildDraftSuggestedPluginMention(plugin, icon);
       const text = prompt.trim() ? `${mention.markdown} ${prompt.trim()}` : mention.markdown;
       return useZCodeSessionStore
         .getState()
-        .requestComposerTextInsert(workspacePath, text, workspaceIdentity, mention);
+        .requestComposerTextInsert(workspacePath, text, undefined, mention);
     },
-    [workspaceIdentity, workspacePath],
+    [workspacePath],
   );
 
   const revalidateAndPrependPlugin = useCallback(
     async (current: DraftSuggestedPluginFlow, requestVersion: number) => {
       await invalidateDeferredDraftSessionForSkillChange({
         workspacePath,
-        workspaceIdentity,
         reason: "suggested-prompt-plugin-change",
       });
       if (requestVersion !== requestVersionRef.current) return null;
       const resolved =
         await resolution.services.pluginManagementService.resolveSuggestedPluginReference({
           ...targetParams(),
-          ...resolveSuggestedPluginClientBoundary(isWebRemoteControl),
+          clientMode: "desktop-continuous",
+          deliveryKind: "desktop-continuous",
           stableId: current.plugin.stableId,
           operationId: current.operationId,
         });
@@ -305,11 +299,9 @@ export function ConversationDraftSuggestedPromptsContainer({
       return prependResolvedPlugin(current.plugin, requestVersion, resolved.icon);
     },
     [
-      isWebRemoteControl,
       prependResolvedPlugin,
       resolution.services.pluginManagementService,
       targetParams,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -427,7 +419,7 @@ export function ConversationDraftSuggestedPromptsContainer({
             ...targetParams(),
             telemetry: {
               entry: "recommended_prompt",
-              client_kind: isWebRemoteControl ? "mobile" : "desktop",
+              client_kind: "desktop",
             },
             pluginName: flow.result!.pluginName!,
             marketplace: flow.result!.marketplace!,
@@ -474,7 +466,7 @@ export function ConversationDraftSuggestedPromptsContainer({
               ...targetParams(),
               telemetry: {
                 entry: "recommended_prompt",
-                client_kind: isWebRemoteControl ? "mobile" : "desktop",
+                client_kind: "desktop",
               },
               pluginId: flow.plugin.stableId,
               enabled: true,
@@ -578,7 +570,7 @@ export function ConversationDraftSuggestedPromptsContainer({
       if (!plugin || !resolution.rpcReady) return;
       // 在旧 operation 取消收敛后再取基线：旧 operation 可能刚把自己的普通 prompt
       // 交给 Composer 消费；它属于本次推荐流程的程序性写入，不应让新推荐项被误判为用户编辑。
-      const draftRevision = getComposerDraftRevision(workspacePath, workspaceIdentity);
+      const draftRevision = getComposerDraftRevision(workspacePath);
 
       const operation = createDraftSuggestedPluginOperation(requestVersion);
       activeOperationRef.current = operation;
@@ -600,7 +592,7 @@ export function ConversationDraftSuggestedPromptsContainer({
             operation.abort.signal.aborted ||
             activeOperationRef.current !== operation ||
             requestVersion !== requestVersionRef.current ||
-            getComposerDraftRevision(workspacePath, workspaceIdentity) !== draftRevision
+            getComposerDraftRevision(workspacePath) !== draftRevision
           ) {
             return;
           }
@@ -615,13 +607,14 @@ export function ConversationDraftSuggestedPromptsContainer({
           operation,
           resolution.services.pluginManagementService.resolveSuggestedPluginReference({
             ...targetParams(),
-            ...resolveSuggestedPluginClientBoundary(isWebRemoteControl),
+            clientMode: "desktop-continuous",
+            deliveryKind: "desktop-continuous",
             stableId: plugin.stableId,
             operationId: operation.operationId,
           }),
         );
         if (operation.abort.signal.aborted || requestVersion !== requestVersionRef.current) return;
-        if (getComposerDraftRevision(workspacePath, workspaceIdentity) !== draftRevision) {
+        if (getComposerDraftRevision(workspacePath) !== draftRevision) {
           clearOperationFeedback(operation.operationId);
           activeOperationRef.current = null;
           return;
@@ -705,7 +698,6 @@ export function ConversationDraftSuggestedPromptsContainer({
       cancelOperation,
       clearOperationFeedback,
       isDesktop,
-      isWebRemoteControl,
       locale,
       onOpenAutomations,
       platform,
@@ -718,7 +710,6 @@ export function ConversationDraftSuggestedPromptsContainer({
       showPluginActionPopover,
       targetParams,
       waitForComposerTextInsertApplied,
-      workspaceIdentity,
       workspaceKey,
       workspacePath,
     ],

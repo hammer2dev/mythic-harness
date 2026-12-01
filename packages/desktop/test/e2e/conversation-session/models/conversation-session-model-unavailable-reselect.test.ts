@@ -1,17 +1,13 @@
-import {
-  TID_CHAT_ERROR_BANNER,
-  TID_SETTINGS_BACK_BUTTON,
-  TID_V4_COMPOSER_SEND,
-} from "@zcode/shared/test-ids";
+import { TID_CHAT_ERROR_BANNER, TID_V4_COMPOSER_SEND } from "@zcode/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
-  clickTestIdByDom,
   pinE2ELocale,
   readModelProviders,
   waitForWorkspaceApp,
   type E2EModelProviderSnapshot,
 } from "#e2e/helpers/desktop-app";
+import { leaveModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import {
   createCustomOpenAIChatCompletionsProvider,
   refreshSeededOpenAIProvidersThroughSettings,
@@ -131,7 +127,14 @@ describe("会话模型从 Registry 下架后提示重选 E2E", () => {
       "普通刷新后没有回到原会话",
       30000,
     );
-    expect(await countBanners()).toBe(0);
+    // 关闭状态必须跨设置页往返保留；失败时直接带出重新出现的横幅文本。
+    expect(
+      await browser.execute(() =>
+        Array.from(document.querySelectorAll<HTMLElement>('[data-testid="chat-error-banner"]')).map(
+          (node) => node.innerText.slice(0, 200),
+        ),
+      ),
+    ).toEqual([]);
 
     // 4. 重选仍可用的 Provider：不再弹出任何横幅、发送恢复，并真实完成一轮。
     await selectProviderModel(fallback);
@@ -189,10 +192,7 @@ async function createProvider(label: string, basePath: string, runId: number) {
     modelId: MODEL_ID,
     providerName: `${label} E2E ${runId}`,
   });
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "设置页返回按钮没有出现",
-  });
+  await leaveModelProviderSettings();
   await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
   return provider;
 }

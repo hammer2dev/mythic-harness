@@ -19,6 +19,7 @@ import {
   getV4ConversationState,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4ConversationState,
   waitForV4ComposerText,
@@ -67,12 +68,17 @@ describe("会话区 Turn Steering E2E", () => {
 
     await startNewV4Draft();
     const runId = Date.now();
-    const basePrompt = buildReadonlyToolPrompt(`E2E_TURN_STEER_TOOL_TEXT_${runId}`);
+    const baseMarker = `E2E_TURN_STEER_TOOL_TEXT_${runId}`;
+    const basePrompt = buildReadonlyToolPrompt(baseMarker);
     const guidedMarker = `E2E_TURN_STEER_TEXT_AFTER_TOOL_${runId}`;
     const guidedPrompt = `E2E_SLOW_STREAM ${guidedMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
 
-    await sendV4Prompt(basePrompt);
-    await waitForV4ComposerText("", "turn steer: 首轮工具 prompt 后输入框没有清空");
+    // 等草稿预热及首轮接纳，避免迟到的回合干扰下一条用例的清理。
+    await sendV4PromptAndWaitAccepted(
+      basePrompt,
+      baseMarker,
+      "turn steer: 首轮工具 prompt 未被接纳",
+    );
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "turn steer: 首轮工具 prompt 没有进入 streaming",
@@ -93,11 +99,15 @@ describe("会话区 Turn Steering E2E", () => {
 
     await startNewV4Draft();
     const runId = Date.now();
-    const basePrompt = `E2E_SLOW_STREAM E2E_TURN_STEER_GOAL_BASE_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
+    const baseMarker = `E2E_TURN_STEER_GOAL_BASE_${runId}`;
+    const basePrompt = `E2E_SLOW_STREAM ${baseMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
     const goalPrompt = `/goal E2E_SLOW_STREAM E2E_TURN_STEER_GOAL_${runId}: 观察当前会话，不修改文件。`;
 
-    await sendV4Prompt(basePrompt);
-    await waitForV4ComposerText("", "turn steer: goal base prompt 后输入框没有清空");
+    await sendV4PromptAndWaitAccepted(
+      basePrompt,
+      baseMarker,
+      "turn steer: goal base prompt 未被接纳",
+    );
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "turn steer: goal base prompt 没有进入 streaming",
@@ -116,12 +126,16 @@ describe("会话区 Turn Steering E2E", () => {
 
     await startNewV4Draft();
     const runId = Date.now();
-    const basePrompt = `E2E_SLOW_STREAM E2E_TURN_STEER_MIXED_BASE_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
+    const baseMarker = `E2E_TURN_STEER_MIXED_BASE_${runId}`;
+    const basePrompt = `E2E_SLOW_STREAM ${baseMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
     const textPrompt = `E2E_SLOW_STREAM E2E_TURN_STEER_MIXED_TEXT_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
     const goalPrompt = `/goal E2E_SLOW_STREAM E2E_TURN_STEER_MIXED_GOAL_${runId}: 观察当前会话，不修改文件。`;
 
-    await sendV4Prompt(basePrompt);
-    await waitForV4ComposerText("", "turn steer: mixed base prompt 后输入框没有清空");
+    await sendV4PromptAndWaitAccepted(
+      basePrompt,
+      baseMarker,
+      "turn steer: mixed base prompt 未被接纳",
+    );
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "turn steer: mixed base prompt 没有进入 streaming",

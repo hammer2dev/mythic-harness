@@ -87,7 +87,6 @@ describe("workspace hook Settings/Runtime dual builder digest parity (D17 runtim
       skipUserConfig: false,
       userConfigPath,
       workingDirectory: workspace,
-      workspaceIdentity: workspace,
     });
     const runtimeSnapshot = result.sources.project.workspaceHookSnapshot;
     expect(runtimeSnapshot).toBeDefined();
@@ -107,7 +106,6 @@ describe("workspace hook Settings/Runtime dual builder digest parity (D17 runtim
       ...projectSources.map((source) => source.hooks),
     ]);
     const settingsSnapshot = buildWorkspaceHookBundleSnapshot({
-      workspaceIdentity: workspace,
       workspacePath: workspace,
       sources: projectSources,
       runtimeRoot: settingsRoot,
@@ -156,7 +154,6 @@ describe("workspace hook Settings/Runtime dual builder digest parity (D17 runtim
     // 用导出的 runtimeRoot 重建，必须复现审核快照的 bundleDigest。
     const { sources } = await readWorkspaceHookProjectSources({ workingDirectory: workspace });
     const rebuilt = buildWorkspaceHookBundleSnapshot({
-      workspaceIdentity: workspace,
       workspacePath: workspace,
       sources,
       runtimeRoot: exported!,
@@ -182,14 +179,12 @@ describe("workspace hook Settings/Runtime dual builder digest parity (D17 runtim
       projectConfigPath: configPath,
       skipUserConfig: true,
       workingDirectory: workspace,
-      workspaceIdentity: workspace,
     }).sources.project.workspaceHookSnapshot;
     const { sources } = await readWorkspaceHookProjectSources({
       workingDirectory: workspace,
       explicitProjectConfigPath: configPath,
     });
     const settings = buildWorkspaceHookBundleSnapshot({
-      workspaceIdentity: workspace,
       workspacePath: workspace,
       sources,
       runtimeRoot: resolveWorkspaceHookRuntimeRoot(sources.map((source) => source.hooks)),
@@ -231,14 +226,12 @@ describe("workspace hook Settings/Runtime dual builder digest parity (D17 runtim
       projectConfigPath: explicitPath,
       skipUserConfig: true,
       workingDirectory: workspace,
-      workspaceIdentity: workspace,
     }).sources.project.workspaceHookSnapshot;
     const { sources } = await readWorkspaceHookProjectSources({
       workingDirectory: workspace,
       explicitProjectConfigPath: explicitPath,
     });
     const settings = buildWorkspaceHookBundleSnapshot({
-      workspaceIdentity: workspace,
       workspacePath: workspace,
       sources,
       runtimeRoot: resolveWorkspaceHookRuntimeRoot(sources.map((source) => source.hooks)),

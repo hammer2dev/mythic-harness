@@ -9,7 +9,7 @@ export interface ArchiveGroup {
   tasks: ProjectTask[];
 }
 export const archiveTaskKey = (task: ProjectTask) =>
-  JSON.stringify([task.hostId, task.workspaceIdentity?.trim() || task.workspacePath, task.taskId]);
+  JSON.stringify([task.hostId, task.workspacePath, task.taskId]);
 const groupKey = (hostId: string, id: string | null) => JSON.stringify([hostId, id]);
 export function buildArchiveGroups(
   tree: ProjectTree,

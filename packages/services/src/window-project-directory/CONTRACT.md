@@ -1,9 +1,9 @@
 # 窗口项目目录
 
-`windowProjectDirectory` 是整体可选的窗口目录能力。项目读写与远端成员入口复用 owning Window Host 的现有服务；只读变化流只转发该窗口的 `state:projects`。不保存项目、成员或任务状态，不暴露完整 broadcast 写入与 claim。
+`windowProjectDirectory` 保留可选目录能力的客户端合同。项目读写采用现有项目服务，只读变化流转发 `state:projects`。
 
-三个频道为 `window-project`、`window-remote-projects`、`window-project-changes`。Host 在手机 replayable 的 remote attachment 上完整装配后暴露；原工作区服务与桌面 attachment 不变。客户端只根据 bridge 的显式能力创建整组 proxy，在发布前调用变化服务 `getCapabilities` 并验证 `version: 1`。缺能力维持旧版行为；已声明能力但缺服务或就绪失败明确拒绝，不能静默切回 Source 目录。
+合同描述 `window-project` 和 `window-project-changes` 两个频道。客户端在远端能力明确启用时访问它们。当前 Desktop 使用本地项目服务，窗口刷新通过本机 Host 的 `AttachServicePort` 重连。
 
 订阅直接沿用原窗口 broadcast；取消订阅释放原 listener。bridge 换代由调用者清理旧 proxy 与订阅，不增加独立 attachment、重试、持久化或目录缓存。
 
-手机 attachment 的 `project` / `window-project` 的 `readTree` 由 `createWebRemoteProjectTreeActivityBridge` 装饰：叠加任务待处理交互，以及桌面 renderer 经 `window-controller.setProjectDisplayOrder` 上报的侧栏显示顺序（顶层 `projectOrder: { hostId, projectId }[]`，未上报时省略）。顺序只在 Window Host 内存，变化且有手机 attachment 时广播一次 `state:projects`；不写项目仓库或远端 position。
+原手机 attachment 的项目任务叠加与项目顺序投影已退役。当前桌面侧栏的手动项目排序由 renderer 从本地偏好加载和保存。

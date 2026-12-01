@@ -39,7 +39,6 @@ export function ChatPromptActionMenu({
   disabledReason,
   inputApiRef,
   workspacePath,
-  workspaceIdentity,
   sessionId,
   container,
   showPlugins,
@@ -56,7 +55,6 @@ export function ChatPromptActionMenu({
   disabledReason?: string;
   inputApiRef: MutableRefObject<LexicalChatInputHandle | null>;
   workspacePath: string;
-  workspaceIdentity?: string;
   sessionId: string | null;
   container: HTMLElement | null;
   showPlugins: boolean;
@@ -79,18 +77,18 @@ export function ChatPromptActionMenu({
   );
   const plugins = usePluginsMentionProvider(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     sessionId,
     "",
     open && !disabled && showPlugins,
     intl.formatMessage({ id: "chat.mention.plugins.empty" }),
     intl.formatMessage({ id: "chat.mention.plugins.title" }),
   );
-  const provider = useChatViewActiveTaskProvider(sessionId, workspacePath, workspaceIdentity);
-  const slashCommands = useSlashCommands(workspacePath, workspaceIdentity);
+  const provider = useChatViewActiveTaskProvider(sessionId, workspacePath, undefined);
+  const slashCommands = useSlashCommands(workspacePath, undefined);
   const files = useFileMentionProvider(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     "",
     open && !disabled && showPlugins,
     intl.formatMessage({ id: "chat.mention.files.empty" }),
@@ -100,7 +98,7 @@ export function ChatPromptActionMenu({
   const sessions = useSessionsMentionProvider(
     provider,
     workspacePath,
-    workspaceIdentity,
+    undefined,
     "",
     open && !disabled && showPlugins,
     getSessionMentionWorkspaceScope("@"),

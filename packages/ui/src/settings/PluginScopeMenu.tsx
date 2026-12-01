@@ -1,13 +1,4 @@
-import {
-  Check,
-  ChevronDown,
-  CircleUserRound,
-  Folder,
-  Folders,
-  Monitor,
-  Search,
-  Server,
-} from "lucide-react";
+import { Check, ChevronDown, CircleUserRound, Folder, Folders, Monitor, Search } from "lucide-react";
 import { Fragment, useState } from "react";
 import { testId } from "@zcode/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
@@ -30,7 +21,6 @@ import {
   useSettingsScopeDevice,
   LOCAL_USER_SCOPE_KEY,
   getPluginWorkspaceKey,
-  isPluginScopeWorkspaceConnected,
   isUserScopeKey,
   type SettingsScopeDevice,
   type SettingsScopeGroup,
@@ -38,7 +28,7 @@ import {
 } from "@/settings-scope/index.js";
 import type { ConfigWorkspaceTarget } from "@/workspace-config-catalog/index.js";
 
-export { getPluginWorkspaceKey, isPluginScopeWorkspaceConnected };
+export { getPluginWorkspaceKey };
 
 interface PluginScopeMenuProps {
   align?: "start" | "center" | "end";
@@ -87,7 +77,7 @@ function DeviceScopeMenu({
       device: contextDevice,
       options: [
         ...(userAvailable ? [{ key: LOCAL_USER_SCOPE_KEY, kind: "user" as const }] : []),
-        ...workspaceTabs.filter(isPluginScopeWorkspaceConnected).map((target) => ({
+        ...workspaceTabs.map((target) => ({
           key: getPluginWorkspaceKey(target),
           kind: "workspace" as const,
           target,
@@ -95,10 +85,8 @@ function DeviceScopeMenu({
       ],
     },
   ];
-  const deviceName = (device: SettingsScopeDevice) =>
-    device.kind === "local"
-      ? intl.formatMessage({ id: "settings.scope.localDevice" })
-      : device.name || intl.formatMessage({ id: "settings.machine.unknownRemote" });
+  const deviceName = (_device: SettingsScopeDevice) =>
+    intl.formatMessage({ id: "settings.scope.localDevice" });
   const userLabel = intl.formatMessage({ id: "settings.plugin.scope.user" });
   const selectedGroup = menuGroups.find((group) =>
     group.options.some((option) => option.key === selectedScopeKey),
@@ -111,7 +99,7 @@ function DeviceScopeMenu({
   const triggerScopeLabel = triggerIsUser
     ? userLabel
     : (selectedOption?.target?.label ?? selectedLabel ?? selectedScopeKey);
-  const TriggerIcon = triggerDevice.kind === "remote" ? Server : triggerIsUser ? Monitor : Folder;
+  const TriggerIcon = triggerIsUser ? Monitor : Folder;
 
   return (
     <DropdownMenu>
@@ -143,16 +131,11 @@ function DeviceScopeMenu({
       <DropdownMenuContent align={align} className="w-64 max-w-[calc(100vw-2rem)]">
         <DropdownMenuRadioGroup value={selectedScopeKey} onValueChange={onScopeKeyChange}>
           {menuGroups.map((group, index) => {
-            const groupId = group.device.kind === "local" ? "local" : group.device.id;
+            const groupId = "local";
             const userOption = group.options.find((option) => option.kind === "user");
             const projects = group.options.filter((option) => option.kind === "workspace");
             const selectedProject = projects.find((option) => option.key === selectedScopeKey);
-            const userTestId =
-              group.device.kind === "local" || !groups
-                ? userOptionTestId
-                : userOptionTestId && group.device.sourceServerId
-                  ? testId(userOptionTestId, group.device.sourceServerId)
-                  : undefined;
+            const userTestId = userOptionTestId;
             return (
               <Fragment key={groupId}>
                 {index > 0 ? <DropdownMenuSeparator /> : null}

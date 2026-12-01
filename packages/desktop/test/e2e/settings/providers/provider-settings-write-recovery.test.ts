@@ -1,15 +1,24 @@
 import { ModelConfig, ModelPropertiesConfig } from "@zcode/provider";
 import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
+import { withFileLock } from "@zcode/shared/node";
 import {
+  TID_MODEL_PROVIDER_API_KEY_INPUT,
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
-import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
+import {
+  clearAppData,
+  clickTestIdByDom,
+  clickTestIdByWebDriver,
+  getE2EAppDataPaths,
+  readModelProviders,
+} from "#e2e/helpers/desktop-app";
+import { sel } from "#e2e/helpers/selectors";
 import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 describe("Todo89 Provider 配置修复入口", () => {
   after(async () => {
@@ -48,7 +57,7 @@ describe("Todo89 Provider 配置修复入口", () => {
         },
       });
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+      await openModelProviderSettings();
       await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
       const row = () => $(`[data-model-provider-model-id="${modelId}"]`);
       const edit = () => row().$("button:has(svg.lucide-pencil)");
@@ -83,25 +92,29 @@ describe("Todo89 Provider 配置修复入口", () => {
       expect(
         (await repository.read()).models.getExact(providerId, modelId)?.properties?.contextWindow,
       ).toBe(123456);
-      // 重复成员由真实写入边界拒绝；弹窗不能把“请求已发出”当成保存成功。
-      await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
-      await $('[data-model-identity-row="true"] input').setValue(modelId);
-      const footer = () => $('[data-model-settings-footer="true"]');
-      const save = () =>
-        footer().$('.//button[normalize-space(.)="Save" or normalize-space(.)="保存"]');
-      await save().waitForClickable({ timeout: 15000 });
-      await save().click();
-      await browser.waitUntil(
-        async () => (await browser.execute(() => document.body.innerText)).includes("Model 已存在"),
-        { timeout: 15000 },
-      );
-      expect(await $('[data-model-identity-row="true"] input').getValue()).toBe(modelId);
+      await clickTestIdByWebDriver(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
+      const addDialog = $(sel("model-catalog-add-dialog"));
+      const manualId = addDialog.$("form > input:last-of-type");
+      const save = addDialog.$('button[type="submit"]');
+      await manualId.setValue(modelId);
+      expect(await manualId.getValue()).toBe(modelId);
+      expect(await save.isEnabled()).toBe(false);
+
+      const pendingModelId = "glm-todo89-pending";
+      await manualId.setValue(pendingModelId);
+      await withFileLock(getE2EAppDataPaths().configFile, async () => {
+        await save.click();
+        const error = addDialog.$('[role="alert"]');
+        await error.waitForDisplayed({ timeout: 15_000 });
+        expect(await error.getText()).toMatch(/Some models could not be saved|模型保存失败/);
+        expect(await manualId.getValue()).toBe(pendingModelId);
+      });
       expect((await repository.read()).providers.get(providerId)?.personalModelIds).toEqual([
         modelId,
       ]);
-      await footer()
-        .$('.//button[normalize-space(.)="Cancel" or normalize-space(.)="取消"]')
-        .click();
+      expect((await repository.read()).models.getExact(providerId, pendingModelId)).toBeUndefined();
+      await addDialog.$('[data-slot="dialog-close"]').click();
+      await addDialog.waitForExist({ reverse: true });
       await row().$("button:has(svg.lucide-trash-2)").click();
       await browser.waitUntil(
         async () =>
@@ -113,6 +126,23 @@ describe("Todo89 Provider 配置修复入口", () => {
         async () => /已删除|deleted/i.test(await browser.execute(() => document.body.innerText)),
         { timeout: 15000, timeoutMsg: "删除模型应显示删除成功而非保存成功" },
       );
+
+      // 持有真实配置文件锁，确保失焦写入在点击「完成」时还没有完成。
+      const apiKey = "e2e-after-save";
+      const dialog = () => $(sel("model-provider-dialog"));
+      await withFileLock(getE2EAppDataPaths().configFile, async () => {
+        await dialog().$(sel(TID_MODEL_PROVIDER_API_KEY_INPUT)).setValue(apiKey);
+        await clickTestIdByWebDriver("model-provider-dialog-done");
+        await dialog().$(sel("model-provider-dialog-done")).waitForEnabled({
+          reverse: true,
+          timeout: 3_000,
+        });
+        expect(await dialog().isDisplayed()).toBe(true);
+      });
+      await dialog().waitForExist({ reverse: true, timeout: 15_000 });
+      expect(
+        (await readModelProviders()).find((provider) => provider.id === providerId)?.apiKey,
+      ).toBe(apiKey);
     } finally {
       repository.dispose();
     }

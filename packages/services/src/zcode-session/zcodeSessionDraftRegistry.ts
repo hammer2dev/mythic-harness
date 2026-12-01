@@ -5,7 +5,7 @@ import type {
 } from "#src/zcode-session/zcodeSession.js";
 
 function getWorkspaceKey(target: ZCodeSessionWorkspaceTarget): string {
-  return target.workspaceIdentity?.trim() || target.workspacePath;
+  return target.workspacePath;
 }
 
 function getSessionScopedKey(target: ZCodeTaskTarget): string {
@@ -20,8 +20,6 @@ export function createZCodeDeferredDraftRegistry() {
       sessionKeys.add(
         getSessionScopedKey({
           workspacePath: snapshot.session.workspace.workspacePath,
-          workspaceIdentity:
-            snapshot.session.workspace.workspaceIdentity ?? params.workspaceIdentity,
           sessionId: snapshot.session.sessionId,
         }),
       );

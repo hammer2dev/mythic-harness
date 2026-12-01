@@ -8,9 +8,9 @@ import { useEffect, useRef } from "react";
 import { useState } from "react";
 import type { AppSettings } from "@zcode/shared";
 import type { ISettingService } from "@zcode/services";
-import { readPersistedWorkspaceSessionEntries } from "@/lib/remoteWorkspaceHistory.js";
+import { readPersistedLocalWorkspaceSessionEntries } from "@/root/workspaceSessionPersistence.js";
 import { useTabStoreApi } from "../store/TabStoreProvider.js";
-import { isWorkspaceTab, type TabStoreState } from "../store/tabStore.js";
+import { isWorkspaceTab, type RestorableWorkspaceTab, type TabStoreState } from "../store/tabStore.js";
 import { logger } from "../logger.js";
 
 const DEBOUNCE_MS = 300;
@@ -87,10 +87,10 @@ function buildDefaultPersistPatch(state: TabStoreState): Partial<AppSettings> {
     .filter(isWorkspaceTab)
     .find(
       (candidate) =>
-        (candidate.workspaceIdentity?.trim() || candidate.workspacePath) ===
-        (state.activeWorkspaceIdentity?.trim() || state.activeWorkspacePath),
+        (candidate.workspacePath) ===
+        (state.activeWorkspaceKey?.trim() || state.activeWorkspacePath),
     );
-  if (tab?.workspaceIdentity || tab?.remoteSessionId) return {};
+  if (tab?.attachmentSessionId) return {};
   return {
     lastActiveWorkspace: tab
       ? {
@@ -171,7 +171,7 @@ export function useTabPersistence({
       persistenceGate.restoreFailed = false;
     }
     // Bugfix: Root 首屏会先按 tab store 的默认空状态渲染打开工作区中间页，
-    // 随后这里再异步恢复 lastWorkspaceSession，导致主界面启动时闪一下“打开项目”。
+    // 随后这里再异步恢复 lastActiveWorkspace，导致主界面启动时闪一下“打开项目”。
     // 这里显式暴露恢复中的状态，让外层在会话检查完成前持续显示 loading，
     // 避免把“默认空态”误展示给用户。
     setRestoreLifecycle({
@@ -188,17 +188,17 @@ export function useTabPersistence({
         if (restorePersistedSession) {
           restoreResult = await restorePersistedSession(settings);
         } else {
-          const tabs = readPersistedWorkspaceSessionEntries(settings).flatMap((entry) =>
-            entry.kind === "local"
+          const tabs = readPersistedLocalWorkspaceSessionEntries(settings).flatMap<
+            string | RestorableWorkspaceTab
+          >((entry) =>
+            entry.workspacePurpose
               ? [
-                  entry.workspacePurpose
-                    ? {
-                        workspacePath: entry.workspacePath,
-                        workspacePurpose: entry.workspacePurpose,
-                      }
-                    : entry.workspacePath,
+                  {
+                    workspacePath: entry.workspacePath,
+                    workspacePurpose: entry.workspacePurpose,
+                  },
                 ]
-              : [],
+              : [entry.workspacePath],
           );
           const activeIndex = settings.lastActiveTabIndex ?? 0;
           if (tabs.length > 0) {

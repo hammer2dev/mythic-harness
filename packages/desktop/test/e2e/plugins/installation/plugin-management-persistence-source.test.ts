@@ -18,6 +18,7 @@ import {
   getPluginOverview,
   hasPluginControl,
   installPluginThroughUi,
+  leavePluginManagementSettings,
   openManageView,
   openPluginCard,
   openPluginSettings,
@@ -110,6 +111,7 @@ describe("PLM-LC-004/005 插件持久化、跨本地 workspace 与来源孤立 E
     }
     await capturePluginManualReview("PLM-LC-005", "orphaned-installed-detail");
 
+    await leavePluginManagementSettings();
     await prepareV4ConversationE2E();
     const orphanedRuntimeRequest = `E2E_PLUGIN_LIFECYCLE_ORPHANED_REQUEST_${Date.now()}`;
     await sendV4Prompt(`${orphanedRuntimeRequest}: reply with exactly upstream-e2e-ok.`);

@@ -17,7 +17,9 @@ import {
 } from "#e2e/helpers/conversation-session-network";
 import { resolveE2ERuntimePath } from "#e2e/helpers/e2e-runtime-paths";
 import {
+  expandToolCallDetails,
   getToolCallBlockByToolCallId,
+  waitForFoldedToolCallBlockByToolCallId,
   waitForToolCallBlockByToolCallId,
 } from "#e2e/helpers/conversation-session-tool";
 import {
@@ -26,7 +28,6 @@ import {
   getV4ConfigProjection,
   prepareV4ConversationE2E,
   sendV4Prompt,
-  startNewV4Draft,
   switchV4Mode,
   waitForV4Pane,
   waitForV4TimelineContaining,
@@ -62,11 +63,6 @@ describe("会话区 BG25/O18/O19 coordinator 与 TaskOutput 专属卡片 E2E", (
     await rm(FINAL_RELEASE_FILE, { force: true });
     await rm(ERROR_CHILD_RELEASE_FILE, { force: true });
     await writeFile(CONTINUED_WORK_FILE, "E2E_SUBAGENT_CONTINUED_WORK\n", "utf-8");
-    await startNewV4Draft();
-    // Bug 原因：legacy helper 会遍历所有 workspace，只要任一旧 workspace 是 yolo
-    // 就误判当前 v4 draft 已切换，实际 session 仍以 build 启动，child Bash 永久等权限。
-    // 必须通过当前 v4 composer 明确写入 draft mode，再启动本 case 的 session。
-    await selectCurrentV4FullAccessMode();
   });
 
   afterEach(async () => {
@@ -251,9 +247,7 @@ describe("会话区 BG25/O18/O19 coordinator 与 TaskOutput 专属卡片 E2E", (
   it("组合渲染 TaskOutput 未知 ID 与 child RespondToCoordinator 输入错误", async function () {
     this.timeout(E2E_TIMEOUT_MS);
 
-    // Bug 原因：beforeEach 的全局新建会按当前导航决定 cwd。单独运行时它分配独立目录，
-    // child Bash 按相对路径等待 release 文件，而测试写在 ZCodeProject 下，child 永远等不到；
-    // 排在 O18 之后才因上一个用例留在夹具项目而通过。这里显式回到夹具项目草稿。
+    // child Bash 用相对路径等待 release 文件，草稿必须在写入这些文件的夹具项目里。
     await prepareV4ConversationE2E();
     await selectCurrentV4FullAccessMode();
     const requestCountBefore = await getUpstreamRequestRecordCount();
@@ -346,7 +340,7 @@ async function assertTaskOutputCard(): Promise<void> {
     60_000,
   );
 
-  const collapsed = await waitForToolCallBlockByToolCallId(TASK_OUTPUT_TOOL_CALL_ID, 30_000);
+  const collapsed = await waitForFoldedToolCallBlockByToolCallId(TASK_OUTPUT_TOOL_CALL_ID, 30_000);
   expect(collapsed.status).toBe("completed");
   expect(collapsed.text).toMatch(/agent_[A-Za-z0-9_-]+/u);
   expect(["已获取", "Output retrieved"].some((label) => collapsed.text.includes(label))).toBe(true);
@@ -356,14 +350,7 @@ async function assertTaskOutputCard(): Promise<void> {
   const collapsedState = await readToolCardState(collapsed.testId);
   expect(collapsedState.ariaExpanded).toBe("false");
   expect(collapsedState.hasCollapsibleContent).toBe(true);
-  await browser.execute(
-    (blockTestId, summaryTriggerPrefix) => {
-      const block = document.querySelector<HTMLElement>(`[data-testid="${blockTestId}"]`);
-      block?.querySelector<HTMLElement>(`[data-testid^="${summaryTriggerPrefix}-"]`)?.click();
-    },
-    collapsed.testId,
-    TID_TOOL_SUMMARY_TRIGGER,
-  );
+  await expandToolCallDetails(TASK_OUTPUT_TOOL_CALL_ID, 10_000);
 
   await browser.waitUntil(
     async () => {

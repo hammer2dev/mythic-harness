@@ -45,7 +45,6 @@ export interface SessionsIndexTransport {
 
 export interface AgentSessionsIndexTransportTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 type SessionsIndexV4AgentService = Pick<
@@ -70,7 +69,6 @@ export function createAgentSessionsIndexTransport(
 ): SessionsIndexTransport {
   const workspace = {
     workspacePath: target.workspacePath,
-    ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
   };
   const ensureHandshake = () => {
     if (!agentService.helloConversationV4 || !agentService.initializeConversationV4) {
@@ -80,7 +78,7 @@ export function createAgentSessionsIndexTransport(
       agentService as Pick<IZCodeAgentService, "helloConversationV4" | "initializeConversationV4">,
     );
   };
-  const topic = sessionsIndexTopic(target.workspaceIdentity?.trim() || target.workspacePath);
+  const topic = sessionsIndexTopic(target.workspacePath);
   const listeners = new Set<
     (
       frame: SessionsIndexTopicFrame,
@@ -116,7 +114,7 @@ export function createAgentSessionsIndexTransport(
   let lifecycleUpstream: { dispose(): void } | null = null;
   let activeSubscriptionId: string | null = null;
   let runtimeGeneration = 0;
-  const targetWorkspaceKey = target.workspaceIdentity?.trim() || target.workspacePath;
+  const targetWorkspaceKey = target.workspacePath;
   return {
     async subscribe(params) {
       await ensureHandshake();

@@ -17,10 +17,8 @@ const loggedConflicts = new Set<string>();
  */
 export function useFileViewerRouter({
   workspacePath,
-  workspaceIdentity,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
 }): FileViewerRouter {
   const service = useExtensionsService();
   const entry = useMemo(() => (service ? getExtensionSlotsStore(service) : null), [service]);
@@ -31,7 +29,6 @@ export function useFileViewerRouter({
       const sources = entry.store.getState();
       const workspace = {
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
       };
       const match = selectFileViewer(sources, getPathLeaf(path), workspace);
       if (!match) return null;
@@ -48,6 +45,6 @@ export function useFileViewerRouter({
       }
       return match.route;
     },
-    [entry, workspaceIdentity, workspacePath],
+    [entry, workspacePath],
   );
 }

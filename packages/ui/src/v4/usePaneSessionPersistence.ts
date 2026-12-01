@@ -38,26 +38,20 @@ export function persistPaneSession(workspaceKey: string, sessionId: string | nul
 /** 查询始终跟随当前 attachment；远端未就绪时不暴露查询入口。 */
 export function useRemotePaneSessionLookup(
   workspacePath: string,
-  workspaceIdentity?: string,
-  remoteSessionId?: string,
+  _unused?: string,
 ) {
-  const resolution = useWorkspaceServicesResolution(
-    workspacePath,
-    remoteSessionId ?? null,
-    workspaceIdentity ?? null,
-  );
+  const resolution = useWorkspaceServicesResolution(workspacePath, null, null);
   const lookup = useCallback(
     async (taskId: string) => {
       const meta = await resolution.services.zcodeTaskService.getTaskMeta({
         workspacePath,
-        workspaceIdentity,
         taskId,
       });
       return meta !== null;
     },
-    [resolution.services, workspacePath, workspaceIdentity],
+    [resolution.services, workspacePath],
   );
-  return resolution.connectionKind === "remote-ready" ? lookup : undefined;
+  return lookup;
 }
 
 export interface UsePaneSessionPersistenceParams {

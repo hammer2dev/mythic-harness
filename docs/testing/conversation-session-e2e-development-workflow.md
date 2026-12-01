@@ -388,7 +388,9 @@ Bash relative path ───────────┘
 
 该合同保证 macOS、Linux 和 Windows Git Bash 下的 Node/spec、工具执行与 shell barrier 指向同一文件。新增或修改 conversation E2E 时，fixture contract check 之外还必须通过裸 `/tmp` 审计。
 
-**已知问题（2026-11-05）：隔离 HOME 挡不住仓库根目录的项目配置。** `.e2e-home-<runId>` 在 `packages/desktop/` 下，CLI 读项目配置时从 workspace 一直向上读到仓库根目录，所以开发者本地未提交的 `<repo>/.zcode/config.json` 会进入 E2E。
+**E2E HOME 与项目配置隔离。** Windows 上的 `pnpm test:e2e` 默认在系统临时目录使用短路径 `.e2e-home-<key>`，按仓库、run 和 shard 隔离。短路径给预装 Python 模块和 DLL 留出 Windows 路径空间。显式 `ZCODE_E2E_HOME_DIR` 保持原行为。
+
+若 HOME 放在仓库内，CLI 会从 workspace 向上发现仓库根目录的项目配置，本地未提交的 `<repo>/.zcode/config.json` 也会进入 E2E。
 
 ```text
 packages/desktop/.e2e-home-<runId>/ZCodeProject   E2E workspace
@@ -397,8 +399,7 @@ packages/desktop/.e2e-home-<runId>/ZCodeProject   E2E workspace
 ```
 
 - 实例：本地把官方插件设为禁用后，`conversation-session-composer-prefix-routing` 第 109 行的 `@` 插件分组不出现，看起来像代码回归。证据是 Agent 日志的 `"configPath":"<repo>/.zcode/config.json","configScope":"project"`，以及插件目录的 `enabled` 数量（干净配置 12/16，本地配置 6/16）。
-- 判断失败前，先确认运行目录里的 `.zcode/config.json` 与 git 版本一致；不一致时，在干净的临时 worktree 里重跑。
-- 本次不改隔离方式（用户决策）。根治的两个方向：把隔离 HOME 移到仓库外，或让 E2E workspace 的项目配置发现停在 workspace 边界。
+- 排查仓库内 HOME 的失败时，先确认运行目录里的 `.zcode/config.json` 与 Git 版本一致。配置有本地改动时，可用仓库外的 HOME 或干净的临时 worktree 复跑。
 
 case manifest 与 case-local provider fixture 中的 `spec` 统一表示 **canonical formal target**，始终写成
 `./test/e2e/conversation-session/<scenario>/<case>.test.ts`。它不是 pending 阶段当前文件的物理路径；当前路径由

@@ -17,7 +17,6 @@ describe("workspace Hook Trust protocol operation", () => {
   it("maps the trusted host workspace request to exact canonical pretrust input", async () => {
     const grant = vi.fn(async () => ({
       workspacePath: "/repo",
-      workspaceIdentity: "workspace:repo",
       bundleDigest: BUNDLE,
       reasonCode: "workspace_hooks_trusted_persistent" as const,
       items: [
@@ -39,7 +38,6 @@ describe("workspace Hook Trust protocol operation", () => {
         {
           workspace: {
             workspacePath: "/repo",
-            workspaceIdentity: "workspace:repo",
             workspaceKey: "workspace:repo",
           },
           bundleDigest: BUNDLE,
@@ -50,7 +48,6 @@ describe("workspace Hook Trust protocol operation", () => {
     ).resolves.toEqual({ accepted: true });
     expect(grant).toHaveBeenCalledWith({
       workspacePath: "/repo",
-      workspaceIdentity: "workspace:repo",
       bundleDigest: BUNDLE,
       hookDeclarationDigests: [DIGEST],
       appVersion: "test",
@@ -83,7 +80,6 @@ describe("workspace Hook Trust protocol operation", () => {
           {
             workspace: {
               workspacePath: "/repo",
-              workspaceIdentity: "workspace:repo",
               workspaceKey: "workspace:repo",
             },
             bundleDigest: BUNDLE,
@@ -199,7 +195,6 @@ describe("notifyWorkspaceHookTrustGrantSessions fan-out", () => {
   function fakeSessionRecord(
     workspaceKey: string,
     workspacePath: string,
-    workspaceIdentity?: string,
   ) {
     const reload = vi.fn(async () => undefined);
     return {
@@ -209,16 +204,15 @@ describe("notifyWorkspaceHookTrustGrantSessions fan-out", () => {
         workspace: {
           workspaceKey,
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
         },
       } as never,
     };
   }
 
   it("notifies every live session of the granted workspace and skips others", async () => {
-    const grantedA1 = fakeSessionRecord("workspace:repo-a", "/repo-a", "workspace:repo-a");
-    const grantedA2 = fakeSessionRecord("workspace:repo-a", "/repo-a", "workspace:repo-a");
-    const otherB = fakeSessionRecord("workspace:repo-b", "/repo-b", "workspace:repo-b");
+    const grantedA1 = fakeSessionRecord("workspace:repo-a", "/repo-a");
+    const grantedA2 = fakeSessionRecord("workspace:repo-a", "/repo-a");
+    const otherB = fakeSessionRecord("workspace:repo-b", "/repo-b");
     const sessions = new Map([
       ["s-a1", grantedA1.record],
       ["s-a2", grantedA2.record],
@@ -229,7 +223,6 @@ describe("notifyWorkspaceHookTrustGrantSessions fan-out", () => {
       grantedWorkspace: {
         workspaceKey: "workspace:repo-a",
         workspacePath: "/repo-a",
-        workspaceIdentity: "workspace:repo-a",
       },
       sessions,
     });

@@ -55,11 +55,11 @@ function openDiff(
   item: FileChangeItem,
   context: Pick<
     ConversationRowRenderContext,
-    "workspacePath" | "workspaceIdentity" | "workspaceRemoteSessionId" | "onOpenCodeViewer"
+    "workspacePath" | "workspaceAttachmentSessionId" | "onOpenCodeViewer"
   >,
 ) {
   const patch = formatPatch(item.path, item.patches);
-  const { workspacePath, workspaceIdentity, workspaceRemoteSessionId, onOpenCodeViewer } = context;
+  const { workspacePath, workspaceAttachmentSessionId, onOpenCodeViewer } = context;
   if (!patch || !onOpenCodeViewer) return;
   const relativePath = toWorkspaceRelativePath(workspacePath, item.path);
   onOpenCodeViewer({
@@ -68,8 +68,7 @@ function openDiff(
     path: item.path,
     patch,
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(workspaceRemoteSessionId ? { workspaceRemoteSessionId } : {}),
+    ...(workspaceAttachmentSessionId ? { workspaceAttachmentSessionId } : {}),
   });
 }
 
@@ -98,8 +97,8 @@ export function ConversationFileSummaryPanel({
   const fileChangesState = header.fileChanges?.state;
   // header 只有聚合值。按当前投影读取明细后过滤，不能把源文件行数从普通文件中猜着扣除。
   const requestKey = JSON.stringify([
-    context.workspaceIdentity?.trim() || context.workspacePath,
-    context.workspaceRemoteSessionId,
+    context.workspacePath,
+    context.workspaceAttachmentSessionId,
     context.sessionId,
     header.rowId,
     header.entityId,
@@ -321,8 +320,7 @@ export function ConversationFileSummaryPanel({
                   path: item.path,
                   relativePath,
                   workspacePath: context.workspacePath,
-                  workspaceIdentity: context.workspaceIdentity,
-                  workspaceRemoteSessionId: context.workspaceRemoteSessionId,
+                  workspaceAttachmentSessionId: context.workspaceAttachmentSessionId,
                 });
                 return (
                   <div key={item.path} className="w-full bg-background/50 overflow-hidden">
@@ -401,7 +399,6 @@ export function ConversationFileSummaryPanel({
                             previewSource: filePreviewSource,
                           }}
                           onOpenCodeViewer={context.onOpenCodeViewer}
-                          hideOpenWithMenu={context.compactForRemoteControl === true}
                           stopPropagation
                         />
                       </div>

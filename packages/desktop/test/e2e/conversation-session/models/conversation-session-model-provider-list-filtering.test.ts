@@ -22,11 +22,9 @@ import {
 import {
   E2E_REPLY_TOKEN,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import { sel } from "#e2e/helpers/selectors";
 
@@ -66,9 +64,7 @@ describe("会话区模型供应商列表过滤 E2E", () => {
     const runId = Date.now();
     const marker = `E2E_MODEL_PROVIDER_LIST_FILTER_${runId}`;
     const prompt = `${marker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "模型列表过滤 case 首发后输入框没有清空");
-    await waitForV4UserMessageContaining(marker);
+    await sendV4PromptAndWaitAccepted(prompt, marker, "模型列表过滤 case 首发未被接受");
 
     const captureRecord = await waitForUpstreamNetworkCapture(marker);
     assertUpstreamRequestCapture(captureRecord, {

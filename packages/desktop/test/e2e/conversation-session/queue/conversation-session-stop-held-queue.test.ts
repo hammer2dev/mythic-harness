@@ -7,6 +7,7 @@ import {
   getV4QueueItems,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   setV4ComposerText,
   waitForV4PausedQueueSendDialog,
   waitForV4ConversationState,
@@ -36,8 +37,7 @@ describe("会话区 Stop 与 Held Queue E2E", () => {
 
     const runId = Date.now();
     const firstPrompt = `E2E_SLOW_STREAM E2E_STOP_HELD_RUNNING_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-    await sendV4Prompt(firstPrompt);
-    await waitForV4ComposerText("", "首轮发送后输入框没有清空");
+    await sendV4PromptAndWaitAccepted(firstPrompt, `E2E_STOP_HELD_RUNNING_${runId}`, "首轮未被接受");
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "首轮发送后 chat-view 没有进入 streaming",

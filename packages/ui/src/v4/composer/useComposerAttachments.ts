@@ -29,9 +29,7 @@ import {
 } from "@/lib/whiteboard.js";
 import { useWhiteboardStore } from "@/store/whiteboardStore.js";
 import type { ChatComposerPasteEvent } from "@/LexicalChatInput.js";
-import type { IPromptAttachmentTransferService } from "@zcode/services";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { useServices } from "@/hooks/useServices.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import {
@@ -53,7 +51,6 @@ export const COMPOSER_ATTACHMENT_COMPLETE_VISIBLE_MS = 300;
  */
 export const COMPOSER_ATTACHMENT_REBUILD_RETRY_LIMIT = 5;
 const EMPTY_COMPOSER_ATTACHMENTS: ComposerAttachmentUploadItem[] = [];
-const REMOTE_ATTACHMENT_NOT_STAGED_ERROR_CODE = "remoteAttachmentNotStaged";
 export type {
   ComposerAttachmentUploadItem,
   ComposerAttachmentUploadStatus,
@@ -62,10 +59,7 @@ export type {
 interface UploadTarget {
   sessionId: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
   attachmentPut: AttachmentPutFn;
-  transferService: IPromptAttachmentTransferService;
 }
 
 interface UploadQueueEntry {
@@ -115,8 +109,7 @@ export interface ComposerAttachmentsApi {
 
 export interface UseComposerAttachmentsOptions {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  bridgeSessionId?: string;
   scopeId: string;
   attachmentSessionId?: string | null;
   attachmentPut: AttachmentPutFn;
@@ -139,10 +132,10 @@ export interface UseComposerAttachmentsOptions {
 
 export function buildScopeKey(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   scopeId: string,
 ): string {
-  return `${workspaceIdentity?.trim() || workspacePath}\u0000${scopeId}`;
+  return `${workspacePath}\u0000${scopeId}`;
 }
 
 /** queue / 已发送消息中的 AttachmentRef 已由 session 接管：恢复为 ready chip，不再 upload/adopt。 */
@@ -180,13 +173,13 @@ function createSessionOwnedAttachmentItems(
  */
 export function replaceComposerAttachmentsForScope(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   scopeId: string,
   attachmentRefs: readonly AttachmentRef[],
 ): readonly ComposerAttachmentUploadItem[] {
   const items = createSessionOwnedAttachmentItems(attachmentRefs);
   updateComposerAttachmentScope(
-    buildScopeKey(workspacePath, workspaceIdentity, scopeId),
+    buildScopeKey(workspacePath, undefined, scopeId),
     () => items,
   );
   return items;
@@ -198,12 +191,12 @@ export function replaceComposerAttachmentsForScope(
  */
 export function setComposerAttachmentPreviewUrlForScope(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   scopeId: string,
   attachmentId: string,
   objectUrl: string,
 ): boolean {
-  const scopeKey = buildScopeKey(workspacePath, workspaceIdentity, scopeId);
+  const scopeKey = buildScopeKey(workspacePath, undefined, scopeId);
   if (!readComposerAttachmentScope(scopeKey).some((item) => item.id === attachmentId)) return false;
   updateComposerAttachmentScope(scopeKey, (current) =>
     current.map((item) => (item.id === attachmentId ? { ...item, objectUrl } : item)),
@@ -216,26 +209,15 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.cause !== undefined ? isAbortError(error.cause) : false;
 }
 
-class RemoteAttachmentNotStagedError extends Error {
-  readonly code = REMOTE_ATTACHMENT_NOT_STAGED_ERROR_CODE;
-}
-
 export function isTransientAttachmentUploadError(error: unknown): boolean {
   if (isAbortError(error)) return false;
   if (error instanceof OversizedInlineVideoAttachmentError) return false;
   if (error instanceof OversizedInlinePdfAttachmentError) return false;
   if (error instanceof MissingInlinePdfContentError) return false;
-  if (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === REMOTE_ATTACHMENT_NOT_STAGED_ERROR_CODE
-  ) {
-    return false;
-  }
   const message = error instanceof Error ? error.message : String(error);
   // video 超限错误必须在黑名单里，否则会触发一次无意义重试；按错误类型精确拦截，
   // 避免扩大 message 正则后改变 image 超限的既有判定。
-  return !/(?:payloadTooLarge|invalidBase64|invalidServerProgress|frameTooLarge|permission|EACCES|ENOENT|not found|unsupported|附件缺少|缺少可读取内容|远端附件未完成物化)/iu.test(
+  return !/(?:payloadTooLarge|invalidBase64|invalidServerProgress|frameTooLarge|permission|EACCES|ENOENT|not found|unsupported|附件缺少|缺少可读取内容)/iu.test(
     message,
   );
 }
@@ -245,22 +227,12 @@ function progressPercent(uploadedBytes: number, totalBytes: number): number {
   return Math.min(99, Math.max(0, Math.floor((uploadedBytes / totalBytes) * 99)));
 }
 
-function isRemoteAttachmentTarget(
-  target: Pick<UploadTarget, "remoteSessionId" | "workspaceIdentity">,
-) {
-  // 这里曾要求 workspaceIdentity 能被当前解析器识别。远端 identity 新增格式或
-  // 暂时非规范时，在 remoteSessionId 注入前会被误判为本地 workspace，使 host localPath
-  // 直接走零复制交给远端 Agent。identity 只承担隔离语义；任意非空值都必须按远端 fail closed。
-  return Boolean(target.remoteSessionId?.trim() || target.workspaceIdentity?.trim());
-}
-
 export function useComposerAttachments(
   options: UseComposerAttachmentsOptions,
 ): ComposerAttachmentsApi {
   const {
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    bridgeSessionId,
     scopeId,
     attachmentSessionId = null,
     attachmentPut,
@@ -270,9 +242,8 @@ export function useComposerAttachments(
     listenAddToChatEvents = true,
   } = options;
   const platform = usePlatform();
-  const { promptAttachmentTransferService } = useServices();
   const { intl } = useZCodeIntl();
-  const scopeKey = buildScopeKey(workspacePath, workspaceIdentity, scopeId);
+  const scopeKey = buildScopeKey(workspacePath, undefined, scopeId);
   exposeComposerAttachmentScopeKeyForE2E(scopeKey);
 
   const targetsRef = useRef(new Map<string, UploadTarget>());
@@ -299,10 +270,7 @@ export function useComposerAttachments(
   targetsRef.current.set(scopeKey, {
     sessionId: attachmentSessionId,
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
     attachmentPut,
-    transferService: promptAttachmentTransferService,
   });
 
   const commitScope = useCallback(
@@ -375,70 +343,12 @@ export function useComposerAttachments(
         uploadError: undefined,
         uploadErrorKind: undefined,
       }));
-      let progressSubscription: { dispose(): void } | null = null;
       try {
         const item = readComposerAttachmentScope(targetScopeKey).find(
           (candidate) => candidate.id === attachmentId,
         );
         if (!item || !target.sessionId) return;
-        if (item.localPath && isRemoteAttachmentTarget(target)) {
-          if (!target.remoteSessionId) {
-            updateItem(targetScopeKey, attachmentId, (current) => ({
-              ...current,
-              uploadStatus: "waitingSession",
-            }));
-            return;
-          }
-          progressSubscription = target.transferService.onDynamicProgress(item.operationId)(
-            (progress) => {
-              if (controllersRef.current.get(controllerKey) !== controller) return;
-              updateItem(targetScopeKey, attachmentId, (current) => ({
-                ...current,
-                uploadStatus: progress.phase === "committing" ? "committing" : current.uploadStatus,
-                uploadProgress: Math.max(
-                  current.uploadProgress,
-                  progressPercent(progress.uploadedBytes, progress.totalBytes),
-                ),
-              }));
-            },
-          );
-          const result = await target.transferService.stage({
-            operationId: item.operationId,
-            sessionId: target.sessionId,
-            workspacePath: target.workspacePath,
-            ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-            remoteSessionId: target.remoteSessionId,
-            localPath: item.localPath,
-            fileName: item.filename,
-            mime: item.mimeType,
-            sizeBytes: item.sizeBytes,
-          });
-          if (controllersRef.current.get(controllerKey) !== controller) return;
-          // 远端 ServiceAccessor 曾错误注入本地 transfer service，并返回
-          // staged:false + host localPath。远端 Agent 无法读取该路径，因此必须阻止发送。
-          if (!result.staged) {
-            throw new RemoteAttachmentNotStagedError(
-              intl.formatMessage({
-                id: "chat.attachments.upload.remoteMaterializationRequired",
-              }),
-            );
-          }
-          finishWithReady(
-            targetScopeKey,
-            attachmentId,
-            {
-              ref: result.ref,
-              fileName: item.filename,
-              mime: item.mimeType,
-              bytes: result.bytes,
-              ...(item.sourceKind
-                ? { sourceKind: item.sourceKind, messageCount: item.messageCount }
-                : {}),
-            },
-            result.staged,
-          );
-          return;
-        }
+
 
         const serialized = await serializeChatComposerAttachment(item);
         const ref = await uploadComposerAttachment(
@@ -530,7 +440,6 @@ export function useComposerAttachments(
           });
         }
       } finally {
-        progressSubscription?.dispose();
         if (controllersRef.current.get(controllerKey) === controller) {
           controllersRef.current.delete(controllerKey);
         }
@@ -555,10 +464,7 @@ export function useComposerAttachments(
         continue;
       }
       const target = targetsRef.current.get(entry.scopeKey);
-      const waitingForRemoteSession = Boolean(
-        target && item.localPath && isRemoteAttachmentTarget(target) && !target.remoteSessionId,
-      );
-      if (!target?.sessionId || waitingForRemoteSession) {
+      if (!target?.sessionId) {
         updateItem(entry.scopeKey, entry.attachmentId, (current) => ({
           ...current,
           uploadStatus: "waitingSession",
@@ -573,9 +479,7 @@ export function useComposerAttachments(
 
   useEffect(() => {
     const current = readComposerAttachmentScope(scopeKey);
-    const remoteTargetReady =
-      !isRemoteAttachmentTarget({ remoteSessionId, workspaceIdentity }) || Boolean(remoteSessionId);
-    if (attachmentSessionId && remoteTargetReady) {
+    if (attachmentSessionId) {
       for (const item of current) {
         if (item.uploadStatus === "waitingSession") {
           updateItem(scopeKey, item.id, (candidate) => ({
@@ -589,11 +493,9 @@ export function useComposerAttachments(
   }, [
     attachmentSessionId,
     enqueueUpload,
-    remoteSessionId,
     restartEpoch,
     scopeKey,
     updateItem,
-    workspaceIdentity,
   ]);
 
   /**
@@ -619,7 +521,6 @@ export function useComposerAttachments(
           const key = `${targetScopeKey}\u0000${item.id}`;
           controllersRef.current.get(key)?.abort();
           controllersRef.current.delete(key);
-          if (item.staged) void target?.transferService.cleanup(item.operationId).catch(() => {});
           if (item.runtimeRebuildRetryCount >= COMPOSER_ATTACHMENT_REBUILD_RETRY_LIMIT) {
             // 重传配额用尽是真失败，无论静默与否都必须让用户看见。
             updateItem(targetScopeKey, item.id, (current) => ({
@@ -711,10 +612,8 @@ export function useComposerAttachments(
       selectedAttachments.slice(remainingSlots).forEach(revokeChatComposerAttachment);
       const target = targetsRef.current.get(scopeKey);
       const items: ComposerAttachmentUploadItem[] = accepted.map((attachment) => {
-        // 远端 identity 往往早于 remoteSessionId 注入；这段窗口不能退化为本地路径直读。
-        const localZeroCopy = Boolean(
-          attachment.localPath && target && !isRemoteAttachmentTarget(target),
-        );
+        // 远端 identity 往往早于 attachmentSessionId 注入；这段窗口不能退化为本地路径直读。
+        const localZeroCopy = Boolean(attachment.localPath && target);
         return {
           ...attachment,
           referenceOwnership: "composer",
@@ -926,7 +825,6 @@ export function useComposerAttachments(
     async (boardId: string) => {
       const board = useWhiteboardStore.getState().getBoard({
         boardId,
-        workspaceIdentity,
         workspacePath,
       });
       if (!board) {
@@ -944,7 +842,7 @@ export function useComposerAttachments(
         );
       }
     },
-    [addAttachmentFiles, intl, workspaceIdentity, workspacePath],
+    [addAttachmentFiles, intl, workspacePath],
   );
   const handleWhiteboardMentionSelected = useCallback(
     async (boardId: string) => addWhiteboardToChat(boardId),
@@ -959,7 +857,7 @@ export function useComposerAttachments(
       if (!isWhiteboardAddToChatEvent(event)) return;
       if (
         buildWhiteboardWorkspaceKey(event.detail) !==
-        buildWhiteboardWorkspaceKey({ workspacePath, workspaceIdentity })
+        buildWhiteboardWorkspaceKey({ workspacePath})
       ) {
         return;
       }
@@ -968,7 +866,7 @@ export function useComposerAttachments(
     };
     window.addEventListener(WHITEBOARD_ADD_TO_CHAT_EVENT, handle);
     return () => window.removeEventListener(WHITEBOARD_ADD_TO_CHAT_EVENT, handle);
-  }, [addWhiteboardToChat, listenAddToChatEvents, workspaceIdentity, workspacePath]);
+  }, [addWhiteboardToChat, listenAddToChatEvents, workspacePath]);
 
   const removeAttachment = useCallback(
     (id: string) => {
@@ -989,11 +887,6 @@ export function useComposerAttachments(
       retryTimersRef.current.delete(key);
       revokeChatComposerAttachment(item);
       const target = targetsRef.current.get(scopeKey);
-      if (item.staged || item.uploadStatus === "uploading" || item.uploadStatus === "committing") {
-        void target?.transferService.cancel(item.operationId).catch((error) => {
-          logger.warn("[v4-composer-attachments] 取消远程附件失败", error);
-        });
-      }
       commitScope(scopeKey, (items) => items.filter((candidate) => candidate.id !== id));
       setAttachmentError(null);
     },
@@ -1002,12 +895,11 @@ export function useComposerAttachments(
 
   const retryAttachment = useCallback(
     (id: string) => {
+      const target = targetsRef.current.get(scopeKey);
       const current = readComposerAttachmentScope(scopeKey).find(
         (candidate) => candidate.id === id,
       );
       if (!current || current.uploadStatus !== "failed") return;
-      const target = targetsRef.current.get(scopeKey);
-      void target?.transferService.cleanup(current.operationId).catch(() => {});
       updateItem(scopeKey, id, (item) => ({
         ...item,
         uploadStatus: target?.sessionId ? "queued" : "waitingSession",
@@ -1044,14 +936,6 @@ export function useComposerAttachments(
         completeTimersRef.current.delete(key);
         retryTimersRef.current.delete(key);
         revokeChatComposerAttachment(item);
-        if (
-          !item.adopted &&
-          (item.staged || item.uploadStatus === "uploading" || item.uploadStatus === "committing")
-        ) {
-          void target?.transferService.cleanup(item.operationId).catch((error) => {
-            logger.warn("[v4-composer-attachments] 清理未发送附件失败", error);
-          });
-        }
       }
       // ACK 到达后清空整个 scope，会顺手删除等待期间新加入的附件。
       uploadQueueRef.current = uploadQueueRef.current.filter(
@@ -1113,20 +997,8 @@ export function useComposerAttachments(
       const current = readComposerAttachmentScope(targetScopeKey).filter((item) =>
         ids.has(item.id),
       );
-      const target = targetsRef.current.get(targetScopeKey);
       for (const item of current) {
-        if (item.staged && !item.adopted) {
-          try {
-            await target?.transferService.adopt(item.operationId);
-          } catch (error) {
-            // sendText 已成功，不能因 adopt 回执失败把同一条消息重新留在 composer。
-            logger.warn("[v4-composer-attachments] 附件发送后 adopt 失败", error);
-          }
-          updateItem(targetScopeKey, item.id, (candidate) => ({
-            ...candidate,
-            adopted: true,
-          }));
-        }
+        updateItem(targetScopeKey, item.id, (candidate) => ({ ...candidate, adopted: true }));
       }
     },
     [scopeKey, updateItem],

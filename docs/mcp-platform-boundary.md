@@ -1,14 +1,13 @@
 # MCP Platform Boundary
 
 MCP native user-directory management is a platform capability, not a UI-layer capability.
-The UI package can render and coordinate MCP settings for desktop, web, and mobile, but it must not call Electron preload APIs directly.
+The UI package renders and coordinates MCP settings for Desktop and Web through `IPlatformService`.
 
 ## Boundary
 
 - `packages/ui` depends on `IPlatformService` for native MCP operations.
 - Desktop implements the MCP platform methods by forwarding to the existing preload bridge.
-- Mobile `/remote` forwards MCP platform requests through the existing shared-host attachment app-payload path to the desktop window that owns the host.
-- Plain web without a desktop attachment returns empty/unsupported fallbacks and must not create an independent Agent runtime or local host.
+- Web returns empty or unsupported results for native MCP user-directory methods. Its ordinary application connects to the configured WebSocket backend.
 
 ## Methods
 
@@ -18,7 +17,7 @@ The platform abstraction owns these operations:
 - `saveMcpToUserDirectory`
 - `migrateLegacyCommonMcp`
 
-This keeps Electron-specific `window.zcode` access inside desktop renderer bootstrap code and preserves UI reuse across desktop, web, and mobile remote control.
+Electron-specific `window.zcode` access stays inside Desktop renderer bootstrap code. Third-party MCP OAuth uses its own authorization flow.
 
 ## MCP 2026-07-28 runtime boundary
 
@@ -33,10 +32,7 @@ This keeps Electron-specific `window.zcode` access inside desktop renderer boots
   声明 `"isolation": "workspace"` 共享（自行按 `_meta.root_session_id ?? _meta.session_id` 划分状态；`root_session_id` 只在 subagent / 工作流子代理的调用中出现，指向派生它的顶层 session，见
   `docs/plugins/2026-10-15-office-viewer-builtin-panels-spec.md` §8）；第三方 server 保持 session isolation，
   其 `isolation` 声明被忽略。
-- mobile `/remote` 只复用 desktop shared-host attachment 已有的 Agent/MCP runtime；relay 和
-  desktop main 不保存 MCP tool/kernel state 或 conversation state。
-- desktop `desktop-continuous` 与 mobile `web-remote-replayable` 的消息投递边界不因 MCP process
-  共享而改变。
+- MCP tool/kernel state 与 conversation state 由 Agent runtime 管理。
 
 完整合同见 `docs/mcp-stateless-node-repl.md`。
 通用 client 协商合同见 `docs/mcp-dual-era-version-negotiation.md`。

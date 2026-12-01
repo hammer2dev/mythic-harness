@@ -19,7 +19,7 @@ export function SidePaneTerminalPane({
    */
   sessionId: string;
   /**
-   * workspace 身份隔离 key（= workspaceIdentity?.trim() || workspacePath）。
+   * workspace 身份隔离 key（= workspacePath）。
    * 写入 registry entry.workspaceKey，workspace tab 关闭时按此批量回收 PTY。
    */
   workspaceKey?: string;

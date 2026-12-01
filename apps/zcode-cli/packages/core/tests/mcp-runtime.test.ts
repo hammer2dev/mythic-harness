@@ -690,7 +690,7 @@ describe("AgentRuntime MCP integration", () => {
             remote: { type: "stdio", command: "node", args: ["server.js"] },
           },
         },
-        workspaceIdentity: createWorkspaceId("ssh://host/workspace"),
+        workspaceAnchor: createWorkspaceId("ssh://host/workspace"),
       },
       {
         eventStore: createTestSessionEventStore(),

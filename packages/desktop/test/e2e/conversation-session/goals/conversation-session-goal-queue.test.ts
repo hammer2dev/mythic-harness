@@ -8,6 +8,7 @@ import {
   dragV4QueueItemOnto,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4ConversationState,
   waitForV4ComposerText,
@@ -46,10 +47,12 @@ describe("会话区 Goal Queue E2E", () => {
     await startNewV4Draft();
 
     const runId = Date.now();
-    await sendV4Prompt(
-      `E2E_SLOW_STREAM E2E_GOAL_QUEUE_BASE_${runId}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`,
+    const baseMarker = `E2E_GOAL_QUEUE_BASE_${runId}`;
+    await sendV4PromptAndWaitAccepted(
+      `E2E_SLOW_STREAM ${baseMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`,
+      baseMarker,
+      "goal queue 基础消息未出现在会话中，或输入框未清空",
     );
-    await waitForV4ComposerText("", "goal queue 基础消息发送后输入框没有清空");
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "goal queue 基础消息没有进入 streaming",

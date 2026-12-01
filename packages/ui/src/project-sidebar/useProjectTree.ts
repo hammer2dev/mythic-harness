@@ -4,7 +4,6 @@ import type {
   ProjectTree,
   ProjectTaskRef,
   ProjectAvailability,
-  RemoteProjectDirectory,
 } from "@/project-sidebar/contract.js";
 import { readProjectSidebarTree } from "@/project-sidebar/project-tree-reader.js";
 import { stabilizeProjectTree, applyProjectTaskActivities } from "@/project-sidebar/view.js";
@@ -16,7 +15,6 @@ import { onTaskNavigationCommitted } from "@/store/zcodeSessionStoreNavigation.j
 import { useWorkspaceSessionsIndexItems } from "@/v4/useWorkspaceSessionsIndexItems.js";
 import { getTaskListRowActivity } from "@/v4/taskListRowActivity.js";
 import { getWindowControllerTaskListRegistry } from "@/v4/windowControllerTaskListRegistry.js";
-import { buildRemoteHostWorkspaceIdentity } from "@/project-sidebar/contract.js";
 import { logger } from "@/logger.js";
 import { useProjectUnreadSignals } from "@/project-sidebar/useProjectUnreadSignals.js";
 import { areStabilizedValuesEquivalent } from "@/v4/taskListItemStabilization.js";
@@ -35,12 +33,11 @@ const sameAvailability = (
   [...right].every(([key, value]) => areStabilizedValuesEquivalent(left.get(key), value));
 const zeroRevision = () => 0;
 const EMPTY: ProjectTree = { projects: [], tasks: [] };
-export function useProjectTree(isDesktop = false) {
+export function useProjectTree() {
   const services = useBaseWorkspaceServices();
   // 远端 bridge 的 base 服务属于 Source；侧栏读写与失效流必须整组来自窗口目录。
   const directoryServices = services.windowProjectDirectory ?? services;
   const service = directoryServices.projectService;
-  const remoteService = directoryServices.remoteProjectService;
   const projectChanges = services.windowProjectDirectory?.changesService;
   const controller = services.windowControllerService;
   const registry = useMemo(
@@ -62,7 +59,10 @@ export function useProjectTree(isDesktop = false) {
   const [availability, setAvailability] = useState<ReadonlyMap<string, ProjectAvailability>>(
     new Map(),
   );
-  const [directory, setDirectory] = useState<RemoteProjectDirectory>({ hosts: [], entries: [] });
+  const [directory, setDirectory] = useState<{ hosts: never[]; entries: never[] }>({
+    hosts: [],
+    entries: [],
+  });
   // 本轮成功取得权威快照的 host（含空树 host）；角标基线用它判定读取成功，不从树推断。
   const [onlineHostIds, setOnlineHostIds] = useState<ReadonlySet<string>>(new Set());
   // 按 Host 的最近一次项目读取失败；只作展示投影，不落盘，下一次成功读取即清除。
@@ -72,7 +72,7 @@ export function useProjectTree(isDesktop = false) {
   const serial = useRef(0);
   const reads = useMemo(
     () => ({ flight: null as Promise<void> | null, dirty: false }),
-    [service, remoteService],
+    [],
   );
   const pendingCommits = useRef(
     new Set<{
@@ -85,7 +85,6 @@ export function useProjectTree(isDesktop = false) {
   const removeTaskState = useZCodeSessionStore((state) => state.removeTaskState);
   const accepted = useRef<{
     service: typeof service;
-    remote: typeof remoteService;
     tree: ProjectTree;
     errors: ReadonlyMap<string, string>;
   } | null>(null);
@@ -95,14 +94,13 @@ export function useProjectTree(isDesktop = false) {
     const navigatedDuringRead = new Set<string>();
     const navigation = onTaskNavigationCommitted((target) =>
       navigatedDuringRead.add(
-        JSON.stringify([target.workspaceIdentity?.trim() || target.workspacePath, target.taskId]),
+        JSON.stringify([target.workspacePath, target.taskId]),
       ),
     );
     try {
       if (!service) throw new Error("project.service-unavailable");
       const result = await readProjectSidebarTree({
         projectService: service,
-        remoteProjectService: remoteService,
       });
       if (request === serial.current) {
         const previous = accepted.current;
@@ -127,17 +125,16 @@ export function useProjectTree(isDesktop = false) {
             logger.warn("[project-sidebar] 读取远端项目失败", { hostId, error: message });
         accepted.current = {
           service,
-          remote: remoteService,
           tree: result.tree,
           errors: result.errors,
         };
         // Bugfix: 自动归档只改 Host archived，未执行手动归档的 UI 清理，导致列表消失而详情残留。
         // 只处理已接受快照中的明确状态转换；首次已归档、离线缺行与迟到响应都不是归档事件。
-        if (previous?.service === service && previous.remote === remoteService) {
+        if (previous?.service === service) {
           const key = (task: ProjectTree["tasks"][number]) =>
             JSON.stringify([
               task.hostId,
-              task.workspaceIdentity?.trim() || task.workspacePath,
+              task.workspacePath,
               task.taskId,
             ]);
           const before = new Map(previous.tree.tasks.map((task) => [key(task), task]));
@@ -149,23 +146,21 @@ export function useProjectTree(isDesktop = false) {
               // 撤出窗格，下一轮读到 archived=false 也撤不回来。之后的导航是更新的意图，这一轮不清理；
               // 任务确实仍是归档态时，就和显式打开归档历史一样照常显示。
               const navigated = JSON.stringify([
-                task.workspaceIdentity?.trim() || task.workspacePath,
+                task.workspacePath,
                 task.taskId,
               ]);
               if (navigatedDuringRead.has(navigated)) {
                 logger.info("[project-sidebar] 读取期间已打开该任务，跳过归档清理", {
                   taskId: task.taskId,
                   workspacePath: task.workspacePath,
-                  workspaceIdentity: task.workspaceIdentity,
                 });
                 continue;
               }
               logger.info("[project-sidebar] 归档后清理任务展示", {
                 taskId: task.taskId,
                 workspacePath: task.workspacePath,
-                workspaceIdentity: task.workspaceIdentity,
               });
-              removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
+              removeTaskState(task.workspacePath, task.taskId, undefined);
             }
           }
         }
@@ -173,8 +168,8 @@ export function useProjectTree(isDesktop = false) {
           result.tree.tasks.some(
             (task) =>
               task.taskId === target.taskId &&
-              (task.workspaceIdentity?.trim() || task.workspacePath) ===
-                (target.workspaceIdentity?.trim() || target.workspacePath),
+              (task.workspacePath) ===
+                (target.workspacePath),
           ),
         );
         // 根因：把组织 RPC 放进共享读取屏障后，一个无回包请求会卡住整棵目录和所有首发。
@@ -252,7 +247,7 @@ export function useProjectTree(isDesktop = false) {
       navigation.dispose();
       if (request === serial.current) setLoading(false);
     }
-  }, [service, remoteService, removeTaskState]);
+  }, [service, removeTaskState]);
   const refresh = useCallback(() => {
     reads.dirty = true;
     if (reads.flight) return reads.flight;
@@ -319,34 +314,23 @@ export function useProjectTree(isDesktop = false) {
     void refresh();
   }, [refresh, version, tabs, directoryRevision]);
   const scopes = useMemo(() => {
-    const byKey = new Map<string, { workspacePath: string; workspaceIdentity?: string }>();
-    for (const task of tree.tasks) byKey.set(task.workspaceIdentity || task.workspacePath, task);
+    const byKey = new Map<string, { workspacePath: string; }>();
+    for (const task of tree.tasks) byKey.set(task.workspacePath, task);
     for (const project of tree.projects)
       for (const root of project.roots) {
-        const identity =
-          registry && project.hostId !== "local"
-            ? buildRemoteHostWorkspaceIdentity(project.hostId, root.rootPath)
-            : undefined;
-        byKey.set(identity || root.rootPath, {
-          workspacePath: root.rootPath,
-          ...(identity ? { workspaceIdentity: identity } : {}),
-        });
+        byKey.set(root.rootPath, { workspacePath: root.rootPath });
       }
     for (const tab of tabs)
-      if (isWorkspaceTab(tab) && !tab.workspaceIdentity && !tab.remoteSessionId)
+      if (isWorkspaceTab(tab) && !tab.attachmentSessionId)
         byKey.set(tab.workspacePath, { workspacePath: tab.workspacePath });
     return [...byKey.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, { workspacePath, workspaceIdentity }]) => ({
+      .map(([, { workspacePath}]) => ({
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
       }));
-  }, [tree, tabs, registry]);
+  }, [tree, tabs]);
   const scopeKey = JSON.stringify(scopes);
-  useProjectUnreadSignals(scopes, refresh, isDesktop);
-  const sourceVersion = JSON.stringify(
-    directory.hosts.map((host) => [host.id, host.membershipId, host.connectionStatus]).sort(),
-  );
+  useProjectUnreadSignals(scopes, refresh);
   const observeSources = useCallback(async () => {
     if (!registry || !scopes.length) return;
     // 原来活动 revision 反复注册观察并重读目录；观察只随 scope/Source 换代。
@@ -357,7 +341,7 @@ export function useProjectTree(isDesktop = false) {
         {
           controllerRevision: sourceRevision,
           taskListVersionSignature: scopeKey,
-          workspaceSourceGenerationSignature: `${sourceRevision}:${sourceVersion}`,
+          workspaceSourceGenerationSignature: String(sourceRevision),
         },
         {
           kind: "timeline",
@@ -367,7 +351,7 @@ export function useProjectTree(isDesktop = false) {
         },
       )
       .catch((cause) => logger.warn("[project-sidebar] Controller 活动订阅失败", cause));
-  }, [registry, scopeKey, sourceRevision, sourceVersion]);
+  }, [registry, scopeKey, sourceRevision]);
   useEffect(() => {
     void observeSources();
   }, [observeSources]);
@@ -409,7 +393,6 @@ export function useProjectTree(isDesktop = false) {
                   address: {
                     taskId: task.taskId,
                     workspacePath: task.workspacePath,
-                    workspaceIdentity: task.workspaceIdentity,
                   },
                   activity: live,
                 },
@@ -429,7 +412,6 @@ export function useProjectTree(isDesktop = false) {
       onlineHostIds,
       hostReadErrors,
       service,
-      remoteService,
       refresh: refreshDirectory,
       commitCreatedTask,
       error,
@@ -443,7 +425,6 @@ export function useProjectTree(isDesktop = false) {
       onlineHostIds,
       hostReadErrors,
       service,
-      remoteService,
       refreshDirectory,
       commitCreatedTask,
       error,

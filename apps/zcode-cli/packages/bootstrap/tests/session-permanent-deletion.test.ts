@@ -305,7 +305,7 @@ describe("归档永久删除批量预检", () => {
     const expected = await previewSessionDeletionWith(host, params);
     // other 的删除凭据损坏：整批存储调用会抛错，应逐根重查，只让 other 失败。
     db.prepare(
-      "INSERT INTO session_purge(session_id,root_id,operation_id,retained_artifacts,workspace_path,workspace_identity,state) VALUES('other','other','op-bad','not-json',?,NULL,'deleting')",
+      "INSERT INTO session_purge(session_id,root_id,operation_id,retained_artifacts,workspace_path,state) VALUES('other','other','op-bad','not-json',?,'deleting')",
     ).run(params.workspace.workspacePath);
     const batch = await previewSessionDeletionsWith(host, { items: [params, other] });
     expect(batch.results[0]).toEqual({ preview: expected });

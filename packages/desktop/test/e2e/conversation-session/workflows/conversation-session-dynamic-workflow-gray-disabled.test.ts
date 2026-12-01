@@ -3,9 +3,9 @@ import { TID_SETTINGS_DYNAMIC_WORKFLOW_MODE_ITEM } from "@zcode/shared";
 import { testId } from "@zcode/shared/test-ids";
 import {
   clearAppData,
+  clickTestIdByWebDriver,
   pinE2ELocale,
   readSettings,
-  waitForTestIdByDom,
 } from "#e2e/helpers/desktop-app";
 import { prepareV4ConversationE2E, startNewV4Draft } from "#e2e/helpers/v4-conversation";
 import {
@@ -14,11 +14,10 @@ import {
   PLUS_WORKFLOW_OPTION_ID,
   SLASH_GOAL_OPTION_ID,
   SLASH_WORKFLOW_OPTION_ID,
-  automationsPageTabTestId,
+  WORKFLOWS_NAV_TEST_ID,
   closePlusMenu,
   closeSlashPanel,
   expectTestIdAbsentThroughout,
-  hasTestIdInDom,
   openAutomationsPage,
   openDynamicWorkflowModeSelect,
   openAgentBehaviorSettings,
@@ -33,7 +32,7 @@ import {
 import { sel } from "#e2e/helpers/selectors";
 
 // DWG-08（disabled 档）：服务端 /client/configs 不下发 dynamicWorkflow key，
-// 三个入口必须同时消失——`+` 菜单的「工作流」、`/` 面板的 workflow、自动化页的「工作流」标签。
+// 工作流入口应在 `+` 菜单、`/` 面板和侧栏同时消失。
 // DWG-23（disabled 档）：服务端只给默认值，设置 › Agent 能力 › 行为与工具的模式行照样出现，用户选「始终开启」后入口回来。
 // 服务端形状由 dynamic-workflow-config-mock-server.ts 按本文件名选档；
 // 契约见 docs/dynamic-workflow/launch.md「Gray release: the `dynamicWorkflow` feature key」。
@@ -82,13 +81,10 @@ describe("动态工作流灰度未命中（disabled）", () => {
     expect(addIds).not.toContain(PLUS_WORKFLOW_OPTION_ID);
     await closePlusMenu();
 
-    // 3) 自动化页：页面渲染了，但标题退回平铺 h1——两个标签按钮都不在场，
-    //    并且在观察窗内不会迟到出现。
+    // 3) 定时任务页面仍可达，侧栏工作流入口在整个观察窗内都不会出现。
     await openAutomationsPage();
     expect(await $(AUTOMATIONS_CONTENT_SELECTOR).isDisplayed()).toBe(true);
-    expect(await hasTestIdInDom(automationsPageTabTestId("workflow"))).toBe(false);
-    expect(await hasTestIdInDom(automationsPageTabTestId("automation"))).toBe(false);
-    await expectTestIdAbsentThroughout(automationsPageTabTestId("workflow"));
+    await expectTestIdAbsentThroughout(WORKFLOWS_NAV_TEST_ID);
   });
 
   it("DWG-23 默认关闭时设置行照样出现，选「始终开启」后工作流入口回来", async function () {
@@ -115,17 +111,18 @@ describe("动态工作流灰度未命中（disabled）", () => {
       timeoutMsg: "选择「始终开启」没有写进设置文件",
     });
 
-    // 3) 自动化页恢复「工作流」切换：renderer 快照已按用户选择重读。
+    // 3) 侧栏恢复工作流入口，表明 renderer 已收到用户设置更新。
     await openAutomationsPage();
-    await waitForTestIdByDom(automationsPageTabTestId("workflow"), {
+    await $(sel(WORKFLOWS_NAV_TEST_ID)).waitForDisplayed({
       timeout: 30000,
-      timeoutMsg: "选「始终开启」后自动化页没有出现「工作流」切换",
+      timeoutMsg: "选「始终开启」后侧栏没有恢复「工作流」入口",
     });
 
     // 4) 新草稿的 + 菜单出现「工作流」：Host 已按用户选择给 CLI 重发 enabled:true 的策略。
     // Bug 根因：旧写法在 waitUntil 里反复开关 + 菜单；每次打开都会新发一次 Plugin catalog
     // 请求（约 1s），请求积压饿死新 draft 的 workspace/readPresentation，catalog 30s 内到不了。
     // 修复：与 DWG-08 相同，先用 `/` 面板等 catalog 送达，再只打开一次 + 菜单读快照。
+    await clickTestIdByWebDriver("workspace-primary-chat");
     await startNewV4Draft();
     const slashIds = await openSlashPanelWithCatalogReady();
     expect(slashIds).toContain(SLASH_WORKFLOW_OPTION_ID);

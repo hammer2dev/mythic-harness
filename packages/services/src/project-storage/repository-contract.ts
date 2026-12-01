@@ -24,7 +24,6 @@ export interface VirtualProject {
 }
 export interface ProjectTaskRef {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
 }
 export type ProjectTask = import("@zcode/shared").ZCodeTaskMeta & {
@@ -60,7 +59,6 @@ export interface ProjectDirectories {
   /** 任务 cwd；只在与 workspacePath 不同时出现（受管 worktree 任务，docs/git/worktree.md §6.6.1）。 */
   cwd?: string;
   /** 远端装配层登记后的 attachment 身份；执行仍使用 workspacePath。 */
-  workspaceIdentity?: string;
   additionalDirectories: string[];
   projectId: string | null;
 }
@@ -72,7 +70,7 @@ export interface AutoArchiveInput {
 /** 项目组织态仓储契约；迁移与装配契约保留在 contract.ts，公开导入路径不变。 */
 export interface ProjectRepositoryContract {
   /** CLI 首次分配时读取目录关联；软删项目及已移除 root 的历史任务仍保留项目归属。 */
-  hasProjectWorkspace(workspace: { workspacePath: string; workspaceIdentity?: string }): boolean;
+  hasProjectWorkspace(workspace: { workspacePath: string; }): boolean;
 
   /** 单事务按 CLI 最后活动时间筛选，置顶与 activeTasks 除外；归档并暂停绑定定时任务，覆盖未归类 cwd。 */
   archiveInactive(input: AutoArchiveInput): ProjectTaskRef[];

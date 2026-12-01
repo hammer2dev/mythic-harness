@@ -11,9 +11,7 @@
 | 缩写 | Spec                                                                                                                                   |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `SB` | `packages/desktop/test/e2e/conversation-session/subagents/conversation-session-built-in-subagent-model-overrides.test.ts`              |
-| `SX` | `packages/desktop/test/e2e/conversation-session/manual-review/pending/conversation-session-subagent-runtime-catalog-reasoning.test.ts` |
-| `SL` | `packages/desktop/test/e2e/coding-plan/account/subagent-coding-plan-login-catalog-stale.test.ts`                                       |
-| `SM` | `packages/desktop/test/e2e/start-plan-manual-claim-experience.test.ts`                                                                 |
+| `SX` | `packages/desktop/test/e2e/conversation-session/subagents/conversation-session-subagent-runtime-catalog-reasoning.test.ts` |
 | `SE` | `packages/desktop/test/e2e/settings/agent/settings-subagent-create-edit-persistence.test.ts`                                           |
 | `SS` | `retired:packages/services/test/subagentsService.test.ts`                                                                              |
 | `SU` | `retired:packages/ui/test/subagentsSection.test.ts`                                                                                    |
@@ -71,8 +69,8 @@
 | BSM-16 | covered      | SE             | Settings 覆盖两个 builtin 编辑入口，以及 custom user/workspace 创建与编辑；每次保存均校验最终 scope 路径、完整 frontmatter/正文，重命名后旧文件不存在                                                                                                                                                                                                                                                                |
 | BSM-17 | covered      | SE             | 只选择 reasoning 模型但不操作 effort 控件时，控件展示 catalog 默认档位，但 builtin state 不新增 thought-level key、custom Markdown 不新增 `thoughtLevel`                                                                                                                                                                                                                                                             |
 | BSM-18 | covered      | SE             | Custom 保存模型 A 与 effort 后从模型供应商设置删除 A；重新打开编辑页模型触发器显示“选择模型”，下拉菜单不含 A；effort 隐藏、保存禁用，且原 Markdown 保持不变                                                                                                                                                                                                                                                          |
-| BSM-19 | partial      | SL             | SU 已退役；原先依赖其独立断言的部分待补验收。BigModel 登录成功后立即进入 Subagent 设置：Coding Plan effort 先由 App metadata 解除 UI 门禁；App/runtime 模型成员分叉同时触发目标 workspace 按需对账，保持 `includeWorkspaceState=false`，再由 `workspace/readState` 最终回填包含 `high` / `max` 的 runtime 目录。SU 与正式 SL 自动通过                                                                                |
-| BSM-20 | partial      | SL、SM         | SU 已退役；原先依赖其独立断言的部分待补验收。Start、Individual、Team 同属 OAuth mode 时，Subagents 按最新 `modelProviderFamilySelectedKeys` 选择连接。SM 真实领取 Start 后，Builtin 绑定 Start 模型再切回 Individual 时，模型触发器显示“选择模型”且菜单只展示新连接候选；SL 覆盖 Individual 切 Team 且已有模型与 reasoning 继续可用；SU 覆盖 Start → Individual → Team 的分组重建。整个链路不依赖远端 catalog 强刷。 |
+| BSM-19 | 退役 | — | 曾覆盖第一方登录后暂存与最终模型档位目录的对齐。对应登录已退役，原用例保留跳过，历史结果不计入现行覆盖。 |
+| BSM-20 | 退役 | — | 曾覆盖同一 OAuth mode 下 Start、Individual、Team 的连接与模型候选切换。第一方套餐账号能力退役后保留历史结论。 |
 
 ## 剪枝
 
@@ -90,4 +88,4 @@
 - 不迁移或改写历史 transcript 中已有的 `Agent.model`；只保证它不再参与新一次 child runtime 的模型选择。
 - Claude 模型的 runtime catalog 验证采用完整矩阵，不以现有 DeepSeek `I20` 代表覆盖；catalog 首次 loading 使用受控 UI 测试，不为 E2E 添加生产测试开关。
 - Settings CRUD E2E 不发送 prompt，不验证冷启动 child、provider request 或 model-io；这些行为继续由 SB/SX 负责，避免 UI 保存回归扩大到 CLI/runtime。
-- SL 是登录后 App provider 快照与 desktop continuous workspace runtime catalog 的双阶段回归门禁：App metadata 保证控件立即可用，后台对账保证 runtime catalog 最终一致；runtime 已有明确能力声明时仍优先。remote workspace、手机 `/remote` replayable、task queue 与 provider request 均剪枝。
+- 历史 BSM-19 覆盖第一方登录后的 App provider 与目标运行时目录对齐。现行子智能体档位覆盖使用 SX 和 SE 的本机用例。

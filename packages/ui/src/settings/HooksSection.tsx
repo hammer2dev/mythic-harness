@@ -6,7 +6,7 @@ import {
   useSettingsScopeForm,
 } from "@/settings-scope/index.js";
 /* eslint-disable max-lines -- Hooks 页面聚合 Scope、插件投影、搜索与配置写入流程。 */
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Hook, HookConfig, ZCodeInstalledPluginSummary, ZCodePluginInfo } from "@zcode/shared";
 import type { IHooksService } from "@zcode/services";
@@ -25,7 +25,6 @@ import { SettingsResourceHeaderActions } from "@/settings/SettingsResourceHeader
 import { getWorkspaceKey } from "@/lib/workspaceKey.js";
 import { HooksList, type HookScope, type PluginHookRow } from "./HooksList.js";
 import { useWorkspaceHookInlineTrust } from "./useWorkspaceHookInlineTrust.js";
-import { useWorkspaceHookReviewStore } from "@/store/workspaceHookReviewStore.js";
 import { PluginScopeMenu } from "@/settings/PluginScopeMenu.js";
 import { PluginLoadingState, PluginSearchEmptyState } from "@/settings/PluginInstallEmptyState.js";
 import {
@@ -39,7 +38,6 @@ import {
 
 interface HooksSectionProps {
   workspacePath?: string | null;
-  workspaceIdentity?: string;
   /** 导航意图指定的范围（项目 page scope key）。 */
   initialScopeKey?: string;
   /** 从受管 worktree 任务「去审核」时的会话 cwd；只作用于 initialScopeKey 对应的项目。 */
@@ -64,69 +62,16 @@ function isInCompatibilitySection(hook: Hook): boolean {
   return !isEditableHook(hook) && !isReadOnlyZCodeHook(hook);
 }
 
-/**
- * workspace-hook-trust：解析「最新 review binding」对应的 scope 切换目标。
- * 纯函数（供 HooksSection 与单测共用）：
- * - 按 request.createdAt 取最新 binding（同一 runtime flow 的 generation 递增也会
- *   刷新 createdAt，语义是「最新出现的审核」）；
- * - identity 优先精确匹配 tab 的 scope key；无 identity 的旧本地 binding 才按
- *   workspacePath 回退（与 matchesWorkspaceBinding 的降级规则一致）；
- * - 找不到对应 tab（workspace 已关闭/未知）返回 null——调用方不得切过去。
- */
-export function resolveLatestReviewScopeTarget(
-  bindings: Record<
-    string,
-    {
-      request: { interactionId: string; createdAt: number; workspaceIdentity?: string };
-      workspacePath: string;
-    }
-  >,
-  workspaceTabs: readonly { workspacePath: string; workspaceIdentity?: string }[],
-): { interactionId: string; scopeKey: string } | null {
-  let latest: {
-    interactionId: string;
-    createdAt: number;
-    workspaceIdentity?: string;
-    workspacePath: string;
-  } | null = null;
-  for (const binding of Object.values(bindings)) {
-    if (!latest || binding.request.createdAt > latest.createdAt) {
-      latest = {
-        interactionId: binding.request.interactionId,
-        createdAt: binding.request.createdAt,
-        workspaceIdentity: binding.request.workspaceIdentity,
-        workspacePath: binding.workspacePath,
-      };
-    }
-  }
-  if (!latest) return null;
-  // key 规则与 getPluginWorkspaceKey 一致（identity 优先，回退 workspacePath），
-  // 这里内联而非复用，避免 helper 依赖 WorkspaceTabState 完整类型、便于单测。
-  const scopeKeyOf = (tab: { workspacePath: string; workspaceIdentity?: string }) =>
-    tab.workspaceIdentity?.trim() || tab.workspacePath;
-  const identity = latest.workspaceIdentity?.trim();
-  const tab = identity
-    ? workspaceTabs.find((candidate) => scopeKeyOf(candidate) === identity)
-    : workspaceTabs.find((candidate) => candidate.workspacePath === latest!.workspacePath);
-  return tab ? { interactionId: latest.interactionId, scopeKey: scopeKeyOf(tab) } : null;
-}
-
-/**
- * Hook 读写目标只由选中的 Scope 条目决定。
- * Bug 根因：选中本地项目（无 identity）时曾用 `??` 回退到活动聊天工作区的 identity，
- * 活动工作区是远端时就把本机路径配上远端身份发往 Source Server，远端 `mkdir '/Users'` 报 EACCES。
- * User Scope 使用 Scope 菜单选中设备的「用户」锚点（本机项目 / 设备 home），不再跟随当前 workspace。
- */
+/** 项目 Scope 使用所选目录。用户 Scope 通过本机锚点调用用户配置接口。 */
 export function resolveHookScopeTarget(
-  selectedWorkspace: { workspacePath: string; workspaceIdentity?: string } | undefined,
+  selectedWorkspace: { workspacePath: string } | undefined,
   userTarget: { workspacePath: string } | null | undefined,
-): { workspacePath: string | null | undefined; workspaceIdentity: string | undefined } {
+): { workspacePath: string | null | undefined } {
   return selectedWorkspace
     ? {
         workspacePath: selectedWorkspace.workspacePath,
-        workspaceIdentity: selectedWorkspace.workspaceIdentity,
       }
-    : { workspacePath: userTarget?.workspacePath, workspaceIdentity: undefined };
+    : { workspacePath: userTarget?.workspacePath };
 }
 
 export function buildPluginHookRows(
@@ -162,7 +107,6 @@ export function filterPluginHooksByScope(
 
 export function HooksSection({
   workspacePath,
-  workspaceIdentity,
   initialScopeKey,
   reviewWorkspacePath,
 }: HooksSectionProps) {
@@ -179,10 +123,10 @@ export function HooksSection({
   const pluginsError = usePluginManagementStore((state) => state.error);
   const initializePlugins = usePluginManagementStore((state) => state.initialize);
   const [query, setQuery] = useState("");
-  // Scope 状态唯一 owner：默认选中当前 workspace 所在设备的「用户」；远端「用户」经 source-settings。
-  const scope = useSettingsScope({ workspacePath, workspaceIdentity, initialScopeKey });
-  // 表单归属打开它的设备（hook 为 null 表示新建），根因与修法见 useSettingsScopeForm。
-  const { form, openForm, closeForm } = useSettingsScopeForm<{ hook: Hook | null }>(scope);
+  // 审核事件可以更新列表里的信任操作。范围只由导航意图和用户选择决定。
+  const scope = useSettingsScope({ workspacePath, initialScopeKey });
+  // 表单状态由 settings-scope 统一承载（hook 为 null 表示新建）。
+  const { form, openForm, closeForm } = useSettingsScopeForm<{ hook: Hook | null }>();
   const editingHook = form?.hook ?? null;
   const selectedScopeKey = scope.selectedScopeKey;
   const setSelectedScopeKey = scope.setSelectedScopeKey;
@@ -202,14 +146,6 @@ export function HooksSection({
     [setSelectedScopeKey],
   );
   const workspaceTabs = scope.deviceTargets;
-  // 审核自动切换可指向任意设备上的在线项目（项目 key 在页面与设备内相同）。
-  const allWorkspaceTargets = useMemo(
-    () =>
-      scope.groups.flatMap((group) =>
-        group.options.flatMap((option) => (option.target ? [option.target] : [])),
-      ),
-    [scope.groups],
-  );
   const deferredQuery = useDeferredValue(query);
   const selectedWorkspace =
     scope.resolution.status === "ready" && scope.resolution.kind === "workspace"
@@ -218,11 +154,11 @@ export function HooksSection({
   const userScope = scope.user.status === "ready" ? scope.user : null;
   const scopeBlocked = resolveSettingsScopeBlock(scope, !selectedWorkspace);
   const activeScope: HookScope = selectedWorkspace ? "project" : "user";
-  const { workspacePath: targetWorkspacePath, workspaceIdentity: targetWorkspaceIdentity } =
-    resolveHookScopeTarget(selectedWorkspace, userScope?.target);
-  const targetWorkspaceKey = targetWorkspacePath
-    ? getWorkspaceKey(targetWorkspacePath, targetWorkspaceIdentity)
-    : null;
+  const { workspacePath: targetWorkspacePath } = resolveHookScopeTarget(
+    selectedWorkspace,
+    userScope?.target,
+  );
+  const targetWorkspaceKey = targetWorkspacePath ? getWorkspaceKey(targetWorkspacePath) : null;
   // 按 worktree 发现时 identity 固定为项目 key：Runtime 的 admission、review request 与 Settings 行
   // 都用项目 key（D23），Trust identity 由服务层按发现路径经 resolver 归一到源仓库。
   const worktreeDiscoveryPath =
@@ -233,14 +169,14 @@ export function HooksSection({
   // 审核模式只允许信任；改配置须手动切换范围，回到按项目目录读写。
   const reviewOnly = Boolean(worktreeDiscoveryPath);
   const hooksTarget = worktreeDiscoveryPath
-    ? { workspacePath: worktreeDiscoveryPath, workspaceIdentity: targetWorkspaceKey ?? undefined }
-    : { workspacePath: targetWorkspacePath, workspaceIdentity: targetWorkspaceIdentity };
+    ? { workspacePath: worktreeDiscoveryPath }
+    : { workspacePath: targetWorkspacePath };
   const cacheAuthorityKey = selectedWorkspace ? undefined : userScope?.cacheAuthorityKey;
   const resolvedTargetServices = useWorkspaceServicesResolution(
     targetWorkspacePath,
-    selectedWorkspace?.remoteSessionId,
-    targetWorkspaceIdentity,
-    selectedWorkspace?.remoteTarget,
+    null,
+    undefined,
+    null,
     {
       unscopedServices: selectedWorkspace ? undefined : userScope?.unscopedServices,
       forceUnscoped: !selectedWorkspace,
@@ -269,26 +205,21 @@ export function HooksSection({
         : {}),
     };
   }, [activeScope, targetHooksService]);
-  // workspace-hook-trust：信任操作绑定到当前选中的 workspace（多 workspace scope 场景
-  // 下 review binding 可能属于其他 workspace，此时切换 scope 菜单到对应 workspace）。
-  // hooksService 必须传 target 解析结果：scope 选中远程 workspace 时 context 服务指向
-  // 激活 tab 的 host，越界 RPC 会打到错误 host。
+  // 信任操作使用当前选中项目的服务和审核绑定。
   const { trustActionAvailable, trustingHookId, trustHook } = useWorkspaceHookInlineTrust({
     workspacePath: targetWorkspacePath,
-    workspaceIdentity: targetWorkspaceIdentity,
     authorityKey: cacheAuthorityKey,
+    scope: activeScope,
     hooksService: targetServiceResolution.rpcReady ? hooksService : undefined,
     rpcReady: targetServiceResolution.rpcReady,
     ...(worktreeDiscoveryPath
       ? {
           hooksTarget: {
             workspacePath: worktreeDiscoveryPath,
-            workspaceIdentity: hooksTarget.workspaceIdentity,
           },
         }
       : {}),
   });
-  const reviewBindings = useWorkspaceHookReviewStore((state) => state.bindings);
 
   const editableHooks = useMemo(
     () =>
@@ -359,15 +290,15 @@ export function HooksSection({
     if (!targetServiceResolution.rpcReady) return;
     void hooksState.initialize(
       hooksTarget.workspacePath ?? undefined,
-      hooksTarget.workspaceIdentity,
       hooksService,
       cacheAuthorityKey,
+      activeScope,
     );
   }, [
+    activeScope,
     hooksService,
     cacheAuthorityKey,
     hooksState.initialize,
-    hooksTarget.workspaceIdentity,
     hooksTarget.workspacePath,
     targetServiceResolution.rpcReady,
   ]);
@@ -376,7 +307,6 @@ export function HooksSection({
     if (!targetWorkspacePath || !targetServiceResolution.rpcReady) return;
     void initializePlugins({
       workspacePath: targetWorkspacePath,
-      workspaceIdentity: targetWorkspaceIdentity,
       authorityKey: cacheAuthorityKey,
       pluginService: pluginManagementService,
     });
@@ -385,7 +315,6 @@ export function HooksSection({
     cacheAuthorityKey,
     pluginManagementService,
     targetServiceResolution.rpcReady,
-    targetWorkspaceIdentity,
     targetWorkspacePath,
   ]);
 
@@ -394,68 +323,39 @@ export function HooksSection({
     await Promise.all([
       hooksState.initialize(
         hooksTarget.workspacePath ?? undefined,
-        hooksTarget.workspaceIdentity,
         hooksService,
         cacheAuthorityKey,
+        activeScope,
       ),
       targetWorkspacePath
         ? initializePlugins({
             workspacePath: targetWorkspacePath,
-            workspaceIdentity: targetWorkspaceIdentity,
             authorityKey: cacheAuthorityKey,
             pluginService: pluginManagementService,
           })
         : Promise.resolve(),
     ]);
   }, [
+    activeScope,
     hooksService,
     cacheAuthorityKey,
     hooksState.initialize,
-    hooksTarget.workspaceIdentity,
     hooksTarget.workspacePath,
     initializePlugins,
     pluginManagementService,
     targetServiceResolution.rpcReady,
-    targetWorkspaceIdentity,
     targetWorkspacePath,
   ]);
-
-  // workspace-hook-trust（修复）：会话区对 workspace B 发起审核时，把 scope 菜单
-  // 自动切到 B 一次。两条硬约束：
-  // 1. 只在「新 interaction 出现」时切——B 的 review 仍 pending 期间用户手动切去
-  //    A/User 属于主动选择，不得被持续抢回（否则 pending 期间设置页被锁死在 B）。
-  // 2. 目标 workspace 必须仍存在于 workspaceTabs——binding 指向已关闭/断连的
-  //    workspace 时切过去只会停在 Connecting，还会与上面的「失效 scope 重置 user」
-  //    effect 形成乒乓循环。
-  const latestReviewScopeTarget = useMemo(
-    () => resolveLatestReviewScopeTarget(reviewBindings, allWorkspaceTargets),
-    [reviewBindings, allWorkspaceTargets],
-  );
-  const handledReviewInteractionRef = useRef<string | null>(null);
-  useEffect(() => {
-    // CR-02：设置页按导航重挂载后 ref 归零，其他项目的旧绑定会被当作新审核抢走范围，
-    // worktree 审核的 cwd 随之失效。显式 worktree 审核期间不自动切换。
-    // 跳过时也要登记 interaction：手动切换会清空 worktreeReview 并重跑本 effect，
-    // 未登记的审核会被当作新审核，把用户刚选的范围拉回去（CR 二轮）。
-    if (!latestReviewScopeTarget) return;
-    if (handledReviewInteractionRef.current === latestReviewScopeTarget.interactionId) return;
-    handledReviewInteractionRef.current = latestReviewScopeTarget.interactionId;
-    if (worktreeReview) return;
-    if (latestReviewScopeTarget.scopeKey !== selectedScopeKey) {
-      setSelectedScopeKey(latestReviewScopeTarget.scopeKey);
-    }
-  }, [latestReviewScopeTarget, selectedScopeKey, worktreeReview]);
 
   const invalidateDraft = useCallback(
     async (reason: string) => {
       await invalidateDeferredDraftSessionForRuntimeChange({
         logScope: "hooks",
         reason,
-        workspaceIdentity: targetWorkspaceIdentity,
         workspacePath: targetWorkspacePath,
       });
     },
-    [targetWorkspaceIdentity, targetWorkspacePath],
+    [targetWorkspacePath],
   );
 
   const handleSaveHook = useCallback(
@@ -553,9 +453,9 @@ export function HooksSection({
             hook={editingHook ?? undefined}
             workspaceAvailable={Boolean(targetWorkspacePath)}
             defaultStorageLevel={activeScope}
-            selectedScopeKey={scope.toLocalScopeKey(selectedScopeKey)}
+            selectedScopeKey={selectedScopeKey}
             workspaceTabs={workspaceTabs}
-            onScopeKeyChange={(localKey) => handleScopeKeyChange(scope.toPageScopeKey(localKey))}
+            onScopeKeyChange={handleScopeKeyChange}
             onSave={handleSaveHook}
             onDelete={editingHook ? handleDelete : undefined}
             onCancel={closeForm}
@@ -578,11 +478,7 @@ export function HooksSection({
     rpcReady: targetServiceResolution.rpcReady,
     // 与 hooksStore 同一 key 规则：按 worktree 发现时 key 含发现路径。
     targetWorkspaceKey: hooksTarget.workspacePath
-      ? getHooksCacheKey(
-          hooksTarget.workspacePath,
-          hooksTarget.workspaceIdentity,
-          cacheAuthorityKey,
-        )
+      ? getHooksCacheKey(hooksTarget.workspacePath, cacheAuthorityKey, activeScope)
       : null,
   });
   return (
@@ -633,7 +529,7 @@ export function HooksSection({
       ) : null}
 
       {scopeBlocked ? (
-        <SettingsScopeBlockedNotice state={scopeBlocked} device={scope.device} />
+        <SettingsScopeBlockedNotice state={scopeBlocked} />
       ) : !targetServiceResolution.rpcReady ? (
         <PluginLoadingState label={intl.formatMessage({ id: "common.connecting" })} />
       ) : loading && totalCount === 0 ? (

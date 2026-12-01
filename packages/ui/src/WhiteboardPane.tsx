@@ -29,15 +29,13 @@ const WHITEBOARD_SWATCHES = ["#111827", "#2563eb", "#16a34a", "#dc2626", "#ca8a0
 
 export function WhiteboardPane({
   workspacePath,
-  workspaceIdentity,
   boardId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
   boardId: string;
 }) {
   const { intl } = useZCodeIntl();
-  const workspaceKey = buildWhiteboardWorkspaceKey({ workspacePath, workspaceIdentity });
+  const workspaceKey = buildWhiteboardWorkspaceKey({ workspacePath});
   const board = useWhiteboardStore((state) => state.workspaces[workspaceKey]?.boardsById[boardId]);
   const renameBoard = useWhiteboardStore((state) => state.renameBoard);
   const addStroke = useWhiteboardStore((state) => state.addStroke);
@@ -185,11 +183,10 @@ export function WhiteboardPane({
       addStroke({
         boardId,
         stroke,
-        workspaceIdentity,
         workspacePath,
       });
     },
-    [addStroke, boardId, renderCanvas, workspaceIdentity, workspacePath],
+    [addStroke, boardId, renderCanvas, workspacePath],
   );
 
   if (!board) {
@@ -223,7 +220,6 @@ export function WhiteboardPane({
             renameBoard({
               boardId,
               name: nextName,
-              workspaceIdentity,
               workspacePath,
             });
           }}
@@ -240,7 +236,6 @@ export function WhiteboardPane({
               onClick={() =>
                 dispatchWhiteboardAddToChat({
                   boardId,
-                  workspaceIdentity,
                   workspacePath,
                 })
               }
@@ -310,7 +305,7 @@ export function WhiteboardPane({
               size="icon-md"
               disabled={!canUndo}
               aria-label={intl.formatMessage({ id: "whiteboard.undo" })}
-              onClick={() => undoStroke({ boardId, workspaceIdentity, workspacePath })}
+              onClick={() => undoStroke({ boardId, workspacePath })}
             >
               <Undo2Icon className="size-4" />
             </Button>
@@ -322,7 +317,7 @@ export function WhiteboardPane({
               size="icon-md"
               disabled={!canRedo}
               aria-label={intl.formatMessage({ id: "whiteboard.redo" })}
-              onClick={() => redoStroke({ boardId, workspaceIdentity, workspacePath })}
+              onClick={() => redoStroke({ boardId, workspacePath })}
             >
               <Redo2Icon className="size-4" />
             </Button>
@@ -334,7 +329,7 @@ export function WhiteboardPane({
               size="icon-md"
               disabled={!canUndo}
               aria-label={intl.formatMessage({ id: "whiteboard.clear" })}
-              onClick={() => clearBoard({ boardId, workspaceIdentity, workspacePath })}
+              onClick={() => clearBoard({ boardId, workspacePath })}
             >
               <Trash2Icon className="size-4" />
             </Button>

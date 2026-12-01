@@ -58,7 +58,7 @@ export function mapSkillsToMentionItemsForTest(
 
 export function useSkillsMentionProvider(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   sessionId: string | null,
   provider: ZCodeProvider,
   query: string,
@@ -70,7 +70,6 @@ export function useSkillsMentionProvider(
   const { locale } = useZCodeIntl();
   const { skills, loading, error } = useSkills({
     workspacePath,
-    workspaceIdentity,
     sessionId,
     enabled,
   });

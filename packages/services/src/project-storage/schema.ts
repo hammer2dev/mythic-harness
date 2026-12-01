@@ -14,15 +14,7 @@ CREATE TABLE IF NOT EXISTS project_roots (
  root_path TEXT NOT NULL, position INTEGER NOT NULL, is_primary INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(project_id,root_path));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_host_name ON projects(host_id,name) WHERE deleted=0;
-CREATE TABLE IF NOT EXISTS remote_project_entries (
- entry_id TEXT PRIMARY KEY, host_id TEXT NOT NULL REFERENCES hosts(host_id) ON DELETE CASCADE,
- remote_project_id TEXT, cached_name TEXT NOT NULL, cached_roots_json TEXT NOT NULL DEFAULT '[]',
- legacy_workspace_json TEXT, last_synced_at INTEGER, UNIQUE(host_id,remote_project_id));
 `;
-
-/** 远端项目删除态缓存；在线刷新写入，离线回退读取，避免已删项目以缓存行复现。 */
-export const REMOTE_ENTRY_DELETED_CACHE_SQL =
-  "ALTER TABLE remote_project_entries ADD COLUMN cached_deleted INTEGER NOT NULL DEFAULT 0";
 
 export const TASK_PROJECT_COLUMNS: Readonly<Record<string, string>> = {
   host_id: "TEXT",
@@ -50,7 +42,6 @@ export const PROJECT_MIGRATION_TABLES = [
   "hosts",
   "projects",
   "project_roots",
-  "remote_project_entries",
 ] as const;
 
 export function tableExists(db: DatabaseSync, table: string): boolean {

@@ -14,13 +14,11 @@ export function sessionScope(session: SessionRef): Scope {
     return {
       kind: "cli",
       workspacePath: session.workspacePath,
-      workspaceIdentity: session.workspaceIdentity,
     };
   return {
     kind: "app",
     scope: "workspace",
     workspacePath: session.workspacePath,
-    workspaceIdentity: session.workspaceIdentity,
     sourceServerId: session.sourceServerId,
   };
 }
@@ -42,14 +40,13 @@ export function sameScope(a: Scope, b: Scope): boolean {
   return a.scope === "workspace" && b.scope === "workspace" && sameWorkspace(a, b);
 }
 function sameWorkspace(
-  a: { workspacePath: string; workspaceIdentity?: string },
-  b: { workspacePath: string; workspaceIdentity?: string },
+  a: { workspacePath: string },
+  b: { workspacePath: string },
 ): boolean {
   // identity 与路径是同一 workspaceKey 的两种表达，不能让显式 identity 绕过 self-wait。
   // 路径和 identity 是否真实对应，由生产 access 与 owner 的原子准入验证。
   return (
-    (a.workspaceIdentity?.trim() || a.workspacePath) ===
-    (b.workspaceIdentity?.trim() || b.workspacePath)
+    a.workspacePath === b.workspacePath
   );
 }
 export function sameSession(a: SessionRef, b: SessionRef): boolean {
@@ -119,6 +116,5 @@ export function defaultCliScope(root: SessionRef): CliScope {
   return {
     kind: "cli",
     workspacePath: root.workspacePath,
-    workspaceIdentity: root.workspaceIdentity,
   };
 }

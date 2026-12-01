@@ -36,8 +36,7 @@ export const zcodeSyntheticUserMessageSourceSchema = z.enum([
 export const zcodeWorkspaceRefSchema = z
   .object({
     workspacePath: nonEmptyString,
-    workspaceIdentity: nonEmptyString.optional(),
-    remoteSessionId: nonEmptyString.optional(),
+    attachmentSessionId: nonEmptyString.optional(),
     workspaceKey: nonEmptyString,
   })
   .strict();

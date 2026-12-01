@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { openModelProviderSettings as openModelProviderSettingsShared } from "#e2e/helpers/settings-model-provider-boundary";
 import { join } from "node:path";
 import { BUILTIN_MODEL_PROVIDER_IDS, type ProviderFamilyConnectionSelection } from "@zcode/shared";
 import {
@@ -80,6 +81,11 @@ type CodingPlanResetScenario =
   | "weekToggle";
 
 describe("Team Plan 设置与使用统计 E2E", () => {
+  // 官方账号 Provider（zhipu-account）与 Start/Team 套餐 UI 随第一方账号功能退役，环境供应商列表已过滤这些行。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
+
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
@@ -97,10 +103,7 @@ describe("Team Plan 设置与使用统计 E2E", () => {
     );
     await openModelProviderSettings();
     await clickVisibleTestIdByDom(
-      testId(
-        TID_MODEL_PROVIDER_NAV_ITEM,
-        `coding-plan:${BUILTIN_MODEL_PROVIDER_IDS.bigmodelStartPlan}`,
-      ),
+      testId(TID_MODEL_PROVIDER_NAV_ITEM, `preset:${BUILTIN_MODEL_PROVIDER_IDS.bigmodelStartPlan}`),
       {
         timeout: 10000,
         timeoutMsg: "BigModel 入口缺失",
@@ -1914,13 +1917,11 @@ async function prepareScenario(
     // Bug 根因：同一 spec 多次 reloadSession 会继承前一场景关闭时写回的 workspace。
     // Team Plan case 的 model-resolution seed 明确写 DEFAULT_WORKSPACE，因此启动入口也
     // 必须固定到同一个 project workspace，不能偶发落入 conversation workspace。
-    lastWorkspaceSession: [
-      {
-        kind: "local",
-        workspacePath: DEFAULT_WORKSPACE,
-        workspacePurpose: "project",
-      },
-    ],
+    lastActiveWorkspace: {
+      kind: "local",
+      workspacePath: DEFAULT_WORKSPACE,
+      workspacePurpose: "project",
+    },
     lastActiveTabIndex: 0,
   });
   // 修复原因：Electron E2E 的 file:// renderer 直接 browser.refresh()
@@ -1989,10 +1990,7 @@ async function clearUsageEntitlementCache() {
 async function openModelProviderSettings() {
   await closeTransientOverlays();
   await ensureSettingsPageOpen();
-  await clickVisibleTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 10000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
+  await openModelProviderSettingsShared();
 }
 
 async function assertConnectionModeOptionsInclude(

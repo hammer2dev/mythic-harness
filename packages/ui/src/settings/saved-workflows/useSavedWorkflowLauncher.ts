@@ -17,13 +17,12 @@ import {
 } from "@/v4/workspaceConnectionRegistry.js";
 import { logger } from "@/logger.js";
 
-/** 目标项目坐标（工作流所属项目，绝不取活动项目；不变式 7）；remoteSessionId 决定连接 endpoint。 */
+/** 目标项目坐标（工作流所属项目，绝不取活动项目；不变式 7）；attachmentSessionId 决定连接 endpoint。 */
 export interface SavedWorkflowLaunchTarget {
   projectId?: string | null;
   hostId?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 /** 启动请求：name 由解析结果保证（不变式 6），scope 定向查找，args 已由实参窗收齐。 */
@@ -66,13 +65,13 @@ interface UseSavedWorkflowLauncherResult {
 // 能力缺席（无 dwf 端口）时 v4 handler 回的 fault code（interaction-background.ts）。
 const CAPABILITY_UNSUPPORTED_FAULT = "fault.command.capabilityUnsupported";
 
-/** createSession 的 workspaceId 与 conversation 连接口径一致：identity 优先，否则路径。 */
+/** createSession 与 conversation 使用工作区路径作为 workspaceId。 */
 export function launchWorkspaceId(target: SavedWorkflowLaunchTarget): string {
-  return target.workspaceIdentity?.trim() || target.workspacePath;
+  return target.workspacePath;
 }
 
 /**
- * 按目标项目取连接租约（remoteSessionId 决定 endpoint）。直接启动器与「提升为全局」
+ * 按目标项目取连接租约（attachmentSessionId 决定 endpoint）。直接启动器与「提升为全局」
  * （useSavedWorkflowPromote）共用：两者都在目标项目里建会话，只是首条命令不同。
  */
 export function acquireLaunchLease(
@@ -82,8 +81,7 @@ export function acquireLaunchLease(
   return acquireWorkspaceConnection(
     {
       workspacePath: target.workspacePath,
-      ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-      ...(target.remoteSessionId ? { remoteSessionId: target.remoteSessionId } : {}),
+      ...(target.attachmentSessionId ? { attachmentSessionId: target.attachmentSessionId } : {}),
     },
     agentService,
   );

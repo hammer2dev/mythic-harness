@@ -43,7 +43,6 @@ const context = {
   workspacePath: "/fixture",
   theme,
   codePreviewSettings: DEFAULT_CODE_PREVIEW_SETTINGS,
-  compactForRemoteControl: mobile,
 } as const;
 const onFeedback = () => undefined;
 function turn(turnId: string, index: number, running = false): ConversationRow[] {

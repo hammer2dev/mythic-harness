@@ -14,9 +14,7 @@ import type {
 } from "@zcode/shared";
 import { buildTurnChangeSummary, toWorkspaceRelativePath } from "@/lib/taskChangeSummary.js";
 import { logger } from "@/logger.js";
-import { shouldEnableWorkspaceRpc } from "@/lib/workspaceRpcAvailability.js";
 import { useServices } from "@/hooks/useServices.js";
-import { useResolvedRemoteWorkspaceSessionId } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
 
 type GitRepositorySourceId = Extract<GitChangeSourceId, "unstaged" | "staged" | "branch">;
 
@@ -383,31 +381,19 @@ export function useGitRepository(options: {
   activeTaskId: string | null;
   includeExtendedData?: boolean;
   refreshToken?: string | number | boolean | null;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   remoteTarget?: unknown;
-  workspaceIdentity?: string | null;
 }): GitPaneRepositoryState {
   const {
     workspacePath,
     includeExtendedData = false,
     refreshToken = null,
-    remoteSessionId: preferredRemoteSessionId = null,
+    attachmentSessionId: preferredAttachmentSessionId = null,
     remoteTarget,
-    workspaceIdentity = null,
   } = options;
   const { gitService } = useServices();
-  const remoteSessionId = useResolvedRemoteWorkspaceSessionId(
-    workspacePath,
-    preferredRemoteSessionId,
-    workspaceIdentity,
-    remoteTarget,
-  );
-  const workspaceRpcEnabled = shouldEnableWorkspaceRpc({
-    workspaceIdentity,
-    remoteSessionId,
-    remoteTarget,
-  });
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceRpcEnabled = true;
+  const workspaceKey = workspacePath;
   // store 收尾：per-turn 变更摘要 map（setPerTurnSummaries/setPerTurnFileChanges）
   // 的写入链路随旧 ChatView 流订阅删除，store 不再保存该派生态（删除前也恒为空）。
   // "last-turn" 数据集保留空态骨架，待 v4 投影的 per-turn 变更面接入后回填。
@@ -535,7 +521,6 @@ export function useGitRepository(options: {
     gitService,
     includeExtendedData,
     refreshToken,
-    workspaceIdentity,
     workspaceKey,
     workspacePath,
     workspaceRpcEnabled,

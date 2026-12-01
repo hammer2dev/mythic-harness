@@ -12,14 +12,12 @@ import { zcodeWorkspacePresentationToConfigOptions } from "@/lib/zcodeSessionPro
 
 export async function prepareWorkspaceWithZCodeSessionService(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   provider: ZCodeProvider;
   zcodeSessionService: Pick<IZCodeSessionService, "readWorkspacePresentation">;
 }): Promise<ZCodeWorkspacePrepareResult> {
   const startedAt = Date.now();
   logger.info("[zcode-workspace-presentation] workspace prepare start", {
     workspacePath: params.workspacePath,
-    workspaceIdentity: params.workspaceIdentity ?? null,
     provider: params.provider,
   });
 
@@ -27,12 +25,10 @@ export async function prepareWorkspaceWithZCodeSessionService(params: {
   try {
     presentation = await params.zcodeSessionService.readWorkspacePresentation({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
     });
   } catch (error) {
     logger.warn("[zcode-workspace-presentation] readWorkspacePresentation failed", {
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity ?? null,
       provider: params.provider,
       durationMs: Date.now() - startedAt,
       error: getChatErrorMessage(error),
@@ -45,7 +41,6 @@ export async function prepareWorkspaceWithZCodeSessionService(params: {
   const totalDurationMs = Date.now() - startedAt;
   logger.info("[zcode-workspace-presentation] readWorkspacePresentation done", {
     workspacePath: params.workspacePath,
-    workspaceIdentity: params.workspaceIdentity ?? null,
     provider: params.provider,
     readPresentationDurationMs,
     totalDurationMs,

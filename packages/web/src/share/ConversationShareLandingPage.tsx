@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- share 公开页的状态文案、Row allow-list 和登录态需保持同一安全边界。 */
+/* eslint-disable max-lines -- Share preview and its states share the same public contract. */
 import {
   useCallback,
   useEffect,
@@ -6,19 +6,13 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
 } from "react";
-import { ArrowUpRightIcon, MoonIcon, SunIcon } from "lucide-react";
+import { MoonIcon, SunIcon } from "lucide-react";
 import type { ConversationSharePreview } from "@zcode/shared";
 import { ConversationShareReadonlyTimeline } from "@zcode/ui/conversation-share-readonly";
-import {
-  WebRegionalLoginActions,
-  type WebRegionalLoginActionsProps,
-} from "#src/auth/WebRegionalLoginActions.js";
 import { applyTheme, resolveTheme, type Theme } from "@zcode/ui/useTheme";
 import "./conversationShareLandingPage.css";
 import {
-  buildShareImportDeepLink,
   type ConversationSharePreviewClientError,
   type ConversationSharePreviewErrorKind,
 } from "./conversationSharePreviewClient.js";
@@ -27,7 +21,7 @@ import { resolveShareHeaderView, type ShareHeaderView } from "./shareHeaderLayou
 export type ConversationShareLandingLocale = "zh-CN" | "en-US";
 export type ConversationShareLandingState =
   | { kind: "loading" }
-  | { kind: "login_required" }
+  | { kind: "account_unavailable" }
   | { kind: "ready"; preview: ConversationSharePreview }
   | {
       kind: "error";
@@ -37,14 +31,9 @@ export type ConversationShareLandingState =
       requestId?: string;
     };
 
-function logPreviewLoadFailure(
-  stage: "anonymous" | "authenticated",
-  error: unknown,
-  kind: ConversationSharePreviewErrorKind,
-): void {
+function logPreviewLoadFailure(error: unknown, kind: ConversationSharePreviewErrorKind): void {
   const clientError = error as Partial<ConversationSharePreviewClientError> | null;
   console.warn("[conversation-share-web]", "preview_load_failed", {
-    stage,
     kind,
     errorName: error instanceof Error ? error.name : typeof error,
     status: typeof clientError?.status === "number" ? clientError.status : undefined,
@@ -56,18 +45,14 @@ interface Copy {
   brand: string;
   loading: string;
   loadingDescription: string;
-  loginTitle: string;
-  loginDescription: string;
-  login: string;
-  /** 每个 provider 的登录按钮文案与区域徽标，对齐桌面端 login.oauth.* 口径。 */
+  accountUnavailableTitle: string;
+  accountUnavailableDescription: string;
   expiredTitle: string;
   expiredDescription: string;
   revokedTitle: string;
   revokedDescription: string;
-  manageShares: string;
   notFoundTitle: string;
   notFoundDescription: string;
-  notFoundAccountHint: string;
   backToHome: string;
   rateLimitedTitle: string;
   rateLimitedDescription: string;
@@ -87,12 +72,8 @@ interface Copy {
   unavailableTitle: string;
   unavailableDescription: string;
   retry: string;
-  continueInZCode: string;
   switchToDarkTheme: string;
   switchToLightTheme: string;
-  continueHelp: string;
-  downloadZCode: string;
-  retryOpen: string;
   /** 结果物计数；{count} 占位。中文无复数，英文分单复数。 */
   artifactCountOne: string;
   artifactCountOther: string;
@@ -106,17 +87,14 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     brand: "ZCode 会话分享",
     loading: "正在加载分享内容",
     loadingDescription: "请稍候，我们正在验证分享链接。",
-    loginTitle: "登录后查看分享",
-    loginDescription: "请登录后确认你是否有权限查看这个分享。",
-    login: "登录",
+    accountUnavailableTitle: "分享账号功能已停用",
+    accountUnavailableDescription: "你仍可通过公开分享链接查看对话。",
     expiredTitle: "分享已过期",
     expiredDescription: "这个分享链接已经过期，请让分享者重新生成链接。",
     revokedTitle: "分享已撤销",
     revokedDescription: "分享者已撤销这个链接。如需查看，请让分享者重新分享。",
-    manageShares: "管理我的分享",
     notFoundTitle: "找不到分享内容",
-    notFoundDescription: "链接可能无效、分享已被移除，或当前登录账号无法访问。",
-    notFoundAccountHint: "请确认所选区域和账号与分享者授予访问权限的账号一致。",
+    notFoundDescription: "链接可能无效、分享已被移除，或无法公开访问。",
     backToHome: "回到首页",
     rateLimitedTitle: "访问过于频繁",
     rateLimitedDescription: "请稍后重试。",
@@ -134,34 +112,25 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     outdatedTitle: "需要更新 ZCode",
     outdatedDescription: "这个分享由更新版本的 ZCode 创建，请升级后再查看。",
     unavailableTitle: "分享不可访问",
-    unavailableDescription: "当前账号没有权限，或者分享内容已不存在。",
+    unavailableDescription: "此分享需要账号访问。请向分享者索取公开链接。",
     retry: "重试",
-    continueInZCode: "去 ZCode 继续",
     switchToDarkTheme: "切换到深色主题",
     switchToLightTheme: "切换到浅色主题",
-    continueHelp: "如果没有自动打开 ZCode，请先下载客户端，或再次尝试打开。",
-    downloadZCode: "下载 ZCode",
     artifactCountOne: "{count} 个结果物",
     artifactCountOther: "{count} 个结果物",
-    retryOpen: "再次打开",
   },
   "en-US": {
     brand: "ZCode Conversation Share",
     loading: "Loading shared conversation",
     loadingDescription: "Please wait while we verify this share link.",
-    loginTitle: "Sign in to view this share",
-    loginDescription: "Sign in to check whether you can view this shared conversation.",
-    login: "Sign in",
+    accountUnavailableTitle: "Share account features are unavailable",
+    accountUnavailableDescription: "Use a public share link to view a conversation.",
     expiredTitle: "Share expired",
     expiredDescription: "This share link has expired. Ask the author to create a new one.",
     revokedTitle: "Share revoked",
     revokedDescription: "The author revoked this link. Ask them to share it again.",
-    manageShares: "Manage my shares",
     notFoundTitle: "Share not found",
-    notFoundDescription:
-      "The link may be invalid, the share may have been removed, or your current account may not have access.",
-    notFoundAccountHint:
-      "Check that your account and region match the account granted access by the author.",
+    notFoundDescription: "The link may be invalid, removed, or unavailable for public access.",
     backToHome: "Back to home",
     rateLimitedTitle: "Too many requests",
     rateLimitedDescription: "Try again later.",
@@ -181,17 +150,12 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     outdatedDescription:
       "This share was created by a newer version of ZCode. Please update to view it.",
     unavailableTitle: "Share unavailable",
-    unavailableDescription:
-      "This account is not allowed to view the share, or it no longer exists.",
+    unavailableDescription: "This share requires an account. Ask the author for a public link.",
     retry: "Try again",
-    continueInZCode: "Continue in ZCode",
     switchToDarkTheme: "Switch to dark theme",
     switchToLightTheme: "Switch to light theme",
-    continueHelp: "If ZCode did not open, download the app or try opening it again.",
-    downloadZCode: "Download ZCode",
     artifactCountOne: "{count} artifact",
     artifactCountOther: "{count} artifacts",
-    retryOpen: "Try again",
   },
 };
 
@@ -208,12 +172,6 @@ function formatDate(timestamp: number, locale: ConversationShareLandingLocale): 
 
 const SHARE_CONTENT_RAIL_CLASS =
   "@container/conversation mx-auto w-full max-w-4xl px-4 sm:px-8 xl:max-w-6xl";
-const SHARE_CONTINUE_LINK_CLASS =
-  "inline-flex max-w-full items-center gap-2 rounded-xl bg-primary px-4 py-2 text-ui-base font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/80 focus-visible:ring-2 focus-visible:ring-input-border-focused sm:gap-3 sm:px-5 sm:py-2.5";
-const SHARE_CONTINUE_MEASURE_CLASS =
-  "inline-flex max-w-none items-center gap-2 rounded-xl bg-primary px-4 py-2 text-ui-base font-medium text-primary-foreground sm:gap-3 sm:px-5 sm:py-2.5";
-const SHARE_CONTINUE_COMPACT_CLASS =
-  "inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/80 focus-visible:ring-2 focus-visible:ring-input-border-focused";
 const SHARE_THEME_TOGGLE_CLASS =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused";
 
@@ -329,20 +287,15 @@ function ShareContentInset({
 }
 
 export function ConversationShareLandingPage({
-  shareCode,
   preview,
   locale,
   theme,
   onThemeChange,
-  manageHref,
 }: {
-  shareCode: string;
   preview: ConversationSharePreview;
   locale?: ConversationShareLandingLocale;
   theme?: Theme;
   onThemeChange?: (theme: Theme) => void;
-  /** 已登录时显示「管理我的分享」入口；放在元信息行，不改变顶部栏的连续几何轨道。 */
-  manageHref?: string;
 }) {
   const resolvedLocale = localeOf(locale);
   const copy = COPY[resolvedLocale];
@@ -352,11 +305,6 @@ export function ConversationShareLandingPage({
   useEffect(() => {
     document.title = `${shareTitle} · ${copy.brand}`;
   }, [copy.brand, shareTitle]);
-  const [showContinueHelp, setShowContinueHelp] = useState(false);
-  const importLink =
-    preview.share.access_mode === "public_importable" || preview.share.access_mode === "private"
-      ? buildShareImportDeepLink(shareCode)
-      : null;
   // 结果物数量只统计时间线实际展示的 artifact Row；preview.artifacts 还包含 userInput
   // 附件的下载 manifest，不能直接拿 manifest 数量当作结果物数量。
   const artifactCount = preview.rows.filter((row) => row.kind === "artifact").length;
@@ -374,18 +322,15 @@ export function ConversationShareLandingPage({
   const brandRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleMeasureRef = useRef<HTMLSpanElement>(null);
-  const continueMeasureRef = useRef<HTMLSpanElement>(null);
-  const compactContinueMeasureRef = useRef<HTMLSpanElement>(null);
+  const themeToggleRef = useRef<HTMLDivElement>(null);
   const [headerMeasured, setHeaderMeasured] = useState(false);
   const [headerView, setHeaderView] = useState<ShareHeaderView>({
     progress: 0,
     brandLeft: 0,
     titleLeft: 0,
     titleWidth: 0,
-    continueRight: 0,
+    themeRight: 0,
     titleTruncated: false,
-    continueVisible: Boolean(importLink),
-    continueCompact: false,
   });
 
   useLayoutEffect(() => {
@@ -401,9 +346,7 @@ export function ConversationShareLandingPage({
         railContentRight: shellRect.right - rowRect.right,
         brandWidth: brandRef.current?.getBoundingClientRect().width ?? 50,
         titleContentWidth: titleMeasureRef.current?.getBoundingClientRect().width ?? 0,
-        continueWidth: continueMeasureRef.current?.getBoundingClientRect().width ?? 0,
-        compactContinueWidth: compactContinueMeasureRef.current?.getBoundingClientRect().width ?? 0,
-        hasContinueAction: Boolean(importLink),
+        themeWidth: themeToggleRef.current?.getBoundingClientRect().width ?? 0,
       });
       setHeaderMeasured(true);
       setHeaderView((current) =>
@@ -411,10 +354,8 @@ export function ConversationShareLandingPage({
         current.brandLeft === nextView.brandLeft &&
         current.titleLeft === nextView.titleLeft &&
         current.titleWidth === nextView.titleWidth &&
-        current.continueRight === nextView.continueRight &&
-        current.titleTruncated === nextView.titleTruncated &&
-        current.continueVisible === nextView.continueVisible &&
-        current.continueCompact === nextView.continueCompact
+        current.themeRight === nextView.themeRight &&
+        current.titleTruncated === nextView.titleTruncated
           ? current
           : nextView,
       );
@@ -427,31 +368,16 @@ export function ConversationShareLandingPage({
     if (brandRef.current) observer.observe(brandRef.current);
     if (titleRef.current) observer.observe(titleRef.current);
     if (titleMeasureRef.current) observer.observe(titleMeasureRef.current);
-    if (continueMeasureRef.current) observer.observe(continueMeasureRef.current);
-    if (compactContinueMeasureRef.current) observer.observe(compactContinueMeasureRef.current);
+    if (themeToggleRef.current) observer.observe(themeToggleRef.current);
     return () => observer.disconnect();
-  }, [resolvedLocale, importLink]);
+  }, [resolvedLocale]);
 
   const headerGeometryStyle = {
     "--share-brand-left": `${headerView.brandLeft}px`,
     "--share-title-left": `${headerView.titleLeft}px`,
     "--share-title-width": `${headerView.titleWidth}px`,
-    "--share-continue-right": `${headerView.continueRight}px`,
+    "--share-theme-right": `${headerView.themeRight}px`,
   } as CSSProperties;
-
-  const handleContinue = useCallback(
-    (event: MouseEvent<HTMLAnchorElement>) => {
-      event.preventDefault();
-      setShowContinueHelp(false);
-      window.location.href = importLink!;
-      window.setTimeout(() => {
-        if (document.visibilityState === "visible") {
-          setShowContinueHelp(true);
-        }
-      }, 1500);
-    },
-    [importLink],
-  );
 
   return (
     <main
@@ -503,82 +429,12 @@ export function ConversationShareLandingPage({
                 >
                   {preview.share.title}
                 </span>
-                <div
-                  data-share-continue-slot="true"
-                  data-share-continue-visible={
-                    importLink && headerView.continueVisible ? "true" : "false"
-                  }
-                >
-                  <div className="flex items-center gap-2">
-                    <ShareThemeToggle
-                      theme={activeTheme}
-                      copy={copy}
-                      onThemeChange={onThemeChange}
-                    />
-                    {importLink && headerView.continueVisible ? (
-                      <a
-                        data-share-continue-link="true"
-                        data-share-continue-compact={headerView.continueCompact ? "true" : "false"}
-                        className={
-                          headerView.continueCompact
-                            ? SHARE_CONTINUE_COMPACT_CLASS
-                            : SHARE_CONTINUE_LINK_CLASS
-                        }
-                        href={importLink}
-                        aria-label={copy.continueInZCode}
-                        title={copy.continueInZCode}
-                        onClick={handleContinue}
-                      >
-                        <span className={headerView.continueCompact ? "sr-only" : "truncate"}>
-                          {copy.continueInZCode}
-                        </span>
-                        <ArrowUpRightIcon
-                          className={
-                            headerView.continueCompact
-                              ? "size-4 shrink-0"
-                              : "size-4 shrink-0 sm:size-5"
-                          }
-                          aria-hidden="true"
-                        />
-                      </a>
-                    ) : null}
-                  </div>
-                  <span
-                    ref={continueMeasureRef}
-                    data-share-continue-measure="true"
-                    className="inline-flex items-center gap-2"
-                    aria-hidden="true"
-                    tabIndex={-1}
-                  >
-                    <span className={SHARE_THEME_TOGGLE_CLASS}>
-                      <MoonIcon className="size-4" aria-hidden="true" />
-                    </span>
-                    {importLink ? (
-                      <span className={SHARE_CONTINUE_MEASURE_CLASS}>
-                        <span>{copy.continueInZCode}</span>
-                        <ArrowUpRightIcon
-                          className="size-4 shrink-0 sm:size-5"
-                          aria-hidden="true"
-                        />
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    ref={compactContinueMeasureRef}
-                    data-share-continue-compact-measure="true"
-                    className="inline-flex items-center gap-2"
-                    aria-hidden="true"
-                    tabIndex={-1}
-                  >
-                    <span className={SHARE_THEME_TOGGLE_CLASS}>
-                      <MoonIcon className="size-4" aria-hidden="true" />
-                    </span>
-                    {importLink ? (
-                      <span className={SHARE_CONTINUE_COMPACT_CLASS}>
-                        <ArrowUpRightIcon className="size-4" aria-hidden="true" />
-                      </span>
-                    ) : null}
-                  </span>
+                <div ref={themeToggleRef} data-share-theme-slot="true">
+                  <ShareThemeToggle
+                    theme={activeTheme}
+                    copy={copy}
+                    onThemeChange={onThemeChange}
+                  />
                 </div>
               </div>
             </ShareContentInset>
@@ -598,39 +454,8 @@ export function ConversationShareLandingPage({
               // 「2026年9月3日 11:55 · 1 artifact」这种中英混排。
               <span aria-label={artifactCountLabel}>· {artifactCountLabel}</span>
             ) : null}
-            {manageHref ? (
-              <a
-                data-share-manage-link="true"
-                className="ml-auto text-brand underline-offset-2 hover:underline"
-                href={manageHref}
-              >
-                {copy.manageShares}
-              </a>
-            ) : null}
           </div>
         </ShareContentInset>
-        {importLink && showContinueHelp ? (
-          // 这块原本是 ShareContentRail 的直接子元素，没套 ShareContentInset，
-          // 因此缺了 inset 的 px-4 / @md:px-6，横幅比上方时间行和下方正文都宽出一截。
-          <ShareContentInset>
-            <div
-              className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-ui-sm text-foreground-subtle"
-              role="status"
-            >
-              <span>{copy.continueHelp}</span>
-              <a
-                className="text-brand underline underline-offset-2"
-                href={importLink}
-                onClick={handleContinue}
-              >
-                {copy.retryOpen}
-              </a>
-              <a className="text-brand underline underline-offset-2" href={ZCODE_DOWNLOAD_URL}>
-                {copy.downloadZCode}
-              </a>
-            </div>
-          </ShareContentInset>
-        ) : null}
         <ConversationShareReadonlyTimeline
           rows={preview.rows}
           contentBlocks={preview.content_blocks}
@@ -640,24 +465,6 @@ export function ConversationShareLandingPage({
           artifactUrls={artifactUrls}
           artifactNames={artifactNames}
         />
-        {importLink ? (
-          <ShareContentInset>
-            <div
-              data-share-continue-footer="true"
-              className="flex justify-center pb-2 pt-8 sm:pt-10"
-            >
-              <a
-                data-share-continue-link="true"
-                className={SHARE_CONTINUE_LINK_CLASS}
-                href={importLink}
-                onClick={handleContinue}
-              >
-                <span className="truncate">{copy.continueInZCode}</span>
-                <ArrowUpRightIcon className="size-4 shrink-0 sm:size-5" aria-hidden="true" />
-              </a>
-            </div>
-          </ShareContentInset>
-        ) : null}
       </ShareContentRail>
     </main>
   );
@@ -666,23 +473,21 @@ export function ConversationShareLandingPage({
 export function ConversationShareLandingStatus({
   state,
   locale,
-  onLogin,
   onRetry,
-  loginCopy,
 }: {
   state: Exclude<ConversationShareLandingState, { kind: "ready" }>;
   locale?: ConversationShareLandingLocale;
-  onLogin?: WebRegionalLoginActionsProps["onLogin"];
   onRetry?: () => void;
-  /** 管理页复用同一登录卡片，只替换标题与说明。 */
-  loginCopy?: { title: string; description: string };
 }) {
   const copy = COPY[localeOf(locale)];
   const content =
     state.kind === "loading"
       ? { title: copy.loading, description: copy.loadingDescription }
-      : state.kind === "login_required"
-        ? (loginCopy ?? { title: copy.loginTitle, description: copy.loginDescription })
+      : state.kind === "account_unavailable"
+        ? {
+            title: copy.accountUnavailableTitle,
+            description: copy.accountUnavailableDescription,
+          }
         : state.error === "rate_limited"
           ? { title: copy.rateLimitedTitle, description: copy.rateLimitedDescription }
           : state.error === "feature_disabled"
@@ -703,31 +508,19 @@ export function ConversationShareLandingStatus({
                       : state.error === "invalid_contract"
                         ? { title: copy.invalidTitle, description: copy.invalidDescription }
                         : state.error === "authentication_required"
-                          ? { title: copy.loginTitle, description: copy.loginDescription }
+                          ? { title: copy.unavailableTitle, description: copy.unavailableDescription }
                           : { title: copy.networkTitle, description: copy.networkDescription };
-  const showLogin =
-    state.kind === "login_required" ||
-    (state.kind === "error" && state.error === "authentication_required");
   const isNotFound = state.kind === "error" && state.error === "not_found";
-  /**
-   * 只在「重发同一个请求有可能得到不同结果」时给重试。
-   *
-   * 需要登录时该做的是登录，重发未授权请求结果不变；已过期不会自己变回未过期；载荷版本
-   * 高于本 build 得升级客户端。这几种给重试等于给一个必然无效的动作。
-   */
   const canRetry =
     Boolean(onRetry) &&
-    state.kind !== "loading" &&
-    !showLogin &&
-    !(
-      state.kind === "error" &&
-      (state.error === "expired" ||
-        state.error === "revoked" ||
-        state.error === "unsupported_schema_version" ||
-        state.error === "feature_disabled" ||
-        state.error === "not_found" ||
-        state.error === "invalid_contract")
-    );
+    state.kind === "error" &&
+    state.error !== "authentication_required" &&
+    state.error !== "expired" &&
+    state.error !== "revoked" &&
+    state.error !== "unsupported_schema_version" &&
+    state.error !== "feature_disabled" &&
+    state.error !== "not_found" &&
+    state.error !== "invalid_contract";
   return (
     <main className="flex h-full min-h-0 items-center justify-center overflow-y-auto bg-background px-4 py-8 text-foreground">
       <section className="w-full max-w-md rounded-lg border border-card-border bg-card p-6 shadow-sm">
@@ -750,17 +543,6 @@ export function ConversationShareLandingStatus({
               ),
             )}
           </details>
-        ) : null}
-        {/* 服务端会隐匿无权限分享的存在性，账号提示仅作排查建议，不能断言用户登录错了。 */}
-        {isNotFound ? (
-          <p className="mt-4 text-ui-base leading-6 text-foreground-subtle">
-            {copy.notFoundAccountHint}
-          </p>
-        ) : null}
-        {showLogin && onLogin ? (
-          <div className="mt-5">
-            <WebRegionalLoginActions onLogin={onLogin} locale={locale} />
-          </div>
         ) : null}
         {canRetry || isNotFound ? (
           <div className="mt-5 flex flex-wrap gap-2">
@@ -791,23 +573,15 @@ export function ConversationShareLandingStatus({
 export function ConversationShareLandingLoader({
   shareCode,
   client,
-  getAccessToken,
-  onLogin,
-  onLogout,
   locale,
   theme,
-  manageHref,
 }: {
   shareCode: string;
   client: {
-    getPreview: (shareCode: string, accessToken?: string) => Promise<ConversationSharePreview>;
+    getPreview: (shareCode: string) => Promise<ConversationSharePreview>;
   };
-  getAccessToken?: () => string | null;
-  onLogin?: WebRegionalLoginActionsProps["onLogin"];
-  onLogout?: () => void;
   locale?: ConversationShareLandingLocale;
   theme?: Theme;
-  manageHref?: string;
 }) {
   const [state, setState] = useState<ConversationShareLandingState>({ kind: "loading" });
   const [activeTheme, setActiveTheme] = useState<Theme>(theme ?? "zai-light");
@@ -825,12 +599,8 @@ export function ConversationShareLandingLoader({
   }, [activeTheme]);
   const load = useCallback(async () => {
     setState({ kind: "loading" });
-    // 有登录态就第一次直接带上：private 分享匿名请求必然被服务端按存在性隐匿判 404，
-    // 先发一次注定失败的匿名请求只是白跑一个往返。没有登录态时仍然匿名试——公开分享
-    // 不需要登录，不能因为没 token 就先弹登录。
-    const initialToken = getAccessToken?.() ?? null;
     try {
-      const preview = await client.getPreview(shareCode, initialToken ?? undefined);
+      const preview = await client.getPreview(shareCode);
       setState({ kind: "ready", preview });
     } catch (error) {
       const kind =
@@ -843,40 +613,26 @@ export function ConversationShareLandingLoader({
         code: failure?.code,
         requestId: failure?.requestId,
       };
-      logPreviewLoadFailure(initialToken ? "authenticated" : "anonymous", error, kind);
-      if (kind === "authentication_required" || kind === "not_found") {
-        // 带过 token 还失败就没有第二次机会了：要么本地登录态已失效（让宿主清理并重新登录），
-        // 要么服务端确实不认这个访问者。
-        if (initialToken) {
-          setState({ kind: "error", error: kind, ...diagnostics });
-          if (kind === "authentication_required") onLogout?.();
-          return;
-        }
-        setState({ kind: "login_required" });
-        return;
-      }
+      logPreviewLoadFailure(error, kind);
       setState({ kind: "error", error: kind, ...diagnostics });
     }
-  }, [client, getAccessToken, onLogout, shareCode]);
+  }, [client, shareCode]);
   useEffect(() => {
     void load();
   }, [load]);
   if (state.kind === "ready")
     return (
       <ConversationShareLandingPage
-        shareCode={shareCode}
         preview={state.preview}
         locale={locale}
         theme={activeTheme}
         onThemeChange={handleThemeChange}
-        manageHref={getAccessToken?.() ? manageHref : undefined}
       />
     );
   return (
     <ConversationShareLandingStatus
       state={state}
       locale={locale}
-      onLogin={onLogin}
       onRetry={() => void load()}
     />
   );

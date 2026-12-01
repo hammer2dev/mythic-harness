@@ -12,7 +12,6 @@ export interface TaskGroup {
 export interface GroupTaskRef {
   hostId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
 }
 export type GroupNode = { type: "group"; groupId: string } | { type: "task"; task: GroupTaskRef };

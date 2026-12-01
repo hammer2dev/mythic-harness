@@ -1,4 +1,8 @@
 import { TID_BROWSER_WEBVIEW } from "@zcode/shared/test-ids";
+import {
+  clickOpenTabBrowserItem,
+  ensureSidePaneEntryVisible,
+} from "#e2e/helpers/browser-side-pane";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import { prepareConversationE2E } from "#e2e/helpers/conversation-session";
 import { reloadElectronSessionPreservingBrowserProfile } from "#e2e/helpers/e2e-electron-reload";
@@ -139,53 +143,6 @@ async function openFirstBrowserTab(): Promise<void> {
   await openAdditionalBrowserTab(1);
 }
 
-async function ensureSidePaneEntryVisible(): Promise<void> {
-  // Bug 原因：workspace ready 只证明 conversation shell 可用，side-pane launcher 仍可能在
-  // 后续 React commit 才出现；固定重试 3 × 300ms 会在慢启动机器上提前失败。
-  await browser.waitUntil(
-    async () => {
-      const visible = await browser.execute(() =>
-        Boolean(
-          document.querySelector(
-            '[data-side-pane-open-tab-item="browser"], [data-side-pane-add-trigger]',
-          ),
-        ),
-      );
-      if (visible) return true;
-      // 与产品 ⌥⌘B 共用真实 workspace shortcut；初始 side-pane 收起态和已展开态都可兼容。
-      await browser.execute(() => {
-        window.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "b",
-            code: "KeyB",
-            altKey: true,
-            metaKey: true,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      });
-      return false;
-    },
-    {
-      interval: 500,
-      timeout: 15000,
-      timeoutMsg: "切换右侧面板后没有出现 Open Tab 或 add trigger",
-    },
-  );
-}
-
-function clickOpenTabBrowserItem(): Promise<boolean> {
-  return browser.execute(() => {
-    const button = document.querySelector<HTMLButtonElement>(
-      '[data-side-pane-open-tab-item="browser"]',
-    );
-    if (!button) return false;
-    button.click();
-    return true;
-  });
-}
-
 function readBrowserTabCount(): Promise<number> {
   return browser.execute(
     () => document.querySelectorAll<HTMLElement>('[data-side-pane-tab-id^="browser:"]').length,
@@ -294,14 +251,13 @@ function readActiveWorkspaceKey(): Promise<string | null> {
       window as Window & {
         __zcodeTabStoreE2E?: {
           getState?: () => {
-            activeWorkspaceIdentity?: string | null;
             activeWorkspacePath?: string | null;
           };
         };
       }
     ).__zcodeTabStoreE2E;
     const state = bridge?.getState?.();
-    return state?.activeWorkspaceIdentity?.trim() || state?.activeWorkspacePath || null;
+    return state?.activeWorkspacePath?.trim() || state?.activeWorkspacePath || null;
   });
 }
 

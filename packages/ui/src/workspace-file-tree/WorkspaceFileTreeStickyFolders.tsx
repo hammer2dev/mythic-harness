@@ -23,7 +23,6 @@ export function WorkspaceFileTreeStickyFolders({
   contextMenuLabels,
   editorState,
   workspacePath,
-  workspaceIdentity,
   onSelect,
   onToggleDirectory,
   onRevealRow,
@@ -39,7 +38,6 @@ export function WorkspaceFileTreeStickyFolders({
   contextMenuLabels: WorkspaceFileTreeContextMenuLabels;
   editorState: WorkspaceFileTreeEditorState;
   workspacePath: string;
-  workspaceIdentity?: string;
   onSelect: (path: string) => void;
   onToggleDirectory: (row: WorkspaceFileTreeRow) => void;
   onRevealRow: (item: WorkspaceFileTreeStickyFolderItem) => void;
@@ -77,11 +75,7 @@ export function WorkspaceFileTreeStickyFolders({
               contextMenuLabels={contextMenuLabels}
               canOpenLocalFileManager={editorState.canOpenLocalFileManager}
               installedEditors={editorState.installedEditors}
-              isRemoteWorkspaceFileTree={editorState.isRemoteWorkspaceFileTree}
-              remoteTarget={editorState.remoteTarget}
-              workspaceRemoteSessionId={editorState.workspaceRemoteSessionId}
               workspacePath={workspacePath}
-              workspaceIdentity={workspaceIdentity}
               style={{}}
               onSelect={onSelect}
               onToggleDirectory={handleToggle}

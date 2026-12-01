@@ -23,7 +23,6 @@ export interface OnboardingAgentsFileMigrationState {
 export function useOnboardingAgentsFileMigration(params: {
   enabled: boolean;
   workspacePath?: string;
-  workspaceIdentity?: string;
 }): OnboardingAgentsFileMigrationState {
   const { settingsSyncService } = useServices();
   const [status, setStatus] = useState<SettingsSyncClaudeAgentsFileMigrationStatus | null>(null);
@@ -37,7 +36,6 @@ export function useOnboardingAgentsFileMigration(params: {
     try {
       const nextStatus = await settingsSyncService.getClaudeAgentsFileMigrationStatus({
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
       });
       setStatus(nextStatus);
       setSelectedState(nextStatus.supported);
@@ -45,7 +43,6 @@ export function useOnboardingAgentsFileMigration(params: {
       const message = normalizeError(loadError);
       logger.error("[OnboardingAgentsFileMigration] status load failed", {
         workspacePath: params.workspacePath,
-        workspaceIdentity: params.workspaceIdentity,
         error: message,
       });
       setError(message);
@@ -54,7 +51,7 @@ export function useOnboardingAgentsFileMigration(params: {
     } finally {
       setLoading(false);
     }
-  }, [params.workspaceIdentity, params.workspacePath, settingsSyncService]);
+  }, [params.workspacePath, settingsSyncService]);
 
   useEffect(() => {
     if (!params.enabled) {
@@ -74,12 +71,11 @@ export function useOnboardingAgentsFileMigration(params: {
   const copy = useCallback(async () => {
     const result = await settingsSyncService.copyClaudeAgentsFileToZcodeAgentsFile({
       workspacePath: params.workspacePath,
-      workspaceIdentity: params.workspaceIdentity,
       overwrite: true,
     });
     await refresh();
     return result;
-  }, [params.workspaceIdentity, params.workspacePath, refresh, settingsSyncService]);
+  }, [params.workspacePath, refresh, settingsSyncService]);
 
   return {
     error,

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
-import { appendFile, mkdir } from "node:fs/promises";
+import { appendFileSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname } from "node:path";
 
@@ -18,27 +19,20 @@ const { serveStdio, StdioServerTransport } = requireFromBrowserUse(
 const mode = process.env.E2E_MCP_VERSION_MODE;
 const wireLogPath = process.env.E2E_MCP_VERSION_WIRE_LOG;
 if ((mode !== "modern" && mode !== "legacy") || !wireLogPath) {
-  throw new Error(
-    "E2E MCP version fixture requires a valid mode and wire log path",
+  throw new Error("E2E MCP version fixture requires a valid mode and wire log path");
+}
+
+function recordEvent(event) {
+  // The client closes a probe child as soon as it replies. Record the request before the SDK handles it.
+  appendFileSync(
+    wireLogPath,
+    `${JSON.stringify({ ...event, mode, pid: process.pid, ts: new Date().toISOString() })}\n`,
+    "utf8",
   );
 }
 
-let writeQueue = Promise.resolve();
-function recordEvent(event) {
-  writeQueue = writeQueue
-    .then(async () => {
-      await mkdir(dirname(wireLogPath), { recursive: true });
-      await appendFile(
-        wireLogPath,
-        `${JSON.stringify({ ...event, mode, pid: process.pid, ts: new Date().toISOString() })}\n`,
-        "utf8",
-      );
-    })
-    .catch(() => undefined);
-  return writeQueue;
-}
-
-await recordEvent({ event: "started" });
+await mkdir(dirname(wireLogPath), { recursive: true });
+recordEvent({ event: "started" });
 
 let inputBuffer = "";
 process.stdin.on("data", (chunk) => {
@@ -48,13 +42,14 @@ process.stdin.on("data", (chunk) => {
     const line = inputBuffer.slice(0, newlineIndex).trim();
     inputBuffer = inputBuffer.slice(newlineIndex + 1);
     if (line) {
+      let message;
       try {
-        const message = JSON.parse(line);
-        if (typeof message?.method === "string") {
-          void recordEvent({ event: "request", method: message.method });
-        }
+        message = JSON.parse(line);
       } catch {
-        void recordEvent({ event: "invalid-request-line" });
+        recordEvent({ event: "invalid-request-line" });
+      }
+      if (typeof message?.method === "string") {
+        recordEvent({ event: "request", method: message.method });
       }
     }
     newlineIndex = inputBuffer.indexOf("\n");

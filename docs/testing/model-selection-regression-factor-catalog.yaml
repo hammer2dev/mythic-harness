@@ -614,7 +614,7 @@ constraints:
     representativeCases: [MSR-REG-007, MSR-OFF-001]
 
   - id: MSR-PRUNE-003
-    status: pruned
+    status: retired
     kind: invalid
     when:
       all:
@@ -913,7 +913,7 @@ caseSeeds:
     evidenceLayers: [ui, registry, runtime, network]
 
   - id: MSR-REG-007
-    status: accepted
+    status: retired
     state: complete hidden Provider contains an enabled internal model
     event: ordinary picker display and internal exact creation
     target: chat-draft + offpeak-run
@@ -1320,7 +1320,7 @@ caseSeeds:
     evidenceLayers: [service, runtime, persistence, network]
 
   - id: MSR-OFF-001
-    status: accepted
+    status: retired
     state: Off-Peak model is hidden from ordinary picker but available in internal Registry
     event: create and execute Off-Peak task
     target: offpeak-editor -> offpeak-run
@@ -1333,7 +1333,7 @@ caseSeeds:
     evidenceLayers: [ui, service, runtime, persistence, network]
 
   - id: MSR-OFF-002
-    status: accepted
+    status: retired
     state: Off-Peak request ticket is missing, expired, or provider-mismatched
     event: offpeak-run
     target: offpeak-run
@@ -1456,10 +1456,9 @@ generationPolicy:
 
 graphDrift:
   - id: GRAPH-DRIFT-001
-    status: candidate
-    liveSurface: packages/ui/src/settings/OffPeakEditView.tsx
-    graphRelation: off-peak settings editor is not fully declared as a distinct UI surface
-    followUp: confirm whether it should become a stable surface node
+    status: retired
+    retiredSurface: Off-Peak settings editor
+    graphRelation: The editor and scheduler were removed with idle-time tasks.
   - id: GRAPH-DRIFT-002
     status: candidate
     liveSurface: login, bot, official MCP, Git commit, title, goal verifier, project memory

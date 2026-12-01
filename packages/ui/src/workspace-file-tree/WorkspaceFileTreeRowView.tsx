@@ -1,6 +1,6 @@
 import { SidebarNativeTooltip, ControlHintTooltip } from "@/ControlHintTooltip.js";
 /* eslint-disable max-lines -- 文件树行集中维护拖拽、打开方式、Git 状态与上下文菜单交互。 */
-import type { EditorInfo, OpenInEditorRemoteTarget } from "@zcode/shared";
+import type { EditorInfo } from "@zcode/shared";
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import {
   AlertCircle,
@@ -74,12 +74,8 @@ export function WorkspaceFileTreeRowView({
   contextMenuLabels,
   canOpenLocalFileManager,
   installedEditors,
-  isRemoteWorkspaceFileTree,
-  remoteTarget,
   htmlClickOpensBrowser = false,
   workspacePath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
   style,
   onSelect,
   onToggleDirectory,
@@ -96,12 +92,8 @@ export function WorkspaceFileTreeRowView({
   contextMenuLabels: WorkspaceFileTreeContextMenuLabels;
   canOpenLocalFileManager: boolean;
   installedEditors: EditorInfo[];
-  isRemoteWorkspaceFileTree: boolean;
-  remoteTarget?: OpenInEditorRemoteTarget;
   htmlClickOpensBrowser?: boolean;
   workspacePath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
   style: CSSProperties;
   onSelect: (path: string) => void;
   onToggleDirectory: (row: WorkspaceFileTreeRow) => void;
@@ -111,21 +103,19 @@ export function WorkspaceFileTreeRowView({
 }) {
   const platform = usePlatform();
   const fileApplications = useFileApplications(
-    row.type === "file" ? { path: row.path, pathKind: "file", workspaceIdentity } : null,
-    isRemoteWorkspaceFileTree,
-  );
+    row.type === "file" ? { path: row.path, pathKind: "file"} : null,
+    );
   const openApps =
-    row.type === "file" && !isRemoteWorkspaceFileTree ? fileApplications.apps : installedEditors;
+    row.type === "file" ? fileApplications.apps : installedEditors;
   const { isDragging, setIsDragging } = useWorkspaceFileTreeRowDragState();
   const fileActions = useFileContextActions({
     canOpenLocalFileManager,
-    isRemoteWorkspace: isRemoteWorkspaceFileTree,
     openFailedMessage: contextMenuLabels.openFailed,
   });
   const relativePath = getWorkspaceFileRelativePath(workspacePath, row.path);
   const isDirectory = row.type === "directory";
   const isDeletedFile = isWorkspaceFileTreeDeletedFile(row, gitStatus);
-  const wslFileManagerEditor = resolveWorkspaceFileManagerEditor(installedEditors, remoteTarget);
+  const wslFileManagerEditor = resolveWorkspaceFileManagerEditor(installedEditors);
   const rowStyle = {
     ...style,
     "--workspace-file-tree-depth": row.depth,
@@ -148,7 +138,6 @@ export function WorkspaceFileTreeRowView({
   const workspaceFilePayload = {
     type: row.type === "directory" ? ("directory" as const) : ("file" as const),
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     path: row.path,
     relativePath,
     name: row.name,
@@ -156,7 +145,6 @@ export function WorkspaceFileTreeRowView({
 
   const canOpenInBrowser =
     !isDeletedFile &&
-    !isRemoteWorkspaceFileTree &&
     Boolean(onOpenBrowserUrl) &&
     isWorkspaceFileTreeHtmlFile(row);
   const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -207,8 +195,6 @@ export function WorkspaceFileTreeRowView({
     // 这里把已脱敏 remoteTarget 与文件/目录类型交给 main，由唯一平台边界生成正确 URI。
     const result = await platform.openInEditor(editor.id, row.path, {
       pathKind: isDirectory ? "directory" : "file",
-      remoteTarget,
-      workspaceIdentity,
     });
     if (result.success) {
       return;
@@ -402,14 +388,13 @@ export function WorkspaceFileTreeRowView({
             disabled={isDeletedFile}
             onOpenDefault={
               !isDirectory &&
-              !isRemoteWorkspaceFileTree &&
               platform.canOpenLocalFiles &&
               platform.openExternalFile
                 ? () => void fileApplications.openDefault()
                 : undefined
             }
             onSelect={(editor) => {
-              if (isDirectory || isRemoteWorkspaceFileTree)
+              if (isDirectory)
                 void handleOpenInEditor({ ...editor, iconDataUrl: editor.iconDataUrl ?? "" });
               else
                 void fileApplications.open({
@@ -430,8 +415,6 @@ export function WorkspaceFileTreeRowView({
               disabled={isDeletedFile}
               path={row.path}
               workspacePath={workspacePath}
-              workspaceIdentity={workspaceIdentity}
-              workspaceRemoteSessionId={workspaceRemoteSessionId}
             />
           )}
           <ContextMenuSeparator />

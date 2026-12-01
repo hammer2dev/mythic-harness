@@ -102,7 +102,7 @@ export function mapPluginCatalogToMentionItemsForTest(
 
 export function usePluginsMentionProvider(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   sessionId: string | null,
   query: string,
   enabled: boolean,
@@ -113,7 +113,7 @@ export function usePluginsMentionProvider(
   const { order } = usePluginStoreOrder(enabled);
   const isOfficeMode = useIsOfficeMode();
   const modeOrder = isOfficeMode ? order?.work : order?.code;
-  const catalog = usePluginReferenceCatalog(workspacePath, workspaceIdentity, sessionId, enabled);
+  const catalog = usePluginReferenceCatalog(workspacePath, undefined, sessionId, enabled);
 
   const allItems = useMemo(
     () =>

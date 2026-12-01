@@ -111,7 +111,7 @@ Renderer                     V4 Server(bootstrap)                Core Runtime
 - 点击、Enter/Space 或触摸打开图标上方的轻量 Popover（产品表现为可点击的 tooltip）。浮层包含原文案、原“去审核”和“忽略”按钮；hover 不自动展开。Esc、外部点击或再次点击图标关闭，关闭后仍可重开。
 - 首次展开即标记当前 `sessionId + bundleDigest` 已读，圆点消失，图标保留。已读/忽略共用 renderer 内存状态，切换会话后返回仍保留，刷新后重置；bundle 变化重新未读。业务 admission 和 Trust 不受已读影响。
 - 浮层展开状态仅归当前组件；会话或 bundle 变化时关闭，避免旧浮层自动展示新内容。snapshot pending 归零后图标和浮层一起移除。
-- [去审核] 关闭浮层，继续 `setPendingSettingsSectionIntent("hooks")` + `openSettingsTab()` + 现有 command binding 的 `requestWorkspaceHookReview`；命令失败继续既有 warn 记录，不增加重试或定时同步。
+- [去审核] 关闭浮层，通过导航意图打开当前会话对应的项目范围，同时用现有 command binding 请求 `requestWorkspaceHookReview`。请求失败时记录 warn。
 - [忽略] 关闭浮层并隐藏当前 key 的图标，不写 Trust；后续新 bundle / 新会话重新提醒。
 - Popover 使用现有主题 token 和共享组件；窄屏限制在 viewport 内，文案换行，两个操作始终可达。支持中英文、Zai Light/Dark、desktop 与手机 Web 共享 composer。
 - `workspaceHookReview` 继续不阻塞 composer、不自动跳转设置。Settings 仍仅逐条持久信任；不新增审核操作或改变 Hook 执行规则。

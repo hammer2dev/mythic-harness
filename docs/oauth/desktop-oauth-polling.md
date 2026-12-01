@@ -1,5 +1,7 @@
 # Desktop OAuth 轮询登录
 
+> 历史设计。Desktop 内置账号登录已退役，Host 当前注册 `createRetiredOAuthService`。下文记录原 Desktop 登录轮询、回调和会话恢复。
+
 ## 目标
 
 Z.AI 与 BigModel Desktop 登录不再把 `zcode://oauth/callback` 作为唯一完成路径。App 使用 ZCode

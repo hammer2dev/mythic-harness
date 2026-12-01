@@ -4,11 +4,9 @@ import { resolveE2ERuntimePath, resolveE2EToolPath } from "#e2e/helpers/e2e-runt
 import {
   E2E_REPLY_TOKEN,
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
   waitForV4ConversationState,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 import {
   expandAssistantHistoriesWithContent,
@@ -37,10 +35,9 @@ describe("会话区 Tool Action Guard E2E", () => {
 
     await prepareV4ConversationE2E();
 
-    const prompt = `E2E_TOOL_ACTION_GUARD_${runId}: Read ${TOOL_FILE_PATH}, then reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "tool action guard 首发后输入框没有清空");
-    await waitForV4UserMessageContaining(`E2E_TOOL_ACTION_GUARD_${runId}`);
+    const marker = `E2E_TOOL_ACTION_GUARD_${runId}`;
+    const prompt = `${marker}: Read ${TOOL_FILE_PATH}, then reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
+    await sendV4PromptAndWaitAccepted(prompt, marker, "tool action guard 首发未在当前会话完成接纳");
 
     await waitForV4AssistantMessageContaining(E2E_REPLY_TOKEN);
     await waitForV4ConversationState(

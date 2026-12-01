@@ -190,7 +190,6 @@ function hasSameComposerDraftContent(left: V4ComposerDraft, right: V4ComposerDra
 
 export function useDraftConfigControl(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
   provider?: ZCodeProvider;
   /** 会话切换恢复文字/模型，权限和 Plan 使用当前快照。 */
   sessionId: string | null;
@@ -205,7 +204,6 @@ export function useDraftConfigControl(params: {
   const { intl } = useZCodeIntl();
   const {
     workspacePath,
-    workspaceIdentity,
     provider,
     sessionId,
     sessionConfig,
@@ -213,13 +211,12 @@ export function useDraftConfigControl(params: {
     modelSelectionService,
     editScopeId = null,
   } = params;
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   const displayProvider = provider ?? ZCODE_AGENT_PROVIDER;
-  const agentService = useZCodeAgentService(workspacePath, null, workspaceIdentity);
+  const agentService = useZCodeAgentService(workspacePath, null, undefined);
   useEffect(() => {
     const subscription = agentService.onDynamicPluginStartupDegraded({
       workspacePath,
-      workspaceIdentity,
     })(() => {
       toast(intl.formatMessage({ id: "plugins.startupTimeout" }), {
         variant: "warning",
@@ -228,8 +225,8 @@ export function useDraftConfigControl(params: {
       });
     });
     return () => subscription.dispose();
-  }, [agentService, intl, workspacePath, workspaceIdentity, workspaceKey]);
-  const zcodeSessionService = useZCodeSessionService(workspacePath, null, workspaceIdentity);
+  }, [agentService, intl, workspacePath, workspaceKey]);
+  const zcodeSessionService = useZCodeSessionService(workspacePath, null, undefined);
   const { settings: sharedSettings } = useSettings();
   const appFollowupMode = resolveAppFollowupMode(sharedSettings);
   const scopeId = sessionId === null ? V4_DRAFT_SCOPE_ROOT : (editScopeId ?? sessionId);
@@ -238,8 +235,8 @@ export function useDraftConfigControl(params: {
     (state) => state.workspaces[workspaceKey]?.draftProjectId,
   );
   const rootScope = useMemo(
-    () => resolveComposerScope(draftProjectId, workspaceIdentity, clientNamespace),
-    [draftProjectId, workspaceIdentity, clientNamespace],
+    () => resolveComposerScope(draftProjectId, undefined, clientNamespace),
+    [draftProjectId, clientNamespace],
   );
   const draftFocusVersion = useZCodeSessionStore((state) =>
     sessionId === null ? (state.workspaces[workspaceKey]?.draftFocusVersion ?? 0) : 0,
@@ -259,7 +256,7 @@ export function useDraftConfigControl(params: {
       : undefined;
   });
   const loadedScope = useMemo<ComposerState>(() => {
-    const saved = readV4ComposerDraft(workspacePath, workspaceIdentity, scopeId, rootScope);
+    const saved = readV4ComposerDraft(workspacePath, undefined, scopeId, rootScope);
     return {
       scopeKey,
       incarnation: Symbol(scopeKey),
@@ -344,7 +341,7 @@ export function useDraftConfigControl(params: {
     const initialized = initializeNewTaskDraft(
       draft,
       workspacePath,
-      workspaceIdentity,
+      undefined,
       modelSelectionView,
       rootScope,
     );
@@ -445,11 +442,11 @@ export function useDraftConfigControl(params: {
     (targetScopeId = stateRef.current.promotedSessionId ?? scopeId) => {
       const workspace = useZCodeSessionStore
         .getState()
-        .getWorkspaceState(workspacePath, workspaceIdentity);
+        .getWorkspaceState(workspacePath, undefined);
       return (value: V4ComposerDraft) => {
         const current = useZCodeSessionStore
           .getState()
-          .getWorkspaceState(workspacePath, workspaceIdentity);
+          .getWorkspaceState(workspacePath, undefined);
         // Bug 根因：自动保存不再触发父级 render 后，旧闭包可能把已关闭的分组归属写回来。
         // 同一草稿从唯一 owner 读取最新意图；新草稿/项目已接管时仍冻结原 scope 的归属。
         const placement =
@@ -459,7 +456,7 @@ export function useDraftConfigControl(params: {
             : workspace;
         return persistV4ComposerDraft(
           workspacePath,
-          workspaceIdentity,
+          undefined,
           targetScopeId,
           scopeId === V4_DRAFT_SCOPE_ROOT
             ? {
@@ -476,7 +473,7 @@ export function useDraftConfigControl(params: {
         );
       };
     },
-    [workspacePath, workspaceIdentity, scopeId, rootScope],
+    [workspacePath, scopeId, rootScope],
   );
   const draftPersistence = createDraftPersistence();
   const draftPersistenceRef = useRef(draftPersistence);
@@ -518,17 +515,17 @@ export function useDraftConfigControl(params: {
     if (navigationInitialization)
       useZCodeSessionStore
         .getState()
-        .consumeComposerInitialization(workspacePath, navigationInitialization, workspaceIdentity);
-  }, [scopeKey, navigationInitialization, workspacePath, workspaceIdentity]);
+        .consumeComposerInitialization(workspacePath, navigationInitialization, undefined);
+  }, [scopeKey, navigationInitialization, workspacePath]);
   const isCurrentScope = useCallback(
     () =>
       mountedRef.current &&
       stateRef.current.scopeKey === scopeKey &&
       stateRef.current.incarnation === incarnation &&
       (sessionId !== null ||
-        (useZCodeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+        (useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
           .draftFocusVersion ?? 0) === draftFocusVersion),
-    [scopeKey, incarnation, sessionId, workspacePath, workspaceIdentity, draftFocusVersion],
+    [scopeKey, incarnation, sessionId, workspacePath, draftFocusVersion],
   );
   const mergeStagedContent = useCallback(
     (current: V4ComposerDraft): V4ComposerDraft => {
@@ -1029,7 +1026,7 @@ export function useDraftConfigControl(params: {
       const draftForPromotion = mergeStagedContent(stateRef.current.draft);
       const written = persistV4ComposerDraft(
         workspacePath,
-        workspaceIdentity,
+        undefined,
         targetSessionId,
         draftForPromotion,
       );
@@ -1047,7 +1044,7 @@ export function useDraftConfigControl(params: {
       scopePersistenceTarget.persist = promotedPersistence;
       draftPersistenceRef.current = promotedPersistence;
       setStoredState(next);
-      clearV4ComposerDraft(workspacePath, workspaceIdentity, V4_DRAFT_SCOPE_ROOT, rootScope);
+      clearV4ComposerDraft(workspacePath, undefined, V4_DRAFT_SCOPE_ROOT, rootScope);
       return true;
     },
     [
@@ -1056,7 +1053,6 @@ export function useDraftConfigControl(params: {
       mergeStagedContent,
       scopeKey,
       scopePersistenceTarget,
-      workspaceIdentity,
       workspacePath,
       rootScope,
     ],
@@ -1067,12 +1063,12 @@ export function useDraftConfigControl(params: {
   useEffect(() => {
     const isDraft = sessionId === null;
     const store = useZCodeSessionStore.getState();
-    const workspaceState = store.getWorkspaceState(workspacePath, workspaceIdentity);
+    const workspaceState = store.getWorkspaceState(workspacePath, undefined);
     if (!agentStartupAllowed) {
       // V4 目录水合曾在无模型时直接进入 RPC，虽然 Host 不会启动 CLI，
       // renderer 仍会把正常等待态记成 hydration error。readiness 未通过时保持 idle；
       // registry 就绪后依赖变化会自动重新进入本 effect。
-      store.setConfigOptionsStatus(workspacePath, "idle", workspaceIdentity);
+      store.setConfigOptionsStatus(workspacePath, "idle", undefined);
       return;
     }
     const configOptions = workspaceState.configOptions ?? [];
@@ -1101,10 +1097,9 @@ export function useDraftConfigControl(params: {
       return;
     }
 
-    store.setConfigOptionsStatus(workspacePath, "loading", workspaceIdentity);
+    store.setConfigOptionsStatus(workspacePath, "loading", undefined);
     const flight = prepareWorkspaceWithZCodeSessionService({
       workspacePath,
-      workspaceIdentity,
       provider: displayProvider,
       zcodeSessionService,
     })
@@ -1121,18 +1116,18 @@ export function useDraftConfigControl(params: {
           workspaceKey,
         });
         const latest = useZCodeSessionStore.getState();
-        latest.setConfigOptions(workspacePath, baseOptions, workspaceIdentity);
-        latest.setConfigOptionsStatus(workspacePath, "ready", workspaceIdentity);
+        latest.setConfigOptions(workspacePath, baseOptions, undefined);
+        latest.setConfigOptionsStatus(workspacePath, "ready", undefined);
         latest.setSlashCommands(
           workspacePath,
           prepareResult.slashCommands ?? [],
-          workspaceIdentity,
+          undefined,
         );
       })
       .catch((error) => {
         useZCodeSessionStore
           .getState()
-          .setConfigOptionsStatus(workspacePath, "error", workspaceIdentity);
+          .setConfigOptionsStatus(workspacePath, "error", undefined);
         logger.warn(`[v4-workspace-catalog] workspace 目录水合失败: ${String(error)}`);
       })
       .finally(() => {
@@ -1143,7 +1138,6 @@ export function useDraftConfigControl(params: {
     agentStartupAllowed,
     displayProvider,
     sessionId,
-    workspaceIdentity,
     workspaceKey,
     workspacePath,
     zcodeSessionService,
@@ -1170,7 +1164,6 @@ export function useDraftConfigControl(params: {
         modelSelectionProviderId: modelSelection.providerId,
         modelSelectionModelId: modelSelection.modelId,
         workspacePath,
-        workspaceIdentity: workspaceIdentity ?? null,
       });
       updateDraftConfig((current) => applyDraftModelSelection(current, modelSelection));
     },
@@ -1178,7 +1171,6 @@ export function useDraftConfigControl(params: {
       modelSelectionView,
       modelSelectionRead.state,
       updateDraftConfig,
-      workspaceIdentity,
       workspacePath,
     ],
   );

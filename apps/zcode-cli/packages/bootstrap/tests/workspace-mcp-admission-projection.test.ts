@@ -19,7 +19,6 @@ it("MCP 待审核状态经桌面 continuous 和手机 replayable 快照一致投
   const pending = {
     pendingCount: 2,
     bundleDigest: "a".repeat(64),
-    workspaceIdentity: "identity-A",
   };
   let seq = 0;
   const event = (type: SessionEvent["type"], payload: unknown) => ({
@@ -52,7 +51,7 @@ it("MCP 待审核状态经桌面 continuous 和手机 replayable 快照一致投
 });
 
 it("MCP 准入 patch 保留有效字段，拒绝非法计数；旧快照可以缺席", () => {
-  const valid = { pendingCount: 1, bundleDigest: "a".repeat(64), workspaceIdentity: "identity-A" };
+  const valid = { pendingCount: 1, bundleDigest: "a".repeat(64) };
   expect(statePatchSchema.parse({ workspaceMcpAdmission: valid }).workspaceMcpAdmission).toEqual(
     valid,
   );

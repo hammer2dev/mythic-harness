@@ -25,8 +25,7 @@ export interface BrowserExecuteRequestMessage {
   turnId?: string;
   workspaceKey: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   clientMode: BrowserClientMode;
   sessionContext: "live" | "cached";
   command: BrowserCommand;
@@ -43,8 +42,7 @@ interface PendingEntry {
   method: BrowserCommand["method"];
   startedAt: number;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   outputPath?: string;
 }
 
@@ -104,8 +102,7 @@ export interface BrowserControlMainBridge {
     turnId?: string;
     workspaceKey?: string;
     workspacePath?: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     clientMode?: BrowserClientMode;
     sessionContext?: "live" | "cached";
     command: BrowserCommand;
@@ -124,8 +121,7 @@ export function createBrowserControlMainBridge(deps: {
     localPath: string;
     outputPath: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
   }): Promise<BrowserRecordingArtifact>;
 }): BrowserControlMainBridge {
   const pending = new Map<string, PendingEntry>();
@@ -182,8 +178,7 @@ export function createBrowserControlMainBridge(deps: {
       turnId,
       workspaceKey = sessionId,
       workspacePath = workspaceKey,
-      workspaceIdentity,
-      remoteSessionId,
+      attachmentSessionId,
       clientMode = "desktop-continuous",
       sessionContext = "live",
       command,
@@ -247,8 +242,7 @@ export function createBrowserControlMainBridge(deps: {
               turnId,
               workspaceKey,
               workspacePath,
-              workspaceIdentity,
-              remoteSessionId,
+              attachmentSessionId,
               clientMode,
               sessionContext,
               command: { method: "cancelRequest", requestId },
@@ -272,8 +266,7 @@ export function createBrowserControlMainBridge(deps: {
           method: command.method,
           startedAt,
           workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
-          ...(remoteSessionId ? { remoteSessionId } : {}),
+          ...(attachmentSessionId ? { attachmentSessionId } : {}),
           ...(command.method === "recordingStatus" && command.outputPath
             ? { outputPath: command.outputPath }
             : {}),
@@ -290,8 +283,7 @@ export function createBrowserControlMainBridge(deps: {
             turnId,
             workspaceKey,
             workspacePath,
-            workspaceIdentity,
-            remoteSessionId,
+            attachmentSessionId,
             clientMode,
             sessionContext,
             command,
@@ -344,8 +336,7 @@ export function createBrowserControlMainBridge(deps: {
             localPath: artifact.path,
             outputPath: entry.outputPath,
             workspacePath: entry.workspacePath,
-            ...(entry.workspaceIdentity ? { workspaceIdentity: entry.workspaceIdentity } : {}),
-            ...(entry.remoteSessionId ? { remoteSessionId: entry.remoteSessionId } : {}),
+            ...(entry.attachmentSessionId ? { attachmentSessionId: entry.attachmentSessionId } : {}),
           });
           entry.resolve({
             ...message.result,

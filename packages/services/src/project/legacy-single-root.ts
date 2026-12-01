@@ -1,7 +1,6 @@
 import type { AppSettings, FileEntry, SystemInfo, ZCodeTaskMeta } from "@zcode/shared";
 import { createHash } from "node:crypto";
 import { posix, win32 } from "node:path";
-import { remoteHostIdFromWorkspaceIdentity } from "@zcode/shared";
 import type { IProjectService, VirtualProject, ProjectTask } from "#src/project/contract.js";
 import { LEGACY_SINGLE_ROOT_PROJECT_PREFIX } from "#src/project/contract.js";
 
@@ -11,7 +10,7 @@ interface LegacyProjectReadPort {
     info(): Promise<SystemInfo>;
     read(input: { path: string; includeHidden?: boolean }): Promise<FileEntry[]>;
   };
-  readSettings(): Promise<Pick<AppSettings, "lastWorkspaceSession" | "recentProjects">>;
+  readSettings(): Promise<Pick<AppSettings, "lastActiveWorkspace" | "recentProjects">>;
   readTasks(input: {
     workspacePath: string;
     kind: "active" | "pinned" | "archived";
@@ -38,7 +37,7 @@ export function createLegacySingleRootProjectService(
       options.directories.info(),
     ]);
     const pathRules = info.platform === "win32" ? win32 : posix;
-    const local = (settings.lastWorkspaceSession ?? []).filter((entry) => entry.kind === "local");
+    const local = settings.lastActiveWorkspace?.kind === "local" ? [settings.lastActiveWorkspace] : [];
     const known = [...local, ...((await options.readKnownWorkspaces?.()) ?? [])];
     const conversations = new Set(
       known
@@ -121,7 +120,7 @@ export function createLegacySingleRootProjectService(
           rows
             .flat()
             .map((task) => [
-              JSON.stringify([task.workspaceIdentity?.trim() || task.workspacePath, task.taskId]),
+              JSON.stringify([task.workspacePath, task.taskId]),
               task,
             ]),
         ).values(),
@@ -146,8 +145,6 @@ export function createLegacySingleRootProjectService(
     },
     async resolveSessionDirectories(task, hostId) {
       verifyHost(hostId);
-      if (task.workspaceIdentity)
-        verifyHost(remoteHostIdFromWorkspaceIdentity(task.workspaceIdentity) ?? undefined);
       const project = (await catalog()).projects.find(
         (item) => item.roots[0]?.rootPath === task.workspacePath,
       );

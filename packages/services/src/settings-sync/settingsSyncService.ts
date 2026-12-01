@@ -2278,7 +2278,7 @@ export function createSettingsSyncService(
     async getClaudeAgentsFileMigrationStatus(
       request,
     ): Promise<SettingsSyncClaudeAgentsFileMigrationStatus> {
-      void request.workspaceIdentity;
+      void undefined;
       void request.workspacePath;
       return getClaudeAgentsFileMigrationStatus();
     },
@@ -2291,7 +2291,6 @@ export function createSettingsSyncService(
       });
       log.info("[settings-sync] Claude AGENTS.md migration completed", {
         workspacePath: request.workspacePath,
-        workspaceIdentity: request.workspaceIdentity,
         sourcePath: result.sourcePath,
         targetPath: result.targetPath,
         status: result.status,
@@ -2319,7 +2318,6 @@ export function createSettingsSyncService(
 
     async importSelected(request: {
       workspacePath?: string;
-      workspaceIdentity?: string;
       selections: SettingsSyncSelection[];
     }): Promise<SettingsSyncImportResult> {
       const taskResults: SettingsSyncTaskImportResult[] = [];

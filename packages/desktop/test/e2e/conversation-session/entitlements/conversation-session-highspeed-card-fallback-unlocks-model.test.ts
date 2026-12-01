@@ -17,7 +17,8 @@ import {
 const FALLBACK_REPLY_TOKEN = "hs-invalid-model-fallback-done";
 const FALLBACK_TOAST = "加速服务暂不可用，本轮后续内容将使用原模型继续生成";
 
-describe("Highspeed card fallback unlock E2E", () => {
+// 本套用例依赖已退役的第一方账号和 Coding Plan 凭据。
+describe.skip("Highspeed card fallback unlock E2E", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

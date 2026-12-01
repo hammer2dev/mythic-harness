@@ -8,8 +8,7 @@ import { logger } from "@/logger.js";
 export interface ImageFilePreviewContext {
   workspacePath: string;
   workspaceHomePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
 }
 
 type PreviewState = { key: string; loading: boolean; error: boolean; src?: string };
@@ -31,8 +30,8 @@ export function useImageFilePreview(href: string, context?: ImageFilePreviewCont
         });
     return target && isImagePreviewPath(target.path) ? target.path : undefined;
   }, [href, context?.workspacePath, context?.workspaceHomePath]);
-  const workspaceKey = context?.workspaceIdentity?.trim() || context?.workspacePath || "";
-  const key = JSON.stringify([workspaceKey, context?.workspaceRemoteSessionId ?? "", path]);
+  const workspaceKey = context?.workspacePath || "";
+  const key = JSON.stringify([workspaceKey, context?.workspaceAttachmentSessionId ?? "", path]);
   const sequence = useRef(0);
   const pending = useRef(false);
   const [state, setState] = useState<PreviewState | null>(null);

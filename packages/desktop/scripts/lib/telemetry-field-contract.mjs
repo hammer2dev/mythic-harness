@@ -215,6 +215,10 @@ async function mergeVerified(contractPath, candidates) {
   }
 }
 
+export async function inspectTelemetryFields({ records, contractPath = DEFAULT_CONTRACT }) {
+  return inspect(records, await loadContract(contractPath));
+}
+
 /**
  * 日常回归允许字段扩展；双版本严格 comparator 独立保留。
  * 调用方应先通过事件数量、消息关联等业务断言，避免把失败样本自动纳入合同。
@@ -226,7 +230,7 @@ export async function auditTelemetryFields({
   artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR,
   sync = process.env.ZCODE_E2E_TELEMETRY_FIELD_SYNC !== "0",
 }) {
-  const result = inspect(records, await loadContract(contractPath));
+  const result = await inspectTelemetryFields({ records, contractPath });
   if (!result.errors.length) {
     for (const entry of result.additions) {
       try {

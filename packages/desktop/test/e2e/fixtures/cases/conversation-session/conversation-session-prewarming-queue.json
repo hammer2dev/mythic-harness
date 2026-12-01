@@ -9,11 +9,11 @@
   "fileFixtures": [],
   "requests": [
     {
-      "id": "upstream-prewarming-queue-first-delay",
+      "id": "upstream-prewarming-queue-first-event-gate",
       "kind": "main",
       "source": "synthetic",
       "timingPolicy": "controlled-stream",
-      "syntheticReason": "prewarming queue 需要首轮请求保持提交/流式窗口，真实模型可能过快完成。"
+      "syntheticReason": "收到首轮请求后暂停在首个模型事件前，验证第二条消息只入队。"
     },
     {
       "id": "upstream-prewarming-queue-queued-marker-contract",

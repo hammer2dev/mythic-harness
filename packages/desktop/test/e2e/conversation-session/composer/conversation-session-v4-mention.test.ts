@@ -6,7 +6,7 @@ import { openWorkspaceDraftFromSidebar } from "#e2e/helpers/workspace-agent-warm
 // 3) 两条入口选中后都写入原 `#session-id` canonical mention；
 // 4) `$` / `¥` / `￥` 继续打开 Skills 面板并写入原 Skill mention；
 // 5) `+` 菜单展示 @ / / / $ 底部提示，手动输入 $ 打开技能候选；
-// 6) Session 初始化后手动新增 SKILL.md，旧 Session 目录冻结，新建任务重新发现。
+// 6) Session 初始化后手动新增 SKILL.md，原会话和新草稿都能发现。
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -14,7 +14,13 @@ import {
   getE2EAppDataPaths,
   setInputValueByTestIdDom,
 } from "#e2e/helpers/desktop-app";
-import { TID_CHAT_ATTACHMENT_BUTTON, TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import {
+  TID_CHAT_ATTACHMENT_BUTTON,
+  TID_PROMPT_SUGGESTION_PANEL,
+  TID_PROMPT_SUGGESTION_STATUS,
+  TID_V4_COMPOSER_INPUT,
+  testId,
+} from "@zcode/shared/test-ids";
 import {
   clickV4SlashOption,
   getV4ComposerText,
@@ -41,63 +47,34 @@ function isSessionSkillOption(optionId: string) {
   return optionId.startsWith("skill:") && optionId.includes(SESSION_SKILL_NAME);
 }
 
-async function waitForSessionSkillAbsent(trigger: "/" | "$") {
-  let snapshot: { hasTarget: boolean; status: string | null } | undefined;
-  let stableEmptyPolls = 0;
-  await browser.waitUntil(
+async function readSessionSkillOption(trigger: "/" | "$", { retryEmptySlashCatalog = false } = {}) {
+  const query = `${trigger}${SESSION_SKILL_NAME}`;
+  const panel = `[data-testid="${TID_PROMPT_SUGGESTION_PANEL}"][data-trigger="${trigger}"]`;
+  const emptySkills = `${panel} [data-testid="${testId(TID_PROMPT_SUGGESTION_STATUS, "skills")}"][data-status="empty"]`;
+  await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, query, { timeout: 15000 });
+  const optionId = await browser.waitUntil(
     async () => {
-      if (!(await hasV4SlashPanel())) {
-        stableEmptyPolls = 0;
-        return false;
+      if (!(await $(panel).isExisting())) return false;
+      const match = (await getV4SlashOptionIds()).find(isSessionSkillOption);
+      if (match) return match;
+      if (retryEmptySlashCatalog && (await $(emptySkills).isExisting())) {
+        // 文件监听器可能在第一次查询返回后才发现新目录。关闭面板再打开会重新请求目录。
+        await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, "", { timeout: 15000 });
+        await browser.waitUntil(async () => !(await hasV4SlashPanel()), {
+          timeout: 15000,
+          timeoutMsg: "清空输入后 Skill 候选面板没有关闭",
+        });
+        await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, query, { timeout: 15000 });
       }
-      snapshot = await browser.execute((skillName) => {
-        const optionIds = Array.from(
-          document.querySelectorAll<HTMLElement>("[data-option-id]"),
-        ).map((element) => element.dataset.optionId ?? "");
-        const status = document
-          .querySelector<HTMLElement>('[data-section-id="skills"][data-status]')
-          ?.getAttribute("data-status");
-        return {
-          hasTarget: optionIds.some(
-            (optionId) => optionId.startsWith("skill:") && optionId.includes(skillName),
-          ),
-          status: status ?? null,
-        };
-      }, SESSION_SKILL_NAME);
-      if (snapshot.hasTarget || snapshot.status === "empty" || snapshot.status === "error") {
-        return true;
-      }
-      if (snapshot.status === "loading") {
-        stableEmptyPolls = 0;
-        return false;
-      }
-      // `$` 的单分组面板在过滤结果为空时会直接省略 Skills row，因此没有 explicit empty 状态。
-      // 连续观察到面板存在、无 loading 且无目标候选，避免把首帧未完成误判为最终空结果。
-      stableEmptyPolls += 1;
-      return stableEmptyPolls >= 3;
+      return false;
     },
     {
       timeout: 15000,
-      timeoutMsg: `${trigger} 没有完成旧 Session Skill catalog 查询`,
+      timeoutMsg: `${trigger} 没有展示新增的 Skill：${SESSION_SKILL_NAME}`,
     },
   );
-  expect(snapshot?.status).not.toBe("error");
-  expect(snapshot?.hasTarget).toBe(false);
-}
-
-async function waitForSessionSkillPresent(trigger: "/" | "$") {
-  let optionId: string | undefined;
-  await browser.waitUntil(
-    async () => {
-      optionId = (await getV4SlashOptionIds()).find(isSessionSkillOption);
-      return Boolean(optionId);
-    },
-    {
-      timeout: 15000,
-      timeoutMsg: `${trigger} 没有展示新任务重新发现的 Skill: ${SESSION_SKILL_NAME}`,
-    },
-  );
-  return optionId as string;
+  await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, "", { timeout: 15000 });
+  return optionId;
 }
 
 describe("S01 / S05 / S08：composer 候选入口与 Session Skill catalog", () => {
@@ -244,10 +221,13 @@ describe("S01 / S05 / S08：composer 候选入口与 Session Skill catalog", () 
       timeoutMsg: "v4 composer 输入框没有出现或不可输入",
     });
 
-    // 7) 先回到已初始化的 S1，再从文件系统手动新增 Skill。
-    // Bug 根因：旧 Composer 曾长期复用 workspace mount 时的 UI 快照，导致新任务也看不到文件变化；
-    // 这里固定正确边界是旧 resident Session 不热更新，而新任务创建的新 runtime 会重新发现。
+    // 7) 切回已初始化的 S1，先通过真实目录请求确认该会话还没有新增 Skill。
     await selectV4TaskById(seedSessionId);
+    await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, "$", { timeout: 15000 });
+    await waitForV4MentionOptionPrefix("skill:");
+    expect((await getV4SlashOptionIds()).some(isSessionSkillOption)).toBe(false);
+    await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, "", { timeout: 15000 });
+
     await mkdir(SESSION_SKILL_DIRECTORY, { recursive: true });
     await writeFile(
       SESSION_SKILL_PATH,
@@ -262,38 +242,17 @@ describe("S01 / S05 / S08：composer 候选入口与 Session Skill catalog", () 
       "utf-8",
     );
 
-    // 8) S1 仍读取首次 context 初始化时冻结的 runtime catalog，/ 与 $ 都不能看到新 Skill。
-    for (const trigger of ["/", "$"] as const) {
-      await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, `${trigger}${SESSION_SKILL_NAME}`, {
-        timeout: 15000,
-        timeoutMsg: `无法在旧 Session 输入 Skill 触发器 ${trigger}`,
-      });
-      await waitForSessionSkillAbsent(trigger);
-      await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, "", {
-        timeout: 15000,
-        timeoutMsg: `旧 Session ${trigger} 断言后没有清空 composer`,
-      });
-    }
+    // 8) 文件写入前后保持原会话打开，两个入口必须读到相同的新候选。
+    const residentSkillId = await readSessionSkillOption("/", { retryEmptySlashCatalog: true });
+    expect(await readSessionSkillOption("$")).toBe(residentSkillId);
+    await waitForV4Pane(
+      (snapshot) => snapshot.sessionId === seedSessionId,
+      "检查新增 Skill 后主面板未保持在原会话",
+    );
 
-    // 9) 新建任务创建新的 prewarm/runtime；同一个真实 SKILL.md 必须同时进入 / 与 $ 候选。
-    // 全局新建会分配虚拟目录；Hook、Skill 与会话候选必须继续使用夹具所属项目。
+    // 9) 同一个项目的新草稿也应通过两个入口发现同一个 Skill。
     await openWorkspaceDraftFromSidebar(getE2EAppDataPaths().workspace);
-    let slashSkillOptionId: string | undefined;
-    for (const trigger of ["/", "$"] as const) {
-      await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, `${trigger}${SESSION_SKILL_NAME}`, {
-        timeout: 15000,
-        timeoutMsg: `无法在新任务输入 Skill 触发器 ${trigger}`,
-      });
-      const optionId = await waitForSessionSkillPresent(trigger);
-      if (slashSkillOptionId) {
-        expect(optionId).toBe(slashSkillOptionId);
-      } else {
-        slashSkillOptionId = optionId;
-      }
-      await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, "", {
-        timeout: 15000,
-        timeoutMsg: `新任务 ${trigger} 断言后没有清空 composer`,
-      });
-    }
+    expect(await readSessionSkillOption("/")).toBe(residentSkillId);
+    expect(await readSessionSkillOption("$")).toBe(residentSkillId);
   });
 });

@@ -152,7 +152,6 @@ export function useSavedWorkflowGlobalGroup({
       const result = await launcher.launch(
         {
           workspacePath: target.workspacePath,
-          ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
         },
         { name: entry.name, scope: "global", args },
       );
@@ -265,7 +264,6 @@ export function useSavedWorkflowGlobalGroup({
       try {
         const result = await agentService.moveSavedWorkflow({
           workspacePath: target.workspacePath,
-          ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
           name: entry.name,
         });
         if (result.ok) {

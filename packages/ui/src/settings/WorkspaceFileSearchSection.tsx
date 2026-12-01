@@ -11,7 +11,6 @@ import { logger } from "@/logger.js";
 
 interface WorkspaceFileSearchSectionProps {
   workspacePath?: string | null;
-  workspaceIdentity?: string;
 }
 
 type IgnoreFileState = {
@@ -28,7 +27,6 @@ type IgnoreFileState = {
  */
 export function WorkspaceFileSearchSection({
   workspacePath,
-  workspaceIdentity,
 }: WorkspaceFileSearchSectionProps) {
   // 无 workspace 时直接提示，不挂 workspace 服务解析 hook 链（同 SessionPluginReferenceIconBoundary
   // 的分层先例），避免无谓的 services/tabStore context 依赖。
@@ -38,7 +36,6 @@ export function WorkspaceFileSearchSection({
   return (
     <ActiveWorkspaceFileSearchEditor
       workspacePath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
     />
   );
 }
@@ -54,14 +51,12 @@ function NoWorkspaceFileSearchHint() {
 
 function ActiveWorkspaceFileSearchEditor({
   workspacePath,
-  workspaceIdentity,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
 }) {
   const { intl } = useZCodeIntl();
   const platform = usePlatform();
-  const resolution = useWorkspaceServicesResolution(workspacePath, undefined, workspaceIdentity);
+  const resolution = useWorkspaceServicesResolution(workspacePath, undefined, undefined);
   const services = resolution.services;
   const rpcReady = resolution.rpcReady;
 
@@ -178,7 +173,7 @@ function ActiveWorkspaceFileSearchEditor({
   // 「打开文件位置」：.zcodeignore 位于 workspace 根，打开根目录即所在位置
   // （与 WindowsCaptionMenuButton/ModelTrajectoryPane 先例一致传目录）。
   // 远程 workspace 的规则文件在远端机器，本地文件管理器无法打开，按钮不展示。
-  const isLocalWorkspace = !workspaceIdentity?.trim();
+  const isLocalWorkspace = true;
   const revealTargetReady = loaded?.source === "file";
   const handleReveal = useCallback(async () => {
     const result = await platform.openInFileManager(workspacePath);

@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ElectronMock } from "@wdio/electron-types";
@@ -53,8 +53,7 @@ describe("CDD01：修改数据存储路径后原任务仍可继续", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
-    await rm(customDataBaseDir, { force: true, recursive: true });
-    await rm(projectCanary, { force: true });
+    // 定制目录和 canary 均在隔离 HOME 下，由 runner 等 Host 退出后统一清理。
   });
 
   it("idle + 空目标保存后立即冷重启，App 使用新根且 CLI/项目路径不变", async function () {
@@ -65,7 +64,6 @@ describe("CDD01：修改数据存储路径后原任务仍可继续", () => {
     await waitForV4TimelineContaining(BEFORE_REPLY, 60_000);
     const sessionId = await waitForCompletedSession();
 
-    await rm(customDataBaseDir, { force: true, recursive: true });
     await mkdir(customDataBaseDir, { recursive: true });
     expect(await readdir(customDataBaseDir)).toEqual([]);
     await writeFile(join(paths.appDataDir, APP_CANARY_NAME), APP_CANARY_CONTENT, "utf8");

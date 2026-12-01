@@ -13,8 +13,8 @@ import {
   waitForV4AssistantMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 
-const UPSTREAM_REPLY_TOKEN =
-  process.env.E2E_PROVIDER_EXPECT_REPLY_TEXT?.trim() || "upstream-e2e-ok";
+const configuredReplyToken = process.env.E2E_PROVIDER_EXPECT_REPLY_TEXT?.trim();
+const UPSTREAM_REPLY_TOKEN = configuredReplyToken || "upstream-e2e-ok";
 const UPSTREAM_REQUEST_PROMPT =
   process.env.E2E_PROVIDER_PROMPT?.trim() ||
   `Reply with exactly "${UPSTREAM_REPLY_TOKEN}" and no other text.`;
@@ -43,7 +43,13 @@ describe("桌面端 上游 Provider E2E", () => {
     if (UPSTREAM_THOUGHT_LEVEL) {
       assertUpstreamThoughtLevelCapture(captureRecord, UPSTREAM_THOUGHT_LEVEL);
     }
-    await waitForV4AssistantMessageContaining(UPSTREAM_REPLY_TOKEN, 90000);
+    // 内置回放保留原始录制的回复。真实 capture 仍按当前 prompt 验证。
+    const expectedReply =
+      configuredReplyToken ||
+      (captureRecord.replay?.fixtureId === "upstream-provider-basic"
+        ? "deepseek-e2e-ok"
+        : UPSTREAM_REPLY_TOKEN);
+    await waitForV4AssistantMessageContaining(expectedReply, 90000);
     await waitForContextUsageFromCapture(readUpstreamUsageFromCapture(captureRecord));
   });
 });

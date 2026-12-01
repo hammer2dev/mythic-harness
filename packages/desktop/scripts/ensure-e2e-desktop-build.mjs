@@ -99,6 +99,7 @@ export const E2E_DESKTOP_BUILD_ENV_NAMES = [
   "ZCODE_PACKAGED_AGENT_OTEL_HEADERS",
   "ZCODE_PACKAGED_AGENT_OTEL_SERVICE_NAME",
   "ZCODE_PRODUCTION_BASE_URL",
+  "ZCODE_TELEMETRY_REPORT_ENDPOINT",
   "ZCODE_TEST_BASE_URL",
 ];
 
@@ -131,6 +132,8 @@ export const E2E_DESKTOP_BUILD_INHERITED_ENV_NAMES = [
 
 export function normalizeE2EDesktopBuildEnv(env = process.env) {
   const normalized = { ...env, ZCODE_ENV: "test" };
+  // 遥测 E2E 在 net.fetch 记录请求。使用回环地址，让缺少记录器的测试也只尝试本机。
+  normalized.ZCODE_TELEMETRY_REPORT_ENDPOINT ??= "http://127.0.0.1:1/api/v1/event/report";
   for (const name of E2E_DESKTOP_BUILD_INHERITED_ENV_NAMES) {
     delete normalized[name];
   }

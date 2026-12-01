@@ -13,7 +13,6 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
  */
 export function useAgentRuntimeExitNotice(target: {
   workspacePath: string;
-  workspaceIdentity?: string;
 }): { exit: ZCodeAgentRuntimeExitedEvent | null; dismiss: () => void } {
   const { zcodeAgentService } = useServices();
   const [exit, setExit] = useState<ZCodeAgentRuntimeExitedEvent | null>(null);

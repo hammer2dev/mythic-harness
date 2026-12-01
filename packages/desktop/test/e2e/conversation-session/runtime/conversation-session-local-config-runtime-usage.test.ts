@@ -35,6 +35,7 @@ import {
   waitUntilPluginOverview,
 } from "#e2e/helpers/plugin-management-lifecycle";
 import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
+import { openMcpSettingsFromCommandCenter } from "#e2e/helpers/settings-scope-menu";
 import {
   selectUpstreamProviderModelById,
   selectUpstreamThoughtLevelValue,
@@ -68,8 +69,8 @@ import {
 // 每个分类单独打开一个新建任务页（预热会话建好），再按本机真实途径新建该分类：
 // 子智能体、MCP、钩子、命令走设置页；技能和 inline 插件没有设置页新建入口，直接写文件；
 // marketplace 插件走插件商店安装（商店主视图会卸掉会话面板，所以不测预热草稿）。
-// 然后分别在该页、推送前已有的 task A 发探针；最后新建 task C 实际调用各工具。只记录事实，
-// 期望由用户确认后再改为断言；task C 的可用性与 DSYNC-17-03 相同，作为断言。
+// 然后分别在该页、已有的 task A 发探针；task A 还验证按名称可加载新增的 Skill。
+// 最后新建 task C，验证可见内容和各工具的实际结果。
 const CASE_MARKER = "E2E_DSYNC_18_LOCAL_RUNTIME";
 const TITLE_REQUEST = "Generate a concise title";
 const MODEL_ID = "e2e-dsync-18-model";
@@ -320,12 +321,16 @@ async function openLocalDraft(): Promise<void> {
 // ── 设置页操作（与 DSYNC-15 的写法相同：按可见元素操作，React 受控组件用原生 setter）──
 
 async function openSettingsSection(section: string): Promise<void> {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 30_000 });
-  await waitForTestIdByDom(TID_SETTINGS_PAGE, { timeout: 30_000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, section), {
-    timeout: 30_000,
-    timeoutMsg: `${CASE_MARKER}: 设置页没有 ${section} 分区`,
-  });
+  if (section === "mcp") {
+    await openMcpSettingsFromCommandCenter();
+  } else {
+    await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 30_000 });
+    await waitForTestIdByDom(TID_SETTINGS_PAGE, { timeout: 30_000 });
+    await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, section), {
+      timeout: 30_000,
+      timeoutMsg: `${CASE_MARKER}: 设置页没有 ${section} 分区`,
+    });
+  }
   // 本机项目的 tab 下默认是「本机 · 用户」。
   await browser.waitUntil(
     () =>
@@ -703,6 +708,8 @@ describe(`${CASE_MARKER}: 本机配置变更在本机会话中的生效时机`, 
       skill: { ...skill, result: null, bodyReturned: skill.result?.content.includes(SKILL_BODY) },
       agent,
     });
+    expect(skill.result?.isError).toBe(false);
+    expect(skill.result?.content).toContain(SKILL_BODY);
   });
 
   it("DSYNC-18-03 变更后新建 task：各类内容都可见并真正执行，钩子执行，命令展开", async function () {

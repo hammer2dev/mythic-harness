@@ -9,7 +9,7 @@
 ```text
 点击创建 -> 解析 Root 新任务目标 -> 该 workspace 的 skillsService.list
                                       |
-                        校验目标/attachment 未变化
+                        校验目标路径和服务实例仍有效
                                       |
                   精确匹配官方 skill + enabled + 有效路径
                                       |
@@ -18,7 +18,7 @@
                   initialPrompt + initialPromptMention -> Composer
 ```
 
-请求进行中禁用重复创建；工作区身份、远端 attachment、服务实例变化或入口卸载时，旧结果不提交。缺少/禁用 skill、断连、加载失败均明确提示且保持当前任务。身份为 `workspaceIdentity?.trim() || workspacePath`，路径始终来自目标 host；手机只使用可见工作区，桌面沿用 focused pane。不修改 continuous/replayable、runtime 或 accepted queue。
+请求进行中禁用重复创建。目标工作区路径或服务实例变化、目标变为只读或入口卸载时，旧结果不提交。缺少、禁用或加载 Skill 失败时会提示并保持当前任务。创建使用当前工作台组或活动分屏的工作区，回退到当前工作区。
 
 添加插件市场复用现有商店对话框及 store mutation。管理页通过可选导航 `intent: "add-marketplace"` 打开市场和对话框；成功切换个人分段，失败保留输入与错误。
 
@@ -58,7 +58,7 @@ Skill 按 scaffold -> optional components -> validate -> install/update 流程�
 - 有 Node 时可选用现有 helper，市场名为 `dev-<父工作区名>-<规范化市场根目录 SHA256 前 8 位>`。无 Node 时按参考规范用文件工具生成清单，选择明确的 `dev-` 开头名称并保存在清单内，后续更新沿用该名称。已有清单优先复用；若之后改用 helper，显式传入该市场文件。遇到同名不同源则报告冲突，不隐式接管或移除市场。
 - 清单只更新对应 listing，不重新生成插件源码；同步 manifest 名称、版本和简介，提供准确展示名与中文元数据，保留无关条目、字段和顺序。现有 helper 的原子写入、锁和路径保护保持不变。
 - 手动添加路径：`插件市场 → 添加 → 添加插件市场`，粘贴市场根目录的绝对路径（默认工作区的 `plugins/`，不是单个插件子目录），阅读风险提示并勾选确认，再点击添加；成功后在 `个人` 分段找到实际市场名和插件，再点安装。
-- 市场操作由现有界面与插件服务执行，注册表和安装记录仍为 Host 用户级 inventory。手机/远程场景使用目标 Host 上的路径，不选择手机或当前本机上无关的目录。不编辑 known/installed/cache 内部文件。
+- 市场操作由现有界面与插件服务执行，注册表和安装记录仍为 Host 用户级 inventory。市场路径由当前服务端解析。不编辑 known/installed/cache 内部文件。
 - 修改已有插件先增加语义版本并同步 listing，再引导用户从市场页齿轮进入 `市场源`，点击对应市场的 `刷新该市场`，随后打开插件详情点 `更新`，在新任务试用。保留已有显式禁用选择；安装副本不是源码，不声称热加载。
 - 完成回复列出源码、市场根目录与清单的绝对路径、实际市场名/完整 pluginId/源码版本、手动操作步骤及预期结果。未操作前明确写“市场待手动添加、插件待安装、试用待验”，已有安装但本轮未核实则写状态未核实。
 - 新任务试用提示只使用可发现的插件/技能选择方式；未安装时不编造安装路径或已安装 skill 引用。添加失败保留源码，索取界面错误继续定位；取消或没有用户反馈不视为完成。
@@ -81,8 +81,8 @@ Skill 按 scaffold -> optional components -> validate -> install/update 流程�
 | PLM-LC-018             | 中英文管理列表及搜索                           | 完整 ID 关联 listing，名称/简介/反馈一致，原名与中文可搜，无翻译保留原文                                  |
 | PLM-LC-019             | 两处添加菜单/创建                              | 两个菜单项；真实 skill chip 和尾空格；未发送；remount 恢复同一草稿                                        |
 | PLM-LC-020             | 添加来源成功/失败/取消                         | 一次导航消费；未勾选时按钮和 Enter 均不提交；关闭后重新确认；成功个人分段；失败输入与确认保留；取消无写入 |
-| creator-boundary       | 重复点击、切换 identity/attachment、禁用/缺失  | 仅当前目标提交一次，错误无预填/启用副作用                                                                 |
-| creator-assets         | Node/SEA/Desktop/remote                        | manifest、skill、scripts、references 齐全且可发现                                                         |
+| creator-boundary       | 重复点击、切换目标工作区、禁用/缺失  | 仅当前目标提交一次，错误无预填/启用副作用                                                                 |
+| creator-assets         | Node/SEA/Desktop                        | manifest、skill、scripts、references 齐全且可发现                                                         |
 | creator-scaffold       | 最小、skill、MCP、hook、市场、更新             | ZCode 校验通过；非法输入、越界、重复/覆盖、TODO 被拒绝                                                    |
 | creator-dev-market     | 创建/更新 dev listing、同名工作区与写入竞争    | 稳定 ID、无关数据与源码保留；来源冲突、重复、越界、锁占用拒绝；独占临时文件失败不删除已有文件             |
 | creator-dev-workflow   | 实际 CLI 创建、登记、安装、版本更新            | available/installed ID 与版本一致；安装目录与源码分离；内容更新生效且保留显式禁用                         |
@@ -90,7 +90,7 @@ Skill 按 scaffold -> optional components -> validate -> install/update 流程�
 
 UI/草稿 owner：管理和商店组件负责展示/入口，Root 负责新任务，Composer draft store 负责预填事实；Skill/Plugin 内容以目标 host discovery 为准。共享菜单、prefill builder 和两处搜索是 must-inspect，runtime 是 invariant-only。Codegraph 已用于旧工作区定位；实现工作区未建索引，按已定位文件读当前源码。架构门禁的 ui/zcode-cli 当前非 managed，门禁通过不能替代语义检查。
 
-对应 E2E 保留在 plugins/manual-review/pending，需人工审核后另行转正；桌面宽屏中文浅色、窄屏英文深色覆盖展示，远控身份用定向单测覆盖，未运行真实手机/SSH 时必须列为待验。
+对应 Desktop E2E 是 `plugins/marketplace/plugin-localization-creator.test.ts`，覆盖桌面宽屏中文浅色和窄屏英文深色。
 
 ## 本机验证（2026-09-16）
 

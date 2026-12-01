@@ -41,7 +41,7 @@ describe("in-memory MCP tool catalog", () => {
     expect(catalog.prepare(scope).lookup).toEqual({ byServer: {}, status: "incomplete" });
   });
 
-  it("separates workspace identity and configuration without retaining annotations", () => {
+  it("separates working directories and configuration without retaining annotations", () => {
     const catalog = createInMemoryMcpToolCatalog();
     const scope = createScope();
     catalog.prepare(scope).publish(
@@ -54,7 +54,7 @@ describe("in-memory MCP tool catalog", () => {
       ]),
     );
 
-    expect(catalog.prepare({ ...scope, workspaceIdentity: "workspace:other" }).lookup).toEqual({
+    expect(catalog.prepare({ ...scope, workingDirectory: "/other-workspace" }).lookup).toEqual({
       byServer: {},
       status: "incomplete",
     });
@@ -160,7 +160,6 @@ function createScope(): McpToolCatalogScope {
       local: { type: "stdio", command: "node", args: ["server.js"] },
     },
     workingDirectory: "/workspace",
-    workspaceIdentity: "workspace:local",
   };
 }
 

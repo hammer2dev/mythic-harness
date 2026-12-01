@@ -4,12 +4,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import {
-  resolveBigModelApiOrigin,
-  resolveRuntimeZCodeEndpointOrigin,
-  resolveZaiOAuthClientId,
-  resolveZaiOAuthOrigin,
-} from "../shared/src/zcodeEndpoint.js";
+import { resolveRuntimeZCodeEndpointOrigin } from "../shared/src/zcodeEndpoint.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = resolve(HERE, "../..");
@@ -20,10 +15,6 @@ export default defineConfig(({ mode }) => {
   const zcodeEnv = env.ZCODE_ENV?.trim().toLowerCase() === "production" ? "production" : "test";
   const endpointEnv = { ...env, ZCODE_ENV: zcodeEnv };
   const endpointOrigin = resolveRuntimeZCodeEndpointOrigin(endpointEnv);
-  const oauthOrigin = resolveZaiOAuthOrigin(endpointEnv);
-  const oauthClientId = resolveZaiOAuthClientId(endpointEnv);
-  // BigModel 授权入口必须跟随 ZCODE_ENV，否则测试环境会把测试账号带到生产授权页。
-  const bigmodelOAuthOrigin = resolveBigModelApiOrigin(endpointEnv);
 
   return {
     root: resolve(HERE),
@@ -70,27 +61,9 @@ export default defineConfig(({ mode }) => {
           find: "@zcode/shared/test-ids",
           replacement: resolve(REPO_ROOT, "packages/shared/src/test-ids.ts"),
         },
-        // 分享管理页复用的基础控件；只依赖 radix-ui / cva / lucide，均在 share-ui 依赖闭包内。
-        {
-          find: "@zcode/ui/button",
-          replacement: resolve(REPO_ROOT, "packages/ui/src/components/ui/button.tsx"),
-        },
-        {
-          find: "@zcode/ui/dropdown-menu",
-          replacement: resolve(REPO_ROOT, "packages/ui/src/components/ui/dropdown-menu.tsx"),
-        },
-        {
-          find: "@zcode/ui/alert-dialog",
-          replacement: resolve(REPO_ROOT, "packages/ui/src/components/ui/alert-dialog.tsx"),
-        },
         {
           find: "@zcode/ui/conversation-share-readonly",
           replacement: resolve(REPO_ROOT, "packages/share-ui/src/index.ts"),
-        },
-        // 登录卡片要用 provider 图标；只依赖 shared/lucide/cn，不引入 services/rpc。
-        {
-          find: "@zcode/ui/oauth-provider-icon",
-          replacement: resolve(REPO_ROOT, "packages/ui/src/lib/oauthProviderIcon.tsx"),
         },
       ],
     },
@@ -100,9 +73,6 @@ export default defineConfig(({ mode }) => {
       __ZCODE_ENV__: JSON.stringify(zcodeEnv),
       "import.meta.env.VITE_ZCODE_BASE_URL": JSON.stringify(endpointOrigin),
       "import.meta.env.VITE_ZCODE_ENDPOINT_ORIGIN": JSON.stringify(endpointOrigin),
-      "import.meta.env.VITE_ZAI_OAUTH_CLIENT_ID": JSON.stringify(oauthClientId),
-      "import.meta.env.VITE_ZAI_OAUTH_ORIGIN": JSON.stringify(oauthOrigin),
-      "import.meta.env.VITE_BIGMODEL_OAUTH_ORIGIN": JSON.stringify(bigmodelOAuthOrigin),
     },
     build: {
       outDir: resolve(REPO_ROOT, "packages/web-share/dist"),

@@ -37,7 +37,6 @@ export interface CreateAutomationInput {
   scheduleRule?: ZCodeAutomationScheduleRule;
   // 目标项目;缺省用 store 当前列表所在项目。创建整页可在项目下拉里改。
   workspacePath?: string;
-  workspaceIdentity?: string;
 }
 
 export interface UpdateAutomationInput {
@@ -55,7 +54,6 @@ export interface UpdateAutomationInput {
 
 export interface AutomationManagementState {
   workspacePath: string | null;
-  workspaceIdentity: string | null;
   automations: ZCodeAutomation[];
   loading: boolean;
   error: string | null;
@@ -64,7 +62,6 @@ export interface AutomationManagementState {
   runsCache: Record<string, AutomationRunsEntry>;
   initialize: (params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     agentService: IZCodeAgentService;
   }) => Promise<void>;
   refresh: (agentService: IZCodeAgentService) => Promise<void>;
@@ -109,23 +106,22 @@ let automationLoadSeq = 0;
 const inFlightRunNowAutomationIds = new Set<string>();
 
 function sameWorkspace(
-  current: Pick<AutomationManagementState, "workspacePath" | "workspaceIdentity">,
+  current: Pick<AutomationManagementState, "workspacePath">,
   workspacePath: string,
-  workspaceIdentity: string | null,
+  _unused: string | null,
 ): boolean {
-  return current.workspacePath === workspacePath && current.workspaceIdentity === workspaceIdentity;
+  return current.workspacePath === workspacePath;
 }
 
 function resolveAutomationActionScope(
-  state: Pick<AutomationManagementState, "automations" | "workspacePath" | "workspaceIdentity">,
+  state: Pick<AutomationManagementState, "automations" | "workspacePath">,
   automationId: string,
-): { workspacePath: string; workspaceIdentity: string | null } | null {
+): { workspacePath: string; } | null {
   const automation = state.automations.find((candidate) => candidate.automationId === automationId);
   const workspacePath = automation?.workspacePath ?? state.workspacePath;
   if (!workspacePath) return null;
   return {
     workspacePath,
-    workspaceIdentity: automation?.workspaceIdentity ?? state.workspaceIdentity,
   };
 }
 
@@ -134,18 +130,17 @@ async function loadInto(
   get: () => AutomationManagementState,
   params: {
     workspacePath: string;
-    workspaceIdentity: string | null;
     agentService: IZCodeAgentService;
     requestId: number;
   },
 ): Promise<void> {
-  const { workspacePath, workspaceIdentity, agentService, requestId } = params;
+  const { workspacePath, agentService, requestId } = params;
   try {
     // 定时任务管理视图展示所有项目的任务，不按当前 workspace 过滤（创建/编辑仍带项目）。
     const automations = await agentService.listAllAutomations();
     if (
       requestId !== automationLoadSeq ||
-      !sameWorkspace(get(), workspacePath, workspaceIdentity)
+      !sameWorkspace(get(), workspacePath, null)
     ) {
       return;
     }
@@ -153,7 +148,7 @@ async function loadInto(
   } catch (error) {
     if (
       requestId !== automationLoadSeq ||
-      !sameWorkspace(get(), workspacePath, workspaceIdentity)
+      !sameWorkspace(get(), workspacePath, null)
     ) {
       return;
     }
@@ -167,24 +162,20 @@ async function loadInto(
 
 export const useAutomationManagementStore = create<AutomationManagementState>((set, get) => ({
   workspacePath: null,
-  workspaceIdentity: null,
   automations: [],
   loading: false,
   error: null,
   operationId: null,
   runsCache: {},
 
-  async initialize({ workspacePath, workspaceIdentity, agentService }) {
-    const normalizedIdentity = workspaceIdentity?.trim() || null;
+  async initialize({ workspacePath, agentService }) {
     const requestId = ++automationLoadSeq;
     const current = get();
     const hasCache =
       current.automations.length > 0 &&
-      current.workspacePath === workspacePath &&
-      current.workspaceIdentity === normalizedIdentity;
+      current.workspacePath === workspacePath;
     set({
       workspacePath,
-      workspaceIdentity: normalizedIdentity,
       // 有缓存时后台刷新、保留列表，避免切 workspace 闪烁；无缓存才显示阻塞 loading。
       loading: !hasCache,
       error: null,
@@ -195,27 +186,25 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     });
     await loadInto(set, get, {
       workspacePath,
-      workspaceIdentity: normalizedIdentity,
       agentService,
       requestId,
     });
   },
 
   async refresh(agentService) {
-    const { workspacePath, workspaceIdentity } = get();
+    const { workspacePath} = get();
     if (!workspacePath) return;
     const requestId = ++automationLoadSeq;
     set({ error: null });
     await loadInto(set, get, {
       workspacePath,
-      workspaceIdentity,
       agentService,
       requestId,
     });
   },
 
   async createAutomation(input, agentService) {
-    const { automations, workspacePath, workspaceIdentity } = get();
+    const { automations, workspacePath} = get();
     if (!workspacePath) return null;
     if (automations.length >= AUTOMATION_CREATE_LIMIT) {
       // 创建入口分散在表单、模板和会话，单独禁用某个按钮仍可绕过。
@@ -229,13 +218,11 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       const created = await agentService.createAutomation({
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
         ...input,
       });
       const requestId = ++automationLoadSeq;
       await loadInto(set, get, {
         workspacePath,
-        workspaceIdentity,
         agentService,
         requestId,
       });
@@ -266,16 +253,12 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       await agentService.updateAutomation({
         workspacePath: actionScope.workspacePath,
-        ...(actionScope.workspaceIdentity
-          ? { workspaceIdentity: actionScope.workspaceIdentity }
-          : {}),
         automationId,
         ...input,
       });
       const requestId = ++automationLoadSeq;
       await loadInto(set, get, {
         workspacePath: viewWorkspacePath,
-        workspaceIdentity: state.workspaceIdentity,
         agentService,
         requestId,
       });
@@ -302,15 +285,11 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       await agentService.deleteAutomation({
         workspacePath: actionScope.workspacePath,
-        ...(actionScope.workspaceIdentity
-          ? { workspaceIdentity: actionScope.workspaceIdentity }
-          : {}),
         automationId,
       });
       const requestId = ++automationLoadSeq;
       await loadInto(set, get, {
         workspacePath: viewWorkspacePath,
-        workspaceIdentity: state.workspaceIdentity,
         agentService,
         requestId,
       });
@@ -338,9 +317,6 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       await agentService.setAutomationEnabled({
         workspacePath: actionScope.workspacePath,
-        ...(actionScope.workspaceIdentity
-          ? { workspaceIdentity: actionScope.workspaceIdentity }
-          : {}),
         automationId,
         enabled,
       });
@@ -360,7 +336,6 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
       const requestId = ++automationLoadSeq;
       await loadInto(set, get, {
         workspacePath: viewWorkspacePath,
-        workspaceIdentity: state.workspaceIdentity,
         agentService,
         requestId,
       });
@@ -386,15 +361,11 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       await agentService.restartAutomation({
         workspacePath: actionScope.workspacePath,
-        ...(actionScope.workspaceIdentity
-          ? { workspaceIdentity: actionScope.workspaceIdentity }
-          : {}),
         automationId,
       });
       const requestId = ++automationLoadSeq;
       await loadInto(set, get, {
         workspacePath: viewWorkspacePath,
-        workspaceIdentity: state.workspaceIdentity,
         agentService,
         requestId,
       });
@@ -426,9 +397,6 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       const result = await agentService.runAutomationNow({
         workspacePath: actionScope.workspacePath,
-        ...(actionScope.workspaceIdentity
-          ? { workspaceIdentity: actionScope.workspaceIdentity }
-          : {}),
         automationId,
       });
       if (result.status === "duplicate") {
@@ -437,7 +405,6 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
       const requestId = ++automationLoadSeq;
       await loadInto(set, get, {
         workspacePath: viewWorkspacePath,
-        workspaceIdentity: state.workspaceIdentity,
         agentService,
         requestId,
       });
@@ -475,12 +442,9 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       const runs = await agentService.listAutomationRuns({
         workspacePath: actionScope.workspacePath,
-        ...(actionScope.workspaceIdentity
-          ? { workspaceIdentity: actionScope.workspaceIdentity }
-          : {}),
         automationId,
       });
-      if (!sameWorkspace(get(), viewWorkspacePath, state.workspaceIdentity)) {
+      if (!sameWorkspace(get(), viewWorkspacePath, null)) {
         return;
       }
       set({
@@ -490,7 +454,7 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
         },
       });
     } catch (error) {
-      if (!sameWorkspace(get(), viewWorkspacePath, state.workspaceIdentity)) {
+      if (!sameWorkspace(get(), viewWorkspacePath, null)) {
         return;
       }
       logger.error("[automations] load runs failed", {
@@ -514,9 +478,6 @@ export const useAutomationManagementStore = create<AutomationManagementState>((s
     try {
       await agentService.deleteAutomationRun({
         workspacePath: actionScope.workspacePath,
-        ...(actionScope.workspaceIdentity
-          ? { workspaceIdentity: actionScope.workspaceIdentity }
-          : {}),
         runId,
       });
       await get().loadRuns(automationId, agentService, true);

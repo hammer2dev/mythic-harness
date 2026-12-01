@@ -5,13 +5,19 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import {
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
-import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
+import {
+  clearAppData,
+  clickTestIdByDom,
+  clickTestIdByWebDriver,
+  getE2EAppDataPaths,
+} from "#e2e/helpers/desktop-app";
+import { sel } from "#e2e/helpers/selectors";
 import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 describe("Todo116 单一 Key 链接原生打开", () => {
   after(async () => {
@@ -94,9 +100,10 @@ describe("Todo116 单一 Key 链接原生打开", () => {
       });
       const before = await readFile(getE2EAppDataPaths().configFile, "utf8");
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+      await openModelProviderSettings();
+      const dialog = () => $(sel("model-provider-dialog"));
       for (const { id } of variants) {
-        await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${id}`));
+        await clickTestIdByWebDriver(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${id}`));
         const selector =
           '//button[normalize-space(.)="获取 API Key" or normalize-space(.)="Get API Key"]';
         await $(selector).waitForClickable({ timeout: 15_000 });
@@ -121,6 +128,8 @@ describe("Todo116 单一 Key 链接原生打开", () => {
           ),
         ).toBe(false);
         await $(selector).waitForDisplayed({ timeout: 15_000 });
+        await dialog().$('[data-slot="dialog-close"]').click();
+        await dialog().waitForExist({ reverse: true });
       }
       expect(await readFile(getE2EAppDataPaths().configFile, "utf8")).toBe(before);
     } finally {

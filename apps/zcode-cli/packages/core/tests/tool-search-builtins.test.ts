@@ -40,7 +40,6 @@ function fixture(embeddedSearchEnabled = false) {
     includeEscalate: true,
     includeWorkflow: true,
     includeAutomation: true,
-    includeOffPeak: true,
     includeDynamicWorkflow: true,
     includeNodeRepl: true,
     includeBrowserUse: true,
@@ -80,6 +79,11 @@ it.each([false, true])(
       readdedNames: [],
     });
     expect(prepared.toolSearch.catalog.some((tool) => tool.name === "Task")).toBe(false);
+    expect(input.registry.has("CronCreate")).toBe(true);
+    for (const retiredTool of ["OffPeakCreate", "OffPeakList"]) {
+      expect(input.registry.has(retiredTool)).toBe(false);
+      expect(prepared.toolSearch.catalog.some((tool) => tool.name === retiredTool)).toBe(false);
+    }
     // 同时检查静态条目和注册时重建的工厂条目，避免分支覆盖丢掉 metadata。
     for (const entry of [
       ...builtInTools,

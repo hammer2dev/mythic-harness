@@ -12,11 +12,11 @@ interface Peer {
 /** 共用 Server 只维护已鉴权连接的资源返回路由，不保存任务或队列状态。 */
 export function createTopicResourcePeers() {
   const owners = new Map<string, Peer>();
-  const key = (identity: string, session: string) => JSON.stringify([identity.trim(), session]);
+  const key = (session: string) => JSON.stringify([session]);
   return {
     getChannel(value: unknown): IChannel {
       const request = zcodeTopicResourceRelayRequestSchema.parse(value);
-      const peer = owners.get(key(request.workspaceIdentity, request.remoteSessionId));
+      const peer = owners.get(key(request.attachmentSessionId));
       if (!peer || peer.closed) throw new Error("Topic resource source peer unavailable");
       return peer.channel;
     },
@@ -28,23 +28,21 @@ export function createTopicResourcePeers() {
         // 公共参数不能声明来源；只有连接 facade 写入的可信 carrier 可以登记返回路由。
         if (!readTrustedZCodeAgentV4Connection(value)) return;
         const request = value as Record<string, unknown>;
-        if (request.remoteSessionId === undefined) return;
+        if (request.attachmentSessionId === undefined) return;
         if (
-          typeof request.remoteSessionId !== "string" ||
-          !request.remoteSessionId ||
-          typeof request.workspaceIdentity !== "string" ||
-          !request.workspaceIdentity.trim()
+          typeof request.attachmentSessionId !== "string" ||
+          !request.attachmentSessionId
         )
           throw new Error("Topic resource remote identity unavailable");
-        const route = key(request.workspaceIdentity, request.remoteSessionId);
+        const route = key(request.attachmentSessionId);
         const owner = owners.get(route);
         if (owner && owner !== peer)
           throw new Error("Topic resource route belongs to another peer");
-        const previous = peer.routes.get(request.remoteSessionId);
+        const previous = peer.routes.get(request.attachmentSessionId);
         if (previous && previous !== route && owners.get(previous) === peer)
           owners.delete(previous);
         owners.set(route, peer);
-        peer.routes.set(request.remoteSessionId, route);
+        peer.routes.set(request.attachmentSessionId, route);
       };
       return {
         wrapAgent(base: IZCodeAgentService): IZCodeAgentService {

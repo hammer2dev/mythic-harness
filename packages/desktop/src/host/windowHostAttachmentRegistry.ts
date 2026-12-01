@@ -1,5 +1,4 @@
 import type { WindowHostAttachmentScope } from "@zcode/shared";
-import type { ZCodeAgentV4ClientMode } from "@zcode/services";
 
 export interface WindowHostAttachmentPort {
   once(event: "close", listener: () => void): unknown;
@@ -18,8 +17,7 @@ export interface WindowHostResolvedAttachmentScope<TServices, TCapabilities = ne
 export interface WindowHostExposeAttachmentParams<TServices, TPort, TCapabilities = never> {
   requestId: string;
   attachmentId: string;
-  clientMode: ZCodeAgentV4ClientMode;
-  terminalOwnerId?: string;
+  clientMode: "desktop-continuous";
   scope: WindowHostAttachmentScope;
   services: TServices;
   generation: number;
@@ -58,14 +56,10 @@ export function createWindowHostAttachmentRegistry<
   function attach(params: {
     requestId: string;
     attachmentId: string;
-    clientMode: ZCodeAgentV4ClientMode;
-    terminalOwnerId?: string;
+    clientMode: "desktop-continuous";
     scope: WindowHostAttachmentScope;
     port: TPort;
   }): void {
-    if (params.clientMode === "web-remote-replayable" && params.scope.kind === "source-settings") {
-      throw new Error("Source settings attachments are Desktop-only");
-    }
     // scope 必须先由 Host registry 验证；验证失败时不能影响同 attachmentId 的现有端口。
     const resolved = options.resolveScope(params.scope);
     const exposedParams: WindowHostExposeAttachmentParams<TServices, TPort, TCapabilities> = {
@@ -94,64 +88,8 @@ export function createWindowHostAttachmentRegistry<
     });
   }
 
-  function detach(attachmentId: string): void {
-    const tracked = attachments.get(attachmentId);
-    if (!tracked) {
-      return;
-    }
-    attachments.delete(attachmentId);
-    disposeTracked(tracked);
-  }
-
-  function detachStaleRemoteSessionAttachments(
-    remoteSessionId: string,
-    currentGeneration: number,
-  ): void {
-    for (const [attachmentId, tracked] of attachments) {
-      if (
-        tracked.params.scope.kind !== "remote" ||
-        tracked.params.scope.remoteSessionId !== remoteSessionId ||
-        tracked.params.generation === currentGeneration
-      ) {
-        continue;
-      }
-      attachments.delete(attachmentId);
-      disposeTracked(tracked);
-    }
-  }
-
-  function detachRemoteSessionAttachments(remoteSessionId: string): void {
-    for (const [attachmentId, tracked] of attachments) {
-      if (
-        tracked.params.scope.kind !== "remote" ||
-        tracked.params.scope.remoteSessionId !== remoteSessionId
-      ) {
-        continue;
-      }
-      attachments.delete(attachmentId);
-      disposeTracked(tracked);
-    }
-  }
-
-  function detachSourceSettingsAttachments(sourceServerId: string): void {
-    for (const [attachmentId, tracked] of attachments) {
-      if (
-        tracked.params.scope.kind !== "source-settings" ||
-        tracked.params.scope.sourceServerId !== sourceServerId
-      ) {
-        continue;
-      }
-      attachments.delete(attachmentId);
-      disposeTracked(tracked);
-    }
-  }
-
   return {
     attach,
-    detach,
-    detachRemoteSessionAttachments,
-    detachSourceSettingsAttachments,
-    detachStaleRemoteSessionAttachments,
     size: () => attachments.size,
     list: () =>
       Array.from(attachments.values(), (tracked) => ({

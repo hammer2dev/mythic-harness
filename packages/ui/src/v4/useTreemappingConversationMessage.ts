@@ -67,19 +67,17 @@ export function buildTreemappingMessageFromRows(
 export function useTreemappingConversationMessage(params: {
   sessionId: string | null;
   workspacePath: string;
-  workspaceIdentity?: string;
 }): TaskChatMessage | null {
-  const { sessionId, workspacePath, workspaceIdentity } = params;
+  const { sessionId, workspacePath} = params;
   const { zcodeAgentService } = useServices();
   const layer = useMemo(
     () =>
       new SessionDataLayer({
         transport: createAgentConversationTransport(zcodeAgentService, {
           workspacePath,
-          workspaceIdentity,
         }),
       }),
-    [zcodeAgentService, workspacePath, workspaceIdentity],
+    [zcodeAgentService, workspacePath],
   );
   useEffect(() => {
     return () => layer.dispose();

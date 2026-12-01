@@ -135,6 +135,16 @@ describe("Upstream replay fixture resolution", () => {
     ).toBe("capture");
   });
 
+  it("allows the container's explicit replay mode for the Upstream smoke", () => {
+    expect(
+      resolveUpstreamE2EHttpModeForWorker({
+        explicitReplayFixture: false,
+        requestedMode: "replay",
+        specs: ["./test/e2e/infrastructure/smoke/upstream-provider.test.ts"],
+      }),
+    ).toBe("replay");
+  });
+
   it("replays a manual-review worker when its deterministic case-local fixture exists", () => {
     const caseFixture = join(caseFixtureDir, "conversation-session-agent-step-message-scope.json");
     expect(

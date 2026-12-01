@@ -4,6 +4,7 @@ import {
   appSettingsSchema,
   formatZodError,
   resolveStartupLocalWorkspaceSessionIndex,
+  type LocalWorkspaceSessionEntry,
   type WorkspacePurpose,
 } from "@zcode/shared";
 
@@ -34,7 +35,6 @@ async function readStartupSettings(settingsFile: string, logger?: StartupWorkspa
 
 export interface StartupWorkspaceWarmupTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 // 修复原因：会话 CLI 没有 idle 回收，启动预热 3 个会让每个窗口常驻 3 份 Agent 进程内存；
@@ -64,7 +64,7 @@ async function isAvailableWorkspaceDirectory(workspacePath: string): Promise<boo
 }
 
 function resolvePersistedActiveSession(
-  sessions: NonNullable<ReturnType<typeof appSettingsSchema.parse>["lastWorkspaceSession"]>,
+  sessions: readonly LocalWorkspaceSessionEntry[],
   lastActiveTabIndex: number | undefined,
 ) {
   if (sessions.length === 0) {
@@ -92,13 +92,8 @@ export async function resolveStartupWindowBootstrap({
   logger?: StartupWorkspaceLogger;
 }): Promise<StartupWindowBootstrap> {
   const settings = await readStartupSettings(settingsFile, logger);
-  const sessions =
-    settings.lastActiveWorkspace === undefined
-      ? (settings.lastWorkspaceSession ?? [])
-      : settings.lastActiveWorkspace
-        ? [settings.lastActiveWorkspace]
-        : [];
-  const activeIndex = settings.lastActiveWorkspace === undefined ? settings.lastActiveTabIndex : 0;
+  const sessions = settings.lastActiveWorkspace ? [settings.lastActiveWorkspace] : [];
+  const activeIndex = 0;
 
   if (sessions.length > 0) {
     const persistedActiveSession = resolvePersistedActiveSession(sessions, activeIndex);

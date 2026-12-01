@@ -11,7 +11,6 @@ import { resolveBuiltinProviderBuildEnvironment } from "./builtin-provider-confi
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const useTurboBuild = process.env.ZCODE_DESKTOP_AGENT_BUILD_MODE === "turbo";
-const useBootstrapWithRemoteBuild = process.env.ZCODE_BOOTSTRAP_WITH_REMOTE === "1";
 const pnpmRunEnv = {
   ...process.env,
   ZCODE_ENV: await resolveBuiltinProviderBuildEnvironment({ root: repoRoot }),
@@ -28,28 +27,16 @@ const cuaPluginRuntimeStagingEnv = {
   ...process.env,
   ZCODE_CUA_DEV_MODE: "1",
 };
-// 修复原因：桌面 Agent 构建有普通 pnpm 和 bootstrap:with-remote 直跑 tsc 两条路径。
-// 过去两条路径分别维护依赖顺序，新增 @zcode/telemetry 后只更新了 bootstrap 依赖，
-// 干净 CI 中 telemetry/dist 尚不存在，bootstrap 会因无法解析类型入口而失败。
-// 两条路径统一从这一份有序清单派生，避免后续新增 workspace 依赖时再次漂移。
 const cliWorkspaceBuilds = [
-  { packageName: "@zcode/shared-types", packageDir: "shared-types" },
-  { packageName: "@zcode/contracts", packageDir: "contracts" },
-  // dynamic-workflow 的 tsc 构建依赖 gitignored 的 libs.generated.ts，
-  // 而 bare-tsc 路径（runBootstrapWithRemoteBuild）不会执行 package build script，
-  // 所以需要先跑生成脚本；必须排在 @zcode/core 之前，core 依赖 dynamic-workflow。
-  {
-    packageName: "@zcode/dynamic-workflow",
-    packageDir: "dynamic-workflow",
-    prepareScript: "scripts/generate-libs.mjs",
-  },
-  // dynamic-workflow-runtime 的类型入口是 dist/index.d.ts，必须先于 bootstrap 构建。
-  { packageName: "@zcode/dynamic-workflow-runtime", packageDir: "dynamic-workflow-runtime" },
-  { packageName: "@zcode/core", packageDir: "core" },
-  { packageName: "@zcode/adapters", packageDir: "adapters" },
-  { packageName: "@zcode/i18n", packageDir: "i18n" },
-  { packageName: "@zcode/telemetry", packageDir: "telemetry" },
-  { packageName: "@zcode/bootstrap", packageDir: "bootstrap" },
+  "@zcode/shared-types",
+  "@zcode/contracts",
+  "@zcode/dynamic-workflow",
+  "@zcode/dynamic-workflow-runtime",
+  "@zcode/core",
+  "@zcode/adapters",
+  "@zcode/i18n",
+  "@zcode/telemetry",
+  "@zcode/bootstrap",
 ];
 // 官方插件 manifest 可以在 server.js 缺失时被 filesystem seed，直到 session
 // 连接 MCP 才报错，造成“Helper ready 但 CUA 工具不存在”的半启动状态。所有普通 Dev 必需的
@@ -86,7 +73,7 @@ const requiredDevPluginRuntimeBuilds = [
   { packageName: "@zcode/zcode-site-plugin", artifactPath: "zcode-site-plugin/dist/server.mjs" },
 ];
 const defaultBuildFilters = [
-  ...cliWorkspaceBuilds.map(({ packageName }) => packageName),
+  ...cliWorkspaceBuilds,
   ...requiredDevPluginRuntimeBuilds.map(({ packageName }) => packageName),
 ];
 
@@ -120,43 +107,6 @@ async function stageDevAgentBundle() {
     repoRoot,
     platformKey: `${process.platform}-${process.arch}`,
   });
-}
-
-function runBootstrapWithRemoteBuild() {
-  // Bug 原因：bootstrap 过去把 dist/zcode.cjs 存在当作本轮已构建，源码变化后仍会
-  // 把上一代 Agent 放进 Source Server archive。bootstrap 成功必须代表本轮真实重建。
-  for (const { packageDir, prepareScript } of cliWorkspaceBuilds) {
-    // bootstrap:with-remote 会在 remote assets 阶段构建 agent bundle。
-    // 通过 pnpm 逐包执行 tsc 时会再走 shim/env node 层，低内存本地环境里容易长时间卡住。
-    // 这里只有 bootstrap 专用环境变量生效，直接复用当前 Node 启动 TypeScript CLI。
-    // bare tsc 绕过 package build script，所以带 prepareScript 的包（dynamic-workflow）
-    // 必须先手动跑生成脚本补齐 gitignored 的 libs.generated.ts，否则 tsc 因缺文件报错。
-    if (prepareScript) {
-      runCommand(process.execPath, [prepareScript], {
-        cwd: `apps/zcode-cli/packages/${packageDir}`,
-        env: pnpmRunEnv,
-        stdio: "inherit",
-      });
-    }
-    runCommand(process.execPath, ["../../node_modules/typescript/bin/tsc"], {
-      cwd: `apps/zcode-cli/packages/${packageDir}`,
-      env: pnpmRunEnv,
-      stdio: "inherit",
-    });
-  }
-
-  runCommand(process.execPath, ["scripts/build.mjs", "--desktop-agent"], {
-    cwd: "apps/zcode-cli/packages/cli",
-    env: pnpmRunEnv,
-    stdio: "inherit",
-  });
-}
-
-if (useBootstrapWithRemoteBuild) {
-  runBootstrapWithRemoteBuild();
-  await stageDevAgentBundle();
-  stageDevCuaPluginRuntime({ env: cuaPluginRuntimeStagingEnv });
-  process.exit(0);
 }
 
 if (!useTurboBuild) {

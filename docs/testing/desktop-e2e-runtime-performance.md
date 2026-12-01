@@ -84,7 +84,7 @@ main，并通过连续 worker 运行验证退出屏障。
 ```text
 pnpm test:e2e（默认）
   -> e2e-report build
-  -> 单 WDIO child（HOME=.e2e-home-<runId>）
+  -> 单 WDIO child（Windows 默认 HOME=系统临时目录/.e2e-home-<key>）
   -> formal spec 依次执行 -> 根 summary
 
 pnpm test:e2e:windows:sharded（性能验收，固定 --shards=10）

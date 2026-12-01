@@ -20,7 +20,6 @@ import type {
   Logger,
   Model,
   ModelCatalogPort,
-  OffPeakPort,
   TopicResourcePort,
   PdfDocumentPort,
   PermissionBrokerPort,
@@ -118,7 +117,6 @@ export interface ToolExecutorOptions {
   artifactStore?: ToolArtifactStorePort;
   sessionControl?: SessionControlBinding;
   automationPort?: AutomationPort;
-  offPeakPort?: OffPeakPort;
   topicResourcePort?: TopicResourcePort;
   pluginDiscoveryPort?: PluginDiscoveryPort;
   sessionStore?: SessionStorePort;
@@ -146,9 +144,8 @@ export interface ToolExecutorOptions {
   getBashShellSelection?: () => ExecutionShellSelection | undefined;
   workingDirectory?: string;
   workspaceRoot?: string;
-  workspaceIdentity?: string;
   workspaceKey?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   clientMode?: "desktop-continuous" | "web-remote-replayable";
   deliveryKind?: "desktop-continuous" | "web-remote-replayable";
   runtimeScope?: ToolRuntimeScope;
@@ -272,7 +269,6 @@ export interface ToolExecutorDeps {
   artifactStore?: ToolArtifactStorePort;
   sessionControl?: SessionControlBinding;
   automationPort?: AutomationPort;
-  offPeakPort?: OffPeakPort;
   topicResourcePort?: TopicResourcePort;
   pluginDiscoveryPort?: PluginDiscoveryPort;
   sessionStore?: SessionStorePort;
@@ -298,9 +294,8 @@ export interface ToolExecutorDeps {
   getWorkingDirectory: () => string;
   setWorkingDirectory?: (cwd: string) => Promise<void> | void;
   getWorkspaceRoot: () => string;
-  workspaceIdentity?: string;
   workspaceKey?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   clientMode?: "desktop-continuous" | "web-remote-replayable";
   deliveryKind?: "desktop-continuous" | "web-remote-replayable";
   getMemoryRoot?: () => string | undefined;

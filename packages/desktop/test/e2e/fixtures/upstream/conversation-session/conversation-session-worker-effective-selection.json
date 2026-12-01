@@ -48,8 +48,8 @@
           "id": "toolu_w99_explicit",
           "name": "Agent",
           "input": {
-            "description": "Run account reviewer",
-            "subagent_type": "e2e-worker-account-reviewer",
+            "description": "Run model reviewer",
+            "subagent_type": "e2e-worker-key-reviewer",
             "prompt": "E2E_W99_EXPLICIT_CHILD: Reply with the requested marker."
           }
         }
@@ -62,13 +62,13 @@
         "kind": "main",
         "timingPolicy": "fast-text",
         "source": "synthetic",
-        "syntheticReason": "Account 子请求由既有隔离 Coding Plan 数据面返回固定文本；父结果仅证明工具完成。"
+        "syntheticReason": "父模型必须消费独立 API Key 子代理的真实结果后才返回完成标记。"
       },
       "maxMatches": 1,
       "match": {
         "method": "POST",
         "pathIncludes": "/messages",
-        "bodyIncludes": ["E2E_W99_EXPLICIT_PARENT", "coding-plan-e2e-ok"],
+        "bodyIncludes": ["E2E_W99_EXPLICIT_PARENT", "E2E_W99_EXPLICIT_CHILD_DONE"],
         "bodyExcludes": ["Generate a concise title", "CRITICAL: Respond with TEXT ONLY"]
       },
       "response": {
@@ -78,6 +78,66 @@
           "text": "E2E_W99_PARENT_DONE",
           "inputTokens": 160,
           "outputTokens": 12
+        }
+      }
+    },
+    {
+      "id": "w99-explicit-child",
+      "description": "显式子代理通过普通 API Key 返回真实任务结果。",
+      "metadata": {
+        "kind": "main",
+        "source": "synthetic",
+        "timingPolicy": "fast-text",
+        "syntheticReason": "固定显式 API Key 子代理的答复，父调用收到该子任务结果后才完成。"
+      },
+      "match": {
+        "method": "POST",
+        "pathIncludes": "/messages",
+        "lastUserMessageIncludes": [
+          "E2E_W99_EXPLICIT_CHILD"
+        ],
+        "bodyExcludes": [
+          "Generate a concise title",
+          "CRITICAL: Respond with TEXT ONLY"
+        ]
+      },
+      "response": {
+        "statusCode": 200,
+        "text": {
+          "id": "w99-explicit-child",
+          "model": "GLM-5.3-Flash",
+          "text": "E2E_W99_EXPLICIT_CHILD_DONE"
+        }
+      }
+    },
+    {
+      "id": "w99-worker-prompt",
+      "description": "真实 Worker 的普通 API Key 模型请求。",
+      "metadata": {
+        "kind": "main",
+        "source": "synthetic",
+        "timingPolicy": "fast-text",
+        "syntheticReason": "为真实 Worker 的 Bot、附件和恢复路径提供确定答复，未准入的请求不能到达模型。"
+      },
+      "match": {
+        "method": "POST",
+        "pathIncludes": "/messages",
+        "lastUserMessageIncludes": [
+          "E2E_W99_"
+        ],
+        "bodyExcludes": [
+          "Generate a concise title",
+          "CRITICAL: Respond with TEXT ONLY",
+          "E2E_W99_EXPLICIT",
+          "E2E_W99_LAG_REJECT"
+        ]
+      },
+      "response": {
+        "statusCode": 200,
+        "text": {
+          "id": "w99-worker-prompt",
+          "model": "GLM-5.3-Flash",
+          "text": "E2E_W99_WORKER_DONE"
         }
       }
     }

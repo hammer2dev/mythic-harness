@@ -23,8 +23,7 @@ import type { ProviderRuntimeHeadersUiResponse } from "#src/zcode-agent/zcodeAge
 
 export interface ZCodeSessionWorkspaceTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export type ZCodeSessionReadWorkspacePresentationParams = ZCodeSessionWorkspaceTarget;

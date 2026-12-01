@@ -213,27 +213,37 @@
     },
     {
       "id": "subagent-provider-retry-child-success",
-      "description": "child 第二次请求延迟返回正文成功。",
+      "description": "子智能体重试成功的响应在观察到 loading 后释放。",
       "metadata": {
         "kind": "subagent",
-        "timingPolicy": "delayed-text",
+        "timingPolicy": "controlled-stream",
         "source": "synthetic",
-        "syntheticReason": "第二次请求延迟成功，为 UI 留出观察 retry 的窗口，并用正文进展清除状态。"
+        "syntheticReason": "成功重试保留在首个有效输出前，直到测试观察到真实 429 后子会话的 loading。"
       },
       "maxMatches": 1,
       "match": {
         "method": "POST",
         "pathIncludes": "/messages",
-        "lastUserMessageIncludes": ["E2E_SUBAGENT_PROVIDER_RETRY_CHILD"]
+        "lastUserMessageIncludes": [
+          "E2E_SUBAGENT_PROVIDER_RETRY_CHILD"
+        ]
       },
       "response": {
         "statusCode": 200,
-        "statusMessage": "OK",
-        "delayMs": 4000,
-        "text": {
-          "id": "upstream-e2e-subagent-provider-retry-child-success",
-          "text": "E2E_SUBAGENT_PROVIDER_RETRY_CHILD_DONE"
-        }
+        "headers": {
+          "content-type": "text/event-stream; charset=utf-8"
+        },
+        "chunks": [
+          {
+            "offsetMs": 0,
+            "text": ": waiting for the loading assertion\n\n"
+          },
+          {
+            "offsetMs": 0,
+            "text": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"upstream-e2e-subagent-provider-retry-child-success\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"deepseek-v4-flash\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":128,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"E2E_SUBAGENT_PROVIDER_RETRY_CHILD_DONE\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"input_tokens\":128,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+          }
+        ],
+        "releaseAfterChunks": 1
       }
     },
     {

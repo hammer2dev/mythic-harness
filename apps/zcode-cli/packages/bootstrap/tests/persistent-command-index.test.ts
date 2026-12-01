@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { PersistentCommandIndex } from "../src/zcode-protocol-v4/persistent-command-index.js";
 
@@ -27,21 +28,18 @@ describe("PersistentCommandIndex", () => {
     expect(loadSession).toHaveBeenCalledTimes(1);
   });
 
-  it("workspaceIdentity 优先于 workspacePath；foreign incremental record 明确拒绝", async () => {
+  it("拒绝向其他本地工作区的会话增量写入命令事实", async () => {
+    const workspacePath = resolve(import.meta.dirname, "..");
+    const otherWorkspacePath = resolve(import.meta.dirname, "../..");
     const index = new PersistentCommandIndex({
-      loadSession: async () => ({
-        workspacePath: "/same/path",
-        workspaceIdentity: "remote:ssh:host-a:/same/path",
-      }),
+      loadSession: async () => ({ workspacePath }),
     });
     await expect(
-      index.record(
-        { workspacePath: "/same/path", workspaceIdentity: "remote:ssh:host-b:/same/path" },
-        "session-1",
-        "child",
-        ack("fork"),
-      ),
+      index.record({ workspacePath: otherWorkspacePath }, "session-1", "child", ack("fork")),
     ).rejects.toThrow("fault.command.queryForeignWorkspace");
+    expect(
+      await index.lookup("child", { sessionId: "session-1", commandId: "fork" }),
+    ).toBeNull();
   });
 
   it("incremental record 不触发第二次全量 load", async () => {

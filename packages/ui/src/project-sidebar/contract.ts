@@ -1,16 +1,12 @@
-import type { Locale, RemoteTarget, UserInfo } from "@zcode/shared";
+import type { Locale, UserInfo } from "@zcode/shared";
 import type { LucideIcon } from "lucide-react";
 import type {
-  AppProps,
   CreateTaskRequest,
-  RemoteWorkspaceRecoveryStatus,
 } from "@/app-shell/types.js";
 import type { Theme } from "@/useTheme.js";
 export {
-  LEGACY_SINGLE_ROOT_PROJECT_PREFIX,
   isArchivedTaskDeletionBatchUnsupported,
 } from "@zcode/services";
-export type { WebRemoteControlMobileTaskView, WebRemoteControlStatus } from "@zcode/shared";
 export interface ProjectDevice {
   id: string;
   label: string;
@@ -27,11 +23,6 @@ export interface ProjectRowAction {
   destructive?: boolean;
 }
 export {
-  buildRemoteHostWorkspaceIdentity,
-  parseRemoteWorkspaceIdentity,
-  buildRemoteWorkspaceIdentity,
-  buildServerRemoteWorkspaceIdentity,
-  remoteHostIdFromWorkspaceIdentity,
 } from "@zcode/shared";
 export type {
   WindowHostTaskAddress,
@@ -55,10 +46,6 @@ export type {
   WindowHostControllerMutation,
   WindowHostControllerFrame,
   WindowHostTaskUnreadSignal,
-  IRemoteProjectService,
-  RemoteProjectDirectory,
-  RemoteProjectEntry,
-  RemoteProjectHost,
   IManagedWorktreeService,
   ManagedWorktreeGroup,
 } from "@zcode/services";
@@ -68,7 +55,6 @@ export type {
 } from "@zcode/shared";
 export interface ProjectAvailability {
   entryId?: string;
-  /** 仅首次升级入口用于替换旧排序键，不改变项目身份。 */
   upgradeEntryId?: string;
   online: boolean;
   unresolved?: boolean;
@@ -78,8 +64,6 @@ export type ProjectSidebarView = "projects" | "grouped" | "timeline" | "unread";
 export interface SidebarFileTreeTarget {
   workspacePath: string;
   workspaceName: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
   revealPath?: string;
   temporaryExternalDirectory?: boolean;
 }
@@ -95,8 +79,6 @@ export type ProjectTaskNavigationResult =
 export type ProjectTaskNavigation = (
   targetWorkspacePath: string,
   taskId: string,
-  targetWorkspaceIdentity?: string,
-  targetRemoteSessionId?: string,
   expectedUnreadAt?: number,
   options?: { signal?: AbortSignal },
 ) => Promise<ProjectTaskNavigationResult>;
@@ -104,49 +86,22 @@ export type ProjectTaskNavigation = (
 /** 项目、时间线共用同一 Host 行集合；回调只负责现有导航，不维护组织状态。 */
 export interface ProjectSidebarProps {
   workspacePath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
   activePreviewPath?: string | null;
   onOpenFileManager?: (target: SidebarFileTreeTarget) => void;
   onSelectTask: (
     targetWorkspacePath: string,
     taskId: string,
-    targetWorkspaceIdentity?: string,
-    targetRemoteSessionId?: string,
+    targetWorkspaceKey?: string,
     expectedUnreadAt?: number,
   ) => void | Promise<void>;
-  onStartDraftInWorkspace: (targetWorkspacePath: string, targetWorkspaceIdentity?: string) => void;
+  onStartDraftInWorkspace: (targetWorkspacePath: string, targetWorkspaceKey?: string) => void;
   onOpenBrowserUrl?: (url: string) => void;
   fileTreeOpenRequest?: SidebarFileTreeOpenRequest | null;
   onCreateTask: (request?: CreateTaskRequest) => void;
   onCreateConversationTask: () => void;
-  onCreateConversationTaskOnSource?: (sourceServerId: string) => void;
   onOpenFolderFromWorkspaceMenu: () => void;
-  onOpenRemoteWorkspace?: AppProps["onOpenRemoteWorkspace"];
-  webRemoteControlWorkspaceSwitcher?: import("@/root/types.js").WebRemoteControlWorkspaceSwitcherApi;
-  onConnectRemote: (
-    options: RemoteTarget,
-    requestId?: string,
-    context?: { confirmSourceServerInstall?: boolean },
-    feedback?: import("@/app-shell/types.js").RemoteConnectionFeedbackOptions,
-  ) => Promise<string>;
-  onSelectRemoteProject: (
-    sessionId: string,
-    path: string,
-    localWorkspacePath?: string,
-    preparedWorkspaceIdentity?: string,
-    isCurrent?: () => boolean | Promise<boolean>,
-  ) => Promise<void>;
-  onCancelRemoteProject: (sessionId: string) => Promise<void>;
-  onReconnectRemoteWorkspace: (workspaceKey: string) => Promise<void>;
-  onLogout?: () => void;
-  onLogin?: () => void;
   user?: UserInfo | null;
-  reconnectingRemoteWorkspaceKeys: string[];
-  remoteWorkspaceRecoveryByWorkspaceKey?: Record<string, RemoteWorkspaceRecoveryStatus>;
-  remoteWorkspaceErrorByWorkspaceKey: Record<string, string>;
   isDesktop?: boolean;
-  isWebRemoteControl?: boolean;
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
   isSidebarVisible?: boolean;
@@ -168,6 +123,4 @@ export interface ProjectSidebarProps {
   /** 「插件市场」之后的扩展导航条目（docs/plugins/extension-host.md §16.4）；Shell 提供打开入口。 */
   navPrimarySlot?: import("@/extension-slots/contract.js").NavPrimarySlotHost;
   onFileTreeOpenChange?: (open: boolean) => void;
-  onWebRemoteTaskOpen?: (options: { crossWorkspace: boolean }) => void;
-  onWebRemoteTaskSwitchingChange?: (switching: boolean) => void;
 }

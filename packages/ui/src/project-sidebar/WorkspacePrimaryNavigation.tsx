@@ -14,7 +14,7 @@ import appLogoUrl from "@/assets/app-logo.png";
 import { Button } from "@/components/ui/button.js";
 import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/settings/SettingsPageParts.js";
 import { cn } from "@/components/lib/utils.js";
-import { ControlHintTooltip } from "@/ControlHintTooltip.js";
+import { ControlHintTooltip, SidebarTooltipProvider } from "@/ControlHintTooltip.js";
 import { useDynamicWorkflowAvailability } from "@/hooks/useDynamicWorkflowAvailability.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import type { EnvironmentWorkspaceSection, WorkspaceMainView } from "@/app-shell/types.js";
@@ -121,7 +121,7 @@ export function WorkspacePrimaryNavigation({
     />
   );
 
-  return (
+  const navigation = (
     <nav
       aria-label={intl.formatMessage({ id: "workspaceNavigation.label" })}
       data-testid="workspace-primary-navigation"
@@ -212,4 +212,5 @@ export function WorkspacePrimaryNavigation({
       })}
     </nav>
   );
+  return <SidebarTooltipProvider>{navigation}</SidebarTooltipProvider>;
 }

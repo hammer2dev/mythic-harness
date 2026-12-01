@@ -4,11 +4,9 @@ import {
   TID_CHAT_REASONING_CONTENT,
   TID_CHAT_REASONING_TRIGGER,
   TID_CHAT_SEND_BUTTON,
-  TID_LOGIN_TRIGGER,
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_PAGE,
   TID_SETTINGS_SECTION_NAV,
-  TID_SIDEBAR_CODING_PLAN_USAGE_BUTTON,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
@@ -31,6 +29,10 @@ import {
   waitForUpstreamNetworkCapture,
 } from "#e2e/helpers/upstream-capture";
 import { sel } from "#e2e/helpers/selectors";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 
 const PROMPT_RUNNING_ERROR = "a prompt is already running in session";
 const MODEL_REQUEST_FAILED_ERROR = "Model request failed";
@@ -45,8 +47,8 @@ describe("e2ecase.md 回归", () => {
     await waitForDefaultWorkspaceReady(30000);
 
     await openSettingsPage();
-    await selectSettingsSection("mcp");
-    await expectSettingsSectionActive("mcp");
+    await selectSettingsSection("hooks");
+    await expectSettingsSectionActive("hooks");
     await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
       timeout: 15000,
       timeoutMsg: "设置页返回按钮没有出现",
@@ -54,7 +56,7 @@ describe("e2ecase.md 回归", () => {
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 
     await openSettingsPage();
-    await expectSettingsSectionActive("mcp");
+    await expectSettingsSectionActive("hooks");
     await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
       timeout: 15000,
       timeoutMsg: "设置页返回按钮没有出现",
@@ -62,35 +64,27 @@ describe("e2ecase.md 回归", () => {
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
   });
 
-  it("工作区头像菜单点击使用统计应打开设置页用量分区", async () => {
+  it("工作区经环境导航打开使用统计", async () => {
     await waitForDefaultWorkspaceReady(30000);
 
-    await openUsageStatsFromProfileMenu();
+    await openUsageStatsFromEnvironment();
     await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
     await expectSettingsSectionActive("usage");
-
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "设置页返回按钮没有出现",
-    });
+    await leaveModelProviderSettings();
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
   });
 
-  it("设置页头像菜单点击使用统计应停留设置页用量分区", async () => {
+  it("从通用设置经环境导航进入使用统计", async () => {
     await waitForDefaultWorkspaceReady(30000);
     await openSettingsPage();
     await selectSettingsSection("general");
     await expectSettingsSectionActive("general");
 
-    await openUsageStatsFromProfileMenu();
+    await openUsageStatsFromEnvironment();
     await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
     await expect($(sel(TID_SETTINGS_PAGE))).toBeDisplayed();
     await expectSettingsSectionActive("usage");
-
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "设置页返回按钮没有出现",
-    });
+    await leaveModelProviderSettings();
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
   });
 
@@ -220,15 +214,9 @@ async function openSettingsPage() {
   await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
 }
 
-async function openUsageStatsFromProfileMenu() {
-  await clickVisibleTestIdByDom(TID_LOGIN_TRIGGER, {
-    timeout: 15000,
-    timeoutMsg: "没有找到可见的头像菜单入口",
-  });
-  await clickVisibleTestIdByDom(TID_SIDEBAR_CODING_PLAN_USAGE_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "头像菜单没有出现可见的使用统计入口",
-  });
+async function openUsageStatsFromEnvironment() {
+  await openModelProviderSettings();
+  await selectSettingsSection("usage");
 }
 
 async function selectSettingsSection(section: string) {
@@ -236,86 +224,6 @@ async function selectSettingsSection(section: string) {
     timeout: 15000,
     timeoutMsg: `设置页没有出现 ${section} 分区入口`,
   });
-}
-
-async function clickVisibleTestIdByDom(
-  targetTestId: string,
-  {
-    timeout = 10000,
-    timeoutMsg = `页面没有可见可点击的 test id: ${targetTestId}`,
-  }: { timeout?: number; timeoutMsg?: string } = {},
-) {
-  // 修复原因：设置页打开时 workspace DOM 仍保留但不可见，头像菜单和设置页 footer 共享同一 test id。
-  // E2E 必须点击当前可见入口，否则会误点隐藏 workspace footer，掩盖“设置页菜单返回工作区”的回归。
-  let latestReason = "not-started";
-  await browser.waitUntil(
-    async () => {
-      const result = (await browser.execute((testIdValue) => {
-        function isVisible(element: HTMLElement) {
-          const style = window.getComputedStyle(element);
-          if (
-            style.display === "none" ||
-            style.visibility === "hidden" ||
-            Number(style.opacity) === 0
-          ) {
-            return false;
-          }
-          if (element.getClientRects().length === 0) {
-            return false;
-          }
-          return !element.closest('[aria-hidden="true"], [hidden]');
-        }
-
-        const element = Array.from(document.querySelectorAll<HTMLElement>("[data-testid]")).find(
-          (item) => item.dataset.testid === testIdValue && isVisible(item),
-        );
-        if (!element) {
-          return { clicked: false, reason: "missing-visible" };
-        }
-        const disabled =
-          (element instanceof HTMLButtonElement ||
-            element instanceof HTMLInputElement ||
-            element instanceof HTMLSelectElement ||
-            element instanceof HTMLTextAreaElement) &&
-          element.disabled;
-        if (disabled) {
-          return { clicked: false, reason: "disabled" };
-        }
-
-        // 修复原因：Radix 菜单触发器依赖 pointerdown 激活，单发 element.click() 会让菜单不展开。
-        function dispatchE2EActivation(target: HTMLElement) {
-          target.focus();
-          const pointerEventCtor = window.PointerEvent ?? MouseEvent;
-          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
-            const event =
-              type.startsWith("pointer") && pointerEventCtor === window.PointerEvent
-                ? new PointerEvent(type, {
-                    bubbles: true,
-                    cancelable: true,
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    isPrimary: true,
-                  })
-                : new MouseEvent(type, {
-                    bubbles: true,
-                    cancelable: true,
-                    view: window,
-                  });
-            target.dispatchEvent(event);
-          }
-        }
-
-        dispatchE2EActivation(element);
-        return { clicked: true };
-      }, targetTestId)) as { clicked: boolean; reason?: string };
-      latestReason = result.reason ?? "clicked";
-      return result.clicked;
-    },
-    {
-      timeout,
-      timeoutMsg: `${timeoutMsg}: ${latestReason}`,
-    },
-  );
 }
 
 async function expectSettingsSectionActive(section: string) {

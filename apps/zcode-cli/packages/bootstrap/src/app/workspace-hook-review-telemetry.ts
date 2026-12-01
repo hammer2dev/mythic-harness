@@ -116,7 +116,6 @@ export class WorkspaceHookReviewTelemetry {
     fields: Parameters<typeof emitWorkspaceHookTelemetry>[2],
   ): void {
     emitWorkspaceHookTelemetry(this.logger, event, {
-      workspaceIdentity: this.admission.getCurrentSnapshot().workspaceIdentity,
       ...fields,
     });
   }

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { isIsolatedE2EHomeDir } from "#e2e/helpers/e2e-runtime-paths";
 import { DatabaseSync } from "node:sqlite";
 import {
-  loginWithApiKey,
   prepareV4ConversationE2E,
   sendV4Prompt,
   waitForV4AssistantMessageContaining,
@@ -24,14 +23,7 @@ declare global {
 
 async function reloadGroupWorkspace() {
   await browser.refresh();
-  const login = $('[data-testid="login-use-api-key-button"]');
-  await browser.waitUntil(
-    async () =>
-      (await login.isDisplayed()) || (await $('[data-testid="sidebar-view-menu"]').isDisplayed()),
-    { timeout: 45_000 },
-  );
-  if (await login.isDisplayed()) await loginWithApiKey();
-  await $('[data-testid="sidebar-view-menu"]').waitForDisplayed({ timeout: 30_000 });
+  await $('[data-testid="sidebar-view-menu"]').waitForDisplayed({ timeout: 45_000 });
 }
 async function waitForGroupedLayout() {
   // 颜色菜单在 Portal 中退场；只等列表动画会让指针按在尚未卸载的菜单上。

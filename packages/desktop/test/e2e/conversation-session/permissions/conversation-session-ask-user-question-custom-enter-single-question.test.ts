@@ -7,9 +7,7 @@ import {
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   prepareV4ConversationE2E,
-  sendV4Prompt,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
+  sendV4PromptAndWaitAccepted,
 } from "#e2e/helpers/v4-conversation";
 import { waitForUpstreamRequest } from "#e2e/helpers/conversation-session-network";
 import { waitForToolCallBlockByToolName } from "#e2e/helpers/conversation-session-tool";
@@ -40,9 +38,11 @@ describe("会话区 AskUserQuestion 单题 custom input Enter E2E", () => {
     ].join(" ");
     const answer = `${ANSWER_MARKER}_${runId}`;
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "AskUserQuestion 单题首发后输入框没有清空");
-    await waitForV4UserMessageContaining(`${PROMPT_MARKER}_${runId}`);
+    await sendV4PromptAndWaitAccepted(
+      prompt,
+      `${PROMPT_MARKER}_${runId}`,
+      "AskUserQuestion 单题首发未被接受",
+    );
     await waitForToolCallBlockByToolName("AskUserQuestion", 60000);
 
     await waitForElicitationDialogContaining(QUESTION_MARKER);

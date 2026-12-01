@@ -3,7 +3,6 @@ const DEEP_LINK_RE = /\bzcode:(?:\/\/|\/)?[^\s"'<>]+/i;
 const OAUTH_CALLBACK_HOSTS = new Set(["oauth"]);
 const PAYMENT_CALLBACK_HOST = "payment";
 const WORKSPACE_OPEN_HOST = "workspace";
-const SHARE_IMPORT_HOST = "share";
 const DEEP_LINK_ADDITIONAL_DATA_KEY = "deepLinkUrl";
 const OPEN_WORKSPACE_ADDITIONAL_DATA_KEY = "openWorkspacePath";
 const OPEN_WORKSPACE_ARG = "--open-workspace";
@@ -77,13 +76,6 @@ export function extractWorkspaceOpenPath(parsedUrl: URL): string | null {
 
   const path = parsedUrl.searchParams.get("path");
   return path && path.length > 0 ? path : null;
-}
-
-export function isShareImportUrl(parsedUrl: URL): boolean {
-  if (parsedUrl.protocol !== `${DEEP_LINK_SCHEME}:`) return false;
-  const pathname = normalizeOAuthCallbackPath(parsedUrl.pathname);
-  if (parsedUrl.hostname === SHARE_IMPORT_HOST) return pathname === "/import";
-  return !parsedUrl.hostname && pathname === "/share/import";
 }
 
 function decodeDeepLinkCandidate(value: string): string | null {
@@ -173,11 +165,16 @@ export function extractDeepLinkUrlFromArgs(args: readonly string[]): string | nu
       const match = extractFromCandidate(candidate);
       if (match) {
         const parsed = URL.parse(match);
-        if (parsed && isShareImportUrl(parsed)) continue;
+        if (
+          !parsed ||
+          (!isOAuthCallbackUrl(parsed) && !isPaymentCallbackUrl(parsed) && !isWorkspaceOpenUrl(parsed))
+        ) {
+          continue;
+        }
         // Debian/xdg 的协议回调可能被浏览器或桌面门户多次编码，
         // 也可能把 query 片段拆成相邻 argv。这里先生成有限候选再多轮解码，
         // 避免浏览器确认“打开 ZCode”后主进程拿不到完整回调 URL。
-        if (parsed && isCompleteDeepLinkUrl(parsed)) {
+        if (isCompleteDeepLinkUrl(parsed)) {
           return match;
         }
         fallbackMatch ??= match;

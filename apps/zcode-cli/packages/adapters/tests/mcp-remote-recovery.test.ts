@@ -70,7 +70,7 @@ it("reconfirms a shared HTTP subscription after an unsubscribe response is lost"
       protocolVersion: "legacy",
       isolation: "workspace",
     } as const;
-    const scope = { workspaceIdentity: "shared" };
+    const scope = { workspaceAnchor: "shared" };
     await first.connectServer("remote", config, scope);
     await second.connectServer("remote", config, scope);
     const request = { serverName: "remote", uri: "test://shared", subscriberKey: "A:scope:1" };
@@ -586,7 +586,7 @@ it("withdrawing one session lease during HTTP recovery preserves the other sessi
   const first = pool.acquireLease({ leaseId: "first" });
   const second = pool.acquireLease({ leaseId: "second" });
   const config = { ...fixture.config, isolation: "workspace" as const };
-  const scope = { workspaceIdentity: "workspace-a" };
+  const scope = { workspaceAnchor: "workspace-a" };
   try {
     fixture.release();
     await first.connectServer("remote", config, scope);
@@ -618,7 +618,7 @@ it("settings revalidation shares HTTP expiry recovery and preserves another sess
   const settings = pool.acquireLease({ leaseId: "settings" });
   const session = pool.acquireLease({ sessionId: "conversation" });
   const config = { ...fixture.config, isolation: "workspace" as const };
-  const scope = { workspaceIdentity: "shared" };
+  const scope = { workspaceAnchor: "shared" };
   try {
     fixture.release();
     await settings.connectServer("remote", config, scope);
@@ -658,7 +658,7 @@ it("cancelling one concurrent revalidation does not cancel the other", async () 
   const first = pool.acquireLease();
   const second = pool.acquireLease();
   const config = { ...fixture.config, isolation: "workspace" as const };
-  const scope = { workspaceIdentity: "shared" };
+  const scope = { workspaceAnchor: "shared" };
   try {
     fixture.release();
     await first.connectServer("remote", config, scope);

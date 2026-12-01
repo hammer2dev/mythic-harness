@@ -35,18 +35,22 @@ class ModelRowPointerSensor extends PointerSensor {
   static activators = [
     {
       eventName: "onPointerDown" as const,
-      handler: ({ nativeEvent }: ReactPointerEvent) =>
-        !isInteractiveModelDragTarget(nativeEvent.target),
+      handler: ({ currentTarget, nativeEvent }: ReactPointerEvent) =>
+        nativeEvent.isPrimary &&
+        nativeEvent.button === 0 &&
+        isModelRowDragOrigin(currentTarget, nativeEvent.target),
     },
   ];
 }
 
-export function isInteractiveModelDragTarget(target: EventTarget | null): boolean {
+function isModelRowDragOrigin(row: Element, target: EventTarget | null): boolean {
+  // 内层模型弹窗通过 Portal 冒泡到模型行，只有行本身的 DOM 内容能发起拖拽。
   return (
     target instanceof Element &&
+    row.contains(target) &&
     target.closest(
-      "button, input, textarea, select, a, [contenteditable]:not([contenteditable=false]), [data-no-model-drag], [data-slot=dialog-content], [data-slot=dialog-overlay]",
-    ) !== null
+      "button, input, textarea, select, a, [contenteditable]:not([contenteditable=false]), [data-no-model-drag]",
+    ) === null
   );
 }
 
@@ -94,9 +98,7 @@ function SortableProviderModelRow({
       {...attributes}
       {...listeners}
       onKeyDown={(event) => {
-        // Portal 弹窗的空格会冒泡到模型行，启动键盘排序并抢先写入版本。
-        // 复用指针的交互目标隔离；不阻止输入默认行为，行自身仍交给原键盘传感器。
-        if (!isInteractiveModelDragTarget(event.target)) listeners?.onKeyDown?.(event);
+        if (isModelRowDragOrigin(event.currentTarget, event.target)) listeners?.onKeyDown?.(event);
       }}
     >
       {/* Bug 原因：useSortable 会给本行添加 role=button。旧传感器把最近的
@@ -143,7 +145,7 @@ export function SortableProviderModelList({
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragEnd={(event: DragEndEvent) => {
-        if (!event.over) return;
+        if (!event.over || event.active.id === event.over.id) return;
         onReorder(
           resolveReorderedModelIds({
             activeModelId: String(event.active.id),

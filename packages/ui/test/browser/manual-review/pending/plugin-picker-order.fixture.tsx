@@ -80,7 +80,7 @@ function Fixture() {
           />
           <MentionPlugin
             workspacePath="/fixture"
-            workspaceIdentity="ssh:fixture"
+            workspacePath="ssh:fixture"
             sessionId={sessionId}
             provider="zcode"
             container={container}
@@ -89,7 +89,7 @@ function Fixture() {
         <ChatPromptActionMenu
           actionMenuTitle="Add"
           workspacePath="/fixture"
-          workspaceIdentity="ssh:fixture"
+          workspacePath="ssh:fixture"
           sessionId={sessionId}
           inputApiRef={input}
           container={container}

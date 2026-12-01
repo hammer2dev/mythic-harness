@@ -109,52 +109,6 @@ const enUS: Record<string, string> = {
   "preview.image.copied": "Image copied",
   "preview.image.copyFailed": "Could not copy image. Check clipboard access and try again.",
   "archives.nav": "Archive management",
-  "conversationShare.manage.nav": "Shares",
-  "conversationShare.manage.loginTitle": "Sign in to manage your shares",
-  "conversationShare.manage.loginDescription":
-    "Sign in with the account you used to create the shares.",
-  "conversationShare.manage.login": "Sign in",
-  "conversationShare.manage.loading": "Loading…",
-  "conversationShare.manage.loadFailed": "Unable to load your shares.",
-  "conversationShare.manage.retry": "Retry",
-  "conversationShare.manage.emptyTitle": "No active shares",
-  "conversationShare.manage.emptyDescription":
-    "Conversations you share appear here. Expired shares are not shown.",
-  "conversationShare.manage.statusActive": "Active",
-  "conversationShare.manage.statusRevoked": "Stopped",
-  "conversationShare.manage.visibilityPrivate": "Only me",
-  "conversationShare.manage.visibilityLink": "Anyone with the link",
-  "conversationShare.manage.importReadonly": "View only",
-  "conversationShare.manage.importImportable": "Import & continue",
-  "conversationShare.manage.remainingDay": "1 day left",
-  "conversationShare.manage.remainingDays": "{count} days left",
-  "conversationShare.manage.remainingHour": "1 hour left",
-  "conversationShare.manage.remainingHours": "{count} hours left",
-  "conversationShare.manage.remainingLessThanHour": "Less than 1 hour left",
-  "conversationShare.manage.createdAt": "Created {time}",
-  "conversationShare.manage.expiresAt": "Expires {time}",
-  "conversationShare.manage.openConversation": "Go to conversation",
-  "conversationShare.manage.copyLink": "Copy link",
-  "conversationShare.manage.copied": "Copied",
-  "conversationShare.manage.open": "Open share page",
-  "conversationShare.manage.more": "More actions",
-  "conversationShare.manage.revoke": "Stop sharing",
-  "conversationShare.manage.restore": "Resume sharing",
-  "conversationShare.manage.remove": "Delete",
-  "conversationShare.manage.loadMore": "Load more",
-  "conversationShare.manage.loadingMore": "Loading…",
-  "conversationShare.manage.loadMoreFailed": "Unable to load more. Try again.",
-  "conversationShare.manage.cancel": "Cancel",
-  "conversationShare.manage.revokeTitle": "Stop this share?",
-  "conversationShare.manage.revokeDescription":
-    "The link stops working now. You can resume it later. Download links in pages that are already open expire shortly; imported copies are not affected.",
-  "conversationShare.manage.removeTitle": "Delete this share?",
-  "conversationShare.manage.removeDescription":
-    "The link stops working permanently and the shared content is removed. You cannot undo this.",
-  "conversationShare.manage.rowFailed": "The action failed. Try again.",
-  "conversationShare.manage.rowRateLimited": "Too many requests. Try again later.",
-  "conversationShare.manage.rowRemovedNotice":
-    "A share is no longer available and was removed from the list.",
   "archives.checking": "Checking…",
   "archives.checkingProgress": "Checking sessions: {completed}/{total}…",
   "archives.checkingDescription":
@@ -169,7 +123,6 @@ const enUS: Record<string, string> = {
   "archives.keepFork": "Independent fork: “{title}” (may contain original conversation content)",
   "archives.keepAttachment": "Attachment {name}: referenced by {referrers}; file will be kept",
   "archives.previousReference": "previously confirmed conversations",
-  "archives.keepShares": "Published share links and shared copies remain unchanged and accessible.",
   "archives.keepExternal":
     "Workspace files, Git/worktrees, directory-level memory and checkpoints, exports, backups and application logs are outside this deletion.",
   "archives.resumeDeletion": "“{title}”: finish the previous permanent deletion",
@@ -305,7 +258,6 @@ const enUS: Record<string, string> = {
   "taskGroup.ungroup": "Ungroup",
   "taskGroup.empty": "Drag tasks into this group",
   "taskGroup.cron": "Scheduled tasks",
-  "taskGroup.offPeak": "Off-peak tasks",
   "taskGroup.color.gray": "Gray",
   "taskGroup.color.red": "Red",
   "taskGroup.color.orange": "Orange",
@@ -316,6 +268,7 @@ const enUS: Record<string, string> = {
   "project.viewByProject": "By project",
   "project.viewRecentlyUpdated": "Recently updated",
   "project.viewUnread": "Unread",
+  "project.viewGrouped": "By group",
   "project.archived": "Archived",
   "project.sort": "Sort projects",
   "project.manual": "Project order",
@@ -447,171 +400,12 @@ const enUS: Record<string, string> = {
   "settings.source.clearUnfinished": "Clear all",
   "settings.source.clearUnfinishedDescription":
     "Delete all unfinished connection records. Previously connected devices are kept.",
-  "remote.chooseLater": "Choose later",
-  "remote.conversation.unavailable": "Reconnect to continue working.",
-  "remote.conversation.tasksContinue": "Tasks already running on the device will continue.",
-  "remote.conversation.reconnect": "Reconnect",
-  "remote.conversation.placeholder":
-    "Device disconnected. Reconnect to continue this conversation.",
-  "remote.conversation.sendUnavailable": "Device disconnected. Sending is unavailable.",
-  "remote.conversation.draft": "Unsent draft",
-  "remote.status.online": "Connected",
-  "remote.status.connecting": "Connecting",
-  "remote.status.offline": "Not connected",
-  "remote.status.pending": "Needs attention",
-  "remote.status.failed": "Connection failed",
-  "remote.status.updating": "Updating",
-  "remote.status.needsInstall": "Installation required",
-  "remote.status.needsUpdate": "Update required",
-  "remote.status.needsIdentity": "Confirm new device",
-  "remote.status.needsCredentials": "Password required",
-  "remote.action.connect": "Connect",
-  "remote.action.disconnect": "Disconnect",
-  "remote.action.cancel": "Cancel connection",
-  "remote.action.update-server": "Update remote device",
-  "remote.action.update-desktop": "Update desktop app",
-  "remote.action.downgrade-server": "Switch remote to {version}",
-  "remote.downgradeConfirmTitle": "Switch the remote to {version}?",
-  "remote.downgradeConfirmDescription":
-    "The remote ZCode service will switch from {current} to {version}, the same version as this desktop app. Devices that still use the newer desktop app must update the remote again when they connect. The older version may not fully show content that the newer version wrote.",
-  "remote.downgradeConfirm": "Switch",
-  "remote.downgradedHint":
-    "An older desktop app switched this remote from {from} to the current version. The remote updates only after you confirm.",
-  "remote.action.install": "Install and connect",
-  "remote.action.confirm-identity": "Use as a new device",
-  "remote.reusedConnection":
-    "This device is already connected through {connection}. The existing connection is now in use.",
-  "remote.connectionCancelled": "Cancelled",
-  "remote.cancelConnection": "Cancel connection",
-  "remote.action.credentials": "Enter password",
-  "remote.action.edit-auth": "Edit password or key",
-  "remote.action.edit-host": "Edit host",
-  "remote.action.security": "View security information",
-  "remote.action.details": "View details",
-  "remote.action.retry": "Retry",
-  "remote.action.none": "",
-  "remote.error.authentication": "SSH authentication failed",
-  "remote.error.authenticationUnsupported": "Server requires additional verification",
-  "remote.error.details": "Details",
-  "remote.error.hostUnreachable.reason":
-    "Check the device address and port, and make sure it is running and reachable.",
-  "remote.error.connectionTimeout.reason":
-    "The device did not respond in time. Check your connection and retry.",
-  "remote.error.hostNotFound.reason": "Check the hostname or try an IP address.",
-  "remote.error.hostKeyChanged.reason":
-    "The device identity differs from the saved record. Verify it with your administrator before updating your known hosts.",
-  "remote.error.downloadFailed.reason":
-    "The installation package could not be downloaded. Check your connection and retry.",
-  "remote.error.uploadFailed.reason":
-    "The installation package could not be sent to the device. Check your connection and retry.",
-  "remote.error.preflightFailed.reason":
-    "The device does not meet the installation requirements. View details.",
-  "remote.error.installFailed.reason": "Installation did not complete. View details and retry.",
-  "remote.error.spaceInsufficient.reason": "Free up disk space on the device and retry.",
-  "remote.error.permissionDenied.reason":
-    "The current user cannot write to the installation directory. Check its permissions.",
-  "remote.error.platformUnsupported.reason":
-    "Remote connections support Linux and macOS on x64 and arm64. On Windows, connect through WSL or use a Linux device.",
-  "remote.error.connectionCanceled.reason":
-    "The connection was canceled. You can reconnect at any time.",
-  "remote.error.credentialsRequired.reason":
-    "Enter the password or key passphrase for this connection.",
-  "remote.error.authentication.reason":
-    "Check your SSH username, password or private key and retry.",
-  "remote.error.authenticationUnsupported.reason":
-    "After the password, this server asks for more verification (for example a one-time code). Only password, private key, and SSH agent sign-in are supported. Use a private key instead.",
-  "remote.error.unknown.reason": "Unable to connect. Retry or view details.",
-  "remote.error.hostUnreachable.wsl": "Cannot access WSL distribution",
-  "remote.error.hostUnreachable.wsl.reason":
-    "Make sure the distribution is installed and can start.",
-  "remote.error.hostUnreachable.docker": "Cannot access container",
-  "remote.error.hostUnreachable.docker.reason": "Make sure the container exists and is running.",
-  "remote.error.connectionTimeout.wsl": "WSL connection timed out",
-  "remote.error.connectionTimeout.wsl.reason":
-    "Make sure the distribution is installed and can start.",
-  "remote.error.connectionTimeout.docker": "Container connection timed out",
-  "remote.error.connectionTimeout.docker.reason": "Make sure the container exists and is running.",
-  "remote.error.hostNotFound.wsl": "Distribution not found",
-  "remote.error.hostNotFound.wsl.reason": "Make sure the distribution is installed and can start.",
-  "remote.error.hostNotFound.docker": "Container not found",
-  "remote.error.hostNotFound.docker.reason": "Make sure the container exists and is running.",
-  "remote.error.preflightFailed.wsl": "Distribution environment check failed",
-  "remote.error.preflightFailed.wsl.reason":
-    "Make sure the distribution is installed and can start.",
-  "remote.error.preflightFailed.docker": "Container environment check failed",
-  "remote.error.preflightFailed.docker.reason": "Make sure the container exists and is running.",
-  "remote.error.installFailed.wsl": "Distribution installation failed",
-  "remote.error.installFailed.wsl.reason": "Make sure the distribution is installed and can start.",
-  "remote.error.installFailed.docker": "Container installation failed",
-  "remote.error.installFailed.docker.reason": "Make sure the container exists and is running.",
-  "remote.error.spaceInsufficient.wsl": "Distribution is out of space",
-  "remote.error.spaceInsufficient.wsl.reason":
-    "Make sure the distribution is installed and can start.",
-  "remote.error.spaceInsufficient.docker": "Container is out of space",
-  "remote.error.spaceInsufficient.docker.reason": "Make sure the container exists and is running.",
-  "remote.error.permissionDenied.wsl": "No write permission in distribution",
-  "remote.error.permissionDenied.wsl.reason":
-    "Make sure the distribution is installed and can start.",
-  "remote.error.permissionDenied.docker": "No write permission in container",
-  "remote.error.permissionDenied.docker.reason": "Make sure the container exists and is running.",
-  "remote.error.sourceServerInstallRequired.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.sourceServerIdentityChangePending.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.sourceServerUpgradeRequired.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.sourceServerRunningTasks.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.sourceServerDowngradeUnconfirmed.reason":
-    "Reconnect to read the latest version of the remote device.",
-  "remote.error.sourceServerUpdateInProgress.reason":
-    "This connection was not started. Retry after the update finishes.",
-  "remote.error.workspaceTaskIdentityConflict.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.workspaceConfigConflict.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.bindCanceled.reason": "View details, follow the instructions, and retry.",
-  "remote.error.bindSessionMissing.reason": "View details, follow the instructions, and retry.",
-  "remote.error.workspaceDirectoryUnavailable.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.workspaceDirectoryUnresponsive.reason":
-    "If the remote device is a Mac, check the Mac for a folder access prompt. If the folder is on a network or external drive, make sure the drive is available. Then retry.",
-  "remote.error.recoveryBudgetExhausted.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.sourceServerStopFailed.reason":
-    "The remote service didn't exit cleanly. Try again later, or sign in to the device to check it.",
-  "remote.error.sourceServerControlUnresponsive.reason":
-    "The remote service didn't answer the request. Sign in to the device to check it, then try again.",
-  "remote.error.workspaceMigrationPlanDiverged.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.workspaceSessionGenerationChanged.reason":
-    "View details, follow the instructions, and retry.",
-  "remote.error.retryableHint.reason": "View details, follow the instructions, and retry.",
-  "remote.error.connectionClosed.reason": "View details, follow the instructions, and retry.",
   "settings.source.error.source-server-remove-callback-missing.reason":
     "View details, follow the instructions, and retry.",
   "settings.source.error.source-server-remove-callback-failed.reason":
     "View details, follow the instructions, and retry.",
   "settings.source.error.source-server-remove-persist-failed.reason":
     "View details, follow the instructions, and retry.",
-  "remote.continueInBackground": "Continue in background",
-  "remote.copyLog": "Copy logs",
-  "remote.phaseSub.downloading": "Downloading installation package",
-  "remote.renameSaved": "Saved",
-  "remote.renameFailed": "Could not save. Try again.",
-  "remote.boundaryHint": "Remote tasks keep running when this computer is offline.",
-  "remote.dismissBoundaryHint": "Dismiss hint",
-  "remote.recentDirectories": "Recent",
-  "remote.status.connected": "Connected",
-  "remote.infoUnavailable": "Unavailable",
-  "remote.installSize": "Installation package size",
-  "remote.runningTasksUnavailable":
-    "The device did not provide a task list. Forcing the update will interrupt running tasks.",
-  "remote.transferTimeUnknown": "Estimating remaining time",
-  "remote.transferTimeRemaining": "About {seconds} s remaining",
-  "remote.phase.channel.ssh": "Connecting to SSH host",
-  "remote.phase.channel.wsl": "Starting and connecting to distribution",
-  "remote.phase.channel.docker": "Connecting to container",
   "startPlan.recommendation.subagentDescription":
     "Your Start Plan has quota available for {model}. Switch this subagent’s model to the Start Plan?",
   "startPlan.recommendation.preferenceSaveFailed":
@@ -751,11 +545,6 @@ const enUS: Record<string, string> = {
   "startup.database.elapsed": "Elapsed: {minutes} min {seconds} sec",
   "startup.database.longRunning":
     "Large histories can take longer. The app is still waiting for the database to finish.",
-  "rewards.title": "Rewards",
-  "rewards.menuTitle": "Refer a friend",
-  "rewards.menuBadge": "Rewards",
-  "rewards.loadFailed": "Unable to load this page. Please retry.",
-  "rewards.openWebsite": "Open website",
   "bashOutput.open": "View output for {title}",
   "bashOutput.fullFile": "Full output file",
   "bashOutput.retry": "Retry",
@@ -788,10 +577,6 @@ const enUS: Record<string, string> = {
   "chat.composer.attachment": "Attachments",
   "chat.permission.feedback.ariaLabel": "Optional feedback for the model when denying",
   "chat.permission.feedback.placeholder": "Tell the model what to do instead...",
-  "offPeak.chatCreated.defaultTitle": "Idle-time task",
-  "offPeak.chatCreated.queued": "Queued for idle-time compute",
-  "offPeak.chatCreated.queuedAt": "#{position} in queue",
-  "offPeak.chatCreated.open": "Go to idle-time tasks",
   "settings.computerUse.disabledToast":
     "Computer Use is disabled. Existing conversations require a ZCode restart to take effect.",
   "settings.modelProvider.connectionUnavailableNotice": "The current plan is unavailable.",
@@ -804,14 +589,6 @@ const enUS: Record<string, string> = {
     "The selected connection is unavailable. Please choose another connection.",
   "settings.modelProvider.navigationUnavailable":
     "The requested provider is unavailable. Please choose another provider.",
-  "marketingTouch.idle": "Ready",
-  "marketingTouch.verifying": "Verifying…",
-  "marketingTouch.submitting": "Processing…",
-  "marketingTouch.preparing": "Succeeded. Preparing the result…",
-  "marketingTouch.failed": "The action failed. Please try again later.",
-  "marketingTouch.uncertain":
-    "The result could not be confirmed. Check your benefits later. This action will not be retried this session to avoid duplicate submissions.",
-  "marketingTouch.succeeded": "Action succeeded",
   "workspace.context.lastActivity": "Last active {time}",
   "bots.privateDelivery.retry": "Resend reply",
   "bots.privateDelivery.retryHint":
@@ -925,15 +702,6 @@ const enUS: Record<string, string> = {
   "common.saveChanges": "Save changes",
   "common.saving": "Saving...",
   "common.delete": "Delete",
-  "conversationShare.popover.title": "Share conversation",
-  "conversationShare.range.label": "Shared content",
-  "conversationShare.range.all": "All completed turns · {count}",
-  "conversationShare.range.selected": "{count} selected",
-  "conversationShare.range.exceeded": "{count} rows over limit",
-  "conversationShare.range.locate": "Locate conversation",
-  "conversationShare.range.adjust": "Adjust",
-  "conversationShare.range.confirm": "Confirm",
-  "conversationShare.trigger": "Share",
   "conversationShare.artifact.notIncluded": "This artifact was not included",
   "conversationShare.artifact.sourceUnavailable": "Source unavailable",
   "conversationShare.artifact.unsupported": "Unsupported by this share",
@@ -948,313 +716,10 @@ const enUS: Record<string, string> = {
   "conversationShare.workflowUnavailable": "Workflow snapshot unavailable",
   "conversationShare.workflowPartial": "Some workflow data is unavailable in this snapshot",
   "conversationShare.capturedSnapshot": "Snapshot at sharing",
-  "conversationShare.readonly.computerUse": "Computer use",
-  "conversationShare.readonly.explore": "Explore",
-  "conversationShare.readonly.execute": "Execute",
-  "conversationShare.readonly.changes": "Changes",
   "conversationShare.readonly.artifactPreview": "Download file",
   "conversation.row.unreadable": "This message requires a newer version of ZCode",
   "conversationShare.readonly.unsupportedRows": "Some content requires a newer version of ZCode",
   "conversationShare.workflowSnapshot": "Snapshot at tool execution; does not update live",
-  "conversationShare.shareTitle": "Share title",
-  "conversationShare.permissionLabel": "Access",
-  "conversationShare.permission.private": "Only me",
-  "conversationShare.permission.linkViewer": "Link: view only",
-  "conversationShare.permission.linkViewerSummary": "Link: view only",
-  "conversationShare.permission.linkEditor": "Link: import & continue",
-  "conversationShare.permission.linkEditorSummary": "Link: import & continue",
-  "conversationShare.permission.privateSummary": "Only me",
-  "conversationShare.ttlLabel": "Expires after",
-  "conversationShare.ttl.hour": "1 hour",
-  "conversationShare.ttl.hours": "{count} hours",
-  "conversationShare.ttl.day": "1 day",
-  "conversationShare.ttl.days": "{count} days",
-  "conversationShare.error.shareRevoked": "This share was revoked. Generate a new link.",
-  "conversationShare.openLink": "Open share page",
-  "conversationShare.result.title": "Share created",
-  "conversationShare.result.openInBrowser": "View in browser",
-  "conversationShare.result.dismiss": "Close share result",
-  "conversationShare.generatingLink": "Generating share link",
-  "conversationShare.copyLink": "Copy link",
-  "conversationShare.copySucceeded": "Share link copied",
-  "conversationShare.publishSucceeded": "Share link created",
-  "conversationShare.publishSucceededWithSkips": "Share link created; {count} file(s) were skipped",
-  "conversationShare.copyFailed": "Could not copy share link",
-  "conversationShare.error.serviceUnavailable":
-    "The sharing service is temporarily unavailable. Try again later.",
-  "conversationShare.error.safetyCheckRejected":
-    "Content did not pass the safety check. Adjust the selected conversation or files.",
-  "conversationShare.error.safetyCheckUnavailable":
-    "The safety check service is unavailable. Try again later.",
-  "conversationShare.error.preparationNotFound":
-    "Share preparation is no longer available. Generate a new link.",
-  "conversationShare.error.preparationExpired": "Share preparation expired. Generate a new link.",
-  "conversationShare.import.notAllowed":
-    "This share is view-only. Ask the author to enable importing.",
-  "conversationShare.import.unsupportedVersion": "This share format is unsupported. Update ZCode.",
-  "conversationShare.issue.ruleLabel": "Validation rule",
-  "conversationShare.issue.pathLabel": "Field path",
-  "conversationShare.issue.fieldLabel": "Field",
-  "conversationShare.issue.rowLabel": "Content row (starting at 1)",
-  "conversationShare.issue.rowKindLabel": "Content type",
-  "conversationShare.publishFailed": "Could not generate the share link. Try again.",
-  "conversationShare.error.authenticationRequired":
-    "Sign in to ZCode before sharing. If you're already signed in, sign in again and retry.",
-  "conversationShare.error.featureDisabled": "Sharing is currently unavailable. Try again later.",
-  "conversationShare.error.artifactNotAllowed":
-    "A previewed file type is not supported for sharing. Deselect that conversation and retry.",
-  "conversationShare.error.limitExceeded":
-    "The selected conversation or its files exceed the sharing limit. Select fewer conversations.",
-  "conversationShare.error.rateLimited": "Too many share attempts. Wait a moment, then try again.",
-  "conversationShare.error.rateLimitedWait":
-    "Too many share attempts. Try again in {seconds} seconds.",
-  "conversationShare.error.invalidContractHttp":
-    "The share service returned HTTP {status}. Retry, and provide the error details if the problem persists.",
-  "conversationShare.error.invalidContract":
-    "ZCode could not read the share service’s response, so sharing could not finish. Try again later. If it still fails, copy the request ID from Error details and contact support.",
-  "conversationShare.issue.clientRequestIdLabel": "Client request ID",
-  "conversationShare.issue.codeLabel": "Error code",
-  "conversationShare.error.network":
-    "The share connection was interrupted or timed out. Check your network and retry.",
-  "conversationShare.error.safetyCheckTimeout":
-    "The share safety check took too long. Try again later.",
-  "conversationShare.error.invalidSelection":
-    "The selected conversation changed. Reopen the share panel and select it again.",
-  "conversationShare.error.invalidConversation":
-    "The selected conversation cannot be published. Deselect the most recent turns and retry. If it still fails, copy the request ID from the error details and report it.",
-  "conversationShare.error.runningTurn":
-    "A selected turn is still running. Deselect it and wait for it to finish before sharing.",
-  "conversationShare.error.streamingRow":
-    "A selected response is still streaming. Wait for the turn to finish before sharing.",
-  "conversationShare.error.activeToolCall":
-    "A selected tool call is still active. Wait for it to finish before sharing.",
-  "conversationShare.error.activeSubagent":
-    "A selected subtask is still running. Wait for it to finish before sharing.",
-  "conversationShare.error.inputAttachment":
-    "A user-input attachment could not be shared. Check that it still exists and try again.",
-  "conversationShare.error.inlineToolImage":
-    "A selected turn contains an unsupported inline tool image. Deselect that turn and retry.",
-  "conversationShare.error.unsupportedTimeline":
-    "A selected turn contains an unsupported branch or restore record. Deselect that turn and retry.",
-  "conversationShare.error.unsafeUrl":
-    "The selected content contains a local or inline file URL. Remove it before sharing.",
-  "conversationShare.error.missingProductTurn":
-    "The selected conversation is incomplete. Reopen the share panel and select the turn again.",
-  "conversationShare.error.artifactTypeNotAllowed":
-    "A previewed file type is not allowed for sharing. Deselect its turn and retry.",
-  "conversationShare.error.artifactExtensionMissing":
-    "A previewed file has no valid extension. Check the file and retry.",
-  "conversationShare.error.artifactOutsideWorkspace":
-    "A previewed file is outside the current workspace. Regenerate or move it, then retry.",
-  "conversationShare.error.artifactChanged":
-    "A previewed file changed before sharing. Regenerate the preview file and retry.",
-  "conversationShare.error.artifactReadFailed":
-    "A previewed file could not be read. Check that it still exists and is accessible, then retry.",
-  "conversationShare.error.artifactSizeLimit":
-    "A file exceeds the per-file size limit. Deselect that turn or use a smaller file, then retry.",
-  "conversationShare.error.artifactManifest":
-    "The preview file manifest is incomplete. Regenerate the file and refresh the share panel.",
-  "conversationShare.error.payloadLimit":
-    "The selected conversation or files exceed the sharing limit. Select less and retry.",
-  "conversationShare.error.disclosureRequired":
-    "Review and confirm the shared content before creating the link.",
-  "conversationShare.error.uploadFailed":
-    "Upload is incomplete or the share state changed. Try again.",
-  "conversationShare.error.connectionUnavailable":
-    "Desktop connection is not ready. Reopen the share panel and try again.",
-  "conversationShare.error.noShareableContent":
-    "The current selection has no shareable content. Select different turns.",
-  "conversationShare.error.summary":
-    "Share failed: {count} issue(s) found. See the share panel for details.",
-  "conversationShare.issue.artifactTypeNotAllowed":
-    "Turn {turnOrdinal}: {artifactDisplayName} ({artifactType}) cannot be shared and will be skipped. Supported types: {allowedFormats}.",
-  "conversationShare.issue.artifactExtensionMissing":
-    "Turn {turnOrdinal}: the preview file has no valid extension. Check the file name and try again.",
-  "conversationShare.issue.artifactOutsideWorkspace":
-    "Turn {turnOrdinal}: the preview file is outside the current workspace. Move or regenerate it and try again.",
-  "conversationShare.issue.artifactChanged":
-    "Turn {turnOrdinal}: {artifactDisplayName} changed while it was being read. Regenerate the file and try again.",
-  "conversationShare.issue.contentUnavailable":
-    "Some workflow content is shared as a summary. See the availability notes in the share.",
-  "conversationShare.issue.artifactReadFailed":
-    "Turn {turnOrdinal}: {artifactDisplayName} could not be read. Check that it still exists and is accessible.",
-  "conversationShare.issue.inputAttachment":
-    "Turn {turnOrdinal} contains a user-input attachment, which is not supported in this version. Deselect this turn.",
-  "conversationShare.issue.inputAttachmentUnavailable":
-    "Turn {turnOrdinal} contains a user-input attachment that no longer exists or cannot be read.",
-  "conversationShare.issue.inlineToolImage":
-    "Turn {turnOrdinal} contains an inline tool image that cannot be included in a public share.",
-  "conversationShare.issue.runningTurn":
-    "Turn {turnOrdinal} is still running. Wait for it to finish or deselect it.",
-  "conversationShare.issue.streamingRow":
-    "Turn {turnOrdinal} is still generating. Wait for it to finish or deselect it.",
-  "conversationShare.issue.activeToolCall":
-    "Turn {turnOrdinal} has an unfinished tool call. Deselect this turn.",
-  "conversationShare.issue.activeSubagent":
-    "Turn {turnOrdinal} has a running subtask. Wait for it to finish or deselect it.",
-  "conversationShare.issue.unsupportedTimeline":
-    "Turn {turnOrdinal} contains a timeline record that cannot be included in a public share.",
-  "conversationShare.issue.noShareableContent":
-    "The current selection has no shareable content. Select different turns.",
-  "conversationShare.issue.unsafeUrl":
-    "Turn {turnOrdinal} contains a local or inline file address, which is not supported. Remove it and try again.",
-  "conversationShare.issue.missingProductTurn":
-    "The selection is missing a complete turn identity. Re-select the conversation.",
-  "conversationShare.issue.invalidSelection":
-    "The selected turns changed. Return to selection and choose them again.",
-  "conversationShare.issue.invalidConversation":
-    "The selected conversation is incomplete. Deselect the affected turn(s) and try again.",
-  "conversationShare.issue.staleConversation":
-    "The conversation changed while the share was prepared. Return to selection and try again.",
-  "conversationShare.issue.rowsLimit":
-    "The conversation has {actual} rows, above the limit of {limit}. Reduce the selected turns.",
-  "conversationShare.issue.artifactCountLimit":
-    "The conversation has {actual} artifacts, above the limit of {limit}. Reduce the selected turns.",
-  "conversationShare.issue.artifactSizeLimit":
-    "{artifactDisplayName} is {actual}, above the per-file limit of {limit}. Deselect the turn or regenerate a smaller file.",
-  "conversationShare.issue.artifactTotalSizeLimit":
-    "Artifacts total {actual}, above the limit of {limit}. Reduce artifacts or deselect the affected turn(s).",
-  "conversationShare.issue.payloadSizeLimit":
-    "The share request is {actual}, above the limit of {limit}. Reduce the selected turns or artifacts.",
-  "conversationShare.issue.artifactManifest":
-    "The preview artifact manifest is duplicated or incomplete. Regenerate files and refresh the share panel.",
-  "conversationShare.issue.uploadIncomplete":
-    "The upload acknowledgement for {artifactDisplayName} does not match the file. Ensure it did not change and try again.",
-  "conversationShare.issue.invalidServiceResponse":
-    "The share service returned an unreadable response. Try again later.",
-  "conversationShare.issue.unknown":
-    "Sharing failed; the cause could not be determined. Retry, and provide the error details if it persists.",
-  "conversationShare.issue.unsupportedContent":
-    "Some content in turn {turnOrdinal} is in a format the share service does not support. Update ZCode, or deselect the turn and share again.",
-  "conversationShare.issue.artifactTypeRejected":
-    "{artifactDisplayName} ({artifactType}) in turn {turnOrdinal} cannot be shared. Deselect the turn and try again.",
-  "conversationShare.issue.artifactFormatMismatch":
-    "The extension of {artifactDisplayName} in turn {turnOrdinal} does not match its actual format. Fix the extension or export the file again, or deselect the turn.",
-  "conversationShare.issue.artifactDimensionsExceeded":
-    "{artifactDisplayName} in turn {turnOrdinal} is too large (max 8192 pixels per side). Resize it and try again, or deselect the turn.",
-  "conversationShare.issue.artifactCorrupted":
-    "{artifactDisplayName} in turn {turnOrdinal} is damaged or incomplete. Export it again and retry, or deselect the turn.",
-  "conversationShare.issue.artifactEncodingInvalid":
-    "{artifactDisplayName} in turn {turnOrdinal} is not UTF-8 encoded. Convert it and try again, or deselect the turn.",
-  "conversationShare.issue.artifactUploadRejected":
-    "{artifactDisplayName} in turn {turnOrdinal} cannot be uploaded. Deselect the turn and try again. If it still fails, copy the request ID from the error details and report it.",
-  "conversationShare.issue.artifactUploadMissing":
-    "{artifactDisplayName} was not fully uploaded. Try again.",
-  "conversationShare.issue.artifactUploadMissingAny":
-    "Some files were not fully uploaded. Try again.",
-  "conversationShare.issue.contentBlocksLimit":
-    "The selection contains {actual} content blocks, above the limit of {limit}. Select fewer turns.",
-  "conversationShare.issue.preparationStale":
-    "This share attempt is no longer valid. Generate the link again.",
-  "conversationShare.issue.conversationSafetyRejected":
-    "The conversation text did not pass the safety check. Select fewer turns or adjust the selection, then try again.",
-  "conversationShare.issue.artifactSafetyRejected":
-    "{artifactDisplayName} in turn {turnOrdinal} did not pass the safety check. Deselect the turn or remove the file, then try again.",
-  "conversationShare.issue.details": "Error details",
-  "conversationShare.issue.requestIdLabel": "Server request ID",
-  "conversationShare.issue.requestId": "Server request ID: {requestId}",
-  "conversationShare.issue.requestIdMissing": "No server request ID was received.",
-  "conversationShare.issue.copyRequestId": "Copy request ID",
-  "conversationShare.issue.deselectTurn": "Deselect this turn",
-  "conversationShare.issue.retryPreflight": "Check again",
-  "conversationShare.issue.more": "{count} more issue(s) not shown.",
-  "conversationShare.warning.summary":
-    "Shared successfully. {count} file(s) were skipped and are not included in the link.",
-  "conversationShare.warning.artifactSkipped":
-    "Turn {turnOrdinal}: {artifactDisplayName} could not be read, so it was skipped. If it should have been shared, regenerate the file and share again.",
-  "conversationShare.warning.inputAttachmentSkipped":
-    "Turn {turnOrdinal}: the input attachment is not included in the share; the turn's text is still shared.",
-  "conversationShare.warning.inputAttachmentUnavailable":
-    "Turn {turnOrdinal}: {artifactDisplayName} no longer exists or cannot be read and was skipped.",
-  "conversationShare.warning.artifactTypeSkipped":
-    "Turn {turnOrdinal}: {artifactDisplayName} ({artifactType}) is not supported and was skipped. Supported types: {allowedFormats}.",
-  "conversationShare.warning.artifactChangedSkipped":
-    "Turn {turnOrdinal}: {artifactDisplayName} changed before sharing and was skipped.",
-  "conversationShare.partial.panelLabel": "Select conversations to share",
-  "conversationShare.partial.empty": "There are no completed conversations to share",
-  "conversationShare.preflight.reviewIssues": "Review share issues",
-  "conversationShare.preflight.reviewSkipped": "Files will be skipped · Details",
-  "conversationShare.preflight.reviewDeferred": "Some files need checking · Details",
-  "conversationShare.partial.preflightChecking": "Checking share content…",
-  "conversationShare.partial.preflightUnavailable":
-    "Unable to check this share. Follow the instructions below.",
-  "conversationShare.partial.preflightBlocked":
-    "Some content cannot be shared. Fix the issues below first.",
-  "conversationShare.partial.preflightSkipped":
-    "{count} file(s) will not be included in the share. They will be skipped if you continue.",
-  "conversationShare.partial.preflightDeferred":
-    "Some files cannot be checked yet. They will be verified again when publishing.",
-  "conversationShare.publish.failedTitle": "Share publication failed",
-  "conversationShare.publish.failedDescription":
-    "Review the failure reason and error details below.",
-  "conversationShare.publish.retry": "Retry generation",
-  "conversationShare.publish.footerMeta": "Share {selected} conversation turn(s), {access}",
-  "conversationShare.publish.failedFooter":
-    "Your selection is preserved. Review the error and retry.",
-  "conversationShare.publish.failedFooterNeedsChange":
-    "Deselect the turns with issues or change the selection to generate the link again.",
-  "conversationShare.partial.selectAll": "Select all",
-  "conversationShare.partial.selectionCount": "{selected}/{total}",
-  "conversationShare.partial.cancel": "Cancel",
-  "conversationShare.partial.confirm": "Create share link",
-  "conversationShare.partial.publishing": "Generating…",
-  "conversationShare.progress.collecting": "Collecting conversation and artifacts…",
-  "conversationShare.progress.uploading": "Uploading artifacts…",
-  "conversationShare.progress.checking": "Confirming publication…",
-  "conversationShare.progress.collectingFailed": "Collecting conversation and artifacts failed",
-  "conversationShare.progress.uploadingFailed": "Uploading artifacts failed",
-  "conversationShare.progress.checkingFailed": "Publication confirmation failed",
-  "conversationShare.phase.collecting": "Prepare content",
-  "conversationShare.phase.uploading": "Upload artifacts",
-  "conversationShare.phase.checking": "Confirm publication",
-  "conversationShare.phase.collectingComplete": "Conversation and artifacts ready",
-  "conversationShare.phase.uploadingComplete": "Artifacts uploaded",
-  "conversationShare.phase.uploadingActive": "Uploading {completed} / {total}",
-  "conversationShare.phase.collectingPending": "Waiting to start",
-  "conversationShare.phase.uploadingPending": "Waiting for preparation",
-  "conversationShare.phase.checkingPending": "Waiting for upload",
-  "conversationShare.phase.failed": "Failed",
-  "conversationShare.disclosure.description": "No automatic checks.",
-  "conversationShare.disclosure.checkbox": "I've checked: no sensitive info.",
-  "conversationShare.disclosure.scope.trigger": "What to check",
-  "conversationShare.disclosure.scope.title": "Review scope",
-  "conversationShare.disclosure.scope.reviewLabel": "Review these areas",
-  "conversationShare.disclosure.scope.conversation":
-    "Conversation content: user messages, assistant replies, and task titles",
-  "conversationShare.disclosure.scope.tools":
-    "Tool inputs and outputs: commands, parameters, and results",
-  "conversationShare.disclosure.scope.generated":
-    "Generated content: code, files, and preview content",
-  "conversationShare.disclosure.scope.sensitiveLabel": "Check carefully",
-  "conversationShare.disclosure.scope.sensitive":
-    "Credentials, tokens, passwords, private keys, internal addresses, and personal information",
-  "conversationShare.disclosure.scope.note":
-    "The system does not scan or redact this content automatically. Review each item before sharing.",
-  "conversationShare.import.source": "Imported from share: {title}",
-  "conversationShare.import.dividerLabel": "Imported from share",
-  "conversationShare.import.fallbackRemoteWorkspace":
-    "Imported from share: {title}. The current workspace is remote, which import does not support yet, so the session was created in the local workspace {workspacePath}.",
-  "conversationShare.import.fallbackDefaultWorkspace":
-    "Imported from share: {title}. No target workspace was available, so the session was created in the default workspace {workspacePath}.",
-  "conversationShare.import.downloading": "Downloading shared files: {completed}/{total}",
-  "conversationShare.import.installing": "Installing shared files",
-  "conversationShare.import.committing": "Creating the shared conversation",
-  "conversationShare.import.complete": "Share import complete",
-  "conversationShare.import.loginRequired":
-    "This share cannot be imported anonymously. Sign in to ZCode and try again",
-  "conversationShare.import.notFound":
-    "Share not found or access denied. Check the link and your account.",
-  "conversationShare.import.expired": "The share expired. Ask the author to create a new one",
-  "conversationShare.import.revoked": "This share was revoked. Ask the author to share it again",
-  "conversationShare.import.integrityFailed":
-    "Share verification failed. Ask the author to create a new link.",
-  "conversationShare.import.failed":
-    "Share import failed. Try again later; if this persists, contact support.",
-  "conversationShare.import.integrityFailedWithArtifact":
-    "Verification failed for shared file {artifactDisplayName}; import stopped. Ask the author to create a new link.",
-  "conversationShare.import.failedWithArtifact":
-    "Downloading shared file {artifactDisplayName} failed. Check your network and retry.",
-  "conversationShare.import.retry": "Retry",
   "settings.resourceGroup.item.one": "{count} item",
   "settings.resourceGroup.item.other": "{count} items",
   "pluginCreator.add": "Add",
@@ -1428,8 +893,6 @@ const enUS: Record<string, string> = {
   "extensions.permissions.action.resolveInteraction": "Answered an approval or a question",
   "extensions.permissions.action.setPermissionMode": "Changed the permission mode",
   "extensions.permissions.action.failed": "{action} (failed)",
-  "quickPick.command.login": "Connect",
-  "quickPick.command.logout": "Disconnect",
   "commandCenter.placeholder": "Search actions, tasks, or files",
   "commandCenter.open": "Search",
   "commandCenter.noResults": "No related results",
@@ -1800,9 +1263,9 @@ const enUS: Record<string, string> = {
     "The credential file is damaged. You can back it up and create an empty credential store.",
   "login.credentialStore.restore": "Back up and reset credentials",
   "login.credentialStore.confirm":
-    "This resets all stored credentials. You will need to sign in again and reconfigure API keys, bots, MCP services and remote access. The original file will be preserved in a verified backup. Cancel to keep the original file unchanged.",
+    "This resets all stored credentials. You will need to reconfigure affected API keys, bots, and MCP services. The original file will be preserved in a verified backup. Cancel to keep the original file unchanged.",
   "login.credentialStore.done":
-    "The original file was backed up and the empty credential store is ready. Reload to sign in again.",
+    "The original file was backed up and the empty credential store is ready. Reload the app to continue.",
   "login.credentialStore.changed":
     "The credential file has changed. Nothing was reset. Reload to use its current state.",
   "login.credentialStore.failed":
@@ -2065,7 +1528,6 @@ const enUS: Record<string, string> = {
   "sidePane.subagent": "Subagent",
   "sidePane.subagentDirectory": "Subagents",
   "sidePane.selectionChat": "Side conversation",
-  "sidePane.sites": "Sites",
   "sidePane.workflowRun": "Workflow run",
   "sidePane.workflowDirectory": "Workflow runs",
   "sidePane.workflowActor": "Workflow subagent",
@@ -2123,7 +1585,6 @@ const enUS: Record<string, string> = {
   "chat.selections.limit.count": "You can add at most 8 annotations.",
   "chat.selections.limit.total": "Annotations can quote at most 16,000 characters in total.",
   "sidePane.launcher.selection-side-conversation": "Continue a conversation in the side pane.",
-  "sidePane.launcher.sites": "View sites, deployments, and usage.",
   "sidePane.launcher.review": "Review code changes and diffs.",
   "sidePane.launcher.terminal": "Run commands and view output.",
   "sidePane.launcher.browser": "Browse websites and preview apps.",
@@ -2702,7 +2163,6 @@ const enUS: Record<string, string> = {
   // Directory browser
   "directoryBrowser.errorUnavailable":
     "Cannot open this folder. Check that it exists and you have access, or choose another folder.",
-  "remote.directory.willOpen": "Will open {path}",
   "directoryBrowser.title": "Choose directory",
   "directoryBrowser.pathPlaceholder": "Enter path",
   "directoryBrowser.go": "Jump",
@@ -3011,54 +2471,7 @@ const enUS: Record<string, string> = {
     "Recovering connection automatically ({attempt}/{limit})",
   "workspaceSidebar.reconnectingManual": "Reconnecting manually",
   "workspaceSidebar.notConnected": "Not connected",
-  "remote.error.sourceServerInstallRequired":
-    "The remote device is not installed. Confirm installation to continue.",
-  "remote.error.sourceServerIdentityChangePending":
-    "The connection target identity has changed. Confirm whether to use it as a new device.",
-  "remote.error.credentialsRequired":
-    "No usable SSH password or private-key credential is available. Return to settings to add one.",
-  "remote.error.sourceServerUpgradeRequired":
-    "remote device is incompatible with this ZCode Desktop version and must be upgraded.",
-  "remote.error.sourceServerRunningTasks":
-    "remote device still has running tasks. Wait for them to finish or confirm a forced update.",
-  "remote.error.sourceServerDowngradeUnconfirmed":
-    "The remote device was updated to a newer version. This operation did not downgrade it.",
-  "remote.error.sourceServerUpdateInProgress": "The remote device is updating its remote service",
-  "remote.error.workspaceTaskIdentityConflict":
-    "This remote directory contains task identity conflicts that cannot be merged automatically.",
-  "remote.error.workspaceConfigConflict":
-    "This remote directory contains configuration conflicts that cannot be merged automatically.",
-  "remote.error.bindCanceled": "The remote workspace attachment was canceled.",
-  "remote.error.bindSessionMissing":
-    "The remote workspace session is no longer available. Reconnect and try again.",
-  "remote.error.workspaceDirectoryUnavailable":
-    "The remote project directory is missing, is not a folder, or cannot be accessed. Check the directory and permissions, then try again.",
-  "remote.error.workspaceDirectoryUnresponsive":
-    "The remote device did not respond for 30 seconds while reading the project folder",
-  "remote.error.recoveryBudgetExhausted":
-    "Automatic recovery stopped after {attempt}/{limit} attempts. Reconnect manually to try again.",
-  "remote.error.sourceServerStopFailed": "The remote service didn't stop",
-  "remote.error.sourceServerControlUnresponsive": "The remote service isn't responding",
-  "remote.error.workspaceMigrationPlanDiverged":
-    "A new workspace identity appeared while migration was paused. Review the migration report before retrying.",
-  "remote.error.workspaceSessionGenerationChanged":
-    "The session database changed while migration was paused. Restore the recorded generation before retrying.",
-  "remote.error.hostUnreachable": "Unable to connect to host",
-  "remote.error.connectionTimeout": "Connection timed out",
-  "remote.error.hostNotFound": "Host not found",
-  "remote.error.hostKeyChanged": "Host identity has changed",
-  "remote.error.downloadFailed": "Download failed",
-  "remote.error.uploadFailed": "Upload failed",
-  "remote.error.preflightFailed": "Remote environment check failed",
-  "remote.error.installFailed": "Remote installation failed",
-  "remote.error.spaceInsufficient": "Not enough space on remote device",
-  "remote.error.permissionDenied": "Remote write permission denied",
-  "remote.error.platformUnsupported": "This device's system is not supported",
-  "remote.error.connectionCanceled": "Connection canceled",
-  "remote.error.unknown": "Connection failed",
   "settings.source.recentLog": "View recent logs",
-  "remote.error.retryableHint": "You can try again later.",
-  "remote.error.connectionClosed": "The remote connection was closed",
   "workspaceSidebar.unavailableLocalDirectory":
     "The workspace directory does not exist or cannot be accessed. You can only view history for now. Restore the directory and restart ZCode to continue.",
   "workspaceSidebar.toggleSidebar": "Toggle sidebar",
@@ -3129,151 +2542,12 @@ const enUS: Record<string, string> = {
   "ssh.validation.privateKeyRequired": "Private key path is required",
   "common.back": "Back",
   "common.next": "Next",
-  "remote.selection.step": "Select device",
-  "remote.selection.connect": "Connect",
-  "remote.selection.search": "Search devices, Hosts or containers",
-  "remote.selection.saved": "Saved devices",
-  "remote.selection.aliases": "Hosts from SSH config",
-  "remote.selection.wsl": "WSL distributions",
-  "remote.selection.docker": "Running containers",
-  "remote.selection.empty": "No matching devices. Create a connection below.",
-  "remote.selection.new.ssh": "New SSH connection",
-  "remote.selection.new.wsl": "Enter WSL manually",
-  "remote.selection.new.docker": "Enter Docker manually",
-  "remote.selection.new.server": "Development Server",
-  "remote.selection.keyboard":
-    "Tab / ↑↓ to select · Enter to connect · Click a recent directory to open",
-  "remote.selection.back": "Back to list",
-  "remote.background.ready": "Connection complete",
-  "remote.background.continue": "Continue",
-  "remote.background.review": "View or resolve",
-  "remote.background.cancel": "Cancel connection",
-  "remote.minimized.device": "Continue choosing a device",
-  "remote.minimized.kind": "Continue choosing a device",
-  "remote.minimized.settings": "Continue setting up the connection",
-  "remote.minimized.directory": "Choose a directory on {device}",
-  "remote.minimized.resume": "Click to resume the connection wizard",
-  "remote.minimized.connecting": "Connecting to {device}…",
-  "remote.minimized.failed": "Connection to {device} failed",
-  "remote.minimized.waiting": "Waiting for confirmation or information",
   "ssh.validation.port": "Port must be an integer from 1 to 65535",
   "ssh.showPassword": "Show password",
   "ssh.hidePassword": "Hide password",
   "docker.inputMode.select": "Select a running container",
   "docker.inputMode.manual": "Enter a container manually",
-  "remote.trigger": "Remote connection",
-  "remote.wizard": "Remote connect",
   "remoteConnection.feedback": "Feedback",
-  "remote.step.directory": "Choose directory",
-  "remote.deviceStepTitle": "Connect remotely",
-  "remote.deviceStepDescription": "Choose a saved connection, or add a new one.",
-  "remote.deviceChat": "Chat on this device",
-  "remote.deviceConnectChat": "Connect and chat",
-  "remote.deviceReconnect": "Connect",
-  "remote.deviceReinstall": "Reinstall and connect",
-  "remote.deviceIdentify": "Connect",
-  "remote.directServer": "Direct server",
-  "remote.manage": "Manage",
-  "remote.settingsStepTitle": "New connection",
-  "remote.history.empty": "No matching saved connections",
-  "remote.connectingStepTitle": "Establish link",
-  "remote.connectingStepDescription": "Connecting through {method}…",
-  "remote.connectingSubtitleConnected": "Connected to {device} · ready to choose a directory",
-  "remote.connectingSubtitleUpdating": "Updating the remote server",
-  "remote.phaseSub.uploading": "Uploading the archive",
-  "remote.phaseSub.extracting": "Extracting server files",
-  "remote.phaseSub.verifyingArchive": "Verifying the archive",
-  "remote.phaseSub.verifyingFiles": "Verifying server files",
-  "remote.phaseSub.restarting": "Restarting the remote server",
-  "remote.connectingSubtitleFailed":
-    "Connection failed · retry, or adjust the configuration and try again",
-  "remote.phase.channel": "Connect to device",
-  "remote.phase.identify": "Identify device",
-  "remote.phase.deploy": "Install ZCode Server",
-  "remote.phase.handshake": "Start and check compatibility",
-  "remote.phase.workspace": "Open project folder",
-  "remote.phaseSub.workspaceReading": "Reading {path}",
-  "remote.progress.step": "Step {current}/{total}",
-  "remote.progress.elapsedSeconds": "{seconds}s elapsed",
-  "remote.progress.elapsedMinutesSeconds": "{minutes}m {seconds}s elapsed",
-  "remote.progress.copyError": "Copy error details",
-  "remote.progress.copied": "Copied",
-  "remote.link.local": "This device",
-  "remote.link.localVersion": "ZCode v{version}",
-  "remote.link.deviceHint": "Device details appear after connecting",
-  "remote.link.devicePending": "Remote device",
-  "remote.recognizedDevice": "Connected to device {device}",
-  "remote.recognizedDeviceBody":
-    "This connection ({profile}) is ready; task and workspace history stays unchanged.",
-  "remote.connectedBanner": "Connected {device} · {profile} · {version}",
-  "remote.connectedSummary": "Connection ready: {device}",
-  "remote.remoteRecord": "Remote record",
-  "remote.quickOpenWithHistory": "Quick open — recent and known remote workspaces",
-  "remote.syncAll": "Sync all",
-  "remote.syncSkills": "Sync skills to this device",
-  "remote.syncMcp": "Sync MCP config",
-  "remote.syncPlugins": "Sync plugins",
-  "remote.collapseContinues": "Connection continues in the background when collapsed",
-  "remote.goToDirectory": "Go to choose directory",
-  "remote.openWorkspaceHere": "Open workspace here",
-  "remote.useRemoteDownload": "Download directly on the device",
-  "remote.errorRetry": "Retry",
-  "remote.renameDevice": "Device name",
-  "remote.renameDeviceHint":
-    "Give it a memorable name on first connect; change it anytime in Settings · Remote devices",
-  "remote.quickOpen": "Quick open",
-  "remote.connectionLogLines": "{count} line(s)",
-  "remote.errorPanel.uploadFailedTitle": "Asset upload failed",
-  "remote.errorPanel.uploadFailedHint":
-    'If the target server has internet access, "Download on remote server" is usually faster.',
-  "remote.phaseSub.channelEstablished.ssh": "Connected to the SSH host",
-  "remote.phaseSub.channelEstablished.wsl": "Connected to the distribution",
-  "remote.phaseSub.channelEstablished.docker": "Connected to the container",
-  "remote.phaseSub.channelEstablished": "Connected to device",
-  "remote.phaseSub.identifyExisting": "Connected to device {device}",
-  "remote.phaseSub.identifyNew": "New device · ZCode Server not installed",
-  "remote.phaseSub.deploySkipped": "Remote already on v{version} · deployment skipped",
-  "remote.phaseSub.deployWaitingConfirm": "Waiting for install confirmation…",
-  "remote.phaseSub.deployUploading": "Uploading {file} · {sent} / {total}",
-  "remote.phaseSub.installed": "Installed; starting the connection",
-  "remote.phaseSub.uploadFailed": "Installation failed: {reason}",
-  "remote.phaseSub.handshakeDone": "systemd --user · port {port}",
-  "remote.phaseSub.readyOnline": "Device online; workspace history ready",
-  "remote.sourceServerInstallCancelled": "Installation cancelled. You can retry when ready.",
-  "webRemoteControl.trigger": "Mobile remote control",
-  "webRemoteControl.triggerStatus.idle": "Remote control is off",
-  "webRemoteControl.triggerStatus.starting": "Remote control is starting",
-  "webRemoteControl.triggerStatus.waiting": "Waiting for phone",
-  "webRemoteControl.triggerStatus.connecting": "Connecting phone",
-  "webRemoteControl.triggerStatus.connected": "Phone connected",
-  "webRemoteControl.triggerStatus.error": "Remote control failed",
-  "webRemoteControl.authRequired.title": "Sign in required",
-  "webRemoteControl.authRequired.description":
-    "Sign in to control this computer from your phone. Use the same account on both devices.",
-  "webRemoteControl.authRequired.login": "Sign in",
-  "webRemoteControl.title": "Mobile remote control",
-  "webRemoteControl.description":
-    "Scan the QR code or open the link on your phone to control this workspace.",
-  "webRemoteControl.statusLabel": "Session status",
-  "webRemoteControl.status.idle": "Idle",
-  "webRemoteControl.status.starting": "Starting",
-  "webRemoteControl.status.running": "Waiting for phone",
-  "webRemoteControl.status.connecting": "Connecting phone",
-  "webRemoteControl.status.active": "Phone connected",
-  "webRemoteControl.status.error": "Connection failed",
-  "webRemoteControl.themeMenu.trigger": "Choose theme",
-  "webRemoteControl.statusDetail.idle": "Ready to connect.",
-  "webRemoteControl.statusDetail.starting": "Starting remote control...",
-  "webRemoteControl.statusDetail.running": "Scan the QR code or open the link on your phone.",
-  "webRemoteControl.statusDetail.connecting": "Phone is connecting...",
-  "webRemoteControl.statusDetail.active": "Your phone can control this workspace.",
-  "webRemoteControl.statusDetail.error": "Could not start mobile remote control.",
-  "webRemoteControl.generating": "Preparing QR code...",
-  "webRemoteControl.qrAlt": "Web remote control QR code",
-  "webRemoteControl.mobileQr.title": "Scan from phone",
-  "webRemoteControl.mobileQr.description": "Use your phone camera to open this workspace remotely.",
-  "webRemoteControl.statusTag.phone": "Phone",
-  "webRemoteControl.statusTag.ready": "Ready",
   "webRemoteControl.botChannel.dialogDescription":
     "Control this ZCode workspace through a chat bot.",
   "webRemoteControl.botChannel.title": "Use a bot channel",
@@ -3288,102 +2562,6 @@ const enUS: Record<string, string> = {
   "webRemoteControl.botChannel.telegram.description": "Open this workspace from Telegram.",
   "webRemoteControl.botChannel.configure": "Configure in bot channels",
   "webRemoteControl.botChannel.manageBots": "Manage bots",
-  "webRemoteControl.linkLabel": "Remote control link",
-  "webRemoteControl.linkPending": "The remote control link will appear here once ready.",
-  "webRemoteControl.singlePageNote":
-    "This relay pairing supports one phone page at a time. If it is already open elsewhere, close the old page first.",
-  "webRemoteControl.copyLink.description": "Can't scan? Open the link on your phone.",
-  "webRemoteControl.failure.sessionNotFound":
-    "This Web remote control link is no longer valid. Start it again from desktop.",
-  "webRemoteControl.failure.sessionExpired":
-    "This Web remote control session has already ended. Generate a new link from desktop to continue.",
-  "webRemoteControl.failure.sessionConflict":
-    "This link is already being used by another page. Close the other page and scan again.",
-  "webRemoteControl.failure.kicked":
-    "The relay kicked this pairing. Close the other page and generate a new QR code from desktop.",
-  "webRemoteControl.failure.workspaceClosed":
-    "The shared desktop window has been closed. Go back to desktop and start Web remote control again.",
-  "webRemoteControl.failure.desktopDisconnected":
-    "The desktop side disconnected, so this Web remote control session can no longer continue.",
-  "webRemoteControl.failure.invalidMobileConnection":
-    "The current mobile connection is no longer valid. Reload the page and reconnect.",
-  "webRemoteControl.failure.desktopBootstrapTimeout":
-    "The desktop window did not respond in time. Make sure it is still running, then reload.",
-  "webRemoteControl.failure.connectionRecoveryTimeout":
-    "The mobile connection did not recover in time, so Web remote control cannot keep syncing yet.",
-  "webRemoteControl.failure.relayUnavailable":
-    "The external relay connection is unavailable. Make sure desktop is online, then try again.",
-  "webRemoteControl.failure.unsupportedAction":
-    "Web remote control mode can only open workspaces that are already open in the current desktop window.",
-  "webRemoteControl.failure.unexpectedError":
-    "Could not start mobile remote control. Try again from desktop.",
-  "webRemoteControl.copyLink": "Copy link",
-  "webRemoteControl.copyLink.copied": "Remote control link copied",
-  "webRemoteControl.copyLinkFailed": "Could not copy remote control link: {error}",
-  "webRemoteControl.refreshQr": "Refresh QR",
-  "webRemoteControl.refreshQr.confirmTitle": "Refresh QR code?",
-  "webRemoteControl.refreshQr.confirmDescription":
-    "Refreshing will invalidate any remote control links that were copied or scanned before. Connected phones will need to scan the new QR code.",
-  "webRemoteControl.refreshQr.success": "Remote control QR refreshed",
-  "webRemoteControl.refreshQr.failed": "Could not refresh remote control QR: {error}",
-  "webRemoteControl.stop": "Stop",
-  "webRemoteControl.pullMobileLogs": "Pull mobile logs",
-  "webRemoteControl.switchWorkspace": "Switch workspace",
-  "webRemoteControl.expandNavigation": "Expand tasks and workspaces",
-  "webRemoteControl.collapseNavigation": "Collapse tasks and workspaces",
-  "webRemoteControl.homeOnlyWorkspaces": "Workspaces",
-  "webRemoteControl.noSwitchableWorkspaces": "No switchable workspaces",
-  "webRemoteControl.noTasks": "No tasks available in the current desktop window",
-  "webRemoteControl.openTask": "Open task {title}",
-  "webRemoteControl.taskStatus.idle": "Idle",
-  "webRemoteControl.taskStatus.running": "Running",
-  "webRemoteControl.taskStatus.completed": "Done",
-  "webRemoteControl.taskStatus.error": "Error",
-  "webRemoteControl.switchDevice": "Switch device",
-  "webRemoteControl.unnamedDevice": "Unnamed device",
-  "webRemoteControl.mobileShell.backHome": "Back to task home",
-  "webRemoteControl.mobileShell.chatTitle": "Task chat",
-  "webRemoteControl.mobileShell.reconnecting": "Reconnecting automatically...",
-  "webRemoteControl.stopSuccess": "Web remote control stopped",
-  "webRemoteControl.startFailed": "Failed to start Web remote control: {error}",
-  "webRemoteControl.stopFailed": "Failed to stop Web remote control: {error}",
-  "remote.selectDirectoryTitle": "Choose directory",
-  "remote.selectDirectoryDescription": "Choose a directory on {method} as the workspace.",
-  "remote.backToConnection": "Back to configuration",
-  "remote.selectedMethod": "Selected method",
-  "remote.methods": "Connection method",
-  "remote.connectionType": "Connection type",
-  "remote.kind.ssh": "SSH",
-  "remote.kind.server": "Server",
-  "remote.kind.wsl": "WSL",
-  "remote.kind.docker": "Docker",
-  "remote.kind.server.note":
-    "Server (direct connection to a running ZCode service) is shown only in development builds.",
-  "remote.addAndConnect": "Add and connect",
-  "remote.connect": "Connect",
-  "remote.connecting": "Connecting...",
-  "remote.minimize": "Collapse — connection will continue",
-  "remote.startConnection": "Establish link",
-  "remote.retryConnection": "Retry connection",
-  "remote.connectingHint": "Connecting with {method}.",
-  "remote.connectionLog": "Connection log",
-  "remote.connectionLogEmpty": "waiting for connection output...",
-  "remote.connectingConfirmTitle": "Stop the current connection?",
-  "remote.sourceServerInstallTitle": "ZCode Server installation required",
-  "remote.sourceServerInstallDescription":
-    "ZCode will upload the matching release, install it under ~/.zcode/server, and start the remote service. Existing legacy remote files will be preserved.",
-  "remote.sourceServerInstallConfirm": "Install and continue",
-  "remote.installTarget": "Target account",
-  "remote.installVersion": "Install version",
-  "remote.installLocation": "Install location",
-  "remote.sourceServerBoundaryTitle": "Local offline, tasks keep running",
-  "remote.sourceServerBoundaryDescription":
-    "Remote tasks keep running, even when you close ZCode or put your computer to sleep.",
-  "remote.sourceServerBoundaryEyebrow": "New remote connection",
-  "remote.sourceServerBoundaryLocalDevice": "This computer",
-  "remote.sourceServerBoundaryLocalStatus": "Sleeping / closed",
-  "remote.sourceServerBoundaryRemoteTask": "Remote tasks",
-  "remote.sourceServerBoundaryRemoteStatus": "Still running",
   "settings.source.label": "Source",
   "settings.source.offline": "Not connected",
   "settings.source.uninstalled": "Uninstalled",
@@ -3609,21 +2787,6 @@ const enUS: Record<string, string> = {
   "settings.source.migrationPhase.configDirsMerged": "Configuration directories merged",
   "settings.source.migrationPhase.aliasPublished": "Workspace alias published",
   "settings.source.migrationPhase.completed": "Migration completed",
-  "remote.connectingConfirmDescription":
-    "The remote connection is still in progress. If you go back or close this window now, the current connection attempt will be cancelled.",
-  "remote.stopConnecting": "Stop connecting",
-  "remote.connectedConfirmTitle": "Leave this connected session?",
-  "remote.connectedConfirmDescription":
-    "The remote connection is ready, but no directory has been opened yet. If you go back or close this window now, the current remote session will be discarded.",
-  "remote.leaveConnectedSession": "Leave session",
-  "remote.optionsLoadFailed":
-    "Failed to load local runtime options. You can still enter values manually.",
-  "remote.log.prepare": "Wizard parameters validated. Preparing the connection request.",
-  "remote.log.sshTarget": "SSH target: {username}@{host}:{port}",
-  "remote.log.dockerTarget": "Docker container target: {container}",
-  "remote.log.requestingSession": "Requesting the host process to create a remote session...",
-  "remote.log.sessionReady":
-    "Remote session created successfully. You can choose a directory next.",
   "server.description": "Connect to an already running ZCode server.",
   "server.url": "Server URL",
   "server.urlPlaceholder": "e.g. https://studio.example.com:3030",
@@ -3763,7 +2926,6 @@ const enUS: Record<string, string> = {
   "taskList.userInputTag": "Awaiting approval",
   "taskList.stopCountdown": "Stop timer",
   "taskList.attentionCount": "{label} · {count}",
-  "taskList.mobileActive": "Phone is using this task",
   "taskList.changeStats": "+{added} -{removed}",
   "taskSearch.button": "Search",
   "taskSearch.title": "Search tasks",
@@ -3944,7 +3106,6 @@ const enUS: Record<string, string> = {
   "settings.shortcuts.command.switchTheme": "Toggle Light/Dark Theme",
   "settings.shortcuts.command.toggleSidePane": "Toggle Side Pane",
   "settings.shortcuts.command.toggleSidePaneFullView": "Enter or Exit Full View",
-  "settings.shortcuts.command.toggleVoiceInput": "Start or Stop Voice Input",
   "settings.shortcuts.command.toggleTerminal": "Toggle Terminal",
   "settings.shortcuts.command.previousConversation": "Previous Task",
   "settings.shortcuts.command.nextConversation": "Next Task",
@@ -4103,9 +3264,6 @@ const enUS: Record<string, string> = {
   "settings.notificationSound": "Notification sound",
   "settings.notificationSoundDescription":
     "When notifications are enabled, you can mute the task notification sound separately.",
-  "settings.mobilePush": "Mobile push notifications",
-  "settings.mobilePushDescription":
-    "When you are away from this desktop, completed, failed, or waiting tasks are pushed to the signed-in ZCode App.",
   "notification.taskWithTitle": "Task: {title}",
   "notification.taskWaiting": "Task waiting for your confirmation",
   "notification.completed": "Task completed",
@@ -6540,7 +5698,7 @@ const enUS: Record<string, string> = {
   "chat.empty.selectProject": "Select project",
   "chat.empty.workOutsideProject": "Work outside a project",
   "chat.empty.detachProject": "Remove current project selection",
-  "chat.empty.workspaceSearchPlaceholder": "Search projects or devices",
+  "chat.empty.workspaceSearchPlaceholder": "Search projects",
   "chat.empty.workspaceSearchEmpty": "No matching projects",
   "chat.empty.cliMenu": "Choose CLI",
   "chat.empty.home": "Home",
@@ -8187,12 +7345,6 @@ const enUS: Record<string, string> = {
     "The system is busy. Please switch models, switch to a Coding Plan subscription, or try again later.",
   "zcode.error.providerBusiness.3010":
     "The system is busy. Please switch models, switch to a Coding Plan subscription, or try again later.",
-  "zcode.error.providerBusiness.3102":
-    "Your device was offline when this task reached the front of the queue. The quota has been returned. Keep your device online and create a new idle-time task.",
-  "zcode.error.providerBusiness.3106":
-    "This run exceeded the maximum single-run time. Create a new idle-time task to continue.",
-  "zcode.error.offPeakTicketExpired":
-    "This idle-time task can no longer continue. Create a new idle-time task.",
   "zcode.error.providerBusiness.2007":
     "The upstream service is temporarily unavailable. Please try again later.",
   "zcode.error.providerBusiness.429":
@@ -8574,7 +7726,6 @@ const enUS: Record<string, string> = {
   "forms.validation.fileExists": "File {fileName} already exists",
   // ---- Scheduled tasks / Automations ----
   "taskList.cronTaskLabel": "Scheduled task",
-  "taskList.offPeakTaskLabel": "Idle-time task",
   "taskList.workflowRun.ariaLabel": "Workflow run {name}: {status}",
   "taskList.workflowRun.moreRuns": "+{count} more",
   "taskList.workflowRun.moreStations": "+{count}",
@@ -8595,116 +7746,16 @@ const enUS: Record<string, string> = {
   "automations.createManually": "Create scheduled task",
   "automations.list.title": "Scheduled tasks",
   "automations.createdLabel": "Task created",
-  "offPeak.notify.completed.title": "Idle-time task finished",
-  "offPeak.notify.completed.body": '"{title}" completed successfully.',
-  "offPeak.notify.failed.title": "Idle-time task failed",
-  "offPeak.notify.failed.body": '"{title}" stopped with an error.',
-  "offPeak.sidebar.groupTitle": "Idle-time tasks",
-  "offPeak.newTask.bannerText":
-    'New feature for subscribers: Create "Idle-time task" , We will complete your assigned task for free during periods of surplus computing power.',
-  "offPeak.newTask.bannerTipText":
-    "This feature does not consume your subscription plan quota and is available exclusively to subscribers.",
-  "offPeak.newTask.carousel.goToSlide": "Go to idle-time task template {index}",
-  "offPeak.newTask.template.customize.title": "Customize",
-  "offPeak.newTask.template.customize.description":
-    "Skip the template and tell it directly what you want to do.",
-  "offPeak.tabs.scheduled": "Scheduled tasks",
-  "offPeak.tabs.idle": "Idle-time task",
   "automations.statusFilter.all": "All",
   "automations.statusFilter.inProgress": "In progress",
   "automations.statusFilter.completed": "Completed",
   "automations.statusFilter.failed": "Failed",
   "automations.statusFilter.empty": "No tasks match this filter",
-  "offPeak.keepAwakeBanner": "Keep your computer awake while ZCode is running a chat.",
-  "offPeak.sectionTitle": "Idle-time tasks",
-  "offPeak.createButton": "Create idle-time task",
-  "offPeak.templates.sectionTitle": "Idle-time task template",
-  "offPeak.list.empty":
-    "No idle-time tasks yet. Create one to run it during off-peak hours at no extra cost.",
-  "offPeak.badge.pausedPosition": "#{position} Paused",
-  "offPeak.action.pauseHint":
-    "Tasks paused beyond the queue wait time will be placed back in the queue",
-  "offPeak.action.continueHint":
-    "If the queue ticket has expired, Continue re-queues the task at the back.",
-  "offPeak.badge.queuePosition": "#{position} in queue",
-  "offPeak.status.queued": "Waiting for idle compute",
-  "offPeak.status.paused": "Paused",
-  "offPeak.status.running": "Running",
-  "offPeak.status.completed": "Succeeded",
-  "offPeak.status.failed": "Failed",
-  "offPeak.status.cancelled": "Cancelled",
-  "offPeak.goToSession": "Go to session",
-  "offPeak.boundSession.label": "Runs in: {title}",
-  "offPeak.nav.listUnavailable": "Idle-time task list failed to load. Refresh and try again.",
-  "offPeak.boundSession.hint":
-    "Runs in that session; stopping the session while the task runs cancels it.",
-  "offPeak.chatCreated.boundHint": "Runs in this session",
-  "offPeak.action.pause": "Pause",
-  "offPeak.action.continue": "Continue",
-  "offPeak.action.cancel": "Cancel task",
-  "offPeak.cancel.title": "Cancel idle-time task?",
-  "offPeak.cancel.description": '"{title}" will stop running. Files it already changed are kept.',
-  "offPeak.delete.title": "Delete this idle-time task?",
-  "offPeak.delete.description":
-    "This action can't be undone. If the task is currently queued or running, it will stop immediately.",
-  "offPeak.delete.confirm": "Delete idle-time task",
-  "offPeak.error.quota": "Free tier limit reached. Try again later.",
-  "offPeak.error.unavailable":
-    "Idle-time task service is temporarily unavailable. Try again later.",
-  "offPeak.error.generic": "Idle-time task operation failed.",
-  "offPeak.create.title": "New Idle-time task",
-  "offPeak.create.subtitle": "Configure the instructions and how this task runs during idle time.",
-  "offPeak.create.defaultTitle": "Untitled",
-  "offPeak.edit.title": "Edit Idle-time task",
-  "offPeak.edit.subtitle": "Update the instructions and how this task runs during idle time.",
-  "offPeak.modelSelection.repairRequired":
-    "The model configuration needs updating. Choose a model again and save.",
+  "automations.keepAwakeBanner": "Keep your computer awake while ZCode is running a chat.",
   "modelSelection.invalidated.fallback":
     "The previous model selection is no longer available. Switched to the current default; review it before continuing.",
   "modelSelection.invalidated.reselect":
     "The previous model selection is no longer available. Choose a model again.",
-  "offPeak.create.submit": "Create Idle-time task",
-  "offPeak.edit.save": "Save",
-  "offPeak.edit.peakHoursWarning":
-    "This task runs during peak hours, which may cause errors to occur.",
-  "offPeak.form.soonestAvailable": "Soonest available",
-  "offPeak.form.titleLabel": "Task title",
-  "offPeak.form.titlePlaceholder": "e.g. Nightly refactor",
-  "offPeak.form.instructionsLabel": "Instructions",
-  "offPeak.form.instructionsPlaceholder":
-    "Describe a task ZCode can work on in the background, including the expected result and any constraints…",
-  "offPeak.form.permissionWarning":
-    "Idle-time runs are unattended. Actions that need confirmation will pause the task until you respond.",
-  "offPeak.form.modelLabel": "Model",
-  "offPeak.thought.max": "Max",
-  "offPeak.thought.high": "High",
-  "offPeak.thought.low": "Low",
-  "offPeak.thought.enabled": "Enabled",
-  "offPeak.thought.off": "Off",
-  "offPeak.thought.nothink": "No thinking",
-  "offPeak.form.keepAwakeLabel": "Keep your computer running",
-  "offPeak.form.keepAwakeHint":
-    "Prevent idle sleep (desktop-wide switch; also available under Settings → General).",
-  "offPeak.tab.settings": "Settings",
-  "offPeak.tab.history": "History",
-  "offPeak.history.empty": "No history yet.",
-  "offPeak.history.col.instructions": "Instructions",
-  "offPeak.history.delete": "Delete history",
-  "offPeak.history.durationMinutes": "{count} min",
-  "offPeak.form.fullAccessHint": "Switch permissions to Full access to reduce task failures",
-  "offPeak.discard.title": "Discard Idle-time task draft?",
-  "offPeak.discard.description": "Your changes to the current idle-time task will be lost.",
-  "offPeak.discard.confirm": "Discard",
-  "offPeak.create.codingPlanOnly": "Coding plan users only",
-  "offPeak.create.availabilityUnavailable": "Could not verify availability. Refresh and try again.",
-  "offPeak.create.limitReachedAt":
-    "Free tier limit reached. You can create another task in {time}.",
-  "offPeak.create.remaining.hoursMinutes": "{hours} hr {minutes} min",
-  "offPeak.create.remaining.hours": "{hours} hr",
-  "offPeak.create.remaining.minutes": "{minutes} min",
-  "offPeak.create.remaining.lessThanMinute": "less than 1 min",
-  "offPeak.create.codingPlanToast":
-    "Idle-time tasks are available for Coding Plan subscribers only.",
   "automations.moreIdeas": "Scheduled task template",
   "automations.templates.unavailable": "No templates available",
   "automations.runNow": "Run now",
@@ -9209,51 +8260,6 @@ const enUS: Record<string, string> = {
   "remoteSync.providers.error.sessionUnavailable": "The remote connection is no longer available",
   "remoteSync.providers.error.hostExecutionFailed": "The sync could not run on this device",
   "remoteSync.providers.error.unknown": "Unknown error",
-  "voiceInput.button.start": "Voice input",
-  "voiceInput.button.connecting": "Connecting to speech recognition…",
-  "voiceInput.button.stop": "Stop recording",
-  "voiceInput.button.recognizing": "Recognizing…",
-  "voiceInput.action.openPrivacySettings": "Open System Settings",
-  "voiceInput.action.openSoundSettings": "Open Sound Settings",
-  "voiceInput.permission.title": "Microphone access needed",
-  "voiceInput.permission.description.mac":
-    'Click "Request again", then choose "Allow" in the system dialog. You can also turn on ZCode in System Settings › Privacy & Security › Microphone.',
-  "voiceInput.permission.reauthorize": "Request again",
-  "voiceInput.permission.restartTitle": "Restart ZCode",
-  "voiceInput.permission.restartDescription":
-    'The microphone permission was reset. Restart ZCode, click the microphone, then choose "Allow" in the system dialog.',
-  "voiceInput.permission.relaunch": "Restart ZCode",
-  "voiceInput.permission.granted":
-    "Microphone access is on. Click the microphone to start voice input.",
-  "voiceInput.permission.description.windows":
-    'In Settings › Privacy & security › Microphone, turn on both "Microphone access" and "Let desktop apps access your microphone".',
-  "voiceInput.error.permissionDenied.linux":
-    "Cannot access the microphone. Check the system microphone permission and the PulseAudio / PipeWire input device.",
-  "voiceInput.error.silent":
-    "No sound came from the microphone. Usually the system microphone permission is off or the wrong input device is selected.",
-  "voiceInput.error.silent.linux":
-    "No sound came from the microphone. Check the PulseAudio / PipeWire input device and volume.",
-  "voiceInput.error.noDevice": "No microphone found. Connect a microphone and try again.",
-  "voiceInput.error.noDevice.linux":
-    "No microphone found. Connect a microphone and check the PulseAudio / PipeWire input device.",
-  "voiceInput.error.deviceBusy": "The microphone cannot be used. Another app may be using it.",
-  "voiceInput.error.deviceBusy.linux":
-    "The microphone cannot be used. Another app may be using it. Check the PulseAudio / PipeWire input device.",
-  "voiceInput.error.device_ended": "The microphone was disconnected. Voice input was cancelled.",
-  "voiceInput.error.too_quiet":
-    "No sound detected. Check that the microphone is not muted or too far away.",
-  "voiceInput.error.audio_too_short": "The recording is too short. Try again.",
-  "voiceInput.error.no_speech":
-    "No speech was recognized. Move closer to the microphone and try again.",
-  "voiceInput.error.network": "Cannot connect to speech recognition. Check your network.",
-  "voiceInput.error.proxy":
-    'Cannot connect to speech recognition through the HTTP proxy. Make sure the proxy supports WebSocket, or add the service address to "No proxy", then restart the app.',
-  "voiceInput.error.rate_limited": "Speech recognition is busy. Try again later.",
-  "voiceInput.error.unavailable": "Speech recognition is unavailable. Try again later.",
-  "voiceInput.error.upstream_timeout": "Speech recognition timed out. Try again.",
-  "voiceInput.error.audio_limit_exceeded":
-    "The recording reached the maximum length. The recognized text was kept.",
-  "voiceInput.error.failed": "Speech recognition failed. Try again.",
   ...requestSecurityMessagesEnUS,
 };
 

@@ -1,16 +1,16 @@
+import { WORKFLOWS_NAV_TEST_ID } from "#e2e/helpers/dynamic-workflow-gray";
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
-  TID_AUTOMATIONS_PAGE_TAB,
   TID_WORKFLOW_CARD,
   TID_WORKFLOW_DETAIL,
   TID_WORKFLOW_LAUNCH_ARG,
   TID_WORKFLOW_LAUNCH_DIALOG,
 } from "@zcode/shared";
-import { TID_AUTOMATIONS_OPEN, testId } from "@zcode/shared/test-ids";
+import { testId } from "@zcode/shared/test-ids";
 import {
   clearAppData,
-  clickTestIdByDom,
+  clickTestIdByWebDriver,
   DEFAULT_WORKSPACE,
   pinE2ELocale,
   setInputValueByTestIdDom,
@@ -137,6 +137,11 @@ async function chooseScope(label: string) {
   await waitForText('[data-testid="workflow-save-scope"]', label, "作用域没有切过去");
 }
 
+async function startWorkflowProjectDraft(): Promise<void> {
+  await clickTestIdByWebDriver("workspace-primary-chat");
+  await startDraftFromProject(DEFAULT_WORKSPACE);
+}
+
 describe("动态工作流 · 从对话保存", () => {
   before(async () => {
     await prepareV4ConversationE2E();
@@ -201,9 +206,8 @@ describe("动态工作流 · 从对话保存", () => {
     expect(await textOf(tool)).toContain("项目");
 
     // 中枢：目录扫描就是事实，列出这份定义。
-    await clickTestIdByDom(TID_AUTOMATIONS_OPEN, { timeoutMsg: "侧栏没有出现自动化入口" });
-    await clickTestIdByDom(testId(TID_AUTOMATIONS_PAGE_TAB, "workflow"), {
-      timeoutMsg: "自动化页标题没有「工作流」切换",
+    await clickTestIdByWebDriver(WORKFLOWS_NAV_TEST_ID, {
+      timeoutMsg: "工作区主导航没有「工作流」入口",
     });
     const card = `[data-testid="${testId(TID_WORKFLOW_CARD, NAME)}"]`;
     await waitForTestIdByDom(testId(TID_WORKFLOW_CARD, NAME), {
@@ -217,7 +221,7 @@ describe("动态工作流 · 从对话保存", () => {
     this.timeout(240000);
     const before = await readFile(WORKFLOW_FILE, "utf-8");
 
-    await startDraftFromProject(DEFAULT_WORKSPACE);
+    await startWorkflowProjectDraft();
     await sendV4Prompt("E2E_DWS_B_START 把工作流换成复查版");
     await waitForV4PermissionDialogInComposerDock();
 
@@ -254,7 +258,7 @@ describe("动态工作流 · 从对话保存", () => {
   it("DWS-04 完成卡保存弹层：名字校验、作用域、后果句、覆盖与遮蔽；写失败时弹层留着且不落盘，恢复后直接保存逐字节写入并翻成再次运行", async function () {
     this.timeout(300000);
 
-    await startDraftFromProject(DEFAULT_WORKSPACE);
+    await startWorkflowProjectDraft();
     await sendV4Prompt("E2E_DWS_C_START 跑一个工作流");
     await approveV4Permission();
     await waitForV4AssistantMessageContaining("E2E_DWS_C_DIGESTED", 120000);
@@ -376,7 +380,7 @@ describe("动态工作流 · 从对话保存", () => {
     this.timeout(300000);
     await writeFile(BROKEN_FILE, "return 1;\n");
 
-    await startDraftFromProject(DEFAULT_WORKSPACE);
+    await startWorkflowProjectDraft();
     await sendV4Prompt("E2E_DWS_D_START 再跑一次发布复查");
 
     // 列表只读、不开窗：定义在，损坏的文件点名原因，全局那份带上，脚本正文不进上下文。

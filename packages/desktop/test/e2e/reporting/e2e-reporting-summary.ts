@@ -210,6 +210,7 @@ function summarizeLifecycleEvents(lifecycleEventsPath: string): E2ELifecycleSumm
   }
 
   return {
+    failures: events.filter((event) => event.status === "failed"),
     byPhase: Object.fromEntries(
       [...byPhase.entries()].map(([phase, durations]) => {
         const sorted = durations.filter(Number.isFinite).sort((a, b) => a - b);
@@ -244,10 +245,12 @@ function renderSummaryMarkdown(summary: ReturnType<typeof buildSummaryPayload>) 
   const processSamples = summary.performance.processSamples;
   const containerSamples = summary.performance.containerSamples;
   const lifecyclePhases = Object.entries(summary.lifecycle.byPhase);
+  const runFailed = summary.exitCode !== 0 || summary.tests.failed > 0;
   const lines = [
     "# Desktop E2E Report",
     "",
     `- Run ID: \`${summary.runId}\``,
+    `- Run result: \`${runFailed ? "FAIL" : "PASS"}\``,
     `- Exit code: \`${summary.exitCode}\``,
     `- Duration: \`${summary.durationMs}ms\``,
     `- Container: \`${summary.containerE2E ? "yes" : "no"}\``,
@@ -255,8 +258,9 @@ function renderSummaryMarkdown(summary: ReturnType<typeof buildSummaryPayload>) 
     "",
     "## Stability",
     "",
-    `- Pass rate: \`${(summary.stability.passRate * 100).toFixed(1)}%\``,
-    `- First-time pass rate: \`${(summary.stability.firstTimePassRate * 100).toFixed(1)}%\``,
+    `- Recorded case pass rate: \`${(summary.stability.passRate * 100).toFixed(1)}%\``,
+    `- Recorded case first-time pass rate: \`${(summary.stability.firstTimePassRate * 100).toFixed(1)}%\``,
+    "- Case rates use recorded test results. Hook and runner failures appear under Lifecycle failures.",
     `- Flaky: \`${summary.stability.flakyCount}\` cases (\`${(summary.stability.flakyRate * 100).toFixed(1)}%\`)`,
     `- Infra failures: \`${summary.stability.infraFailureCount}\` (\`${(summary.stability.infraFailureRate * 100).toFixed(1)}%\`)`,
     "",
@@ -277,6 +281,21 @@ function renderSummaryMarkdown(summary: ReturnType<typeof buildSummaryPayload>) 
             `- ${phase}: \`${stats.count}\` runs, total \`${stats.totalMs}ms\`, p50 \`${stats.p50Ms}ms\`, p95 \`${stats.p95Ms}ms\``,
         )
       : ["- No lifecycle events were recorded."]),
+    ...(summary.lifecycle.failures.length > 0
+      ? [
+          "",
+          "### Lifecycle failures",
+          "",
+          ...summary.lifecycle.failures.map((failure) => {
+            const label = [failure.phase, failure.hookName, failure.testTitle, failure.cid].filter(
+              Boolean,
+            );
+            const spec = failure.specs.join(", ");
+            const error = failure.error?.replace(/\s+/g, " ") ?? "No error details";
+            return `- ${label.join(" · ")}${spec ? ` (${spec})` : ""} — ${error}`;
+          }),
+        ]
+      : []),
     "",
     "### Slowest Cases",
     "",
@@ -286,7 +305,7 @@ function renderSummaryMarkdown(summary: ReturnType<typeof buildSummaryPayload>) 
       (c) => `| ${c.durationMs}ms | ${c.fullTitle.replace(/\|/g, "\\|")} |`,
     ),
     "",
-    "## Failure Breakdown",
+    "## Recorded Case Failure Breakdown",
     "",
     `- Assertion: \`${summary.failureBreakdown.assertion}\``,
     `- Timeout: \`${summary.failureBreakdown.timeout}\``,
@@ -300,7 +319,7 @@ function renderSummaryMarkdown(summary: ReturnType<typeof buildSummaryPayload>) 
       ? summary.requestedSpecs.map((spec) => `- \`${spec}\``)
       : ["- all configured desktop e2e specs"]),
     "",
-    "## Tests",
+    "## Recorded Cases",
     "",
     `- Total: \`${summary.tests.total}\``,
     `- Passed: \`${summary.tests.passed}\``,
@@ -528,9 +547,7 @@ function buildSummaryPayload(options: WriteSummaryOptions) {
     exitCode: options.exitCode,
     files: {
       containerSamples: options.containerSamplesPath,
-      coverageHeatmap: existsSync(coverageHeatmapPath)
-        ? coverageHeatmapPath
-        : undefined,
+      coverageHeatmap: existsSync(coverageHeatmapPath) ? coverageHeatmapPath : undefined,
       coverageSummary: existsSync(options.coverageSummaryPath)
         ? options.coverageSummaryPath
         : undefined,

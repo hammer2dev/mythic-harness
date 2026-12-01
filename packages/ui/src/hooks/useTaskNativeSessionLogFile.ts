@@ -54,10 +54,10 @@ export function useTaskNativeSessionLogFile(
   workspacePath: string,
   taskId: string | null,
   providerHint?: ZCodeProvider | null,
-  workspaceIdentity?: string,
+  _unused?: string,
   options: { enabled?: boolean } = {},
 ) {
-  const zcodeTaskService = useZCodeTaskService(workspacePath, undefined, workspaceIdentity);
+  const zcodeTaskService = useZCodeTaskService(workspacePath, undefined, undefined);
   const [state, setState] = useState<TaskNativeSessionLogFileState>(INITIAL_STATE);
   const requestVersionRef = useRef(0);
   const enabled = options.enabled ?? true;
@@ -103,7 +103,6 @@ export function useTaskNativeSessionLogFile(
       .getTaskNativeSessionLogFile({
         taskId,
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
       })
       .then((result) => {
         if (disposed || requestVersionRef.current !== requestVersion) {
@@ -128,7 +127,6 @@ export function useTaskNativeSessionLogFile(
           workspacePath,
           taskId,
           providerHint,
-          workspaceIdentity,
           error: message,
         });
         setState({
@@ -143,7 +141,7 @@ export function useTaskNativeSessionLogFile(
     return () => {
       disposed = true;
     };
-  }, [enabled, zcodeTaskService, providerHint, taskId, workspaceIdentity, workspacePath]);
+  }, [enabled, zcodeTaskService, providerHint, taskId, workspacePath]);
 
   return state;
 }

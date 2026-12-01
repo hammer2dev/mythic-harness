@@ -27,7 +27,6 @@ function phaseToStatus(phase: SessionSummary["phase"]): ZCodeTaskMeta["status"] 
 
 export interface MapSessionSummaryOptions {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 本地已有 meta（保留手动标题/provider 等旧值，避免被列表刷新冲掉）。 */
   previous?: ZCodeTaskMeta;
 }
@@ -61,9 +60,6 @@ export function mapSessionSummaryToTaskMeta(
       title,
       ...(titleOverridden ? { titleOverridden } : {}),
       workspacePath: options.workspacePath,
-      ...(options.workspaceIdentity
-        ? { workspaceIdentity: options.workspaceIdentity }
-        : {}),
       createdAt: summary.createdAt || previous?.createdAt || 0,
       updatedAt: summary.lastActivityAt || previous?.updatedAt || 0,
       mode: previous?.mode ?? "default",

@@ -24,7 +24,7 @@ export interface UseCodeCommentContextsResult {
   removeContext: (
     context: Pick<
       CodeCommentComposerAttachment,
-      "id" | "workspaceIdentity" | "workspacePath"
+      "id" | "workspacePath"
     >,
   ) => void;
   clearContexts: () => void;
@@ -66,10 +66,10 @@ function createCodeCommentAttachmentId() {
 function contextKey(
   context: Pick<
     CodeCommentComposerAttachment,
-    "id" | "workspaceIdentity" | "workspacePath"
+    "id" | "workspacePath"
   >,
 ) {
-  return `${getCodeCommentWorkspaceKey(context.workspacePath, context.workspaceIdentity)}\0${context.id}`;
+  return `${getCodeCommentWorkspaceKey(context.workspacePath, undefined)}\0${context.id}`;
 }
 
 export function useCodeCommentContexts({
@@ -108,7 +108,7 @@ export function useCodeCommentContexts({
     (
       target: Pick<
         CodeCommentComposerAttachment,
-        "id" | "workspaceIdentity" | "workspacePath"
+        "id" | "workspacePath"
       >,
     ) => {
       const targetKey = contextKey(target);

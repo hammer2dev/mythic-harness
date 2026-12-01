@@ -1,11 +1,6 @@
 import { formatZCodeAgentProcessName } from "@zcode/shared";
 import { startDraftFromProject, waitForProjectRow } from "./project-sidebar.js";
-import {
-  countAgentProcessRows,
-  listAgentProcessIdentities,
-  waitForAgentProcessCount,
-  type AgentProcessIdentity,
-} from "./resource-manager.js";
+import { listAgentProcessIdentities, type AgentProcessIdentity } from "./resource-manager.js";
 
 export function pickWorkspacePaths(workspacePaths: string[], indexes: readonly number[]): string[] {
   return indexes.map((index) => {
@@ -54,9 +49,12 @@ export { waitForRestoredProjects } from "./project-sidebar.js";
  * 节点，而是同名项目行；项目行的「新建任务」按钮就是显式草稿导航入口（cwd = 主要目录），
  * 不再依赖旧的「先收起再展开」手势。
  */
-export async function openWorkspaceDraftFromSidebar(workspacePath: string): Promise<void> {
+export async function openWorkspaceDraftFromSidebar(
+  workspacePath: string,
+  timeout = 15_000,
+): Promise<void> {
   await waitForProjectRow(workspacePath, {
-    timeout: 15_000,
+    timeout,
     timeoutMsg: `侧栏没有 dormant workspace 对应的项目: ${workspacePath}`,
   });
   await startDraftFromProject(workspacePath);
@@ -67,19 +65,35 @@ export async function assertStableAgentSelection(
   allWorkspacePaths: string[],
   expectedWorkspacePaths: string[],
 ): Promise<AgentProcessIdentity[]> {
-  await waitForAgentProcessCount(expectedWorkspacePaths.length);
+  const expected = new Set(expectedWorkspacePaths);
+  const placeholderPrefix = formatZCodeAgentProcessName("placeholder");
+  const candidates = allWorkspacePaths.map((workspacePath) => ({
+    workspacePath,
+    nameSuffix: formatZCodeAgentProcessName("placeholder", workspacePath).slice(
+      placeholderPrefix.length,
+    ),
+  }));
+  // 资源管理器也会列出内部插件 Agent。这里只观察本用例恢复的全部工作区候选。
+  const listWorkspaceAgents = async () =>
+    (await listAgentProcessIdentities()).filter(({ name }) =>
+      candidates.some(({ nameSuffix }) => name.endsWith(nameSuffix)),
+    );
+  await browser.waitUntil(
+    async () => (await listWorkspaceAgents()).length === expectedWorkspacePaths.length,
+    {
+      timeout: 30_000,
+      interval: 250,
+      timeoutMsg: `资源管理器中候选工作区的 Agent 数量没有收敛为 ${expectedWorkspacePaths.length}`,
+    },
+  );
   // 观察窗口跨过 Process Monitor 的至少一次刷新周期，避免只命中启动风暴前的瞬时值。
   await browser.pause(1_500);
 
-  const identities = await listAgentProcessIdentities();
+  const identities = await listWorkspaceAgents();
   expect(identities).toHaveLength(expectedWorkspacePaths.length);
 
-  const expected = new Set(expectedWorkspacePaths);
-  const placeholderPrefix = formatZCodeAgentProcessName("placeholder");
-  for (const workspacePath of allWorkspacePaths) {
-    const formatted = formatZCodeAgentProcessName("placeholder", workspacePath);
-    const workspaceNameSuffix = formatted.slice(placeholderPrefix.length);
-    const actual = await countAgentProcessRows({ workspaceNameSuffix });
+  for (const { workspacePath, nameSuffix } of candidates) {
+    const actual = identities.filter(({ name }) => name.endsWith(nameSuffix)).length;
     expect(actual).toBe(expected.has(workspacePath) ? 1 : 0);
   }
 

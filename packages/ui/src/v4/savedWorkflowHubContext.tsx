@@ -17,7 +17,6 @@ export interface SavedWorkflowHubTarget {
   scope: ZCodeSavedWorkflowScope;
   /** 项目档所属的项目；全局档忽略它（中枢的全局组不按项目分）。 */
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface SavedWorkflowHubHandlers {

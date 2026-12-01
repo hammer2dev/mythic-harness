@@ -73,7 +73,6 @@ export function useReloadExtensions(): (() => void) | null {
 /** composer.status 的渲染模型：没有扩展门面时为 null。 */
 export function useComposerStatusSlot({
   workspacePath,
-  workspaceIdentity,
   sessionId,
 }: ComposerStatusSlotProps): ComposerStatusSlotModel | null {
   const service = useExtensionsService();
@@ -83,9 +82,8 @@ export function useComposerStatusSlot({
     status: state.status,
   }));
   const workspace = useMemo(
-    () =>
-      workspacePath ? { workspacePath, ...(workspaceIdentity ? { workspaceIdentity } : {}) } : null,
-    [workspacePath, workspaceIdentity],
+    () => (workspacePath ? { workspacePath } : null),
+    [workspacePath],
   );
   const items = useMemo(
     () =>
@@ -118,7 +116,6 @@ export function useComposerStatusSlot({
 /** 启动页「扩展」分区的渲染模型：没有扩展门面时为 null。 */
 export function useExtensionLauncher({
   workspacePath,
-  workspaceIdentity,
 }: ExtensionLauncherSectionProps = {}): ExtensionLauncherModel | null {
   const service = useExtensionsService();
   const { table, snapshot, status } = useExtensionSlotsState(service, (state) => ({
@@ -139,13 +136,11 @@ export function useExtensionLauncher({
       selectLauncherViewItems(
         { table, snapshot, status },
         {
-          workspace: workspacePath
-            ? { workspacePath, ...(workspaceIdentity ? { workspaceIdentity } : {}) }
-            : null,
+          workspace: workspacePath ? { workspacePath } : null,
           sessionId: null,
         },
       ),
-    [table, snapshot, status, workspaceIdentity, workspacePath],
+    [table, snapshot, status, workspacePath],
   );
   const stopped = status?.state === "stopped";
   // 没有扩展时缓冲里只有监管器的行，不给「扩展日志」一行（命令中心照常可打开，§16.8）。

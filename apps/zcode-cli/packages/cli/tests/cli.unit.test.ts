@@ -6716,7 +6716,7 @@ test("headless prompt reports exact Workspace Hook pretrust diagnostics without 
       }) as never,
     inspectWorkspaceHookTrust: async () => ({
       workspacePath: "/workspace",
-      workspaceIdentity: "/workspace",
+      workspaceAnchor: "/workspace",
       bundleDigest: "b".repeat(64),
       reasonCode: "workspace_hooks_pending_trust",
       items: [
@@ -6772,7 +6772,7 @@ test("headless rollout-off diagnostics preserve the runtime feature-disabled rea
       }) as never,
     inspectWorkspaceHookTrust: async () => ({
       workspacePath: "/workspace",
-      workspaceIdentity: "/workspace",
+      workspaceAnchor: "/workspace",
       bundleDigest: "b".repeat(64),
       reasonCode: "workspace_hooks_pending_trust",
       items: [],

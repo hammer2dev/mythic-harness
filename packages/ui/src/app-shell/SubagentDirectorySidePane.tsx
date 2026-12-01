@@ -27,8 +27,7 @@ export function buildSubagentDirectoryOpenRequest(
 ): OpenScopedSubagentSideTabRequest {
   return {
     workspacePath: tab.workspacePath,
-    ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-    ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+    ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     rootSessionId: tab.rootSessionId,
     parentSessionId: tab.parentSessionId,
     childSessionId: item.childSessionId,
@@ -108,10 +107,9 @@ export const SubagentDirectorySidePane = memo(function SubagentDirectorySidePane
   const scope = useMemo<PaneWorkspaceScope>(
     () => ({
       workspacePath: tab.workspacePath,
-      ...(tab.workspaceIdentity ? { workspaceIdentity: tab.workspaceIdentity } : {}),
-      ...(tab.remoteSessionId ? { remoteSessionId: tab.remoteSessionId } : {}),
+      ...(tab.attachmentSessionId ? { attachmentSessionId: tab.attachmentSessionId } : {}),
     }),
-    [tab.remoteSessionId, tab.workspaceIdentity, tab.workspacePath],
+    [tab.attachmentSessionId, tab.workspacePath],
   );
   return (
     <V4PaneConversationProvider scope={scope}>
@@ -140,8 +138,7 @@ const SubagentDirectoryContents = memo(function SubagentDirectoryContents({
   const directory = useSessionSubagents({
     enabled: projection.snapshot !== null,
     workspacePath: tab.workspacePath,
-    workspaceIdentity: tab.workspaceIdentity,
-    remoteSessionId: tab.remoteSessionId,
+    attachmentSessionId: tab.attachmentSessionId,
     sessionId: tab.parentSessionId,
     refreshKey: subagents?.revision ?? 0,
   });

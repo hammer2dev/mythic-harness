@@ -394,12 +394,12 @@ function isTextInputFocused(ownerDocument: Document) {
 
 function useActiveFeedbackModelContext(): FeedbackAgentModelContext {
   const activeWorkspacePath = useTabStore((state) => state.activeWorkspacePath);
-  const activeWorkspaceIdentity = useTabStore(
-    (state) => state.activeWorkspaceIdentity ?? undefined,
+  const activeWorkspaceKey = useTabStore(
+    (state) => state.activeWorkspaceKey ?? undefined,
   );
   const workspaceZCodeState = useZCodeSessionStore((state) =>
     activeWorkspacePath
-      ? selectWorkspaceZCodeState(state, activeWorkspacePath, activeWorkspaceIdentity)
+      ? selectWorkspaceZCodeState(state, activeWorkspacePath, activeWorkspaceKey)
       : null,
   );
   return useMemo(

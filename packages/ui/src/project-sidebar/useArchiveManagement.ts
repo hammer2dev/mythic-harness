@@ -1,4 +1,3 @@
-import { remoteHostLabel } from "@/project-sidebar/RemoteHostSection.js";
 import type { V4SessionDeletionPreview } from "@zcode/shared/zcode-protocol-v4";
 import { useEffect, useRef, useState } from "react";
 import type { ProjectTask } from "@/project-sidebar/contract.js";
@@ -10,8 +9,6 @@ import {
 } from "@/project-sidebar/task-mutation.js";
 import { archiveTaskKey } from "@/project-sidebar/archive-view.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { resolveRemoteWorkspaceSessionIdForTarget } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
-import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import { clearBrowserRecentVisitsForTask } from "@/store/browserRecentVisitsStore.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
@@ -67,12 +64,11 @@ export function useArchiveManagement() {
       const project =
         latest.current.tree.projects.find((project) => project.id === task.projectId)?.name ??
         msg("unclassified");
-      const host = latest.current.directory.hosts.find((host) => host.id === task.hostId);
-      return `${task.title} · ${project} · ${host ? remoteHostLabel(host) : msg("localDevice")} · ${task.workspacePath}`;
+      return `${task.title} · ${project} · ${msg("localDevice")} · ${task.workspacePath}`;
     };
     const previews = new Map<
       string,
-      { preview: V4SessionDeletionPreview; remoteSessionId?: string | null }
+      { preview: V4SessionDeletionPreview }
     >();
     try {
       if (operation === "delete") {
@@ -95,16 +91,12 @@ export function useArchiveManagement() {
               scrollableDescription: true,
               prepare: async ({ signal, update }) => {
                 let completed = 0;
-                const accept = (
-                  task: ProjectTask,
-                  remoteSessionId: string | null | undefined,
-                  preview: V4SessionDeletionPreview,
-                ) => {
+                const accept = (task: ProjectTask, preview: V4SessionDeletionPreview) => {
                   if (preview.blockedReason) {
                     blocked.push(`${label(task)} — ${reason(preview.blockedReason)}`);
                     return;
                   }
-                  previews.set(archiveTaskKey(task), { preview, remoteSessionId });
+                  previews.set(archiveTaskKey(task), { preview });
                   willDelete.push(
                     msg("deleteItem", {
                       title: label(task),
@@ -140,10 +132,6 @@ export function useArchiveManagement() {
                   if (signal.aborted) return;
                   const batch = candidates.slice(start, start + PREVIEW_BATCH_SIZE).map((task) => ({
                     task,
-                    remoteSessionId: resolveRemoteWorkspaceSessionIdForTarget({
-                      ...task,
-                      state: useRemoteWorkspaceSessionStore.getState(),
-                    }),
                   }));
                   try {
                     const { results } = await previewProjectTaskDeletions(
@@ -151,10 +139,10 @@ export function useArchiveManagement() {
                       batch,
                     );
                     if (signal.aborted) return;
-                    batch.forEach(({ task, remoteSessionId }, index) => {
+                    batch.forEach(({ task }, index) => {
                       const result = results[index];
                       if (result && "preview" in result)
-                        accept(task, remoteSessionId, result.preview);
+                        accept(task, result.preview);
                       else fail(task, result?.error.code ?? "missing-result");
                     });
                   } catch (error) {
@@ -172,7 +160,7 @@ export function useArchiveManagement() {
                   description: [
                     msg("deleteDescription"),
                     section("willDelete", willDelete),
-                    section("willKeep", [...retained, msg("keepShares"), msg("keepExternal")]),
+                    section("willKeep", [...retained, msg("keepExternal")]),
                     section("cannotDelete", blocked),
                   ].join("\n\n"),
                   confirmLabel: msg("deleteCount", { count: previews.size }),
@@ -207,7 +195,6 @@ export function useArchiveManagement() {
               task,
               approved.preview.revision,
               crypto.randomUUID(),
-              approved.remoteSessionId,
             );
             if (result.status !== "deleted") {
               if (result.status === "blocked") counts.skipped++;
@@ -222,21 +209,16 @@ export function useArchiveManagement() {
             );
             for (const id of result.sessionIds) {
               clearBrowserRecentVisitsForTask(
-                task.workspaceIdentity?.trim() || task.workspacePath,
+                task.workspacePath,
                 id,
               );
-              removeTaskState(task.workspacePath, id, task.workspaceIdentity);
+              removeTaskState(task.workspacePath, id, undefined);
             }
           } else {
-            const remoteSessionId = resolveRemoteWorkspaceSessionIdForTarget({
-              ...task,
-              state: useRemoteWorkspaceSessionStore.getState(),
-            });
             await mutateProjectTask(
               { service, controller },
               task,
               { kind: "archive", archived: false },
-              remoteSessionId,
             );
           }
           counts.succeeded++;
@@ -245,7 +227,6 @@ export function useArchiveManagement() {
           counts.details.push(`${label(task)} — ${msg("incomplete")}`);
           logger.error("[archive-management] 任务操作失败", {
             taskId: task.taskId,
-            workspaceIdentity: task.workspaceIdentity,
             operation,
             error,
           });

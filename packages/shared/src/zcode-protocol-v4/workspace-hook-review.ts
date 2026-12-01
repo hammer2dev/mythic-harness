@@ -35,8 +35,7 @@ export const workspaceHookReviewCommandTargetSchema = z
     sessionId: nonEmptyStringSchema,
     taskId: nonEmptyStringSchema,
     runId: nonEmptyStringSchema,
-    remoteSessionId: nonEmptyStringSchema.optional(),
-    workspaceIdentity: nonEmptyStringSchema,
+    attachmentSessionId: nonEmptyStringSchema.optional(),
     bundleDigest: sha256DigestSchema,
     reviewFlowId: nonEmptyStringSchema,
     generation: positiveIntegerSchema,
@@ -50,8 +49,7 @@ export type WorkspaceHookReviewCommandTarget = z.infer<
 export const workspaceHookTrustRevokeTargetSchema = z
   .object({
     sessionId: nonEmptyStringSchema,
-    remoteSessionId: nonEmptyStringSchema.optional(),
-    workspaceIdentity: nonEmptyStringSchema,
+    attachmentSessionId: nonEmptyStringSchema.optional(),
     bundleDigest: sha256DigestSchema,
     hookDeclarationDigests: z.array(sha256DigestSchema).min(1),
   })
@@ -67,8 +65,7 @@ export type WorkspaceHookTrustRevokeTarget = z.infer<typeof workspaceHookTrustRe
 export const requestWorkspaceHookReviewTargetSchema = z
   .object({
     sessionId: nonEmptyStringSchema,
-    remoteSessionId: nonEmptyStringSchema.optional(),
-    workspaceIdentity: nonEmptyStringSchema,
+    attachmentSessionId: nonEmptyStringSchema.optional(),
     bundleDigest: sha256DigestSchema,
   })
   .strict();
@@ -85,9 +82,9 @@ export const workspaceHookReviewRequestPayloadSchema = z
     sessionId: nonEmptyStringSchema,
     taskId: nonEmptyStringSchema,
     runId: nonEmptyStringSchema,
-    workspaceIdentity: nonEmptyStringSchema,
+    workspacePath: nonEmptyStringSchema.optional(),
     workspaceLabel: nonEmptyStringSchema,
-    remoteSessionId: nonEmptyStringSchema.optional(),
+    attachmentSessionId: nonEmptyStringSchema.optional(),
     bundleDigest: sha256DigestSchema,
     createdAt: timestampSchema,
     deadlineAt: timestampSchema,
@@ -186,7 +183,6 @@ export const presentWorkspaceHookReviewRequestSchema = z
     generation: positiveIntegerSchema,
     interactionId: nonEmptyStringSchema,
     sessionId: nonEmptyStringSchema,
-    workspaceIdentity: nonEmptyStringSchema,
     bundleDigest: sha256DigestSchema,
     settingsSection: z.literal("hooks"),
     settingsScope: z.literal("workspace"),

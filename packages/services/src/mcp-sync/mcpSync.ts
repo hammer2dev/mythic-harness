@@ -1,7 +1,6 @@
 import type {
   LoadCliMcpFromUserDirectoryRequest,
   LoadCliMcpFromUserDirectoryResult,
-  McpDataSyncPayload,
   SaveCliMcpToUserDirectoryRequest,
   ZCodeAgentMcpServer,
   ZCodeMcpListMode,
@@ -10,13 +9,12 @@ import type {
   ZCodeWorkspaceMcpTrustResult,
 } from "@zcode/shared";
 import { ServiceChannels } from "@zcode/shared";
-import type { IDataSyncCategoryService } from "../data-sync/contract.js";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**
  * MCP 通道：设置页配置读写 + 数据同步（IDataSyncCategoryService，docs/remote/data-sync.md「MCP 服务器」）。
  */
-export interface IMcpSyncService extends IDataSyncCategoryService<McpDataSyncPayload> {
+export interface IMcpSyncService {
   loadMcpFromUserDirectory(
     request?: LoadCliMcpFromUserDirectoryRequest,
   ): Promise<LoadCliMcpFromUserDirectoryResult>;
@@ -27,7 +25,6 @@ export interface IMcpSyncService extends IDataSyncCategoryService<McpDataSyncPay
    */
   listWorkspaceMcpServerStatuses(params: {
     workspacePath: string;
-    workspaceIdentity?: string;
     mcpServers?: ZCodeAgentMcpServer[];
     mode?: ZCodeMcpListMode;
   }): Promise<ZCodeMcpListResult>;

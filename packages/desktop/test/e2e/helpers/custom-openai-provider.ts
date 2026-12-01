@@ -1,11 +1,4 @@
-import {
-  TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
-  TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
-  testId,
-} from "@zcode/shared/test-ids";
+import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@zcode/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clickTestIdByDom,
@@ -22,9 +15,15 @@ import {
 } from "./custom-openai-provider-store.js";
 import { getUpstreamApiKey } from "./upstream-provider.js";
 import { reloadElectronSessionSafely } from "./e2e-electron-reload.js";
-import { sel } from "./selectors.js";
 import { createAndConfigurePersonalProvider } from "./personal-provider-settings.js";
-import { saveProviderModelMetadataDialog } from "./provider-model-metadata-dialog.js";
+import {
+  addModelThroughCatalog,
+  saveProviderModelMetadataDialog,
+} from "./provider-model-metadata-dialog.js";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "./settings-model-provider-boundary.js";
 
 export { seedCustomOpenAIChatCompletionsProvider, saveProviderModelMetadataDialog };
 export { seedCustomAnthropicMessagesProvider };
@@ -102,26 +101,48 @@ export async function refreshSeededOpenAIProvidersThroughSettings(
     )) ||
     DEFAULT_WORKSPACE;
   await openModelProviderSettings();
-  await browser.waitUntil(
-    async () =>
-      browser.execute(() => {
-        const button = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
-          (candidate) => {
-            const label = candidate.getAttribute("aria-label")?.trim() ?? "";
-            return label === "Refresh" || label === "刷新";
-          },
-        );
-        if (!button || button.disabled || button.getAttribute("aria-busy") === "true") {
-          return false;
-        }
-        button.click();
-        return true;
-      }),
-    {
-      timeout: 30000,
-      timeoutMsg: "设置页模型供应商刷新按钮没有进入可点击状态",
-    },
-  );
+  try {
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() => {
+          const button = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
+            (candidate) => {
+              const aria = candidate.getAttribute("aria-label")?.trim() ?? "";
+              const text = candidate.innerText.trim();
+              const label = aria || text;
+              return (
+                (label === "Refresh" || label === "刷新") &&
+                candidate.offsetParent !== null &&
+                !candidate.disabled &&
+                candidate.getAttribute("aria-busy") !== "true"
+              );
+            },
+          );
+          if (!button) {
+            return false;
+          }
+          button.click();
+          return true;
+        }),
+      {
+        timeout: 30000,
+        timeoutMsg: "设置页模型供应商刷新按钮没有进入可点击状态",
+      },
+    );
+  } catch (error) {
+    const debug = await browser.execute(() => ({
+      buttons: Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
+        .map((button) => ({
+          aria: button.getAttribute("aria-label"),
+          busy: button.getAttribute("aria-busy"),
+          disabled: button.disabled,
+          visible: button.offsetParent !== null,
+        }))
+        .filter((button) => /refresh|刷新/i.test(button.aria ?? "")),
+      text: document.body.innerText.replace(/\s+/g, " ").slice(0, 500),
+    }));
+    throw new Error(`${String(error)}; debug=${JSON.stringify(debug)}`);
+  }
   await browser.waitUntil(
     async () =>
       browser.execute((expectedNames) => {
@@ -136,67 +157,13 @@ export async function refreshSeededOpenAIProvidersThroughSettings(
   // 修复原因：direct seed 修改的是 Personal Config 文件；进程 Registry 已经水合后，
   // 单纯进入设置页只会复用当前 View。必须走真实刷新按钮触发 Config/Registry 重读，
   // 不能依赖页面挂载时机碰运气。
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "设置页返回按钮没有出现",
-  });
+  await leaveModelProviderSettings();
   await waitForWorkspaceApp(workspacePath, 30000);
 }
 
-async function openModelProviderSettings() {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "没有找到设置入口按钮",
-  });
-  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
-}
-
 async function addModelThroughMetadataDialog(modelId: string) {
-  await browser.waitUntil(
-    () =>
-      browser.execute(() => {
-        const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-        return Boolean(dialog?.querySelector("input"));
-      }),
-    {
-      timeout: 15000,
-      timeoutMsg: "新增 provider 模型 metadata 弹窗没有出现",
-    },
-  );
-
-  const inputIndex = await browser.execute(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    if (!dialog) {
-      return -1;
-    }
-    const inputs = Array.from(dialog.querySelectorAll<HTMLInputElement>("input"));
-    return inputs.findIndex((input) => {
-      const label = input.parentElement?.querySelector("label")?.textContent?.trim() ?? "";
-      const placeholder = input.getAttribute("placeholder") ?? "";
-      return [label, placeholder].some((text) => /^(模型 ID|Model ID)$/i.test(text.trim()));
-    });
-  });
-  if (inputIndex < 0) {
-    throw new Error("新增 provider 模型 metadata 弹窗没有模型 ID 输入框");
-  }
-
-  const inputs = await $$('[role="dialog"] input');
-  const modelInput = inputs[inputIndex];
-  if (!modelInput) {
-    throw new Error(`新增 provider 模型 metadata 输入框索引失效: ${inputIndex}`);
-  }
-  await modelInput.waitForDisplayed({ timeout: 5000 });
-  await modelInput.setValue(modelId);
-  await browser.waitUntil(async () => (await modelInput.getValue()) === modelId, {
-    timeout: 5000,
-    timeoutMsg: `新增 provider 模型 ID 没有写入输入框: ${modelId}`,
-  });
-
-  await saveProviderModelMetadataDialog("provider");
+  // 当前产品先打开 catalog 选择/手动输入弹窗，添加即持久化；不再有“直接填模型 ID”的 metadata 弹窗。
+  await addModelThroughCatalog(modelId);
 }
 
 async function waitForCreatedOpenAIProvider(

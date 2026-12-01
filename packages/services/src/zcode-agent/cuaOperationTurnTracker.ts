@@ -3,7 +3,6 @@ import type { PipSessionEvent } from "@zcode/zcode-cua/pip-session";
 
 export interface CuaOperationWorkspaceTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface CuaOperationState {
@@ -11,7 +10,6 @@ export interface CuaOperationState {
   sessionId: string;
   turnId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface CuaOperationStateReporter {
@@ -47,8 +45,7 @@ function toReportedState(record: ActiveTurnRecord, active: boolean): CuaOperatio
     sessionId: record.sessionId,
     turnId: record.turnId,
     workspacePath: record.workspacePath,
-    ...(record.workspaceIdentity ? { workspaceIdentity: record.workspaceIdentity } : {}),
-  };
+      };
 }
 
 export function createCuaOperationTurnTracker(options: {
@@ -283,8 +280,7 @@ export function createCuaOperationTurnTracker(options: {
       sessionId: event.sessionId,
       turnId,
       workspacePath: workspace.workspacePath,
-      ...(workspace.workspaceIdentity ? { workspaceIdentity: workspace.workspaceIdentity } : {}),
-    };
+          };
     activeTurns.set(turnKey, record);
     report(record, true);
     if (activeTurns.size === 1) notifyBoundary("active");

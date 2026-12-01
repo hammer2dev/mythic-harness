@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- 组合输入区集中承载配置、附件、提交门禁和快捷操作；拆分需按 composer 状态边界单独重构。 */
 import { ComposerStatusRow } from "@/v4/ConversationStatusPanel.js";
 import type { SessionLifecycleSnapshot } from "@zcode/shared";
 import {
@@ -7,11 +8,6 @@ import {
 import { StoreContext } from "@/store/StoreProvider.js";
 import { toTelemetryUiMode } from "@/lib/appTelemetry.js";
 import { ComposerSubmissionPendingContext } from "@/project-sidebar/index.js";
-/* oxlint-disable eslint(max-lines) -- composer 集中收口输入区 wiring（附件/草稿/历史/mention），拆分会打散收口粒度。 */
-import { useRemoteProjectReconnect } from "@/hooks/RemoteProjectPresentationContext.js";
-import { useOptionalRemoteWorkspaceController } from "@/remote/useRemoteWorkspaceController.js";
-import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
-import { useRemoteConversationAvailable } from "@/v4/RemoteConversationAvailability.js";
 import { getLocalTtftObserver } from "@/v4/telemetry/local-ttft/contract.js";
 import { formatConversationWorkDuration } from "@/v4/conversationWorkDuration.js";
 /**
@@ -84,7 +80,6 @@ import {
   ChatErrorBanner,
   resolveChatErrorBannerDisplayMessage,
   shouldSuppressChatErrorBanner,
-  type ChatErrorBannerModelConfigTarget,
 } from "@/ChatErrorBanner.js";
 import {
   Attachment,
@@ -103,11 +98,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.js";
 import { Spinner } from "@/components/ui/spinner.js";
-import {
-  useComposerVoiceInput,
-  useVoiceInputShortcut,
-  VoiceInputButton,
-} from "@/voice-input/index.js";
 import { ImagePreviewDialog } from "@/components/ai-elements/image-preview-dialog.js";
 import {
   ChatMediaAttachmentPreviewDialog,
@@ -133,12 +123,7 @@ import {
   type ChatComposerAttachment,
 } from "@/lib/chatAttachments.js";
 import { resolveChatPlaceholderKey } from "@/lib/chatPlaceholder.js";
-import {
-  resolveChatEnterShortcut,
-  resolveChatEnterSubmits,
-  shouldAvoidIosInputFocusZoom,
-  useIsMobileTextInputViewport,
-} from "@/lib/mobileTextInput.js";
+import { useIsMobileTextInputViewport } from "@/lib/mobileTextInput.js";
 import { appendPromptHistoryEntry } from "@/lib/promptHistory.js";
 import {
   persistPromptHistoryEntries,
@@ -169,7 +154,6 @@ import { V4_DRAFT_SCOPE_ROOT, type V4ComposerDraft } from "@/v4/composer/compose
 import {
   resolveOppositeFollowupDelivery,
   resolveFollowupModifierTooltip,
-  shouldEnableModifiedEnterSubmit,
   shouldReverseFollowupDeliveryForPointer,
 } from "@/v4/composer/followupModeSettings.js";
 import { isAppleKeyboardPlatform } from "@/lib/keyboardShortcuts.js";
@@ -456,18 +440,10 @@ export interface ConversationComposerProps {
    * 竖切多 pane 时由宿主传入 SessionPane.focused，仅焦点 pane 聚焦、后台 pane 不抢焦点。
    */
   autoFocusEnabled?: boolean;
-  /**
-   * 窗口级快捷键（语音输入）是否归本 Composer 处理，由 SessionPane 按事件目标所在的对话区域判定。
-   * 缺省时本 Composer 不响应这类快捷键。
-   */
-  ownsKeyboardShortcut?: (event: KeyboardEvent) => boolean;
-  /** 当前 composer 是否运行在手机 Web 远控壳中。 */
-  isWebRemoteControl?: boolean;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 受管 worktree 任务的会话 cwd；Hook 待审核入口据此让设置页按 worktree 发现（D23）。 */
   worktreeCwd?: string;
-  remoteSessionId?: string;
+  bridgeSessionId?: string;
   /** SessionPane 从目标 Host 原子读取的选择事实；Composer 不自行解析 Host。 */
   modelSelectionView?: ModelSelectionView | null;
   modelSelectionState?: ModelSelectionState;
@@ -518,7 +494,6 @@ export interface ConversationComposerProps {
   onDismissError?: () => void;
   /** 无可用模型横幅的恢复动作；由 SessionPane 注入壳层导航，组件不直接操作 tab。 */
   onOpenModelSettings?: () => void;
-  modelConfigTarget?: ChatErrorBannerModelConfigTarget;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
   /**
    * 是否监听全局「加入对话」事件（workspace file tree / 画板按钮）。
@@ -602,12 +577,9 @@ function ConversationComposerImpl({
   highspeedActivationCardId = null,
   onHighspeedActivationApplied,
   autoFocusEnabled = true,
-  ownsKeyboardShortcut,
-  isWebRemoteControl = false,
   workspacePath,
-  workspaceIdentity,
   worktreeCwd,
-  remoteSessionId,
+  bridgeSessionId,
   modelSelectionView = null,
   modelSelectionState = MODEL_SELECTION_LOADING_STATE,
   modelSelectionReload,
@@ -632,7 +604,6 @@ function ConversationComposerImpl({
   error,
   onDismissError,
   onOpenModelSettings,
-  modelConfigTarget = "local",
   onOpenCodeViewer,
   listenAddToChatEvents = true,
   externalTextInsertRequest = null,
@@ -647,36 +618,24 @@ function ConversationComposerImpl({
   appSlashCommands,
   onDropTargetControllerChange,
 }: ConversationComposerProps) {
-  const remoteAvailable = useRemoteConversationAvailable();
-  const remoteController = useOptionalRemoteWorkspaceController();
-  const reconnectProject = useRemoteProjectReconnect();
-  const remoteKind = useOptionalTabStore((state) =>
-    state.tabs.find(
-      (tab) =>
-        tab.kind === "workspace" &&
-        (tab.workspaceIdentity?.trim() || tab.workspacePath) ===
-          (workspaceIdentity?.trim() || workspacePath),
-    ),
-  );
   const [targetSelectionPending, setTargetSelectionPending] = useState(false);
   const targetSelectionPendingRef = useRef(false);
   const updateTargetSelectionPending = useCallback((pending: boolean) => {
     targetSelectionPendingRef.current = pending;
     setTargetSelectionPending(pending);
   }, []);
-  const disabled = disabledProp || !remoteAvailable || targetSelectionPending;
+  const disabled = disabledProp || targetSelectionPending;
   const { intl, locale } = useZCodeIntl();
   const services = useOptionalServices();
   const conversationTelemetry = useScopedConversationTelemetrySupervisor({
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    attachmentSessionId: bridgeSessionId,
   });
   const draftScopeId =
     draftScopeIdProp ??
     sessionId ??
     (rootDraftScopeKey ? `${V4_DRAFT_SCOPE_ROOT}:${rootDraftScopeKey}` : V4_DRAFT_SCOPE_ROOT);
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   const configPickerScopeKey = `${workspaceKey}\0${draftScopeId}`;
   const [reloadText, setReloadText] = useState(false);
   const reloadTextRef = useRef(false);
@@ -758,61 +717,17 @@ function ConversationComposerImpl({
   const uiStore = useContext(StoreContext);
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
-  // 指向最新渲染的 submit：等待语音识别后由它重新读取最新的附件、引用和可发送状态。
-  const latestSubmitRef = useRef<ComposerSubmit | null>(null);
   // 这条线断过一次：composer 原本读一个平行的 sharedContextImport prop，而 SessionPane 从没
   // 传过它（全仓 `sharedContextImport=` 零命中），于是首条消息永远不带 sharedContextRefs。
   // 现在从必然拿到的 snapshot 推导，理由与边界见 resolveAttachableShareContext。
   const activeShareContext = resolveAttachableShareContext(snapshot?.sharedContextImport);
   const pendingShareContext = activeShareContext?.status === "pending" ? activeShareContext : null;
   const inputApiRef = useRef<LexicalChatInputHandle | null>(null);
-  // 语音输入只在桌面本机可用（docs/chat/composer-voice-input.md）；手机远控不显示。
-  // 输入框不可用（禁用，或被审批/问答卡片隐藏）时语音输入一起不可用：按钮禁用、快捷键不注册、
-  // 进行中的录音取消。按钮、快捷键与 hook 共用这一个值。
-  const voiceInputBlocked = disabled || blockingRequestId !== null;
-  const voiceInput = useComposerVoiceInput({
-    inputApiRef,
-    sessionId,
-    enabled: !isWebRemoteControl,
-    blocked: voiceInputBlocked,
-  });
-  const settleVoiceInput = voiceInput.settle;
-  const voiceInputShortcut = useVoiceInputShortcut({
-    enabled: voiceInput.available && remoteAvailable && !voiceInputBlocked,
-    ownsEvent: ownsKeyboardShortcut,
-    inputApiRef,
-    state: voiceInput.state,
-    toggle: voiceInput.toggle,
-  });
-  const composerMountedRef = useRef(true);
-  useEffect(() => {
-    composerMountedRef.current = true;
-    return () => {
-      composerMountedRef.current = false;
-    };
-  }, []);
   const commandResolutionCleanupsRef = useRef(new Set<() => void>());
   const reportedErrorKeysRef = useRef(new Set<string>());
   const isMobileTextInputViewport = useIsMobileTextInputViewport();
   const primaryModifierPressed = usePrimaryFollowupModifier();
   const appleKeyboardPlatform = isAppleKeyboardPlatform();
-  // Bugfix：M3 删除旧 ChatView 后，M5 只恢复了桌面端的 false 硬编码，已登记的手机远控
-  // 接线没有补回，导致 Enter 误发送。恢复旧语义：手机视口下 Enter 换行并用按钮发送；
-  // 桌面端仍由 resolveChatEnterSubmits 的视口门禁保持 Enter 发送。
-  const enterSubmits = resolveChatEnterSubmits({
-    isMobileTextInputViewport,
-    preferEnterNewline: isWebRemoteControl,
-  });
-  // 修复原因：旧 ChatView 删除后，iOS 防聚焦放大的接线没有迁到 v4 composer，
-  // 手机 Web 远控输入框会重新触发 Safari 的页面缩放。
-  const avoidIosInputFocusZoom = shouldAvoidIosInputFocusZoom({
-    isMobileTextInputViewport,
-    isWebRemoteControl,
-  });
-  // Bugfix：手机远控把完整能力说明放进绝对定位 placeholder 后，三行英文会越过
-  // 40px 编辑区并覆盖工具栏。手机端改用短文案并限制两行；桌面端继续保留完整提示。
-  const compactMobilePlaceholder = isWebRemoteControl && isMobileTextInputViewport;
-  const sendShortcut = resolveChatEnterShortcut({ enterSubmits });
   const updateText = useCallback(
     (next: string) => {
       textRef.current = next;
@@ -822,7 +737,7 @@ function ConversationComposerImpl({
         setReloadText(reload);
       }
       contentRevisionRef.current += 1;
-      advanceComposerDraftRevision(workspacePath, workspaceIdentity);
+      advanceComposerDraftRevision(workspacePath);
       const nextPresence = { raw: next.length > 0, trimmed: next.trim().length > 0 };
       const currentPresence = textPresenceRef.current;
       if (
@@ -834,7 +749,7 @@ function ConversationComposerImpl({
       }
       onTextChange?.(next);
     },
-    [onTextChange, workspaceIdentity, workspacePath],
+    [onTextChange, workspacePath],
   );
 
   const initialization = snapshot?.runtimeInitialization;
@@ -845,8 +760,7 @@ function ConversationComposerImpl({
   // ── 附件全链路（选择/粘贴/拖拽/画板/预传/门禁）──
   const attachmentsApi = useComposerAttachments({
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    bridgeSessionId,
     scopeId: draftScopeId,
     attachmentSessionId,
     attachmentPut,
@@ -885,14 +799,13 @@ function ConversationComposerImpl({
           currentMarkdown: inputApiRef.current?.getMarkdown() ?? textRef.current,
           payload: workspaceFilePayload,
           workspacePath,
-          workspaceIdentity,
           onTextChange: updateText,
         });
         return;
       }
       attachmentsApi.handleDropComposer(event);
     },
-    [attachmentsApi.handleDropComposer, updateText, workspaceIdentity, workspacePath],
+    [attachmentsApi.handleDropComposer, updateText, workspacePath],
   );
   const conversationDragKind = workspaceFileDragging
     ? "workspace"
@@ -939,7 +852,6 @@ function ConversationComposerImpl({
     removeSentContexts: removeSentWebElementContexts,
   } = useWebElementContexts({
     workspacePath,
-    workspaceIdentity,
     // queue 撤回等待 ACK 时 composer 处于 disabled；此时也要阻止全局 add-to-chat
     // 写入网页上下文，避免权威删除成功后撞上 ACK 窗口内的新草稿。
     listenAddToChatEvents: listenAddToChatEvents && !disabled,
@@ -988,7 +900,7 @@ function ConversationComposerImpl({
     hasContexts: hasPluginUiContexts,
     removeContext: removePluginUiContext,
     clearContexts: clearPluginUiContexts,
-  } = usePluginUiModelContexts({ sessionId: pluginUiSessionId, workspacePath, workspaceIdentity });
+  } = usePluginUiModelContexts({ sessionId: pluginUiSessionId, workspacePath});
   // 上下文里的 image 块 → 本 composer 的图片附件，随下一回合发送。
   usePluginUiContextImages(pluginUiContexts, attachmentsApi);
   const {
@@ -998,15 +910,13 @@ function ConversationComposerImpl({
     clearReferences: clearPptxElementReferences,
   } = usePptxElementReferences({
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId: bridgeSessionId,
     listenAddToChatEvents: listenAddToChatEvents && !disabled,
     scopeId: draftScopeId,
   });
   const openPptxElementReference = useOpenPptxElementReference({
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId: bridgeSessionId,
     onOpenCodeViewer,
   });
   const {
@@ -1028,14 +938,12 @@ function ConversationComposerImpl({
   const editorDraftScopeTokenRef = useRef(composerDraftScopeToken);
   const draftTargetRef = useRef({
     workspacePath,
-    workspaceIdentity,
     scopeId: draftScopeId,
     scopeToken: composerDraftScopeToken,
   });
   const ownerDraftRef = useRef({
     draft: composerDraft,
     workspacePath,
-    workspaceIdentity,
     scopeId: draftScopeId,
   });
   const draftPersistTimerRef = useRef<number | null>(null);
@@ -1106,7 +1014,7 @@ function ConversationComposerImpl({
   // sessionId→draftScopeId 变化（切会话/切草稿）、以及挂载。三者置位聚焦意图；因切到需
   // 连接的会话时 composer 短暂 disabled，聚焦意图暂存，待可编辑时兑现一次。
   const draftFocusVersion = useZCodeSessionStore(
-    (state) => state.getWorkspaceState(workspacePath, workspaceIdentity).draftFocusVersion,
+    (state) => state.getWorkspaceState(workspacePath, undefined).draftFocusVersion,
   );
   useEffect(() => {
     if (!draftScopeId.startsWith(V4_DRAFT_SCOPE_ROOT)) return;
@@ -1189,9 +1097,9 @@ function ConversationComposerImpl({
     if (previousScopeId === draftScopeId || !isComposerEditScopeId(previousScopeId)) return;
     attachmentsApi.clearAttachments(
       undefined,
-      buildComposerAttachmentScopeKey(workspacePath, workspaceIdentity, previousScopeId),
+      buildComposerAttachmentScopeKey(workspacePath, undefined, previousScopeId),
     );
-  }, [attachmentsApi, draftScopeId, workspaceIdentity, workspacePath]);
+  }, [attachmentsApi, draftScopeId, workspacePath]);
 
   const lastEditFocusRequestRef = useRef(editFocusRequest);
   useEffect(() => {
@@ -1208,8 +1116,7 @@ function ConversationComposerImpl({
     const previousTarget = draftTargetRef.current;
     const targetChanged =
       previousTarget.scopeId !== draftScopeId ||
-      previousTarget.workspacePath !== workspacePath ||
-      previousTarget.workspaceIdentity !== workspaceIdentity;
+      previousTarget.workspacePath !== workspacePath;
     let transferredDraft: ReturnType<typeof snapshotDraftOfEditor> | null = null;
     if (
       targetChanged &&
@@ -1225,9 +1132,7 @@ function ConversationComposerImpl({
         draftScopeId.startsWith(V4_DRAFT_SCOPE_ROOT) &&
         consumeV4ComposerDraftWorkspaceTransferRequest({
           sourceWorkspacePath: previousTarget.workspacePath,
-          sourceWorkspaceIdentity: previousTarget.workspaceIdentity,
           targetWorkspacePath: workspacePath,
-          targetWorkspaceIdentity: workspaceIdentity,
         });
       if (shouldTransferDraft) {
         // 项目解绑只改变草稿的 cwd；输入正文、mention editor state 和组件内附件继续保留。
@@ -1238,7 +1143,6 @@ function ConversationComposerImpl({
     draftScopeRef.current = draftScopeId;
     draftTargetRef.current = {
       workspacePath,
-      workspaceIdentity,
       scopeId: draftScopeId,
       scopeToken: composerDraftScopeToken,
     };
@@ -1323,7 +1227,6 @@ function ConversationComposerImpl({
     snapshotDraftOfEditor,
     updateText,
     updateComposerContent,
-    workspaceIdentity,
     workspacePath,
     replaceComposerDraft,
   ]);
@@ -1332,10 +1235,9 @@ function ConversationComposerImpl({
     ownerDraftRef.current = {
       draft: composerDraft,
       workspacePath,
-      workspaceIdentity,
       scopeId: draftScopeId,
     };
-  }, [composerDraft, draftScopeId, workspaceIdentity, workspacePath]);
+  }, [composerDraft, draftScopeId, workspacePath]);
 
   // 外部预填和 scope 恢复可能在同一轮发生。若预填 effect 先执行，后续恢复会用旧草稿
   // 覆盖用户刚点的 Example Prompt；因此必须在 scope 恢复之后应用并确认单次插入请求。
@@ -1418,11 +1320,7 @@ function ConversationComposerImpl({
   }, [workspacePath]);
 
   const mode = snapshot?.inputRouting.mode ?? "startNow";
-  const modifiedEnterSubmits = shouldEnableModifiedEnterSubmit({
-    inputRoutingMode: mode,
-    isMobileTextInputViewport,
-    isWebRemoteControl,
-  });
+  const modifiedEnterSubmits = mode !== "reject";
   const canStop = Boolean(snapshot?.control.canStop);
   const modifiedEnterReversesDelivery = modifiedEnterSubmits && canStop;
   const hasText = textPresence.trimmed;
@@ -1459,7 +1357,7 @@ function ConversationComposerImpl({
     (command) => command.recovery && command.value === "reload",
   );
   // 面板选择是 AppSlashCommand 操作，草稿不是参数；只有文本提交才要求独立命令。
-  const recoveryAvailable = Boolean(recoveryCommand) && remoteAvailable;
+  const recoveryAvailable = Boolean(recoveryCommand);
   const recoveryAllowed =
     recoveryAvailable &&
     !hasAttachments &&
@@ -1475,7 +1373,7 @@ function ConversationComposerImpl({
     connectionPendingRef.current = pending;
     setConnectionPending(pending);
   }, []);
-  const canReload = recoveryAllowed && reloadText && remoteAvailable;
+  const canReload = recoveryAllowed && reloadText;
   const canSend =
     !connectionPending &&
     !disabled &&
@@ -1499,38 +1397,6 @@ function ConversationComposerImpl({
       // 连接 pending 同步进入 ref，覆盖菜单点击后 React 尚未提交的一帧及快捷键提交。
       // 只阻止新输入，不取消正在执行或已排队消息，也不清空草稿。
       if (connectionPendingRef.current) return;
-      // 发送时与点击停止一致：先等语音识别的最终结果写入编辑器，再读取草稿发送。
-      // 等待期间重复发送会在下面的 pendingRef 检查处被拦下（后续读取到 pending 前没有 await）。
-      // 没有进行中的语音输入时不等待，普通发送的同步路径不变。
-      const voiceSettled = settleVoiceInput("submit");
-      if (voiceSettled) {
-        // 修复原因：Composer 跨会话复用，等待期间切换会话后，旧提交闭包仍持有 A 的发送函数，
-        // 而 draftScopeRef 已指向 B、编辑器正被恢复成 B 的草稿（运行时日志：scope=B、sessionId=A）。
-        // 继续执行可能串发或清错草稿，所以等待前冻结目标，目标变化或已卸载就中止本次发送。
-        const target = draftTargetRef.current;
-        await voiceSettled;
-        const current = draftTargetRef.current;
-        if (
-          !composerMountedRef.current ||
-          current.scopeId !== target.scopeId ||
-          current.scopeToken !== target.scopeToken ||
-          current.workspacePath !== target.workspacePath ||
-          current.workspaceIdentity !== target.workspaceIdentity
-        ) {
-          logger.lifecycle.info("[voice-input] submit aborted", { reason: "target-changed" });
-          return;
-        }
-        // 修复原因：本闭包里的附件、网页元素等引用以及 remoteAvailable / runtimeBlocked 都是点击那次
-        // 渲染的值；等待期间用户新增的附件会随消息发出（prepareForSend 读最新存储），却因旧 id 列表
-        // 没被交接和清理（运行时日志：closureIds=0、preparedRefs=1）。交给最新渲染的 submit 重新读取；
-        // 此时 attempt 已结束，settle 返回 undefined，不会再次等待。
-        return latestSubmitRef.current?.(
-          heldQueueDisposition,
-          expectedHeldQueueItemIds,
-          existingTelemetrySeed,
-          requestedDelivery,
-        );
-      }
       const submittedAt = performance.timeOrigin + performance.now();
       // IME 候选期间 textRef 尚未接收最终 onChange；提交必须与 claim/恢复共用 Lexical 快照。
       const submittedDraft = snapshotDraftOfEditor();
@@ -1555,7 +1421,6 @@ function ConversationComposerImpl({
           trimmed !== "/reload" ||
           !recoveryCommand ||
           !recoveryAllowed ||
-          !remoteAvailable ||
           pendingRef.current
         )
           return;
@@ -1601,7 +1466,6 @@ function ConversationComposerImpl({
           !submittedShareContext) ||
         pendingRef.current ||
         targetSelectionPendingRef.current ||
-        !remoteAvailable ||
         !submissionReady ||
         runtimeBlocked ||
         (createSubmissionFromComposer !== undefined && submission === null) ||
@@ -1613,7 +1477,7 @@ function ConversationComposerImpl({
         featureId: "conversation.composer.message",
         action: "send",
         trigger: sendTriggerRef.current === "button" ? "button" : "shortcut",
-        workspaceKind: workspaceIdentity?.trim() ? "remote" : "local",
+        workspaceKind: "local",
       });
       pendingRef.current = true;
       setPending(true);
@@ -1630,16 +1494,14 @@ function ConversationComposerImpl({
       } else {
         const freshSeed: ConversationPromptTelemetrySeed = {
           sendTime: Date.now(),
-          localTtft: !workspaceIdentity?.trim()
-            ? getLocalTtftObserver()?.start(
+          localTtft: getLocalTtftObserver()?.start(
                 workspacePath,
                 (snapshotRef.current !== null &&
                   snapshotRef.current.inputRouting.mode !== "startNow") ||
                   false,
                 trimmed.startsWith("/"),
                 submittedAt,
-              )
-            : undefined,
+              ),
           extraDetail: buildV4ConversationPromptTelemetryExtraDetail({
             // 与首次发送 seed 一起冻结，排队确认和执行中切换界面都不能改写本轮归属。
             uiMode: toTelemetryUiMode(uiStore?.getState().interfaceMode),
@@ -1948,7 +1810,6 @@ function ConversationComposerImpl({
       }
     },
     [
-      settleVoiceInput,
       recoveryCommand,
       recoveryAllowed,
       uiStore,
@@ -1960,7 +1821,6 @@ function ConversationComposerImpl({
       draftScopeIdProp,
       createSubmissionFromComposer,
       submissionReady,
-      remoteAvailable,
       runtimeBlocked,
       getCodeCommentContexts,
       telemetryDraftConfig,
@@ -1982,13 +1842,11 @@ function ConversationComposerImpl({
       updateComposerContent,
       webElementContexts,
       pptxElementReferences,
-      workspaceIdentity,
       workspaceKey,
       workspacePath,
       onSubmissionSettled,
     ],
   );
-  latestSubmitRef.current = submit;
 
   const lastEditSubmitRequestRef = useRef(editSubmitRequest);
   useEffect(() => {
@@ -2016,9 +1874,7 @@ function ConversationComposerImpl({
 
   const handleUserInputStart = useCallback(() => {
     conversationTelemetry?.recordComposerInputStart();
-    // 用户一修改输入框就结束录音（与点击停止一致），不再写临时结果，最终结果写入时不移动光标。
-    void settleVoiceInput("user-input");
-  }, [conversationTelemetry, settleVoiceInput]);
+  }, [conversationTelemetry]);
 
   // Lexical onChange（首字符也稳定回传，见 LexicalChatInput.TextContentPlugin）。
   const handleEditorChange = useCallback(
@@ -2136,7 +1992,6 @@ function ConversationComposerImpl({
         currentMarkdown: inputApiRef.current?.getMarkdown() ?? textRef.current,
         payload: event.detail,
         workspacePath,
-        workspaceIdentity,
         onTextChange: updateText,
       });
     };
@@ -2144,7 +1999,7 @@ function ConversationComposerImpl({
     return () => {
       window.removeEventListener(WORKSPACE_FILE_ADD_TO_CHAT_EVENT, handleWorkspaceFileAddToChat);
     };
-  }, [listenAddToChatEvents, updateText, workspaceIdentity, workspacePath]);
+  }, [listenAddToChatEvents, updateText, workspacePath]);
 
   // ACK 清空正文与消息投影不是同一时刻；提交及待投影命令共同覆盖首发交接窗口。
   // 完整视图浮窗（单行）运行中使用整秒摘要；消息流底部独立显示十分之一秒。
@@ -2163,8 +2018,7 @@ function ConversationComposerImpl({
             id: resolveChatPlaceholderKey({
               hasHistoryMessages: (snapshot?.rows.totalCount ?? 0) > 0,
               isTaskProcessing: pending || inputPending || canStop,
-              // 单行输入框放不下完整的新任务提示，沿用手机远控的短文案。
-              compactNewTask: compactMobilePlaceholder || layout === "inline",
+              compactNewTask: layout === "inline",
             }),
           });
   const sendTooltipTitle = intl.formatMessage({
@@ -2180,7 +2034,7 @@ function ConversationComposerImpl({
   const resolvedSendTooltipTitle = modifierTooltip
     ? intl.formatMessage({ id: modifierTooltip.titleId })
     : sendTooltipTitle;
-  const resolvedSendTooltipShortcut = modifierTooltip?.shortcut ?? sendShortcut;
+  const resolvedSendTooltipShortcut = modifierTooltip?.shortcut ?? "Enter";
   const stopTooltipTitle = intl.formatMessage({ id: "chat.stop" });
   const visibleError = error && !shouldSuppressChatErrorBanner(error) ? error : null;
 
@@ -2676,68 +2530,44 @@ function ConversationComposerImpl({
   const submitControlNode = useMemo(
     () => (
       <div className="flex min-w-0 items-center gap-1">
-        {!remoteAvailable ? (
-          <span
-            data-testid="remote-send-unavailable"
-            className="max-w-40 text-right text-ui-sm text-foreground-subtle"
-          >
-            {intl.formatMessage({ id: "remote.conversation.sendUnavailable" })}
-          </span>
-        ) : null}
-        {remoteAvailable ? (
-          <span className="flex min-w-0 shrink items-center gap-1 overflow-hidden empty:hidden">
-            {/* 扩展插槽 composer.status：紧挨用量圆环左边（docs/plugins/extension-host.md §6）。
-                作用域用有效会话：草稿取预热会话，与插件 UI 同一来源。 */}
-            <ComposerStatusSlot
-              workspacePath={workspacePath}
-              workspaceIdentity={workspaceIdentity}
-              sessionId={pluginUiSessionId ?? null}
-            />
-            <V4ComposerModelControls
-              workspacePath={workspacePath}
-              workspaceIdentity={workspaceIdentity}
-              modelSelectionView={modelSelectionView}
-              modelSelectionState={modelSelectionState}
-              modelSelectionReload={modelSelectionReload}
-              modelSelectionRefresh={modelSelectionRefresh}
-              sessionId={sessionId ?? null}
-              phase={composerPhase}
-              provider={provider}
-              isWebRemoteControl={isWebRemoteControl}
-              isMobileViewport={isMobileTextInputViewport}
-              draftMode={draftMode}
-              draftConfig={draftConfig}
-              usage={composerUsage}
-              disabled={disabled || runtimeBlocked}
-              modelSelectionPending={modelSelectionPending}
-              onConnectionPendingChange={handleConnectionPendingChange}
-              modelLocked={highspeedCard !== null}
-              highspeedPresented={highspeedPresented}
-              highspeedEntranceAnimated={highspeedEntranceAnimated}
-              highspeedSweepActive={highspeedSweepActive}
-              highspeedExpiresAt={highspeedCard?.expiresAt}
-              highspeedModel={highspeedCard?.model}
-              activeConfigPicker={activeConfigPicker}
-              onConfigPickerOpenChange={handleConfigPickerOpenChange}
-              onSelectModel={handleSelectModelTrace}
-              onSelectThought={onSelectThought}
-              onSwitchMode={onSwitchMode}
-              onRecoverCustomModelSelection={onRecoverCustomModelSelection}
-              onSendCompressionCommand={onSendCompressionCommand}
-              modelGuide={modelGuide}
-            />
-          </span>
-        ) : null}
-        {voiceInput.available && remoteAvailable ? (
-          <VoiceInputButton
-            state={voiceInput.state}
-            onToggle={voiceInput.toggle}
-            subscribeLevel={voiceInput.subscribeLevel}
-            permissionGuide={voiceInput.permissionGuide}
-            shortcut={voiceInputShortcut}
-            disabled={voiceInputBlocked}
+        <span className="flex min-w-0 shrink items-center gap-1 overflow-hidden empty:hidden">
+          {/* 扩展插槽 composer.status：紧挨用量圆环左边（docs/plugins/extension-host.md §6）。
+              作用域用有效会话：草稿取预热会话，与插件 UI 同一来源。 */}
+          <ComposerStatusSlot
+            workspacePath={workspacePath}
+            sessionId={pluginUiSessionId ?? null}
           />
-        ) : null}
+          <V4ComposerModelControls
+            workspacePath={workspacePath}
+            modelSelectionView={modelSelectionView}
+            modelSelectionState={modelSelectionState}
+            modelSelectionReload={modelSelectionReload}
+            modelSelectionRefresh={modelSelectionRefresh}
+            sessionId={sessionId ?? null}
+            phase={composerPhase}
+            provider={provider}
+            draftMode={draftMode}
+            draftConfig={draftConfig}
+            usage={composerUsage}
+            disabled={disabled || runtimeBlocked}
+            modelSelectionPending={modelSelectionPending}
+            onConnectionPendingChange={handleConnectionPendingChange}
+            modelLocked={highspeedCard !== null}
+            highspeedPresented={highspeedPresented}
+            highspeedEntranceAnimated={highspeedEntranceAnimated}
+            highspeedSweepActive={highspeedSweepActive}
+            highspeedExpiresAt={highspeedCard?.expiresAt}
+            highspeedModel={highspeedCard?.model}
+            activeConfigPicker={activeConfigPicker}
+            onConfigPickerOpenChange={handleConfigPickerOpenChange}
+            onSelectModel={handleSelectModelTrace}
+            onSelectThought={onSelectThought}
+            onSwitchMode={onSwitchMode}
+            onRecoverCustomModelSelection={onRecoverCustomModelSelection}
+            onSendCompressionCommand={onSendCompressionCommand}
+            modelGuide={modelGuide}
+          />
+        </span>
         {showStopControl ? (
           <ControlHintTooltip title={stopTooltipTitle} shortcut="Esc">
             <Button
@@ -2780,13 +2610,6 @@ function ConversationComposerImpl({
       canSend,
       activeConfigPicker,
       composerPhase,
-      voiceInput.available,
-      voiceInput.state,
-      voiceInput.toggle,
-      voiceInput.subscribeLevel,
-      voiceInput.permissionGuide,
-      voiceInputShortcut,
-      voiceInputBlocked,
       composerUsage,
       disabled,
       modelSelectionPending,
@@ -2801,7 +2624,6 @@ function ConversationComposerImpl({
       highspeedEntranceAnimated,
       highspeedPresented,
       highspeedSweepActive,
-      isWebRemoteControl,
       mode,
       handleSelectModelTrace,
       modelSelectionReload,
@@ -2819,14 +2641,11 @@ function ConversationComposerImpl({
       resolvedSendTooltipShortcut,
       resolvedSendTooltipTitle,
       sendTooltipOpen,
-      remoteAvailable,
-      sendShortcut,
       sendTooltipTitle,
       sessionId,
       pluginUiSessionId,
       showStopControl,
       stopTooltipTitle,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -2841,7 +2660,6 @@ function ConversationComposerImpl({
       <>
         <V4ComposerModeSwitch
           workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
           provider={provider}
           draftConfig={draftConfig}
           disabled={disabled || runtimeBlocked}
@@ -2854,7 +2672,6 @@ function ConversationComposerImpl({
             key={JSON.stringify([sessionId, workspaceHookAdmission.bundleDigest])}
             sessionId={sessionId}
             workspacePath={workspacePath}
-            workspaceIdentity={workspaceIdentity}
             worktreeCwd={worktreeCwd}
             admission={workspaceHookAdmission}
           />
@@ -2862,14 +2679,13 @@ function ConversationComposerImpl({
         {sessionId && workspaceMcpAdmission ? (
           <WorkspaceMcpPendingIndicator
             key={JSON.stringify([
-              workspaceIdentity,
+              undefined,
               workspacePath,
               sessionId,
               workspaceMcpAdmission.bundleDigest,
             ])}
             sessionId={sessionId}
             workspacePath={workspacePath}
-            workspaceIdentity={workspaceIdentity}
             admission={workspaceMcpAdmission}
           />
         ) : null}
@@ -2877,9 +2693,7 @@ function ConversationComposerImpl({
             入口自身继续负责平台、远程与设置可见性，不在 composer 重复判定。 */}
         <V4ComposerCuaEntry
           workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
-          remoteSessionId={remoteSessionId}
-          isWebRemoteControl={isWebRemoteControl}
+          attachmentSessionId={bridgeSessionId}
           currentSessionBusy={canStop}
         />
       </>
@@ -2891,14 +2705,12 @@ function ConversationComposerImpl({
       runtimeBlocked,
       draftConfig,
       handleConfigPickerOpenChange,
-      isWebRemoteControl,
       onSwitchMode,
       provider,
-      remoteSessionId,
+      bridgeSessionId,
       sessionId,
       workspaceHookAdmission,
       workspaceMcpAdmission,
-      workspaceIdentity,
       workspacePath,
       worktreeCwd,
     ],
@@ -2942,25 +2754,9 @@ function ConversationComposerImpl({
         <div className="mb-6 w-full shrink-0">
           <ChatErrorBanner
             error={visibleError}
-            remoteKind={
-              remoteKind?.kind === "workspace" ? remoteKind.remoteTarget?.kind : undefined
-            }
-            onReconnect={
-              reconnectProject || remoteController
-                ? () => {
-                    const request = reconnectProject
-                      ? reconnectProject(workspaceKey)
-                      : remoteController?.dispatch({ type: "reconnect-workspace", workspaceKey });
-                    void request?.catch((error: unknown) =>
-                      logger.warn("[v4-composer] 项目重连失败", { error }),
-                    );
-                  }
-                : undefined
-            }
             onRetry={onRetryError}
             onDismiss={onDismissError}
             onOpenModelSettings={onOpenModelSettings}
-            modelConfigTarget={modelConfigTarget}
           />
         </div>
       ) : null}
@@ -2993,7 +2789,7 @@ function ConversationComposerImpl({
       ) : null}
       {/* 与横幅实际渲染条件一致，仅隐藏入口，不清除任务状态。 */}
       {!visibleError && initialization?.status !== "failed" ? (
-        <ComposerStatusRow key={JSON.stringify([workspaceIdentity, workspacePath, sessionId])}>
+        <ComposerStatusRow key={JSON.stringify([undefined, workspacePath, sessionId])}>
           {statusContent}
         </ComposerStatusRow>
       ) : null}
@@ -3039,14 +2835,9 @@ function ConversationComposerImpl({
         <ChatPromptEditor
           extraPlugins={elementMentionPlugin}
           workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
           taskId={sessionId}
           skillCatalogSessionId={skillCatalogSessionId}
-          placeholder={
-            remoteAvailable
-              ? normalPlaceholder
-              : intl.formatMessage({ id: "remote.conversation.sendUnavailable" })
-          }
+          placeholder={normalPlaceholder}
           disabled={disabled || (mode === "reject" && !recoveryAvailable)}
           submitting={pending}
           submitDisabled={
@@ -3065,7 +2856,6 @@ function ConversationComposerImpl({
             hasConversationSelectionReferences ||
             hasPluginUiContexts
           }
-          enterSubmits={enterSubmits}
           onModifiedSubmit={modifiedEnterSubmits ? handleModifiedEditorSubmit : undefined}
           submitLabel={sendTooltipTitle}
           showSlashButton
@@ -3077,8 +2867,6 @@ function ConversationComposerImpl({
           inputTestId={TID_V4_COMPOSER_INPUT}
           inputApiRef={inputApiRef}
           promptHistory={promptHistory}
-          avoidIosInputFocusZoom={avoidIosInputFocusZoom}
-          compactPlaceholder={compactMobilePlaceholder}
           // Bugfix 原因：命令目录必须完整来自 CLI workspace slash catalog；UI 只在
           // secondary pane 按产品能力隐藏 goal，不再追加任何内建命令或别名。
           excludedSlashCommandNames={suppressGoalCommands ? ["goal"] : undefined}

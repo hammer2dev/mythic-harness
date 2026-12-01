@@ -26,6 +26,7 @@ import {
   getV4CompactMarkers,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4CompactMarker,
   waitForV4ComposerText,
@@ -137,8 +138,7 @@ async function waitForIdle() {
   );
 }
 async function sendAndComplete(marker: string) {
-  await sendV4Prompt(prompt(marker));
-  await waitForV4ComposerText("", "普通输入没有被接受");
+  await sendV4PromptAndWaitAccepted(prompt(marker), marker, "普通输入没有被接受");
   await waitForUpstreamNetworkCapture(marker);
   await waitForIdle();
 }

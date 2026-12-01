@@ -1,19 +1,19 @@
 import { clearAppData } from "#e2e/helpers/desktop-app";
+import { waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   E2E_REPLY_TOKEN,
   assertVisibleV4UserMessagesNotContaining,
   clickV4Stop,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4ConversationState,
   waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
-import {
-  expectNoUpstreamRequestForTextWithin,
-  waitForUpstreamRequestContaining,
-} from "#e2e/helpers/conversation-session-network";
+import { expectNoUpstreamRequestForTextWithin } from "#e2e/helpers/conversation-session-network";
 import { waitForQueueContaining, waitForQueueCount } from "#e2e/helpers/conversation-session-queue";
+
+const FIRST_EVENT_GATE = "upstream-prewarming-queue-first-event-gate";
 
 describe("会话区 Prewarming Queue E2E", () => {
   after(async () => {
@@ -32,19 +32,10 @@ describe("会话区 Prewarming Queue E2E", () => {
     const firstPrompt = `E2E_PREWARMING_DELAY ${firstMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
     const queuedPrompt = `${queuedMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
 
-    await sendV4Prompt(firstPrompt);
-    await waitForV4ComposerText("", "prewarming 首轮发送后输入框没有清空");
-    await waitForV4UserMessageContaining(firstPrompt);
-    await waitForUpstreamRequestContaining(firstMarker);
-    const prewarmingSnapshot = await waitForV4ConversationState(
-      (snapshot) =>
-        Boolean(snapshot.sessionId || snapshot.taskId) &&
-        snapshot.queueCount === 0 &&
-        (snapshot.state === "submitting" || snapshot.state === "streaming"),
-      "首轮发送后没有进入 prewarming/running 窗口",
-      10000,
-    );
-    expect(prewarmingSnapshot.queueCount).toBe(0);
+    await sendV4PromptAndWaitAccepted(firstPrompt, firstPrompt, "prewarming 首轮没有被接纳");
+    // 回放此时只写过 SSE 注释，首个模型事件仍停在 gate 后。
+    await waitForControlledReplay(FIRST_EVENT_GATE);
+    await waitForQueueCount(0);
 
     await sendV4Prompt(queuedPrompt);
     await waitForV4ComposerText("", "prewarming 中第二条发送后输入框没有清空");
@@ -57,10 +48,7 @@ describe("会话区 Prewarming Queue E2E", () => {
 
     await clickV4Stop();
     await waitForV4ConversationState(
-      (snapshot) =>
-        snapshot.state !== "submitting" &&
-        snapshot.state !== "streaming" &&
-        snapshot.queueCount === 1,
+      (snapshot) => snapshot.state === "idle" && snapshot.queueCount === 1,
       "停止 prewarming 首轮后没有保留 queued prompt",
       30000,
     );

@@ -45,7 +45,10 @@ import type { SettingsModelProviderTarget } from "@/lib/settingsNavigation.js";
 import { InlineEditableProviderCard } from "@/settings/model-provider-section/InlineEditableProviderCard.js";
 import { resolveProviderConnectionApiFormatDisplayLabel } from "@/settings/model-provider-section/ProviderApiFormatSelect.js";
 import { serializePersonalProviderDraft } from "@/settings/model-provider-section/ProviderDraftSave.js";
-import { useProviderDetailFeedback } from "@/settings/model-provider-section/ProviderDetailFeedback.js";
+import {
+  ProviderDetailFeedbackBoundary,
+  useProviderDetailFeedback,
+} from "@/settings/model-provider-section/ProviderDetailFeedback.js";
 import { ProviderLogo } from "@/settings/model-provider-section/ProviderLogo.js";
 import { ProviderTemplatePicker } from "@/settings/model-provider-section/ProviderTemplatePicker.js";
 
@@ -57,16 +60,30 @@ const wideColumns =
   "@min-[37rem]/model-gateway:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.6fr)_4rem_6.5rem]";
 const wideCell = "hidden min-w-0 @min-[37rem]/model-gateway:block";
 
-export function ModelProviderSection({
+type ModelProviderSectionProps = Parameters<typeof useModelProviders>[0] & {
+  pendingModelProviderTarget?: SettingsModelProviderTarget;
+  onConsumePendingModelProviderTarget(): void;
+};
+
+export function ModelProviderSection(props: ModelProviderSectionProps) {
+  // Bug 原因：反馈边界原先挂在旧的分栏详情面板上，迁移到弹窗流程后整页没有 provider，
+  // 连接测试/开关失败的反馈全部落进 no-op context。边界必须覆盖列表与弹窗所在的整棵树。
+  return (
+    <div className="relative min-w-0">
+      <ProviderDetailFeedbackBoundary>
+        <ModelProviderSectionContent {...props} />
+      </ProviderDetailFeedbackBoundary>
+    </div>
+  );
+}
+
+function ModelProviderSectionContent({
   pendingModelProviderTarget,
   onConsumePendingModelProviderTarget,
   ...target
-}: Parameters<typeof useModelProviders>[0] & {
-  pendingModelProviderTarget?: SettingsModelProviderTarget;
-  onConsumePendingModelProviderTarget(): void;
-}) {
+}: ModelProviderSectionProps) {
   const { intl } = useZCodeIntl();
-  const { showFeedback } = useProviderDetailFeedback();
+  const { dismissFeedback, showFeedback } = useProviderDetailFeedback();
   const connection = useModelProviders(target);
   const { previewPersonalProvider, saveProvider } = connection;
   const providers = connection.modelProviders.filter(
@@ -261,7 +278,19 @@ export function ModelProviderSection({
           setQuery("");
         }
       }
+      const savedProviderName = providerName;
       changeDialog(null);
+      if (dialog.kind !== "delete") {
+        // 弹窗内的边界会随弹窗卸载；在页面边界补一条成功反馈，避免保存后无确认。
+        showFeedback({
+          key: `provider-dialog-save:${selected?.providerId ?? "created"}`,
+          message: intl.formatMessage(
+            { id: "settings.modelProvider.providerSaveSuccess" },
+            { provider: savedProviderName },
+          ),
+          state: "success",
+        });
+      }
     } catch {
       setDialogError(true);
     } finally {
@@ -284,6 +313,19 @@ export function ModelProviderSection({
     } finally {
       setSwitchesPending((previous) => previous.filter((providerId) => providerId !== id));
     }
+  }
+
+  async function refreshProviders() {
+    const key = "provider-refresh";
+    dismissFeedback(key);
+    if (await connection.refresh()) return;
+    showFeedback({
+      key,
+      state: "failure",
+      message: intl.formatMessage({ id: "settings.modelProvider.operationFailed" }),
+      dismissible: true,
+      dismissLabel: intl.formatMessage({ id: "common.close" }),
+    });
   }
 
   const filter = query.trim().toLowerCase();
@@ -330,8 +372,10 @@ export function ModelProviderSection({
         <Button
           type="button"
           variant="outline"
+          data-testid="model-provider-refresh"
+          aria-label={intl.formatMessage({ id: "settings.modelProvider.refresh" })}
           disabled={connection.refreshing}
-          onClick={() => void connection.refresh()}
+          onClick={() => void refreshProviders()}
         >
           <RefreshCw className={cn(connection.refreshing && "animate-spin")} aria-hidden="true" />
           {intl.formatMessage({ id: "settings.modelProvider.refresh" })}
@@ -391,134 +435,138 @@ export function ModelProviderSection({
               (opener?.isConnected ? opener : newProviderButtonRef.current)?.focus();
             }}
           >
-            <DialogHeader className="pr-8">
-              <div className="flex min-w-0 items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={savingDialog}
-                  data-testid={TID_MODEL_PROVIDER_TEMPLATE_BACK_BUTTON}
-                  aria-label={intl.formatMessage({ id: "common.back" })}
-                  onClick={goBack}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                </Button>
-                <DialogTitle>{dialogTitle}</DialogTitle>
-              </div>
-              {dialogKind !== "delete" ? (
-                <DialogDescription className="sr-only">{dialogTitle}</DialogDescription>
-              ) : null}
-            </DialogHeader>
-            <div
-              ref={bodyRef}
-              inert={savingDialog}
-              className="min-h-0 space-y-3 overflow-y-auto px-1"
-            >
-              {dialogKind === "picker" ? (
-                <ProviderTemplatePicker
-                  templates={connection.providerTemplates}
-                  onSelect={(input) => void selectTemplate(input)}
-                />
-              ) : dialogKind === "delete" ? (
-                <DialogDescription>
-                  {intl.formatMessage({ id: "settings.modelProvider.deleteConfirmDescription" })}
-                </DialogDescription>
-              ) : selected ? (
-                <InlineEditableProviderCard
-                  key={selected.providerId}
-                  provider={selected}
-                  providerToggleVisible={false}
-                  flushDraftRef={flushDraftRef}
-                  settingsRevision={connection.providerSettingsView?.revision}
-                  {...(dialogKind === "create"
-                    ? {
-                        onSave: saveDraftConnection,
-                        onAddPersonalModel: (_providerId: string, modelId: string) =>
-                          addDraftModel(modelId),
-                        onCommitDraftModel: replaceDraftModel,
-                        onResolveDraftModel: resolveDraftModel,
-                        onListDraftModels: () => {
-                          const draft = getDraft();
-                          return connection.listDraftModels(
-                            draft.providerId,
-                            serializePersonalProviderDraft(draft),
-                          );
-                        },
-                        onSetPersonalModelEnabled: async (
-                          _providerId: string,
-                          modelId: string,
-                          enabled: boolean,
-                        ) => {
-                          const model = getDraft().models.find((item) => item.modelId === modelId);
-                          if (model)
-                            replaceDraftModel(modelId, {
-                              ...model,
-                              config: { ...model.config, enabled },
-                              personalConfig: { ...model.personalConfig, enabled },
-                              hasPersonalConfig: true,
-                            });
-                        },
-                        onDeletePersonalModel: async (_providerId: string, modelId: string) => {
-                          updateDraftModels((models) =>
-                            models.filter((model) => model.modelId !== modelId),
-                          );
-                        },
-                      }
-                    : {
-                        onSave: saveExistingProvider,
-                        onAddPersonalModel: connection.addPersonalModel,
-                        onSavePersonalModelDraft: connection.savePersonalModelDraft,
-                        onSetPersonalModelEnabled: connection.setPersonalModelEnabled,
-                        onDeletePersonalModel: connection.deletePersonalModel,
-                        onReorderModelIds: (ids: string[]) =>
-                          connection
-                            .reorderProviderModels(selected.providerId, ids)
-                            .then(() => undefined),
-                        onTestModel: connection.testModelConnectivity,
-                      })}
-                />
-              ) : dialogKind === "create" && !dialogError ? (
-                <p
-                  role="status"
-                  className="flex items-center gap-2 text-ui-base text-foreground-subtle"
-                >
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  {intl.formatMessage({ id: "common.loading" })}
-                </p>
-              ) : null}
-              {dialogError ? (
-                <p role="alert" className="text-ui-sm text-destructive">
-                  {intl.formatMessage({ id: "settings.modelProvider.operationFailed" })}
-                </p>
-              ) : null}
-            </div>
-            {dialogKind !== "picker" ? (
-              <DialogFooter>
-                {dialogKind === "delete" ? (
-                  <Button variant="outline" disabled={savingDialog} onClick={goBack}>
-                    {intl.formatMessage({ id: "common.cancel" })}
+            <ProviderDetailFeedbackBoundary placement="dialog">
+              <DialogHeader className="pr-8">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={savingDialog}
+                    data-testid={TID_MODEL_PROVIDER_TEMPLATE_BACK_BUTTON}
+                    aria-label={intl.formatMessage({ id: "common.back" })}
+                    onClick={goBack}
+                  >
+                    <ArrowLeft aria-hidden="true" />
                   </Button>
+                  <DialogTitle>{dialogTitle}</DialogTitle>
+                </div>
+                {dialogKind !== "delete" ? (
+                  <DialogDescription className="sr-only">{dialogTitle}</DialogDescription>
                 ) : null}
-                <Button
-                  type="button"
-                  data-testid="model-provider-dialog-done"
-                  variant={dialogKind === "delete" ? "destructive" : "default"}
-                  disabled={savingDialog || !selected}
-                  onClick={() => void finishDialog()}
-                >
-                  {savingDialog ? (
-                    <LoaderCircle className="animate-spin" aria-hidden="true" />
+              </DialogHeader>
+              <div
+                ref={bodyRef}
+                inert={savingDialog}
+                data-model-provider-dialog-body="true"
+                className="min-h-0 space-y-3 overflow-y-auto px-1"
+              >
+                {dialogKind === "picker" ? (
+                  <ProviderTemplatePicker
+                    templates={connection.providerTemplates}
+                    onSelect={(input) => void selectTemplate(input)}
+                  />
+                ) : dialogKind === "delete" ? (
+                  <DialogDescription>
+                    {intl.formatMessage({ id: "settings.modelProvider.deleteConfirmDescription" })}
+                  </DialogDescription>
+                ) : selected ? (
+                  <InlineEditableProviderCard
+                    key={selected.providerId}
+                    provider={selected}
+                    flushDraftRef={flushDraftRef}
+                    settingsRevision={connection.providerSettingsView?.revision}
+                    {...(dialogKind === "create"
+                      ? {
+                          onSave: saveDraftConnection,
+                          onAddPersonalModel: (_providerId: string, modelId: string) =>
+                            addDraftModel(modelId),
+                          onCommitDraftModel: replaceDraftModel,
+                          onResolveDraftModel: resolveDraftModel,
+                          onListDraftModels: () => {
+                            const draft = getDraft();
+                            return connection.listDraftModels(
+                              draft.providerId,
+                              serializePersonalProviderDraft(draft),
+                            );
+                          },
+                          onSetPersonalModelEnabled: async (
+                            _providerId: string,
+                            modelId: string,
+                            enabled: boolean,
+                          ) => {
+                            const model = getDraft().models.find(
+                              (item) => item.modelId === modelId,
+                            );
+                            if (model)
+                              replaceDraftModel(modelId, {
+                                ...model,
+                                config: { ...model.config, enabled },
+                                personalConfig: { ...model.personalConfig, enabled },
+                                hasPersonalConfig: true,
+                              });
+                          },
+                          onDeletePersonalModel: async (_providerId: string, modelId: string) => {
+                            updateDraftModels((models) =>
+                              models.filter((model) => model.modelId !== modelId),
+                            );
+                          },
+                        }
+                      : {
+                          onSave: saveExistingProvider,
+                          onAddPersonalModel: connection.addPersonalModel,
+                          onSavePersonalModelDraft: connection.savePersonalModelDraft,
+                          onSetPersonalModelEnabled: connection.setPersonalModelEnabled,
+                          onDeletePersonalModel: connection.deletePersonalModel,
+                          onReorderModelIds: (ids: string[]) =>
+                            connection
+                              .reorderProviderModels(selected.providerId, ids)
+                              .then(() => undefined),
+                          onTestModel: connection.testModelConnectivity,
+                        })}
+                  />
+                ) : dialogKind === "create" && !dialogError ? (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 text-ui-base text-foreground-subtle"
+                  >
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    {intl.formatMessage({ id: "common.loading" })}
+                  </p>
+                ) : null}
+                {dialogError ? (
+                  <p role="alert" className="text-ui-sm text-destructive">
+                    {intl.formatMessage({ id: "settings.modelProvider.operationFailed" })}
+                  </p>
+                ) : null}
+              </div>
+              {dialogKind !== "picker" ? (
+                <DialogFooter>
+                  {dialogKind === "delete" ? (
+                    <Button variant="outline" disabled={savingDialog} onClick={goBack}>
+                      {intl.formatMessage({ id: "common.cancel" })}
+                    </Button>
                   ) : null}
-                  {intl.formatMessage({
-                    id:
-                      dialogKind === "delete"
-                        ? "settings.modelProvider.deleteConfirmAction"
-                        : "settings.modelProvider.finish",
-                  })}
-                </Button>
-              </DialogFooter>
-            ) : null}
+                  <Button
+                    type="button"
+                    data-testid="model-provider-dialog-done"
+                    variant={dialogKind === "delete" ? "destructive" : "default"}
+                    disabled={savingDialog || !selected}
+                    onClick={() => void finishDialog()}
+                  >
+                    {savingDialog ? (
+                      <LoaderCircle className="animate-spin" aria-hidden="true" />
+                    ) : null}
+                    {intl.formatMessage({
+                      id:
+                        dialogKind === "delete"
+                          ? "settings.modelProvider.deleteConfirmAction"
+                          : "settings.modelProvider.finish",
+                    })}
+                  </Button>
+                </DialogFooter>
+              ) : null}
+            </ProviderDetailFeedbackBoundary>
           </DialogContent>
         ) : null}
       </Dialog>

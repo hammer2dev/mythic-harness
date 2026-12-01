@@ -18,6 +18,7 @@ import {
   type ExtensionViewPageSnapshot,
 } from "@/extension-slots/adapters/extensionViewPage.js";
 import type { ExtensionViewPaneProps } from "@/extension-slots/contract.js";
+import { findExtensionRunStatus } from "@/extension-slots/domain/slotSelectors.js";
 
 const IDLE_SNAPSHOT: ExtensionViewPageSnapshot = {
   phase: "preparing",
@@ -45,11 +46,13 @@ export function ExtensionViewPane({
   const service = useExtensionsService();
   const viewsService = useExtensionViewsService();
   // 视图声明来自 Window Host 的静态表（§16.1）；实例要等扩展进程连上（快照的 gen）才能创建。
-  const { gen, declared, appScoped } = useExtensionSlotsState(service, (state) => {
+  const { gen, declared, declaredInHost, appScoped } = useExtensionSlotsState(service, (state) => {
     const view = findStaticView(state.table, tab.viewId);
     return {
       gen: state.snapshot?.gen ?? null,
       declared: Boolean(view),
+      // Host events announce a new generation before its inventory has been applied.
+      declaredInHost: Boolean(view && findExtensionRunStatus(state, view.pluginId)),
       appScoped: view?.scope === "app",
     };
   });
@@ -62,13 +65,12 @@ export function ExtensionViewPane({
     if (appScoped) return JSON.stringify({ kind: "app" } satisfies ResolvedScope);
     const workspace = {
       workspacePath: target.workspacePath,
-      ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
     };
     const scope: ResolvedScope = sessionId
       ? { kind: "session", workspace, sessionId }
       : { kind: "workspace", workspace };
     return JSON.stringify(scope);
-  }, [appScoped, sessionId, target.workspaceIdentity, target.workspacePath]);
+  }, [appScoped, sessionId, target.workspacePath]);
   const scopeKind = appScoped ? "app" : sessionId ? "session" : "workspace";
   // file.viewer 的打开对象（§16.5）同样按值做依赖：标签对象换了引用不重建实例。
   const inputKey = tab.input ? JSON.stringify(tab.input) : null;
@@ -79,7 +81,7 @@ export function ExtensionViewPane({
   const [page, setPage] = useState<ExtensionViewPage | null>(null);
 
   useEffect(() => {
-    if (!viewsService || !sandbox || gen === null || !declared) return;
+    if (!viewsService || !sandbox || gen === null || !declaredInHost) return;
     const created = createExtensionViewPage({
       service: viewsService,
       platform: sandbox,
@@ -94,7 +96,7 @@ export function ExtensionViewPane({
       setPage((current) => (current === created ? null : current));
       void created.dispose();
     };
-  }, [declared, gen, inputKey, sandbox, scopeKey, tab.viewId, viewsService]);
+  }, [declaredInHost, gen, inputKey, sandbox, scopeKey, tab.viewId, viewsService]);
 
   useEffect(() => {
     page?.setLocale(locale);

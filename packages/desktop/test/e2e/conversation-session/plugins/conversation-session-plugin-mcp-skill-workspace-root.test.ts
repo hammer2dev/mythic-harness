@@ -1,18 +1,13 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
-import {
-  clearAppData,
-  clickTestIdByDom,
-  DEFAULT_WORKSPACE,
-  getE2EAppDataPaths,
-} from "#e2e/helpers/desktop-app";
+import { clearAppData, DEFAULT_WORKSPACE, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { PLUGIN_MCP_PLUGIN_ID, PLUGIN_MCP_PLUGIN_ROOT } from "#e2e/helpers/plugin-mcp-skill";
 import {
   clickPluginControl,
   getPluginList,
   hasPluginControl,
+  leavePluginManagementSettings,
   openPluginManagementSettings,
   selectPluginSettingsScope,
   waitForPluginControl,
@@ -27,7 +22,7 @@ import {
 const WORKSPACE_PLUGIN_ID = "e2e-plugin-mcp-ping@inline";
 
 async function workspacePluginTrustState(): Promise<string | undefined> {
-  const list = await getPluginList(DEFAULT_WORKSPACE, undefined, "workspace");
+  const list = await getPluginList(DEFAULT_WORKSPACE, "workspace");
   return list.plugins.find((plugin) => plugin.id === WORKSPACE_PLUGIN_ID)?.workspaceTrust?.state;
 }
 
@@ -85,7 +80,7 @@ describe("WPL-014 Workspace Plugin root E2E", () => {
     expect(await readWorkspacePluginConfig()).toEqual(workspaceConfig);
 
     await browser.keys(["Escape"]);
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
+    await leavePluginManagementSettings();
 
     // 新会话按信任重新发现插件：模型请求带上插件工具，并真实调用一次。
     await assertWorkspacePluginRuntime("E2E_PLUGIN_MCP_PING_WORKSPACE_TRUSTED");

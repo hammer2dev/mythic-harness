@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { createToolSearchCliFixture } from "./toolsearch-cli-process.js";
+import { assertToolSearchCliExit, type createToolSearchCliFixture } from "./toolsearch-cli-process.js";
 import { toolSearchBlocks, type ToolSearchRequest } from "./toolsearch-provider.js";
 
 export type SearchFixture = Awaited<ReturnType<typeof createToolSearchCliFixture>>;
@@ -60,10 +60,7 @@ export async function runFeedback(
   extra: string[] = [],
 ) {
   const run = await fixture.start(["--toolsearch-mode", mode, ...extra, "-p", marker]).done;
-  expect({ code: run.code, stderr: run.code === 0 ? "" : run.stderr }).toEqual({
-    code: 0,
-    stderr: "",
-  });
+  assertToolSearchCliExit(run);
   return (JSON.parse(run.stdout) as { sessionId: string }).sessionId;
 }
 

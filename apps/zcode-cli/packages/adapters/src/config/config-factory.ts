@@ -17,7 +17,6 @@ import {
   DefaultRuntimeConfig,
   createWorkspaceHookBundleSnapshot,
 } from "@zcode/contracts";
-import { remoteWorkspaceTrustIdentity } from "@zcode/shared";
 import {
   buildWorkspaceHookBundleSnapshot,
   readWorkspaceHookScriptStates,
@@ -58,7 +57,6 @@ export interface ConfigFactoryOptions {
   /** Working directory used to discover project config files */
   workingDirectory?: string;
   /** Opaque workspace identity supplied by the existing Host resolver; local callers fall back to workspacePath. */
-  workspaceIdentity?: string;
   /**
    * Hook Trust identity（D23），由调用方经 resolveWorkspaceHookTrustIdentityForWorkspace 预先算好。
    * createConfig 是同步函数，而 resolver 需要异步读取 .git 链接，所以不在这里解析。
@@ -317,15 +315,10 @@ function assembleConfig(
     options.cliOverrides?.hooks,
   ]);
   const workspacePath = resolve(options.workingDirectory ?? process.cwd());
-  const fallbackIdentity = options.workspaceIdentity?.trim();
   const workspaceHookSnapshotData = buildWorkspaceHookBundleSnapshot({
-    // 未经解析的 identity 与共享 resolver 同一规则：远程保留 host 命名空间、路径取执行目录，
-    // 其他自报 identity 忽略。
-    workspaceIdentity:
-      options.workspaceHookTrustIdentity?.trim() ||
-      (fallbackIdentity && remoteWorkspaceTrustIdentity(fallbackIdentity, workspacePath)) ||
-      workspacePath,
-    workspacePath,
+    // 已解析的 Trust identity 优先；缺省回退工作目录。
+    workspacePath: options.workspaceHookTrustIdentity ?? workspacePath,
+    sourceRootPath: workspacePath,
     sources: projectSummary.hookCandidates,
     runtimeRoot: workspaceHookRuntimeRoot,
     ...(workspaceHookScriptStates ? { scriptStates: workspaceHookScriptStates } : {}),
@@ -629,13 +622,11 @@ const nodeTrustIdentityFs: WorkspaceHookTrustIdentityFs = {
  */
 export function resolveWorkspaceHookTrustIdentityForWorkspace(input: {
   workspacePath: string;
-  workspaceIdentity?: string;
   env?: Record<string, string | undefined>;
 }): Promise<string> {
   return resolveWorkspaceHookTrustIdentity(
     {
       workspacePath: input.workspacePath,
-      ...(input.workspaceIdentity ? { workspaceIdentity: input.workspaceIdentity } : {}),
       dataBaseDir: resolveZCodeDataBaseDir(input.env),
     },
     nodeTrustIdentityFs,

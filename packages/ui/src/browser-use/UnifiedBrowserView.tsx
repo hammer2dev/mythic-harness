@@ -81,9 +81,8 @@ export function UnifiedBrowserView({
   onPageMetadataChange,
   onNavigationRequestHandled,
   workspacePath,
-  workspaceIdentity,
   workspaceKey,
-  remoteSessionId,
+  attachmentSessionId,
   sessionId,
   residencyGeneration,
   browserUseOperationUntil,
@@ -122,10 +121,9 @@ export function UnifiedBrowserView({
   /** 元素选择加入聊天所需的工作区路径（human 分支传入；agent 分支可不传）。 */
   workspacePath?: string;
   /** 元素选择上下文归属的工作区标识（human 分支传入）。 */
-  workspaceIdentity?: string;
   /** browser-use tab 创建时冻结的身份 scope；存在时优先于当前 workspace ambient props。 */
   workspaceKey?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   /** tab 创建时冻结的对话归属；不得用 dom-ready 到达时的 active task 回填。 */
   sessionId?: string;
   residencyGeneration?: number;
@@ -147,10 +145,10 @@ export function UnifiedBrowserView({
   const platform = usePlatform();
   const { intl } = useZCodeIntl();
   const desktopZoomFactor = useDesktopZoomFactor();
-  const effectiveWorkspaceKey = workspaceKey ?? (workspaceIdentity?.trim() || workspacePath);
+  const effectiveWorkspaceKey = workspaceKey ?? (workspacePath);
   const recentVisitsScopeKey = getBrowserVisitScopeKey({
     workspaceKey: effectiveWorkspaceKey ?? "",
-    ...(remoteSessionId ? { remoteSessionId } : {}),
+    ...(attachmentSessionId ? { attachmentSessionId } : {}),
     sessionId: sessionId ?? "",
   });
   const recentVisits = useBrowserRecentVisits(recentVisitsScopeKey);
@@ -357,12 +355,12 @@ export function UnifiedBrowserView({
       if (typeof webview.getWebContentsId !== "function") return;
       const webContentsId = safeWebviewCall(() => webview.getWebContentsId(), 0);
       if (webContentsId <= 0) return;
-      const effectiveWorkspaceKey = workspaceKey ?? (workspaceIdentity?.trim() || workspacePath);
+      const effectiveWorkspaceKey = workspaceKey ?? (workspacePath);
       const scopeFingerprint = JSON.stringify({
         active,
         webContentsId,
         workspaceKey: effectiveWorkspaceKey ?? "",
-        remoteSessionId: remoteSessionId ?? "",
+        attachmentSessionId: attachmentSessionId ?? "",
         sessionId: sessionId ?? "",
         residencyGeneration: residencyGeneration ?? null,
       });
@@ -376,7 +374,7 @@ export function UnifiedBrowserView({
         webContentsId,
         active,
         ...(effectiveWorkspaceKey ? { workspaceKey: effectiveWorkspaceKey } : {}),
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
         ...(sessionId ? { sessionId } : {}),
         ...(residencyGeneration === undefined ? {} : { residencyGeneration }),
       });
@@ -408,13 +406,12 @@ export function UnifiedBrowserView({
     [
       browserKey,
       platform,
-      remoteSessionId,
+      attachmentSessionId,
       residencyGeneration,
       sessionId,
       synchronizeInitialHumanViewport,
       webview,
       workspaceKey,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -467,7 +464,6 @@ export function UnifiedBrowserView({
     executeJs: (script) =>
       webview ? webview.executeJavaScript(script, true) : Promise.resolve({ status: "cancelled" }),
     workspacePath: workspacePath ?? "",
-    workspaceIdentity: workspaceKey ?? workspaceIdentity,
   });
   // 人类 tab 的「选择元素」就是设计模式的点选；Agent tab 仍用元素 chip 选择器，两者不同时拦截页面点击。
   const cancelPickingForDesign = useCallback(() => {
@@ -482,12 +478,12 @@ export function UnifiedBrowserView({
       isHumanBrowser && workspacePath
         ? {
             workspacePath,
-            ...((workspaceKey ?? workspaceIdentity)
-              ? { workspaceIdentity: workspaceKey ?? workspaceIdentity }
+            ...((workspaceKey ?? undefined)
+              ? { }
               : {}),
           }
         : null,
-    [isHumanBrowser, workspaceIdentity, workspaceKey, workspacePath],
+    [isHumanBrowser, workspaceKey, workspacePath],
   );
   const design = useBrowserDesignMode({
     captureElement,
@@ -497,8 +493,7 @@ export function UnifiedBrowserView({
     onSelectModeStart: cancelPickingForDesign,
     isVisible,
     probeEnabled: isHumanBrowser,
-    remoteSessionId,
-    workspaceIdentity,
+    attachmentSessionId,
     webview,
     webviewGeneration,
   });
@@ -870,7 +865,7 @@ export function UnifiedBrowserView({
   }, [guestAttachRetryNonce, isSelected, reportBrowserGuest]);
 
   useEffect(() => {
-    const effectiveWorkspaceKey = workspaceKey ?? (workspaceIdentity?.trim() || workspacePath);
+    const effectiveWorkspaceKey = workspaceKey ?? (workspacePath);
     if (!effectiveWorkspaceKey || !sessionId) return;
     // 恢复 URL 只有 lastRestorableUrlRef 一个数据源（只在主框架提交后写入），
     // 不再回退到 currentUrl：后者可能被未提交的导航或失败态改写。
@@ -879,7 +874,7 @@ export function UnifiedBrowserView({
       .browserViewReportResidency?.({
         tabId: browserKey,
         workspaceKey: effectiveWorkspaceKey,
-        ...(remoteSessionId ? { remoteSessionId } : {}),
+        ...(attachmentSessionId ? { attachmentSessionId } : {}),
         sessionId,
         selected: isSelected,
         visible: isVisible,
@@ -907,10 +902,9 @@ export function UnifiedBrowserView({
     isSelected,
     isVisible,
     platform,
-    remoteSessionId,
+    attachmentSessionId,
     sessionId,
     workspaceKey,
-    workspaceIdentity,
     workspacePath,
   ]);
 
@@ -1292,7 +1286,7 @@ export function UnifiedBrowserView({
       }
       className={cn(
         isVisible || shouldComposeSurface ? "flex" : "hidden",
-        "relative h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background",
+        "@container/browser-pane relative h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background",
       )}
     >
       <BrowserToolbar

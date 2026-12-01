@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   TID_SIDE_PANE_FULL_VIEW_ANSWER_BUBBLE,
   TID_SIDE_PANE_FULL_VIEW_ANSWER_BUBBLE_CLOSE,
@@ -31,9 +32,11 @@ const FLOATING_INPUT = `${HOST}[data-side-pane-full-view-host="floating"] [data-
 const TAB = "[data-side-pane-tab-id]";
 const ELICITATION_BODY = '[data-elicitation-dialog-body="true"]';
 const RUNNING = `[data-testid="${TID_SIDE_PANE_FULL_VIEW_RUNNING}"]`;
+const MINIMIZED_BUBBLE = `${HOST} [data-testid="${TID_SIDE_PANE_FULL_VIEW_BUBBLE}"]`;
 const ANSWER_BUBBLE = `${HOST} [data-testid="${TID_SIDE_PANE_FULL_VIEW_ANSWER_BUBBLE}"]`;
 const ANSWER_BUBBLE_OPEN = `${ANSWER_BUBBLE} > button:first-child`;
 const STREAM_WORKING_LABEL = `${HOST} [data-testid^="chat-assistant-history-trigger"]`;
+const ASK_REPLAY_FIXTURE = "upstream-conversation-side-pane-full-view-ask";
 
 describe("Side Pane 完整视图浮窗（SPFV provider）", () => {
   after(async () => {
@@ -133,36 +136,46 @@ describe("Side Pane 完整视图浮窗（SPFV provider）", () => {
     );
     await browser.keys("Enter");
     await waitForV4UserMessageContaining(`E2E_SPFV_ASK_${runId}`);
-    // 运行中（问答请求还没到）：焦点仍在浮窗，操作栏「⌃ / ⌄」右侧显示 loading。
-    await $(RUNNING).waitForDisplayed({ timeout: 10_000 });
-    // 浮窗占位保留整数时长；运行时顶部不再渲染折叠入口。
-    await browser.waitUntil(
-      () =>
-        browser.execute(
-          (inputSelector, labelSelector) => {
-            const placeholder =
-              document.querySelector(inputSelector)?.getAttribute("aria-placeholder") ?? "";
-            return (
-              /^(?:Working for [0-9]+[smhd]|工作中 [0-9]+ [秒分时天])/.test(placeholder) &&
-              !Array.from(document.querySelectorAll(labelSelector)).some((element) =>
-                /^(?:Working for|工作中)/.test(element.textContent?.trim() ?? ""),
-              )
-            );
-          },
-          FLOATING_INPUT,
-          STREAM_WORKING_LABEL,
-        ),
-      { timeout: 3_000, timeoutMsg: "运行中浮窗未显示整数时长，或顶部仍存在折叠入口" },
-    );
-    // 回放把问答响应延迟 4s：用户消息出现后立刻最小化，请求在最小化期间到达。
-    await $(`[data-testid="${TID_SIDE_PANE_FULL_VIEW_MINIMIZE}"]`).click();
+    await waitForControlledReplay(ASK_REPLAY_FIXTURE);
+    try {
+      // 运行中（问答请求还没到）：焦点仍在浮窗，操作栏「⌃ / ⌄」右侧显示 loading。
+      await $(RUNNING).waitForDisplayed({ timeout: 10_000 });
+      // 浮窗占位保留整数时长；运行时顶部不再渲染折叠入口。
+      await browser.waitUntil(
+        () =>
+          browser.execute(
+            (inputSelector, labelSelector) => {
+              const placeholder =
+                document.querySelector(inputSelector)?.getAttribute("aria-placeholder") ?? "";
+              return (
+                /^(?:Working for [0-9]+[smhd]|工作中 [0-9]+ [秒分时天])/.test(placeholder) &&
+                !Array.from(document.querySelectorAll(labelSelector)).some((element) =>
+                  /^(?:Working for|工作中)/.test(element.textContent?.trim() ?? ""),
+                )
+              );
+            },
+            FLOATING_INPUT,
+            STREAM_WORKING_LABEL,
+          ),
+        { timeout: 3_000, timeoutMsg: "运行中浮窗未显示整数时长，或顶部仍存在折叠入口" },
+      );
+      await $(`[data-testid="${TID_SIDE_PANE_FULL_VIEW_MINIMIZE}"]`).click();
+      await browser.waitUntil(
+        async () =>
+          (await $(HOST).getAttribute("data-floating")) === "minimized" &&
+          (await $(MINIMIZED_BUBBLE).isDisplayed()),
+        { timeout: 5_000, timeoutMsg: "问答请求释放前，浮窗未最小化并显示气泡" },
+      );
+    } finally {
+      await releaseControlledReplay(ASK_REPLAY_FIXTURE);
+    }
     await browser.waitUntil(
       async () =>
         (await $(HOST).getAttribute("data-floating")) === "collapsed" &&
         (await $(`${HOST} ${ELICITATION_BODY}`).isDisplayed()),
       { timeout: 60_000, timeoutMsg: "问答请求没有让最小化浮窗恢复并显示卡片" },
     );
-    expect(await $(`[data-testid="${TID_SIDE_PANE_FULL_VIEW_BUBBLE}"]`).isExisting()).toBe(false);
+    expect(await $(MINIMIZED_BUBBLE).isExisting()).toBe(false);
 
     const option = await $(`${HOST} ${ELICITATION_BODY}`).$("button=Use default");
     if (await option.isExisting()) {

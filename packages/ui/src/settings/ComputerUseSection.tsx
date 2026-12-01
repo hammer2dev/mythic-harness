@@ -8,11 +8,9 @@
 // 各查一次，不再定时轮询；状态存在共享缓存里，与输入框常驻入口读同一份。
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSettings } from "@/hooks/useSettingService.js";
-import type { CuaOsSupport, CuaPermissionKind, RemoteTarget } from "@zcode/shared";
+import type { CuaOsSupport, CuaPermissionKind } from "@zcode/shared";
 import {
-  DesktopCommandIds,
-  isRemoteWorkspaceIdentity,
-  ZCODE_CUA_OFFICIAL_PLUGIN_ID,
+  DesktopCommandIds,  ZCODE_CUA_OFFICIAL_PLUGIN_ID,
 } from "@zcode/shared";
 import { isCuaPermissionStatusAvailable, type CuaPermissionRestartOptions } from "@zcode/services";
 import { Button } from "@/components/ui/button.js";
@@ -51,9 +49,6 @@ interface ComputerUseSectionProps {
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
   workspacePath?: string | null;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
-  remoteTarget?: RemoteTarget | null;
   // SSH 远端设置页里 workspacePath 是远端路径；本机 Helper 状态查询必须使用本机 workspace 路径。
   localWorkspacePath?: string | null;
 }
@@ -63,9 +58,6 @@ export function ComputerUseSection({
   isMacDesktop,
   isWindowsDesktop = false,
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
-  remoteTarget,
   localWorkspacePath,
 }: ComputerUseSectionProps) {
   const { intl } = useZCodeIntl();
@@ -74,10 +66,7 @@ export function ComputerUseSection({
   const pluginManagementService = services.pluginManagementService;
   // cuaPermissionService 在 main 是可选字段（远端 host 无 CUA）；下方各 handler 在缺失时早退。
   const cuaPermissionService = services.cuaPermissionService;
-  const isLocalWorkspace =
-    !remoteSessionId &&
-    !remoteTarget &&
-    !(workspaceIdentity?.trim() && isRemoteWorkspaceIdentity(workspaceIdentity.trim()));
+  const isLocalWorkspace = true;
   // Windows 只复用插件总开关；macOS 才具备 TCC 权限、Helper 状态和附加设置能力。
   const supportsLocalMacWorkspace =
     !isWindowsDesktop &&
@@ -89,15 +78,12 @@ export function ComputerUseSection({
     isDesktop: isDesktop || isWindowsDesktop || supportsLocalMacWorkspace,
     isMacDesktop: isMacDesktop || supportsLocalMacWorkspace,
     isWindowsDesktop,
-    remoteSessionId,
-    remoteTarget,
-    workspaceIdentity,
   });
   // CUA 权限是 macOS 本机属性：仅完整 macOS 设置需要 Helper workspace 路径。
   const path = supportsLocalMacWorkspace ? (localWorkspacePath ?? workspacePath) : null;
   // 展示只跟 settled：fresh 每次查询开始都会落回 false，跟着它渲染会让授权按钮的文案
   // 在「验证中…」与终态之间切换、宽度随之跳变。
-  const { status, settled, refresh } = useCuaPermissionStatus(path ?? null, workspaceIdentity);
+  const { status, settled, refresh } = useCuaPermissionStatus(path ?? null, undefined);
   const availableStatus = status && isCuaPermissionStatusAvailable(status) ? status : null;
 
   // macOS 版本门槛：低版本系统上 Helper 被 LaunchServices -10825 拒启，表象是授权反复无响应。
@@ -144,13 +130,11 @@ export function ComputerUseSection({
     // 复用 Plugins 分区同一条初始化路径，确保 store 已加载 zcode-cua 的 enabled 态。
     void initializePlugins({
       workspacePath,
-      workspaceIdentity,
       pluginService: pluginManagementService,
     });
   }, [
     supportsComputerUseSettings,
     workspacePath,
-    workspaceIdentity,
     pluginManagementService,
     initializePlugins,
   ]);
@@ -162,10 +146,10 @@ export function ComputerUseSection({
   const returnRecoveryRef = useRef(createCuaPermissionReturnRecoveryState());
   useEffect(() => {
     returnRecoveryRef.current = createCuaPermissionReturnRecoveryState(
-      workspaceIdentity?.trim() || path || "<none>",
+      path || "<none>",
     );
     pendingGrantSessionIdRef.current = undefined;
-  }, [path, workspaceIdentity]);
+  }, [path]);
   // 重启 Helper 后验证仍持续 stale → 显示"重启 ZCode"兜底按钮。accessibility 变 granted 时自愈清除。
   const [verifyTimedOut, setVerifyTimedOut] = useState(false);
   // 卸载守卫：异步 fetch / 重启 / 切换完成时若组件已卸载，跳过 setState。
@@ -173,14 +157,12 @@ export function ComputerUseSection({
   const pluginToggleGenerationRef = useRef(0);
   const pluginToggleContextKey = [
     workspacePath ?? "",
-    workspaceIdentity ?? "",
+    "",
     localWorkspacePath ?? "",
-    remoteSessionId ?? "",
-    remoteTarget ? "remote" : "local",
   ].join("\u0000");
   const pluginToggleContextKeyRef = useRef(pluginToggleContextKey);
   pluginToggleContextKeyRef.current = pluginToggleContextKey;
-  const helperContextKey = [path ?? "", workspaceIdentity?.trim() ?? ""].join("\u0000");
+  const helperContextKey = [path ?? "", ""].join("\u0000");
   const helperContextKeyRef = useRef(helperContextKey);
   helperContextKeyRef.current = helperContextKey;
   const activeOnboardingOperationIdRef = useRef<string | null>(null);
@@ -211,18 +193,18 @@ export function ComputerUseSection({
         platformRef.current.cancelCuaPermissionOnboarding?.(operationId);
       }
     },
-    [path, workspaceIdentity],
+    [path],
   );
 
   const onRestart = useCallback(
     (
       targetPath = path,
-      targetWorkspaceIdentity = workspaceIdentity,
+      targetWorkspaceKey = undefined,
       restartOptions?: CuaPermissionRestartOptions,
     ): Promise<boolean> => {
       if (!targetPath || !services || !cuaPermissionService) return Promise.resolve(false);
       if (restartPromiseRef.current) return restartPromiseRef.current;
-      const targetContextKey = [targetPath, targetWorkspaceIdentity?.trim() ?? ""].join("\u0000");
+      const targetContextKey = targetPath;
       if (helperContextKeyRef.current === targetContextKey) {
         setVerifyTimedOut(false);
       }
@@ -232,7 +214,6 @@ export function ComputerUseSection({
         try {
           const result = await cuaPermissionService.restartHelper(
             targetPath,
-            targetWorkspaceIdentity,
             restartOptions,
           );
           if (!result.ok && mountedRef.current) {
@@ -248,7 +229,7 @@ export function ComputerUseSection({
 
           // Helper socket 已健康不代表 tccd 状态已经传播完成；短轮询确认 stale 是否消失。
           const stillStale = await waitForAccessibilityNotStale(() =>
-            cuaPermissionService.getStatus(targetPath, targetWorkspaceIdentity),
+            cuaPermissionService.getStatus(targetPath, targetWorkspaceKey),
           );
           // 授权过程中可能切换 workspace；旧操作仍完成必要副作用，但不能污染新页面的升级提示。
           if (mountedRef.current && helperContextKeyRef.current === targetContextKey) {
@@ -284,13 +265,13 @@ export function ComputerUseSection({
       restartPromiseRef.current = operation;
       return operation;
     },
-    [path, workspaceIdentity, services, refresh, intl],
+    [path, services, refresh, intl],
   );
 
   const applyPendingGrant = useCallback(
     async (
       expectedClaim?: CuaPermissionReturnRecoveryClaim,
-      target?: { workspacePath: string; workspaceIdentity?: string },
+      target?: { workspacePath: string; },
       onboardingSessionId?: string,
     ): Promise<boolean> => {
       const claim = expectedClaim ?? captureCuaPermissionReturnRecovery(returnRecoveryRef.current);
@@ -303,7 +284,7 @@ export function ComputerUseSection({
       if (!isCuaPermissionReturnRecoveryCurrent(claim.state, claim)) return false;
       // A 发起授权后切到 B，返回结果仍属于当前 renderer/host 的 A runtime。用点击时捕获的 identity
       // 完成必要 restart；只让后续展示刷新服从当前 props，不能因 UI generation 变化丢掉副作用。
-      const ok = await onRestart(target?.workspacePath, target?.workspaceIdentity, {
+      const ok = await onRestart(target?.workspacePath, undefined, {
         reason: "permission_granted",
         ...((onboardingSessionId ?? pendingGrantSessionIdRef.current)
           ? {
@@ -383,7 +364,6 @@ export function ComputerUseSection({
       const recoveryTarget = path
         ? {
             workspacePath: path,
-            ...(workspaceIdentity ? { workspaceIdentity } : {}),
           }
         : null;
       try {
@@ -393,7 +373,7 @@ export function ComputerUseSection({
         }
         // 设置页行按钮过去直接使用 lastKnown 状态；另一窗口刚完成授权或当前刷新
         // in-flight 时仍会打开过期 pane。点击边沿重新查询 Helper，只允许当前 denied/stale 的精确项。
-        let currentStatus = await cuaPermissionService.getStatus(path, workspaceIdentity, {
+        let currentStatus = await cuaPermissionService.getStatus(path, {
           includeFunctionalProbes: false,
         });
         // 从系统设置授权返回后 App 会重启 Helper 才能读到新 TCC 授权，这段窗口内查询拿到的是
@@ -414,7 +394,7 @@ export function ComputerUseSection({
           ) {
             return;
           }
-          currentStatus = await cuaPermissionService.getStatus(path, workspaceIdentity, {
+          currentStatus = await cuaPermissionService.getStatus(path, {
             includeFunctionalProbes: false,
           });
         }
@@ -509,7 +489,7 @@ export function ComputerUseSection({
         }
       }
     },
-    [platform, path, services, workspaceIdentity, intl, applyPendingGrant, refresh],
+    [platform, path, services, intl, applyPendingGrant, refresh],
   );
 
   const onManualRestart = useCallback((): void => {

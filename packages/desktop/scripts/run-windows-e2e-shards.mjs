@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* eslint-disable max-lines -- Windows E2E 父 runner 需要集中维护构建、分片、取消和 summary 完整性门禁。 */
 
-import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { cpus, totalmem } from "node:os";
+import { cpus, tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -91,7 +91,7 @@ export function resolveWindowsE2EShardTotal({
   return 1;
 }
 
-export function listDefaultFormalE2ESpecs(desktopDir, env = process.env) {
+export function listDefaultFormalE2ESpecs(desktopDir) {
   const e2eDir = join(desktopDir, "test/e2e");
   const specs = [];
   const visit = (directory, relativeDirectory = "") => {
@@ -108,7 +108,7 @@ export function listDefaultFormalE2ESpecs(desktopDir, env = process.env) {
         entry.isFile() &&
         entry.name.endsWith(".test.ts") &&
         entry.name !== "upstream-provider.test.ts" &&
-        isFormalSpecAdmittedByEnvironment(`./test/e2e/${relativePath}`, env)
+        isFormalSpecAdmittedByEnvironment(`./test/e2e/${relativePath}`)
       ) {
         specs.push(`./test/e2e/${relativePath}`);
       }
@@ -159,6 +159,15 @@ export function createWindowsE2ERunId({ timestamp, processId, entropy }) {
   return `${formatRunId(timestamp)}-p${processId}-${entropy}`;
 }
 
+function createWindowsE2EHomeDir(tempRoot, desktopDir, runId, shardName) {
+  // Windows 预装运行时的 Python 模块和 DLL 路径还有多层目录，HOME 不能复用完整 runId。
+  const key = createHash("sha256")
+    .update(JSON.stringify([resolve(desktopDir), runId, shardName]))
+    .digest("hex")
+    .slice(0, 12);
+  return join(tempRoot, `.e2e-home-${key}`);
+}
+
 function createBuildEnv(env) {
   const { NODE_OPTIONS: _nodeOptions, ...buildEnv } = env;
   // 修复原因：从 ZCode 客户端 shell 运行时，构建会继承 ZCODE_ENV=production / ZCODE_BASE_URL，
@@ -198,10 +207,10 @@ export function createWindowsE2EShardPlan({
   const artifactRoot = resolve(
     env.ZCODE_E2E_ARTIFACT_DIR?.trim() || join(desktopDir, ".e2e-artifacts", runId),
   );
-  const explicitHomeRoot = env.ZCODE_E2E_HOME_DIR?.trim();
-  // 修复原因：单 shard runner 也可能并发启动；默认 HOME 若固定为 `.e2e-home`，
-  // 不同 runId 会互相清理进程和状态。显式 HOME 保持调用方语义，默认 HOME 才追加 runId。
-  const homeRoot = resolve(explicitHomeRoot || join(desktopDir, `.e2e-home-${runId}`));
+  const explicitHome = env.ZCODE_E2E_HOME_DIR?.trim();
+  const homeRoot = explicitHome ? resolve(explicitHome) : undefined;
+  // Windows 的 TEMP 可能是 8.3 短别名，Node 文件监听需要对应的真实目录。
+  const windowsTempRoot = !homeRoot && platform === "win32" ? realpathSync.native(tmpdir()) : undefined;
   const sharded = shardTotal > 1;
   const useWeightedSpecBuckets =
     sharded &&
@@ -257,16 +266,16 @@ export function createWindowsE2EShardPlan({
     const shardName = `shard-${shardIndex}-of-${shardTotal}`;
     const childRunId = sharded ? `${runId}-${shardName}` : runId;
     const artifactDir = sharded ? join(artifactRoot, shardName) : artifactRoot;
-    // 修复原因：默认并发度从多 shard 收敛为单 child 后，旧逻辑会让并发 runner
-    // 重新共享 .e2e-home 并互相清理进程；自动 HOME 必须始终携带 runId。
-    // 显式单 child HOME 保持原路径兼容，只有显式多 shard 才继续追加 run/shard 身份。
-    const childHomeDir = explicitHomeRoot
+    // 单 child 和多 shard 都按 run 隔离。显式 HOME 仅在多 shard 下追加 run/shard。
+    const childHomeDir = homeRoot
       ? sharded
         ? join(homeRoot, runId, shardName)
         : homeRoot
-      : sharded
-        ? join(desktopDir, `.e2e-home-${runId}-shard-${shardIndex}`)
-        : join(desktopDir, `.e2e-home-${runId}`);
+      : windowsTempRoot
+        ? createWindowsE2EHomeDir(windowsTempRoot, desktopDir, runId, shardName)
+        : sharded
+          ? join(desktopDir, `.e2e-home-${runId}-shard-${shardIndex}`)
+          : join(desktopDir, `.e2e-home-${runId}`);
     const childEnv = {
       ...env,
       ZCODE_E2E_HOME_DIR: childHomeDir,
@@ -496,7 +505,7 @@ export async function runWindowsE2EShards({
       readFileSync(join(desktopDir, DEFAULT_SPEC_DURATION_PROFILE_PATH), "utf-8"),
     );
     weightedSpecBuckets = partitionE2ESpecsByWeight(
-      listDefaultFormalE2ESpecs(desktopDir, env),
+      listDefaultFormalE2ESpecs(desktopDir),
       shardTotal,
       durationProfile,
     );

@@ -69,7 +69,7 @@ export function serializeComposerPromptContexts(
 
 export function parseComposerPromptContexts(
   content: string,
-  workspace: { workspacePath: string; workspaceIdentity?: string },
+  workspace: { workspacePath: string; },
 ): {
   visibleContent: string;
   codeComments: CodeCommentComposerAttachment[];

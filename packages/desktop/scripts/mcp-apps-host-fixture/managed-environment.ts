@@ -28,7 +28,6 @@ export async function managedEnvironment(root: string, node: string, cli: string
   const wire = (p: any) => {
     const {
       workspacePath,
-      workspaceIdentity,
       scopeId: _scope,
       resourceUri: _uri,
       ownerWebContentsId: _owner,
@@ -39,9 +38,8 @@ export async function managedEnvironment(root: string, node: string, cli: string
     return {
       ...rest,
       workspace: {
-        workspacePath,
-        workspaceKey: workspaceIdentity?.trim() || workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
+        workspaceKey: workspacePath?.trim() || workspacePath,
+        ...(workspacePath ? { workspacePath } : {}),
       },
     };
   };

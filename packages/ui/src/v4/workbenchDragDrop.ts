@@ -3,8 +3,7 @@ export const WORKBENCH_SESSION_DRAG_MIME = "application/x-zcode-session";
 export interface WorkbenchSessionDragPayload {
   readonly kind: "zcode/session";
   readonly workspacePath: string;
-  readonly workspaceIdentity?: string;
-  readonly remoteSessionId?: string;
+  readonly attachmentSessionId?: string;
   readonly sessionId: string;
 }
 
@@ -58,10 +57,8 @@ export function parseWorkbenchSessionDragPayload(
     return {
       kind: "zcode/session",
       workspacePath: parsed.workspacePath,
-      workspaceIdentity:
-        typeof parsed.workspaceIdentity === "string" ? parsed.workspaceIdentity : undefined,
-      remoteSessionId:
-        typeof parsed.remoteSessionId === "string" ? parsed.remoteSessionId : undefined,
+      attachmentSessionId:
+        typeof parsed.attachmentSessionId === "string" ? parsed.attachmentSessionId : undefined,
       sessionId: parsed.sessionId,
     };
   } catch {

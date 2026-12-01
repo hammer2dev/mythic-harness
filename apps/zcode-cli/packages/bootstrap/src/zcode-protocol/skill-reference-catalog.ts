@@ -33,8 +33,7 @@ export async function getSkillReferenceCatalog(
     logger: context.logger,
     pluginPreparation: context.deps?.pluginPreparation,
     pluginDiscovery: context.deps?.pluginDiscovery,
-    workspaceIdentity: params.workspace.workspaceIdentity,
-    remoteSessionId: params.workspace.remoteSessionId,
+    attachmentSessionId: params.workspace.attachmentSessionId,
     workingDirectory: params.workspace.workspacePath,
   });
   return toResult("workspace", outcome);

@@ -24,7 +24,6 @@ const FILE_MANAGER_PANEL_IDS = ["directory", "preview"];
 type FileManagerPaneProps = Omit<ComponentProps<typeof PreviewPane>, "source"> & {
   source: CodeViewerSource | null;
   target: FileManagerTarget;
-  mobileOverlay: boolean;
   canOpenLocalFileManager: boolean;
   onNavigate: (source: CodeViewerSource) => void;
 };
@@ -32,7 +31,6 @@ type FileManagerPaneProps = Omit<ComponentProps<typeof PreviewPane>, "source"> &
 export function FileManagerPane({
   source,
   target,
-  mobileOverlay,
   canOpenLocalFileManager,
   onNavigate,
   ...previewProps
@@ -40,7 +38,7 @@ export function FileManagerPane({
   const { intl } = useZCodeIntl();
   const [headerContainer, setHeaderContainer] = useState<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isNarrow, setIsNarrow] = useState(mobileOverlay);
+  const [isNarrow, setIsNarrow] = useState(false);
   const [layoutEpoch, setLayoutEpoch] = useState(0);
   const previewPanelRef = usePanelRef();
   const directoryPanelRef = usePanelRef();
@@ -63,7 +61,7 @@ export function FileManagerPane({
     observer.observe(container);
     return () => observer.disconnect();
   }, [previewPanelRef, directoryPanelRef]);
-  const workspaceKey = target.workspaceIdentity?.trim() || target.workspacePath;
+  const workspaceKey = target.workspacePath;
   const storedNavigationPreferenceOpen = useZCodeStore(
     (state) => state.fileManagerNavigationOpenByWorkspace[workspaceKey],
   );
@@ -74,18 +72,16 @@ export function FileManagerPane({
   );
   const [compactNavigationOpenOverride, setCompactNavigationOpenOverride] = useState<
     boolean | null
-  >(mobileOverlay ? !source : null);
-  const compactLayout = mobileOverlay || isNarrow;
+  >(null);
   // 已选文件继承 workspace 偏好；空白标签默认展开，紧凑布局选中文件后仅临时收起当前面板。
-  const navigationOpen = compactLayout
-    ? (compactNavigationOpenOverride ??
-      initialNavigationOpenOverride ??
-      storedNavigationPreferenceOpen ??
-      (!mobileOverlay || !source))
-    : (initialNavigationOpenOverride ?? storedNavigationPreferenceOpen ?? true);
+  const navigationOpen =
+    (isNarrow ? compactNavigationOpenOverride : null) ??
+    initialNavigationOpenOverride ??
+    storedNavigationPreferenceOpen ??
+    true;
   const canNavigate = Boolean(target.workspacePath && (!source || source.path));
   const showNavigation = canNavigate && navigationOpen;
-  const navigationOnly = showNavigation && (isNarrow || mobileOverlay);
+  const navigationOnly = showNavigation && isNarrow;
   useLayoutEffect(() => {
     // layoutEpoch：分组重挂载后需要重新应用显隐。
     // Panel 的 className 只作用于内层，hidden 会留下外层占位；用库的布局状态收起并恢复宽度。
@@ -102,10 +98,9 @@ export function FileManagerPane({
     onNavigate({
       ...nextSource,
       workspacePath: target.workspacePath,
-      workspaceIdentity: target.workspaceIdentity,
-      workspaceRemoteSessionId: target.workspaceRemoteSessionId,
+      workspaceAttachmentSessionId: target.workspaceAttachmentSessionId,
     });
-    if (mobileOverlay || isNarrow) {
+    if (isNarrow) {
       setCompactNavigationOpenOverride(false);
     }
   };
@@ -153,7 +148,7 @@ export function FileManagerPane({
         key={layoutEpoch}
         layoutId="file-manager-layout"
         panelIds={FILE_MANAGER_PANEL_IDS}
-        disabled={!showNavigation || isNarrow || mobileOverlay}
+        disabled={!showNavigation || isNarrow}
         className="min-h-0 flex-1"
       >
         <ResizablePanel
@@ -170,6 +165,7 @@ export function FileManagerPane({
           {canNavigate ? (
             <WorkspaceFileTree
               {...target}
+              attachmentSessionId={target.workspaceAttachmentSessionId}
               canOpenLocalFileManager={canOpenLocalFileManager}
               activePreviewPath={source?.path}
               onOpenPreview={navigate}
@@ -183,7 +179,7 @@ export function FileManagerPane({
             WORKSPACE_VERTICAL_RESIZE_HANDLE_CLASS_NAME,
             // 内部分隔线没有面板圆角，高亮需上下贴边，并与目录边框共用热区中线。
             "before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-border before:content-[''] after:inset-y-0 after:rounded-none after:left-1/2 after:-translate-x-1/2",
-            (!showNavigation || isNarrow || mobileOverlay) && "hidden",
+            (!showNavigation || isNarrow) && "hidden",
           )}
         />
         <ResizablePanel

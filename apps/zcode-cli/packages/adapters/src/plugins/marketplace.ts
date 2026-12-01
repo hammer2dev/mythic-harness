@@ -972,6 +972,7 @@ export async function validateMarketplacePlugin(input: {
  * 任何一类组件读取失败都降级为「能拿到多少返回多少」+ 诊断，不抛断整个详情。
  */
 export async function describeMarketplacePlugin(input: {
+  env?: NodeJS.ProcessEnv;
   marketplace: string;
   name: string;
   storageRoot: string;
@@ -990,6 +991,7 @@ export async function describeMarketplacePlugin(input: {
     if (directoryExists(rootPath)) {
       const read = await readComponentsAtRoot({
         diagnostics,
+        env: input.env,
         marketplace: input.marketplace,
         rootPath,
       });
@@ -1051,6 +1053,7 @@ export async function describeMarketplacePlugin(input: {
     const read = await readComponentsAtRoot({
       diagnostics,
       entry,
+      env: input.env,
       marketplace: input.marketplace,
       rootPath: resolved.path,
     });
@@ -1071,6 +1074,7 @@ export async function describeMarketplacePlugin(input: {
 async function readComponentsAtRoot(input: {
   diagnostics: PluginValidationDiagnostic[];
   entry?: PluginMarketplaceEntry;
+  env?: NodeJS.ProcessEnv;
   marketplace: string;
   rootPath: string;
 }): Promise<{ components: PluginComponentGroup[]; metadata?: PluginManifestDisplayMetadata }> {
@@ -1099,6 +1103,7 @@ async function readComponentsAtRoot(input: {
     loadedManifest?.manifest ?? null,
     {
       diagnostics: input.diagnostics as PluginDiagnostic[],
+      env: input.env,
       ...(loaded ? { loaded } : {}),
     },
   );

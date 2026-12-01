@@ -20,9 +20,7 @@ function buildPluginOperationId(
 
 interface PluginStoreState {
   workspacePath: string | null;
-  workspaceIdentity: string | null;
   loadedWorkspacePath: string | null;
-  loadedWorkspaceIdentity: string | null;
   marketplaces: PluginMarketplaceSummary[];
   availablePlugins: AvailablePluginSummary[];
   installedPlugins: InstalledPluginSummary[];
@@ -40,37 +38,37 @@ interface PluginStoreState {
   initialize: (
     workspacePath: string,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<void>;
-  refresh: (pluginsService: IPluginsService, workspaceIdentity?: string) => Promise<void>;
+  refresh: (pluginsService: IPluginsService, _unused?: string) => Promise<void>;
   addMarketplace: (
     source: string,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<boolean>;
   removeMarketplace: (
     marketplace: string,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<boolean>;
   updateMarketplace: (
     marketplace: string | null,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<boolean>;
   installPlugin: (
     pluginName: string,
     marketplace: string,
     scopeOrPluginsService: InstalledPluginSummary["scope"] | IPluginsService,
     maybePluginsService?: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<boolean>;
   uninstallPlugin: (
     pluginName: string,
     marketplace: string,
     scopeOrPluginsService: InstalledPluginSummary["scope"] | IPluginsService,
     maybePluginsService?: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) => Promise<boolean>;
   setPluginEnabled: (
     pluginName: string,
@@ -78,7 +76,7 @@ interface PluginStoreState {
     scopeOrEnabled: InstalledPluginSummary["scope"] | boolean,
     enabledOrPluginsService: boolean | IPluginsService,
     maybePluginsService?: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
     nativeScope?: InstalledPluginSummary["nativeScope"],
   ) => Promise<boolean>;
   resetWorkspaceContext: () => void;
@@ -86,9 +84,7 @@ interface PluginStoreState {
 
 export const usePluginStore = create<PluginStoreState>((set, get) => ({
   workspacePath: null,
-  workspaceIdentity: null,
   loadedWorkspacePath: null,
-  loadedWorkspaceIdentity: null,
   marketplaces: [],
   availablePlugins: [],
   installedPlugins: [],
@@ -106,9 +102,7 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
   resetWorkspaceContext() {
     set({
       workspacePath: null,
-      workspaceIdentity: null,
       loadedWorkspacePath: null,
-      loadedWorkspaceIdentity: null,
       marketplaces: [],
       availablePlugins: [],
       installedPlugins: [],
@@ -128,23 +122,18 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
   async initialize(
     workspacePath: string,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const currentState = get();
-    const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || null;
     const hasCachedData =
       currentState.loadedWorkspacePath === workspacePath &&
-      currentState.loadedWorkspaceIdentity === normalizedWorkspaceIdentity &&
       (currentState.marketplaces.length > 0 ||
         currentState.availablePlugins.length > 0 ||
         currentState.installedPlugins.length > 0 ||
         currentState.capability !== null);
-    // 远程同路径 workspace 会共享同一个 workspacePath。
-    // 如果这里只按路径复用插件缓存，上一台机器的市场和开关状态会短暂显示到当前远端。
-    // 这里把 workspaceIdentity 一起纳入命中条件，保证同路径不同主机严格隔离。
+    // 本地单主机按路径复用缓存；切换 workspace 时清空旧列表。
     set({
       workspacePath,
-      workspaceIdentity: normalizedWorkspaceIdentity,
       marketplaces: hasCachedData ? currentState.marketplaces : [],
       availablePlugins: hasCachedData ? currentState.availablePlugins : [],
       installedPlugins: hasCachedData ? currentState.installedPlugins : [],
@@ -156,7 +145,6 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     try {
       const result = await pluginsService.getOverview({
         workspacePath,
-        ...(normalizedWorkspaceIdentity ? { workspaceIdentity: normalizedWorkspaceIdentity } : {}),
       });
       set({
         marketplaces: result.marketplaces,
@@ -166,7 +154,6 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
         loading: false,
         refreshing: false,
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: normalizedWorkspaceIdentity,
       });
     } catch (error) {
       set({
@@ -174,17 +161,14 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
         refreshing: false,
         error: error instanceof Error ? error.message : String(error),
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: normalizedWorkspaceIdentity,
       });
     }
   },
-  async refresh(pluginsService: IPluginsService, workspaceIdentity?: string) {
+  async refresh(pluginsService: IPluginsService, _unused?: string) {
     const workspacePath = get().workspacePath;
     if (!workspacePath) {
       return;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     const state = get();
     const hasCachedData =
       state.marketplaces.length > 0 ||
@@ -196,7 +180,6 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     try {
       const result = await pluginsService.getOverview({
         workspacePath,
-        ...(workspaceIdentityFromState ? { workspaceIdentity: workspaceIdentityFromState } : {}),
       });
       set({
         marketplaces: result.marketplaces,
@@ -206,7 +189,6 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
         loading: false,
         refreshing: false,
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: workspaceIdentityFromState ?? null,
       });
     } catch (error) {
       set({
@@ -214,30 +196,26 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
         refreshing: false,
         error: error instanceof Error ? error.message : String(error),
         loadedWorkspacePath: workspacePath,
-        loadedWorkspaceIdentity: workspaceIdentityFromState ?? null,
       });
     }
   },
   async addMarketplace(
     source: string,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const workspacePath = get().workspacePath;
     const trimmedSource = source.trim();
     if (!workspacePath || !trimmedSource) {
       return false;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     set({ error: null, addingMarketplaceSource: trimmedSource });
     try {
       await pluginsService.addMarketplace({
         workspacePath,
-        ...(workspaceIdentityFromState ? { workspaceIdentity: workspaceIdentityFromState } : {}),
         source: trimmedSource,
       });
-      await get().refresh(pluginsService, workspaceIdentityFromState);
+      await get().refresh(pluginsService);
       return true;
     } catch (error) {
       set({ error: error instanceof Error ? error.message : String(error) });
@@ -249,22 +227,19 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
   async removeMarketplace(
     marketplace: string,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const workspacePath = get().workspacePath;
     if (!workspacePath) {
       return false;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     set({ error: null, removingMarketplaceName: marketplace });
     try {
       await pluginsService.removeMarketplace({
         workspacePath,
-        ...(workspaceIdentityFromState ? { workspaceIdentity: workspaceIdentityFromState } : {}),
         marketplace,
       });
-      await get().refresh(pluginsService, workspaceIdentityFromState);
+      await get().refresh(pluginsService);
       return true;
     } catch (error) {
       set({ error: error instanceof Error ? error.message : String(error) });
@@ -276,14 +251,12 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
   async updateMarketplace(
     marketplace: string | null,
     pluginsService: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const workspacePath = get().workspacePath;
     if (!workspacePath) {
       return false;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     set({
       error: null,
       updatingMarketplaceName: marketplace ?? "__all__",
@@ -291,10 +264,9 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     try {
       const result = await pluginsService.updateMarketplace({
         workspacePath,
-        ...(workspaceIdentityFromState ? { workspaceIdentity: workspaceIdentityFromState } : {}),
         marketplace: marketplace || undefined,
       });
-      await get().refresh(pluginsService, workspaceIdentityFromState);
+      await get().refresh(pluginsService);
       // legacy usePlugins 入口虽已退役，仍是公开 hook；它必须与 PluginManagementStore
       // 共用部分成功语义，不能在 Agent 返回 error diagnostic 后无条件报告成功。
       const blockingDiagnostic = result?.diagnostics?.find(
@@ -317,7 +289,7 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     marketplace: string,
     scopeOrPluginsService: InstalledPluginSummary["scope"] | IPluginsService,
     maybePluginsService?: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const workspacePath = get().workspacePath;
     if (!workspacePath) {
@@ -326,8 +298,6 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
       set({ error: "请先打开一个工作区后再安装插件" });
       return false;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     const scope = typeof scopeOrPluginsService === "string" ? scopeOrPluginsService : "user";
     const pluginsService =
       typeof scopeOrPluginsService === "string" ? maybePluginsService : scopeOrPluginsService;
@@ -341,12 +311,11 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     try {
       await pluginsService.installPlugin({
         workspacePath,
-        ...(workspaceIdentityFromState ? { workspaceIdentity: workspaceIdentityFromState } : {}),
         pluginName,
         marketplace,
         scope,
       });
-      await get().refresh(pluginsService, workspaceIdentityFromState);
+      await get().refresh(pluginsService);
       logger.info("[Plugins] install success", { pluginId, workspacePath });
       return true;
     } catch (error) {
@@ -363,15 +332,13 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     marketplace: string,
     scopeOrPluginsService: InstalledPluginSummary["scope"] | IPluginsService,
     maybePluginsService?: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
   ) {
     const workspacePath = get().workspacePath;
     if (!workspacePath) {
       set({ error: "请先打开一个工作区后再卸载插件" });
       return false;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     const scope = typeof scopeOrPluginsService === "string" ? scopeOrPluginsService : "user";
     const pluginsService =
       typeof scopeOrPluginsService === "string" ? maybePluginsService : scopeOrPluginsService;
@@ -384,12 +351,11 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     try {
       await pluginsService.uninstallPlugin({
         workspacePath,
-        ...(workspaceIdentityFromState ? { workspaceIdentity: workspaceIdentityFromState } : {}),
         pluginName,
         marketplace,
         scope,
       });
-      await get().refresh(pluginsService, workspaceIdentityFromState);
+      await get().refresh(pluginsService);
       return true;
     } catch (error) {
       set({ error: error instanceof Error ? error.message : String(error) });
@@ -404,7 +370,7 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     scopeOrEnabled: InstalledPluginSummary["scope"] | boolean,
     enabledOrPluginsService: boolean | IPluginsService,
     maybePluginsService?: IPluginsService,
-    workspaceIdentity?: string,
+    _unused?: string,
     nativeScope?: InstalledPluginSummary["nativeScope"],
   ) {
     const workspacePath = get().workspacePath;
@@ -412,8 +378,6 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
       set({ error: "请先打开一个工作区后再修改插件状态" });
       return false;
     }
-    const workspaceIdentityFromState =
-      workspaceIdentity?.trim() || get().workspaceIdentity || undefined;
     const legacyCall = typeof scopeOrEnabled === "boolean";
     const scope = legacyCall ? "user" : scopeOrEnabled;
     const enabled = legacyCall ? scopeOrEnabled : (enabledOrPluginsService as boolean);
@@ -433,14 +397,13 @@ export const usePluginStore = create<PluginStoreState>((set, get) => ({
     try {
       await pluginsService.setPluginEnabled({
         workspacePath,
-        ...(workspaceIdentityFromState ? { workspaceIdentity: workspaceIdentityFromState } : {}),
         pluginName,
         marketplace,
         scope,
         ...(nativeScope ? { nativeScope } : {}),
         enabled,
       });
-      await get().refresh(pluginsService, workspaceIdentityFromState);
+      await get().refresh(pluginsService);
       return true;
     } catch (error) {
       set({ error: error instanceof Error ? error.message : String(error) });

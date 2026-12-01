@@ -40,10 +40,10 @@
   white-space: nowrap;
 }
 
-[data-share-continue-slot="true"] {
+[data-share-theme-slot="true"] {
   position: absolute;
   top: 50%;
-  right: var(--share-continue-right);
+  right: var(--share-theme-right);
   transform: translateY(-50%);
 }
 
@@ -67,28 +67,13 @@
   transform: none;
 }
 
-[data-share-header-ready="false"] [data-share-continue-slot="true"] {
+[data-share-header-ready="false"] [data-share-theme-slot="true"] {
   position: relative;
   right: auto;
   transform: none;
 }
 
-[data-share-continue-measure="true"],
-[data-share-continue-compact-measure="true"] {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: max-content;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-/*
- * 标题是 flex-1，被拉满可用宽度后 scrollWidth 会返回盒宽而不是文字宽度
- * （短标题也会报成整条 row 宽），CTA 于是在宽屏上被误判为放不下而隐藏。
- * 这里用与 CTA 同样的隐藏测量元素取文字的固有宽度。
- */
+/* 使用标题文字的固有宽度判断省略，避免把容器宽度当成标题宽度。 */
 [data-share-title-measure="true"] {
   position: absolute;
   top: 0;

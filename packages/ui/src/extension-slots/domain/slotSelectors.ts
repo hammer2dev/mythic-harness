@@ -40,7 +40,7 @@ export function slotScopeKeys(scope: SlotRenderScope): SlotScopeKey[] {
   return keys;
 }
 
-function runStatusOf(
+export function findExtensionRunStatus(
   sources: ExtensionSlotsSources,
   pluginId: string,
 ): ExtensionRunStatus | undefined {
@@ -66,7 +66,8 @@ export function selectSlotEntries(
     for (const item of plugin.slotItems) {
       if (item.slot !== slot) continue;
       const extensionTarget = isExtensionTargetKind(item.target.kind);
-      if (extensionTarget && runStatusOf(sources, plugin.pluginId)?.state === "failed") continue;
+      if (extensionTarget && findExtensionRunStatus(sources, plugin.pluginId)?.state === "failed")
+        continue;
       // 商店安装后等待激活确认或用户选择不激活（§17.7）：扩展进程里没有它，view / command 条目打不开。
       if (extensionTarget && plugin.activation) continue;
       const value = mergeSlotValues(sources.snapshot?.values[item.id], keys);
@@ -193,7 +194,7 @@ export function selectExtensionProblems(sources: ExtensionSlotsSources): Extensi
       problems.push({ ...base, state: "incompatible", reason: extension.reason });
       continue;
     }
-    const run = runStatusOf(sources, plugin.pluginId);
+    const run = findExtensionRunStatus(sources, plugin.pluginId);
     if (run?.state === "failed") {
       problems.push({ ...base, state: "failed", reason: run.reason ?? "" });
       continue;

@@ -27,8 +27,6 @@ function isBotTaskStreamBroadcastPayload(
     typeof value.workspacePath === "string" &&
     typeof value.taskId === "string" &&
     typeof value.updatedAt === "number" &&
-    (value.workspaceIdentity === undefined ||
-      typeof value.workspaceIdentity === "string") &&
     isZCodeStreamEvent(value.event) &&
     value.event.taskId === value.taskId
   );
@@ -46,12 +44,12 @@ export function resolveBotTaskStreamBroadcast(
   }
   const targetWorkspaceKey = buildTaskWorkspaceKey(
     message.payload.workspacePath,
-    message.payload.workspaceIdentity,
+    undefined,
   );
   const hasOpenWorkspace = tabs.some(
     (tab) =>
       isWorkspaceTab(tab) &&
-      buildTaskWorkspaceKey(tab.workspacePath, tab.workspaceIdentity) ===
+      buildTaskWorkspaceKey(tab.workspacePath, undefined) ===
         targetWorkspaceKey,
   );
   return hasOpenWorkspace ? message.payload : null;

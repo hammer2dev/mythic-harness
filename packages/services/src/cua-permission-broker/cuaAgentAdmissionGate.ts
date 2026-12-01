@@ -1,7 +1,6 @@
 export interface CuaAgentSpawnAdmissionContext {
   workspaceKey: string;
   workspacePath?: string;
-  workspaceIdentity?: string;
   signal?: AbortSignal;
 }
 

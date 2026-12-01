@@ -116,7 +116,6 @@ if (params.has("hostColors")) {
   // 同路径的其他设备缓存和全局列表不能覆盖当前服务的配置。
   const foreignContext = {
     workspacePath: "/workspace",
-    workspaceIdentity: "other-device",
     provider: ZCODE_AGENT_PROVIDER,
     agents: [{ id: "general-purpose", name: "general-purpose", color: "green" }],
     capability: null,
@@ -127,7 +126,7 @@ if (params.has("hostColors")) {
   useSubagentsContextStore.setState({
     contexts: {
       first: foreignContext,
-      second: { ...foreignContext, workspaceIdentity: "another-device" },
+      second: { ...foreignContext, workspacePath: "another-device" },
     },
   });
   useSubagentsStore.setState({ agents: foreignContext.agents });

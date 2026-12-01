@@ -178,12 +178,12 @@ function normalizeTaskContextWindow(contextWindow: number | null): number | null
 function updateWorkspaceStateForIdentityScopedTaskState(
   state: ZCodeSessionStoreState,
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   updater: (
     current: ReturnType<typeof getDefaultWorkspaceState>,
   ) => ReturnType<typeof getDefaultWorkspaceState>,
 ): Pick<ZCodeSessionStoreState, "workspaces"> {
-  const workspaceKey = resolveWorkspaceStateKey(workspacePath, workspaceIdentity);
+  const workspaceKey = resolveWorkspaceStateKey(workspacePath, undefined);
   if (workspaceKey === workspacePath) {
     return updateWorkspaceState(state, workspacePath, updater);
   }
@@ -203,7 +203,7 @@ export function createTaskSlice(set: SetFn) {
       taskId: string,
       status: ZCodeTaskRuntimeStatus,
       error?: string | null,
-      workspaceIdentity?: string,
+      _unused?: string,
       provider?: ZCodeProvider,
     ) => {
       set((state) =>
@@ -237,7 +237,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -246,10 +246,10 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       usage: TaskUsageState | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) => {
-        const current = getWorkspaceState(state, workspacePath, workspaceIdentity);
+        const current = getWorkspaceState(state, workspacePath, undefined);
         const currentRuntime = getTaskRuntimeState(current, taskId);
         if (areTaskUsageStatesEqual(currentRuntime.usage, usage)) {
           // usage_update 在流式期间可能以相同数值重复到达。
@@ -259,7 +259,7 @@ export function createTaskSlice(set: SetFn) {
         return updateWorkspaceStateForIdentityScopedTaskState(
           state,
           workspacePath,
-          workspaceIdentity,
+          undefined,
           (current) => ({
             ...current,
             taskRuntimeByTaskId: {
@@ -278,11 +278,11 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       contextWindow: number | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       const normalizedContextWindow = normalizeTaskContextWindow(contextWindow);
       set((state) => {
-        const current = getWorkspaceState(state, workspacePath, workspaceIdentity);
+        const current = getWorkspaceState(state, workspacePath, undefined);
         const currentRuntime = getTaskRuntimeState(current, taskId);
         if (currentRuntime.contextWindow === normalizedContextWindow) {
           return state;
@@ -290,7 +290,7 @@ export function createTaskSlice(set: SetFn) {
         return updateWorkspaceStateForIdentityScopedTaskState(
           state,
           workspacePath,
-          workspaceIdentity,
+          undefined,
           (current) => ({
             ...current,
             taskRuntimeByTaskId: {
@@ -311,7 +311,7 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       apiRetry: ZCodeApiRetryStatus | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -327,7 +327,7 @@ export function createTaskSlice(set: SetFn) {
               },
             },
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -336,12 +336,12 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       options: ZCodeConfigOption[],
-      workspaceIdentity?: string,
+      _unused?: string,
       status: ConfigOptionsStatus = "ready",
     ) => {
       const normalizedOptions = [...options];
       set((state) => {
-        const current = getWorkspaceState(state, workspacePath, workspaceIdentity);
+        const current = getWorkspaceState(state, workspacePath, undefined);
         const currentOptions = current.taskConfigOptionsByTaskId[taskId] ?? [];
         const currentStatus = current.taskConfigOptionsStatusByTaskId[taskId] ?? "ready";
         if (
@@ -369,7 +369,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         );
       });
     },
@@ -378,7 +378,7 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       request: ZCodePermissionRequest | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -458,7 +458,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -467,7 +467,7 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       requestId: string,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -516,7 +516,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -525,7 +525,7 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       request: ZCodeElicitationRequest | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -585,7 +585,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -594,7 +594,7 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       requestId: string,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -634,7 +634,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -644,7 +644,7 @@ export function createTaskSlice(set: SetFn) {
       taskId: string,
       requestId: string,
       draft: ElicitationFormDraft,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -669,7 +669,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -678,7 +678,7 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       requestId: string,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -702,7 +702,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -711,7 +711,7 @@ export function createTaskSlice(set: SetFn) {
       workspacePath: string,
       taskId: string,
       error: ZCodeUiError | null,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -730,7 +730,7 @@ export function createTaskSlice(set: SetFn) {
               },
             },
           }),
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -741,7 +741,6 @@ export function createTaskSlice(set: SetFn) {
         task: ZCodeTaskMeta;
         provider: ZCodeProvider;
         activeInputId: string;
-        workspaceIdentity?: string;
       },
     ) => {
       set((state) =>
@@ -785,7 +784,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          params.workspaceIdentity ?? params.task.workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -793,7 +792,7 @@ export function createTaskSlice(set: SetFn) {
     upsertOptimisticTaskListItem: (
       workspacePath: string,
       task: ZCodeTaskMeta,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -813,7 +812,7 @@ export function createTaskSlice(set: SetFn) {
               },
             };
           },
-          workspaceIdentity ?? task.workspaceIdentity,
+          undefined,
         ),
       );
     },
@@ -821,7 +820,7 @@ export function createTaskSlice(set: SetFn) {
     removeOptimisticTaskListItem: (
       workspacePath: string,
       taskId: string,
-      workspaceIdentity?: string,
+      _unused?: string,
     ) => {
       set((state) =>
         updateWorkspaceState(
@@ -835,16 +834,16 @@ export function createTaskSlice(set: SetFn) {
               optimisticTaskListByTaskId: restOptimisticTaskListByTaskId,
             };
           },
-          workspaceIdentity,
+          undefined,
         ),
       );
     },
 
-    removeTaskState: (workspacePath: string, taskId: string, workspaceIdentity?: string) => {
+    removeTaskState: (workspacePath: string, taskId: string, _unused?: string) => {
       // task 删除会清内存 task state，但 composer 草稿还有桌面端 localStorage 桶。
       // 如果不在统一删除 action 里同步清理，重启后已删除 task 的草稿会继续残留。
-      clearPersistedComposerDraft(workspacePath, taskId, workspaceIdentity);
-      clearV4ComposerDraft(workspacePath, workspaceIdentity, taskId);
+      clearPersistedComposerDraft(workspacePath, taskId, undefined);
+      clearV4ComposerDraft(workspacePath, undefined, taskId);
       set((state) => {
         const workspaceUpdate = updateWorkspaceState(
           state,
@@ -883,7 +882,7 @@ export function createTaskSlice(set: SetFn) {
               optimisticTaskListByTaskId: restOptimisticTaskListByTaskId,
             };
           },
-          workspaceIdentity,
+          undefined,
         );
 
         return {

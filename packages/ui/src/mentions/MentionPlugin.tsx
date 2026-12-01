@@ -63,7 +63,6 @@ import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 interface MentionPluginProps {
   container?: HTMLElement | null;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 已有 Session 的 id；null/undefined = 新建草稿。决定 Plugins 分组的 catalog authority。 */
   sessionId?: string | null;
   disabled?: boolean;
@@ -141,7 +140,6 @@ export function shouldFreezeMentionRecalcWhileComposing(
 
 export function MentionPlugin({
   workspacePath,
-  workspaceIdentity,
   sessionId,
   provider,
   container,
@@ -151,7 +149,7 @@ export function MentionPlugin({
   const [editor] = useLexicalComposerContext();
   const { intl } = useZCodeIntl();
   const draftProjectId = useZCodeSessionStore(
-    (state) => state.getWorkspaceState(workspacePath, workspaceIdentity).draftProjectId,
+    (state) => state.getWorkspaceState(workspacePath, undefined).draftProjectId,
   );
   const [activeTrigger, setActiveTrigger] = useState<ActivePromptInputTrigger | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -181,7 +179,7 @@ export function MentionPlugin({
   // 实际感受像“按回车之后才开始搜”。现在改成单层分组面板，query 一变化就直接展示各分组结果。
   const skillsResult = useSkillsMentionProvider(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     sessionId ?? null,
     provider,
     deferredActiveQuery,
@@ -195,7 +193,7 @@ export function MentionPlugin({
     : MENTION_DEFAULT_GROUP_PREVIEW_LIMIT;
   const fileResult = useFileMentionProvider(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     deferredActiveQuery,
     isOpen && isContextTrigger,
     intl.formatMessage({ id: "chat.mention.files.empty" }),
@@ -205,7 +203,7 @@ export function MentionPlugin({
   );
   const whiteboardResult = useWhiteboardMentionProvider(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     deferredActiveQuery,
     isOpen && isContextTrigger && Boolean(onWhiteboardMentionSelected),
     intl.formatMessage({ id: "chat.mention.whiteboards.empty" }),
@@ -214,7 +212,7 @@ export function MentionPlugin({
   const sessionsResult = useSessionsMentionProvider(
     provider,
     workspacePath,
-    workspaceIdentity,
+    undefined,
     deferredActiveQuery,
     isOpen && (isContextTrigger || isSessionTrigger),
     getSessionMentionWorkspaceScope(activeTrigger?.trigger),
@@ -226,7 +224,7 @@ export function MentionPlugin({
   // 当前 catalog，已有 Session 读 session-owned 冻结 catalog；冲突项由 provider 标记禁选。
   const pluginsResult = usePluginsMentionProvider(
     workspacePath,
-    workspaceIdentity,
+    undefined,
     sessionId ?? null,
     deferredActiveQuery,
     isOpen && isContextTrigger,
@@ -238,7 +236,6 @@ export function MentionPlugin({
   // 作用域与 Plugins 分组相同（草稿为预热会话）。没有扩展门面（Web、手机远控）时为空。
   const extensionGroups = useExtensionMentionGroups({
     workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
     sessionId: sessionId ?? null,
     // 用即时 query 而不是 deferred：插件按 query 远程查询，延后没有收益；面板刚打开时 deferred 值
     // 还是上一次的空串，会多发一次查询，tool 条目还会因此多弹一次审批（运行时日志：同一次输入先查 "" 再查 "qx"）。

@@ -4271,7 +4271,6 @@ export class ProductProjection {
         : {
             pendingCount: payload.pendingCount,
             bundleDigest: payload.bundleDigest,
-            ...(payload.workspaceIdentity ? { workspaceIdentity: payload.workspaceIdentity } : {}),
           };
     return [{ op: "state.updated", patch: { workspaceHookAdmission } }];
   }

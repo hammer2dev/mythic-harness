@@ -204,7 +204,7 @@ describe("bounded wait", () => {
   });
   it("recognizes the same root through equivalent workspace keys", async () => {
     const { control, ctx } = fixture();
-    const aliasRoot = { ...root, workspaceIdentity: root.workspacePath };
+    const aliasRoot = { ...root };
     await expect(
       control.waitSessions(ctx, {
         operations: [{ session: aliasRoot, commandId: "future" }],

@@ -87,8 +87,8 @@ const listeners = new Set<() => void>();
  * 与设置页 helperContextKey 同构：权限归属于 (workspace 路径, workspace identity)。
  * 用 NUL 分隔，避免路径里的空格让不同 workspace 撞进同一槽位。
  */
-export function cuaPermissionStatusKey(workspacePath: string, workspaceIdentity?: string): string {
-  return [workspacePath, workspaceIdentity?.trim() ?? ""].join("\u0000");
+export function cuaPermissionStatusKey(workspacePath: string, _unused?: string): string {
+  return [workspacePath, ""].join("\u0000");
 }
 
 export function subscribeCuaPermissionStatus(listener: () => void): () => void {
@@ -230,8 +230,8 @@ function scheduleTransientRetry(slot: Slot, params: FetchCuaPermissionStatusPara
   clearTransientRetry(slot);
   slot.retryTimer = setTimeout(() => {
     slot.retryTimer = undefined;
-    const { service, workspacePath, workspaceIdentity } = params;
-    fetchCuaPermissionStatus({ service, workspacePath, workspaceIdentity, mode: "retry" });
+    const { service, workspacePath} = params;
+    fetchCuaPermissionStatus({ service, workspacePath, mode: "retry" });
   }, delay);
   return true;
 }
@@ -239,7 +239,6 @@ function scheduleTransientRetry(slot: Slot, params: FetchCuaPermissionStatusPara
 export interface FetchCuaPermissionStatusParams {
   service: ICuaPermissionService;
   workspacePath: string;
-  workspaceIdentity?: string;
   options?: CuaPermissionStatusQueryOptions;
   /**
    * "refresh"（默认）= 外部状态可能刚变（焦点返回、Helper 重启、插件开关），进行中的查询
@@ -257,8 +256,8 @@ export interface FetchCuaPermissionStatusParams {
  * 避免原生授权 prompt / 系统设置来回切换连续产生 focus 时把 AX + 截图探针叠成一串。
  */
 export function fetchCuaPermissionStatus(params: FetchCuaPermissionStatusParams): void {
-  const { service, workspacePath, workspaceIdentity, options, mode = "refresh" } = params;
-  const key = cuaPermissionStatusKey(workspacePath, workspaceIdentity);
+  const { service, workspacePath, options, mode = "refresh" } = params;
+  const key = cuaPermissionStatusKey(workspacePath, undefined);
   const slot = ensureSlot(key);
   slot.pendingFunctionalProbe ||= options?.includeFunctionalProbes === true;
   if (slot.inFlight) {
@@ -279,7 +278,7 @@ export function fetchCuaPermissionStatus(params: FetchCuaPermissionStatusParams)
 
   let completed: CuaPermissionStatusResult | null = null;
   void Promise.resolve()
-    .then(() => service.getStatus(workspacePath, workspaceIdentity, { includeFunctionalProbes }))
+    .then(() => service.getStatus(workspacePath, { includeFunctionalProbes }))
     .then((result) => {
       completed = result;
     })
@@ -291,7 +290,7 @@ export function fetchCuaPermissionStatus(params: FetchCuaPermissionStatusParams)
       if (slot.rerunRequested) {
         // 刷新发生在查询过程中：旧结果可能来自重启前的 Helper，不发布，只补一次新查询。
         slot.rerunRequested = false;
-        fetchCuaPermissionStatus({ service, workspacePath, workspaceIdentity });
+        fetchCuaPermissionStatus({ service, workspacePath});
         return;
       }
       // 查询失败 / Helper 尚未 running 都是环境瞬态，不是授权终态。还有重试额度时保留上一状态

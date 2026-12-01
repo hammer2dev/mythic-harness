@@ -14,9 +14,8 @@ import {
   getV4Messages,
   prepareV4ConversationE2E,
   selectV4TaskById,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
-  waitForV4ComposerText,
   waitForV4ConversationState,
 } from "#e2e/helpers/v4-conversation";
 
@@ -93,15 +92,7 @@ describe("会话区模型配置恢复吞消息复现探针", () => {
 
 async function sendPromptAndRequireUser(prompt: string, label: string) {
   try {
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", `${label} 发送后输入框没有清空`);
-    await browser.waitUntil(
-      async () => (await getV4Messages("user")).some((message) => message.text.includes(prompt)),
-      {
-        timeout: 20000,
-        timeoutMsg: `${label} 没有进入可见 user 消息`,
-      },
-    );
+    await sendV4PromptAndWaitAccepted(prompt, prompt, `${label} 未被接受`);
   } catch (error) {
     throw new Error(
       [

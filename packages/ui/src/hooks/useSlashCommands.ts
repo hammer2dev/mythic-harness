@@ -5,8 +5,8 @@
  */
 import { useZCodeSessionStore, selectWorkspaceZCodeState } from "../store/zcodeSessionStore.js";
 
-export function useSlashCommands(workspacePath: string, workspaceIdentity?: string) {
+export function useSlashCommands(workspacePath: string, _unused?: string) {
   return useZCodeSessionStore(
-    (state) => selectWorkspaceZCodeState(state, workspacePath, workspaceIdentity).slashCommands,
+    (state) => selectWorkspaceZCodeState(state, workspacePath, undefined).slashCommands,
   );
 }

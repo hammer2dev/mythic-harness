@@ -40,21 +40,14 @@
       "kind": "main",
       "source": "synthetic",
       "timingPolicy": "controlled-stream",
-      "syntheticReason": "running 窗口必须持续到桌面与手机都完成锁定断言，真实 provider 速度无法保证。"
+      "syntheticReason": "running 窗口必须持续到桌面完成锁定断言，真实 provider 速度无法保证。"
     },
     {
       "id": "session-locks-compact-controlled",
       "kind": "main",
       "source": "synthetic",
       "timingPolicy": "controlled-stream",
-      "syntheticReason": "compact 窗口必须持续到桌面与手机都完成锁定断言，不用固定延时掩盖竞态。"
-    },
-    {
-      "id": "session-locks-mobile-controlled",
-      "kind": "main",
-      "source": "synthetic",
-      "timingPolicy": "controlled-stream",
-      "syntheticReason": "弹窗打开期间会话必须持续 running，直到桌面完成确认键禁用与提示断言，真实 provider 速度无法保证。"
+      "syntheticReason": "compact 窗口必须持续到桌面完成锁定断言，不用固定延时掩盖竞态。"
     }
   ]
 }

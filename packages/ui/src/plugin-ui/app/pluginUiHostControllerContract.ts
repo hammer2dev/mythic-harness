@@ -31,8 +31,7 @@ export type PluginUiHostPhase = "idle" | "preparing" | "mounted" | "running" | "
 
 export interface PluginUiHostScope {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
   /** 工具卡片 `{ kind: "toolCall" }` 或面板 `{ kind: "surface" }`；映射为沙箱 scopeId 参与幂等键。 */
   scope: PluginUiScopeRef;

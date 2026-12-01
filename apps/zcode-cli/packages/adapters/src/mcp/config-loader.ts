@@ -21,6 +21,7 @@ import {
   resolvePluginMcpServers,
 } from "../plugins/mcp.js";
 import { sanitizePluginId } from "../plugins/helpers.js";
+import { getRetiredDesktopAccountPluginIds } from "../plugins/mcp-official-auth.js";
 import {
   createLiveFileReader,
   readEnabledPlugins,
@@ -112,12 +113,15 @@ export function createMcpConfigurationLoader(options: McpConfigurationLoaderOpti
     }
     const pluginServers: Record<string, McpServerConfig> = {};
     const nextStablePlugins: StablePlugins = new Map();
+    const env = options.env ?? process.env;
+    const retiredPluginIds = getRetiredDesktopAccountPluginIds(env);
     for (const { candidate, loaded, stable, watched } of await readEnabledPlugins(pass, {
       plugins,
       pluginStorageRoot: options.pluginStorageRoot,
       pluginRoots: options.pluginRoots,
       defaultEnabledPlugins: options.defaultEnabledPlugins,
     })) {
+      if (retiredPluginIds.has(loaded.id)) continue;
       if (!stable) {
         const previous = stablePlugins.get(candidate.rootPath);
         if (previous?.id === loaded.id) {
@@ -145,7 +149,7 @@ export function createMcpConfigurationLoader(options: McpConfigurationLoaderOpti
           definitions,
           diagnostics,
           dataPath,
-          env: options.env ?? process.env,
+          env,
           options: plugins.options[loaded.id] ?? {},
           workingDirectory: options.workingDirectory,
         });

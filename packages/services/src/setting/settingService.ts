@@ -386,7 +386,7 @@ export function createSettingServiceWithMigrations(dependencies: SettingServiceD
           );
         }
 
-        // 打开工作区后会几乎同时写 recentProjects 和 lastWorkspaceSession。
+        // 打开工作区后会几乎同时写 recentProjects 和 lastActiveWorkspace。
         // 之前两个 update 都是基于各自读到的旧 settings 直接覆盖写回，
         // 后写入的补丁会把前一个字段整块抹掉，导致下次启动恢复不到会话。
         // 这里把写入串行化，让每个补丁都基于上一次真正落盘后的最新状态继续合并。

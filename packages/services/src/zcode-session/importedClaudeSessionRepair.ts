@@ -18,7 +18,6 @@ export async function repairEmptyImportedClaudeSessionSnapshot(params: {
     snapshot: params.snapshot,
     target: {
       workspacePath: params.target.workspacePath,
-      workspaceIdentity: params.target.workspaceIdentity,
       taskId: params.target.sessionId,
       ...("mcpServers" in params.target && params.target.mcpServers
         ? { mcpServers: params.target.mcpServers }

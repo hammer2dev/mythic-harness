@@ -2,12 +2,10 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { usePluginStore } from "@/store/pluginStore.js";
 
-export function usePlugins(workspacePath: string | null, workspaceIdentity?: string | null) {
-  const { pluginsService } = useWorkspaceServices(workspacePath, undefined, workspaceIdentity);
+export function usePlugins(workspacePath: string | null) {
+  const { pluginsService } = useWorkspaceServices(workspacePath, undefined, undefined);
   const storeWorkspacePath = usePluginStore((state) => state.workspacePath);
-  const storeWorkspaceIdentity = usePluginStore((state) => state.workspaceIdentity);
   const loadedWorkspacePath = usePluginStore((state) => state.loadedWorkspacePath);
-  const loadedWorkspaceIdentity = usePluginStore((state) => state.loadedWorkspaceIdentity);
   const marketplaces = usePluginStore((state) => state.marketplaces);
   const availablePlugins = usePluginStore((state) => state.availablePlugins);
   const installedPlugins = usePluginStore((state) => state.installedPlugins);
@@ -39,42 +37,36 @@ export function usePlugins(workspacePath: string | null, workspaceIdentity?: str
       return;
     }
     if (
-      storeWorkspacePath === workspacePath &&
-      storeWorkspaceIdentity === (workspaceIdentity ?? null) &&
-      loadedWorkspacePath === workspacePath &&
-      loadedWorkspaceIdentity === (workspaceIdentity ?? null)
+      storeWorkspacePath === workspacePath && loadedWorkspacePath === workspacePath
     ) {
       return;
     }
-    void initialize(workspacePath, pluginsService, workspaceIdentity ?? undefined);
+    void initialize(workspacePath, pluginsService, undefined);
   }, [
     initialize,
     loadedWorkspacePath,
-    loadedWorkspaceIdentity,
     pluginsService,
     resetWorkspaceContext,
     storeWorkspacePath,
-    storeWorkspaceIdentity,
-    workspaceIdentity,
     workspacePath,
   ]);
 
   const refresh = useCallback(async () => {
-    await refreshStore(pluginsService, workspaceIdentity ?? undefined);
-  }, [pluginsService, refreshStore, workspaceIdentity]);
+    await refreshStore(pluginsService, undefined);
+  }, [pluginsService, refreshStore]);
 
   const addMarketplace = useCallback(
     async (source: string) => {
-      return addMarketplaceStore(source, pluginsService, workspaceIdentity ?? undefined);
+      return addMarketplaceStore(source, pluginsService, undefined);
     },
-    [addMarketplaceStore, pluginsService, workspaceIdentity],
+    [addMarketplaceStore, pluginsService],
   );
 
   const removeMarketplace = useCallback(
     async (marketplace: string) => {
-      return removeMarketplaceStore(marketplace, pluginsService, workspaceIdentity ?? undefined);
+      return removeMarketplaceStore(marketplace, pluginsService, undefined);
     },
-    [pluginsService, removeMarketplaceStore, workspaceIdentity],
+    [pluginsService, removeMarketplaceStore],
   );
 
   const updateMarketplace = useCallback(
@@ -82,10 +74,10 @@ export function usePlugins(workspacePath: string | null, workspaceIdentity?: str
       return updateMarketplaceStore(
         marketplace ?? null,
         pluginsService,
-        workspaceIdentity ?? undefined,
+        undefined,
       );
     },
-    [pluginsService, updateMarketplaceStore, workspaceIdentity],
+    [pluginsService, updateMarketplaceStore],
   );
 
   const installPlugin = useCallback(
@@ -98,17 +90,17 @@ export function usePlugins(workspacePath: string | null, workspaceIdentity?: str
         usePluginStore.getState().workspacePath !== workspacePath ||
         usePluginStore.getState().loadedWorkspacePath !== workspacePath
       ) {
-        await initialize(workspacePath, pluginsService, workspaceIdentity ?? undefined);
+        await initialize(workspacePath, pluginsService, undefined);
       }
       return installPluginStore(
         pluginName,
         marketplace,
         scope,
         pluginsService,
-        workspaceIdentity ?? undefined,
+        undefined,
       );
     },
-    [initialize, installPluginStore, pluginsService, workspaceIdentity, workspacePath],
+    [initialize, installPluginStore, pluginsService, workspacePath],
   );
 
   const uninstallPlugin = useCallback(
@@ -118,10 +110,10 @@ export function usePlugins(workspacePath: string | null, workspaceIdentity?: str
         marketplace,
         scope,
         pluginsService,
-        workspaceIdentity ?? undefined,
+        undefined,
       );
     },
-    [pluginsService, uninstallPluginStore, workspaceIdentity],
+    [pluginsService, uninstallPluginStore],
   );
 
   const setPluginEnabled = useCallback(
@@ -138,11 +130,11 @@ export function usePlugins(workspacePath: string | null, workspaceIdentity?: str
         scope,
         enabled,
         pluginsService,
-        workspaceIdentity ?? undefined,
+        undefined,
         nativeScope,
       );
     },
-    [pluginsService, setPluginEnabledStore, workspaceIdentity],
+    [pluginsService, setPluginEnabledStore],
   );
 
   return useMemo(

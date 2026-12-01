@@ -33,7 +33,7 @@ Host tasks-index    project_id、pinned、archived、unread_at(+CAS)、sort_orde
 
 | #   | 不变量                                                                                                                                                                      | 违反时的典型症状                                                    |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| I1  | `workspaceKey = workspaceIdentity?.trim() \|\| workspacePath` 只表达身份隔离；执行路径永远用 `workspacePath` / `root_path`                                                  | 远程 identity 被写进 cwd（3.4.2 事故）                              |
+| I1  | `workspaceKey = workspacePath`；执行路径永远用 `workspacePath` / `root_path` | 身份键与执行路径分叉 |
 | I2  | session 绑定目录（cwd）创建后永不变；项目移动只改 `project_id`，分组移动只改成员与顺序                                                                                      | 冷启动后 provider / memory / permissions 找不到                     |
 | I3  | 项目其余 roots 只作为 `additionalDirectories` 供 skills / commands / subagents / 可写范围；AGENTS.md、settings、MCP、hooks、plugins、memory、permissions 只按绑定目录链解析 | 另一目录的可执行配置混进当前会话；同名 MCP/hook 冲突                |
 | I4  | CLI 不感知项目；协议里只有目录列表                                                                                                                                          | CLI 出现 project 概念 = 设计漂移                                    |
@@ -53,16 +53,13 @@ Host tasks-index    project_id、pinned、archived、unread_at(+CAS)、sort_orde
 
 ## 3. 关键裁决速查（详见 spec 第 3 节）
 
-- 2026-10-10 远程裁决：本地/远程项目平铺，Host 不作为分组；远程先建单目录项目再建会话，不允许无项目创建或拖拽追加目录。统一项目顺序归控制端侧栏偏好。详见 `docs/superpowers/specs/2026-10-10-session-manage-upstream-integration.md`。
 - 侧栏 = 全局置顶区（session + 置顶项目）→ 项目区 → 任务区（`project_id IS NULL`，任意 cwd）；`~/.zcode/workspace/*` 只作为全局新建任务的默认执行目录。筛选含按项目 / 按分组 / 最近更新；真实目录不是节点，不恢复旧两级切换器。
-- 项目：本地 0..n 个同 host 的 roots + 一个主要目录，远程恰好一个固定目录；同一目录可属多个项目；新建 session cwd = 主要目录；仅本地 0 root 时自动建 `~/.zcode/workspace/<ts>` 并加为主要 root。
-- 本地项目及在线远端权威项目删除 = 软删除容器，session 保留归属，时间线可见；新建 roots 集合完全相等的项目时提示恢复；不提供彻底删除。远程项目离线删除只移除本机入口与缓存，不触发远端软删除或恢复。
+- 项目：本机 0..n 个 roots + 一个主要目录；同一目录可属多个项目；新建 session cwd = 主要目录；仅 0 root 时自动建 `~/.zcode/workspace/<ts>` 并加为主要 root。
+- 本地项目删除 = 软删除容器，session 保留归属，时间线可见；新建 roots 集合完全相等的项目时提示恢复；不提供彻底删除。
 - 本地项目移除 root / 换主要目录不影响已创建 session、定时任务、闲时任务、Bots（它们在创建时固化 cwd 与附加目录）；roots 变更对运行中 session 下次 resume 生效。
 - 同名 skill / subagent 来自不同 root 时并存，由 CLI 赋限定名 `<rootName>/<name>`。
 - 分组：控制端 Host 唯一持有跨设备分组，手机复用该 Host；不按 workspace 建组，不将分组转换为项目。分组不改变 cwd、项目、CLI 时间、配置或权限。读取只读，单节点移动在事务内复检来源/锚点，缺席不删除；系统任务只首次归组，手工移出后不拉回。
 - 展示偏好：有效新版 view 优先，否则沿用旧 organizeBy；旧 grouped 默认进入按分组。新建任务固化 draft 的分组 placement，首次发送后幂等提交，不在导航时猜测。
-- 远程：项目与任务组织态留在远端 app 库；本机持久化 host 连接记录、用户已添加的项目入口及基础信息缓存。离线不可展开、改名或编辑 roots，项目操作仅允许移除本机入口与缓存，远端项目与会话保留，无待同步删除队列。远程只允许创建时确定的一个固定 root，host 上限 20，启动自动连接已保存 host。
-- 重连只刷新本机仍存在的入口，迟到响应不得 upsert 已移除入口；setting.json 从本机入口列表派生，不反向重建已移除入口。重新添加远程项目须由用户主动选择，或由在线创建成功显式添加；删除本机 host 只移除连接及所属入口。
 - 设置页 agent 配置管理按真实目录（roots 去重平铺）；定时 / 闲时 / Bots 选虚拟项目。
 
 ## 4. 数据与迁移纪律
@@ -80,10 +77,10 @@ Host tasks-index    project_id、pinned、archived、unread_at(+CAS)、sort_orde
 1. 这个字段的**唯一写者**是谁？如果你要在另一侧写它，先回到第 1 节重新判断，通常应改为发命令（`renameSession` / `deleteSession`）再等镜像。
 2. 你写入的时间戳来自 CLI 事件还是 `Date.now()`？后者只允许写 Host 组织态自己的时间列（`pinned_at`、`meta_updated_at`），不允许进任何排序依据。
 3. 是否会让 sessions-index 决定行的存在或消失？不允许。
-4. 是否用 `workspacePath` 做了身份判等或建 key？远程必须带 `workspaceIdentity`。
+4. 是否用 `workspacePath` 做了身份判等或建 key？本地 workspace 键就是 `workspacePath`。
 5. 新增列 / 表是否可空或带默认、是否更新了 `schema.baseline.sql` 与 migration 的 `touchedTables`、是否有逐表哈希验证证据？
 6. 改了 CLI 配置发现逻辑？只允许在 skills / subagents / 路径策略三处消费 `additionalDirectories`；其余保持只按 `workingDirectory`。
-7. 涉及标题 / 状态 / 未读 / 归档 / 删除的行为变化，e2e 是否覆盖了「桌面 + 手机远控」「本地 + SSH/WSL」两组交叉？
+7. 涉及标题 / 状态 / 未读 / 归档 / 删除的行为变化，e2e 是否覆盖了「桌面 + 手机远控」交叉？
 8. 涉及 schema 的改动，是否跑过「旧 fixture 升级 → 旧代码路径读写（含修改既有行：删除、重命名）→ 再升级」的 e2e？
 9. 触碰删除 / 标题的代码，是否保持了「意图位 → 惰性交接 → 镜像回写」三段，以及 orphan 的处理？
 

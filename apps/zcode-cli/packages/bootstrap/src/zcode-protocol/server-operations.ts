@@ -28,7 +28,7 @@ import {
 } from "../zcode-protocol-v4/commands/prompt-turn.js";
 import { createModelExecutionContext } from "./model-execution.js";
 import type { SendInputOptions } from "../app/types.js";
-import { repairPersistedRemoteSessionPaths, type TurnAttachment } from "@zcode/core";
+import type { TurnAttachment } from "@zcode/core";
 import {
   CoreErrorType,
   SESSION_ENTRY_TARGET_COMPLETION_VERIFICATION,
@@ -89,8 +89,6 @@ import {
   zcodeUsageStatsParamsSchema,
   zcodeWorkspaceGenerateTextParamsSchema,
   getConversationMessageProjectionPolicy,
-  isRemoteWorkspaceIdentity,
-  parseRemoteWorkspaceIdentity,
   type AppToolSearchMode,
   type ZCodeAutomationBotDeliveryTarget,
   type ZCodeSessionCreateParams,
@@ -136,7 +134,6 @@ import { buildAppUsageSnapshot, resolveTzOffsetMs } from "./usage-stats-builder.
 import { createProtocolInteractionBroker } from "./interaction-broker.js";
 import { createProtocolAutomationPort } from "./automation-port.js";
 import { createAppSessionControlBinding } from "../session-control/index.js";
-import { createProtocolOffPeakPort } from "./offpeak-port.js";
 import { createProtocolTopicResourcePort } from "./topic-resource-port.js";
 import { createProtocolBrowserControlBroker } from "./browser-control-broker.js";
 import { mapComputerUseOperationEvent } from "./computer-use-operation-event.js";
@@ -167,13 +164,6 @@ import {
 
 const PLAN_MODE_GOAL_CONTINUATION_SKIPPED_MESSAGE = "Plan mode 下已记录 goal，但不会自动继续。";
 const SLOW_SNAPSHOT_LOG_THRESHOLD_MS = 1000;
-const REMOTE_AUTOMATION_TOOL_NAMES = [
-  "CronCreate",
-  "CronList",
-  "CronUpdate",
-  "CronDelete",
-  "CronPauseSelf",
-] as const;
 
 type ProtocolGoalTarget = NonNullable<
   Awaited<ReturnType<NonNullable<ZCodeProtocolSessionRecord["app"]["readTarget"]>>>
@@ -190,7 +180,7 @@ type ZCodeSessionRecordParams = (
       // 共用 record 初始化函数；resume 兼容分支也必须声明该策略字段。
       titleGenerationEnabled?: ZCodeSessionCreateParams["titleGenerationEnabled"];
     })
-) & { taskType?: SessionTaskType };
+) & { directoryWorkspace?: ZCodeWorkspaceRef; taskType?: SessionTaskType };
 
 interface SessionStartupPreferences {
   /** 只接受当前 Host 的能力响应；旧 Host 和独立 app-server 缺省关闭。 */
@@ -1072,7 +1062,6 @@ async function persistImportedSessionHistory(params: {
   }
 
   const workspace = params.record.workspace;
-  const workspaceIdentity = workspace.workspaceIdentity?.trim();
   const now = Date.now();
   const createdAt =
     importedHistory.createdAt ??
@@ -1105,7 +1094,7 @@ async function persistImportedSessionHistory(params: {
       session: {
         id: params.sessionId,
         projectID: projectIdFromDirectory(workspace.workspacePath),
-        workspaceID: workspaceIdentity as WorkspaceId | undefined,
+        workspaceID: undefined as WorkspaceId | undefined,
         traceID: params.record.traceContext.traceId,
         slug: slugifyImportedSession(params.sessionId),
         directory: workspace.workspacePath,
@@ -1181,7 +1170,7 @@ async function persistImportedSessionHistory(params: {
     id: params.sessionId,
     projectID: projectIdFromDirectory(workspace.workspacePath),
     // 导入会话创建后会立即 resume；必须先落盘当前 identity，避免恢复时退化为路径隔离。
-    workspaceID: workspaceIdentity as WorkspaceId | undefined,
+    workspaceID: undefined as WorkspaceId | undefined,
     traceID: params.record.traceContext.traceId,
     slug: slugifyImportedSession(params.sessionId),
     directory: workspace.workspacePath,
@@ -1550,7 +1539,6 @@ export async function activateSessionRuntime(
       `Session not found: ${params.sessionId}`,
     );
   }
-  session = await repairLegacyRemoteSessionWorkspaceForResume(context, session);
   // V4 历史会话冷订阅只传 sessionId 时按存储重建：远端会话若仅用目录重建 workspace，
   // identity 会退化成 path key，无法命中按 workspaceID 隔离的 provider registry。
   // Host 携带本地 workspace 时只取它的身份，执行路径仍用存储的 cwd（受管 worktree 任务）。
@@ -1577,6 +1565,8 @@ export async function activateSessionRuntime(
       // desktop 任务列表长出「workflow actor actor#N@k」假任务，任务索引同步器还会
       // 反复对它们发 session/resume。fork 路径一直带着 taskType，这里必须同样带。
       taskType: session.taskType,
+      // 目录归属和 Host 偏好使用请求的 workspace；子会话仍从持久化 cwd 执行。
+      directoryWorkspace: params.workspace,
       workspace,
     },
     params.sessionId as SessionId,
@@ -1625,122 +1615,6 @@ export async function resumeSession(context: ZCodeProtocolAgentServerContext, ra
   return await snapshot(context, activated.record, activated.knownSession);
 }
 
-async function repairLegacyRemoteSessionWorkspaceForResume(
-  context: ZCodeProtocolAgentServerContext,
-  session: SessionInfo,
-): Promise<SessionInfo> {
-  const legacyRemote = resolveLegacyRemoteSessionWorkspace(context, session);
-  if (!legacyRemote || !context.deps.sessionStore?.repairLegacyRemoteSessionWorkspace)
-    return session;
-  const legacyWorkspaceDirectory = session.path ?? session.directory;
-
-  const repaired = await context.deps.sessionStore.repairLegacyRemoteSessionWorkspace({
-    sessionID: session.id,
-    projectID: projectIdFromDirectory(legacyRemote.workspacePath),
-    legacyWorkspaceDirectory,
-    workspaceID: legacyRemote.workspaceIdentity,
-    workspacePath: legacyRemote.workspacePath,
-  });
-  // 原子修复返回 false 后仍用旧 directory/path 物化 runtime，最终在错误 cwd
-  // 中执行工具。这里必须读取原始持久事实，不能让已有 identity 的内存路径修复伪装成已落盘。
-  const refreshed = await context.deps.sessionStore.getSession(session.id);
-  const repairPersisted =
-    refreshed?.workspaceID === legacyRemote.workspaceIdentity &&
-    refreshed.directory === legacyRemote.workspacePath &&
-    refreshed.path === legacyRemote.workspacePath;
-  if (!repairPersisted) {
-    context.logger?.warn("legacy remote session workspace repair was not persisted", {
-      event: "zcode_protocol.session_resume.legacy_remote_workspace_repair_rejected",
-      legacyWorkspaceDirectory,
-      legacyWorkspaceIdentity: legacyRemote.workspaceIdentity,
-      module: "bootstrap.zcode_protocol",
-      repaired,
-      sessionId: session.id,
-      workspacePath: legacyRemote.workspacePath,
-    });
-    throw createCoreError(
-      CoreErrorType.SessionCorrupted,
-      "Legacy remote session workspace repair was not persisted",
-      {
-        context: {
-          directory: refreshed?.directory ?? session.directory,
-          path: refreshed?.path ?? session.path,
-          reason: "legacy_remote_session_workspace_repair_rejected",
-          sessionId: session.id,
-          workspaceIdentity: legacyRemote.workspaceIdentity,
-        },
-        recoverable: true,
-      },
-    );
-  }
-  if (repaired) {
-    context.logger?.info("legacy remote session workspace repaired", {
-      event: "zcode_protocol.session_resume.legacy_remote_workspace_repaired",
-      legacyWorkspaceDirectory,
-      legacyWorkspaceIdentity: legacyRemote.workspaceIdentity,
-      module: "bootstrap.zcode_protocol",
-      sessionId: session.id,
-      workspacePath: legacyRemote.workspacePath,
-    });
-  }
-  // Core resumeFromStore 会重新读库；NULL identity 修复必须先持久化，不能只改 bootstrap 内存值。
-  return refreshed;
-}
-
-/** 预检与原子修复共享精确识别规则；识别本身只读，不能提前改写历史。 */
-function resolveLegacyRemoteSessionWorkspace(
-  context: ZCodeProtocolAgentServerContext,
-  session: SessionInfo,
-) {
-  const directory = session.path ?? session.directory;
-  return !session.workspaceID && session.directory === directory
-    ? resolveLegacyRemoteWorkspace(context, directory)
-    : null;
-}
-
-function resolveLegacyRemoteWorkspace(
-  context: ZCodeProtocolAgentServerContext,
-  legacyWorkspaceDirectory: string,
-): { workspaceIdentity: WorkspaceId; workspacePath: string } | null {
-  const currentWorkspacePath = context.deps.cwd ?? process.cwd();
-  const direct = parseRemoteWorkspaceIdentity(legacyWorkspaceDirectory);
-  if (direct?.kind === "wsl" && direct.workspacePath === currentWorkspacePath) {
-    return {
-      workspaceIdentity: legacyWorkspaceDirectory as WorkspaceId,
-      workspacePath: direct.workspacePath,
-    };
-  }
-
-  const identityPrefix = currentWorkspacePath === "/" ? "/" : `${currentWorkspacePath}/`;
-  if (!legacyWorkspaceDirectory.startsWith(identityPrefix)) return null;
-  const embeddedIdentity = legacyWorkspaceDirectory.slice(identityPrefix.length);
-  const embedded = parseRemoteWorkspaceIdentity(embeddedIdentity);
-  if (
-    embedded?.kind !== "wsl" ||
-    `${identityPrefix}${embeddedIdentity}` !== legacyWorkspaceDirectory ||
-    embedded.workspacePath !== currentWorkspacePath
-  ) {
-    return null;
-  }
-
-  // 只接受当前 app-server cwd 直接拼出的精确形态，不在任意路径中模糊搜索 remote: 前缀。
-  return {
-    workspaceIdentity: embeddedIdentity as WorkspaceId,
-    workspacePath: embedded.workspacePath,
-  };
-}
-
-/**
- * 本地会话目录是否属于 workspace（docs/git/worktree.md §9.3 归属判定）。冷恢复 / 激活校验与
- * 本地冷列表、sessionsIndex/reconcile 共用这一函数，不能各写一份：
- * - 与 workspace 是同一个真实目录（含大小写差异）；
- * - cwd 是受管 worktree，严格 resolver 映射回该真实目录；
- * - cwd 是已删除的受管 worktree（文件系统无法证明），才用创建时持久化的 projectID 兜底。
- * 修复原因：冷恢复曾把 resolver 结果（realpath，磁盘真实大小写）和 workspace key（保留用户输入的
- * 大小写）按字符串比较，key 大小写不同或 worktree 已删除时报 project.session-lineage-invalid。
- * projectID 是有损 slug，不同项目可能相同（如 "my project" 与 "my-project"），不能作为一般的归属
- * 证明，否则另一个项目的会话可以挂在当前 key 下执行（MR !3520 review CR-01）。
- */
 export async function isLocalSessionDirectoryInWorkspace(
   context: Pick<ZCodeProtocolAgentServerContext, "deps">,
   session: { directory: string; projectID?: string },
@@ -1773,7 +1647,7 @@ async function isSameSessionWorkspacePath(
       resolve(storedPath) === resolve(workspace.workspacePath))
   )
     return true;
-  if (workspace.workspaceIdentity?.trim() || workspace.workspaceKey.startsWith("remote:"))
+  if (workspace.workspaceKey.startsWith("remote:"))
     return false;
   // 受管 worktree 的 cwd 不等于项目 workspace；本地 workspace 的 key 就是项目目录。存储的 cwd 与
   // 请求的执行路径都要按统一归属判定证明属于该项目，不能取消归属校验或把任意不同目录视为合法的
@@ -1798,24 +1672,20 @@ async function resolvePersistedDirectorySession(
   workspace: ZCodeWorkspaceRef,
   resolveOwner: boolean,
 ): Promise<SessionInfo | null> {
-  const expectedKey = workspace.workspaceIdentity?.trim() || workspace.workspacePath;
+  const expectedKey = workspace.workspacePath;
   const visited = new Set<string>();
   let current: SessionInfo | null = session;
   while (current && current.time.deleted === undefined && !visited.has(current.id)) {
     visited.add(current.id);
-    // 旧 WSL 记录必须先按原修复规则解释归属，否则新增预检会挡住本来可恢复的数据。
-    const legacy = resolveLegacyRemoteSessionWorkspace(context, current);
-    const identity = current.workspaceID?.trim() || legacy?.workspaceIdentity;
-    const path = legacy?.workspacePath ?? (current.path || current.directory);
-    const key = identity || path;
+    const path = current.path || current.directory;
+    const key = path;
     const auxiliary = isAuxiliarySessionKind(current.taskType);
     // 旧 root 曾保存规范化 cwd；只在目标 OS 的绝对路径词法等价时兼容，绝不重写身份 key。
     const samePath = await isSameSessionWorkspacePath(context, path, workspace, current.projectID);
-    const sameIdentity =
-      key === expectedKey || (!identity && !workspace.workspaceIdentity?.trim() && samePath);
+    const sameIdentity = key === expectedKey || samePath;
     if (samePath && sameIdentity && (!resolveOwner || !auxiliary)) return current;
     // 历史 child 的执行 cwd 不能否定完整父链；显式身份、缺父、删除、环仍不能跨归属。
-    if (!auxiliary || !current.parentID || (identity && (!sameIdentity || !samePath))) return null;
+    if (!auxiliary || !current.parentID) return null;
     current = (await context.deps.sessionStore?.getSession(current.parentID)) ?? null;
   }
   return null;
@@ -1830,12 +1700,12 @@ export async function validateSessionActivationWorkspace(
   if (!workspace) return; // 旧协议调用仍由持久记录提供上下文。
   const active = context.sessions.get(sessionId);
   if (active) {
-    // key 相同不保证显式 identity 相同；与在途操作一样逐字段校验，避免错误请求关闭原实例。
+    // 冷恢复已验证目录归属；热实例仍要用该归属校验，避免把执行 cwd 当作项目目录。
+    const directoryWorkspace = active.directoryWorkspace ?? active.workspace;
     if (
-      active.workspace.workspaceKey !== workspace.workspaceKey ||
-      !(await isSameSessionWorkspacePath(context, active.workspace.workspacePath, workspace)) ||
-      active.workspace.workspaceIdentity !== workspace.workspaceIdentity ||
-      active.workspace.remoteSessionId !== workspace.remoteSessionId
+      directoryWorkspace.workspaceKey !== workspace.workspaceKey ||
+      !(await isSameSessionWorkspacePath(context, directoryWorkspace.workspacePath, workspace)) ||
+      directoryWorkspace.attachmentSessionId !== workspace.attachmentSessionId
     )
       throw new Error("project.session-lineage-invalid");
     return;
@@ -2266,6 +2136,9 @@ export async function subscribeSession(
 
 export async function sendPrompt(context: ZCodeProtocolAgentServerContext, rawParams: unknown) {
   const params = parseParams(zcodeSessionSendParamsSchema, rawParams);
+  if (resolvePromptTurnOffPeakTaskId(params) || params.offPeakRunType || params.modelExecution?.offPeak) {
+    throw new ProtocolRequestError(-32602, "Idle-time tasks are unavailable");
+  }
   const record = requireSession(context, params.sessionId);
   // legacy 输入入口同样必须保持子代理只读，不能绕过 V4 用户输入准入。
   if (isReadonlyAgentSessionKind(record.taskType)) {
@@ -2881,14 +2754,6 @@ function resolveSessionToolDenylist(
   workspace: ZCodeWorkspaceRef,
 ): readonly string[] | undefined {
   const tools = new Set(params.toolDenylist ?? []);
-  if (workspace.workspaceIdentity && isRemoteWorkspaceIdentity(workspace.workspaceIdentity)) {
-    // Bug 原因：SSH/WSL/Docker/Server 等远程会话仍注入 automationPort，导致 Cron 工具在远端被注册；
-    // 远程 workspace 没有本地调度器的可靠触发边界，所以必须在 session 初始化时统一禁用，
-    // 不能只依赖 UI 或 prompt 文本约束。
-    for (const toolName of REMOTE_AUTOMATION_TOOL_NAMES) {
-      tools.add(toolName);
-    }
-  }
   return tools.size > 0 ? [...tools] : undefined;
 }
 
@@ -3790,16 +3655,17 @@ async function materializeSessionRecord(
   // 先登记跨进程驻留，再做异步物化；永久删除与新 runtime 不能越过同一个 SQLite 屏障。
   await context.deps.sessionStore?.registerSessionRuntime?.(sessionId);
   try {
+    const directoryWorkspace =
+      params.directoryWorkspace ??
+      params.workspace ??
+      buildWorkspaceRef({ workspacePath: context.deps.cwd ?? process.cwd() });
     let directorySessionId: string | undefined;
     if (source.kind === "host" && context.sessionDirectorySourceEnabled) {
       directorySessionId = sessionId;
       if (resume) {
         const session = await getPersistedSession(context, sessionId);
-        const workspace =
-          params.workspace ??
-          buildWorkspaceRef({ workspacePath: context.deps.cwd ?? process.cwd() });
         const directorySession = session
-          ? await resolvePersistedDirectorySession(context, session, workspace, true)
+          ? await resolvePersistedDirectorySession(context, session, directoryWorkspace, true)
           : null;
         if (!directorySession) throw new Error("project.session-lineage-invalid");
         directorySessionId = directorySession.id;
@@ -3813,7 +3679,7 @@ async function materializeSessionRecord(
       source,
       trace,
       directorySessionId,
-      params.workspace ?? buildWorkspaceRef({ workspacePath: context.deps.cwd ?? process.cwd() }),
+      directoryWorkspace,
     );
     return await createRecord(context, params, sessionId, resume, startupPreferences, trace);
   } catch (error) {
@@ -3907,7 +3773,6 @@ async function createRecord(
       workingDirectory: workspace.workspacePath,
       // 身份隔离与路径执行分开：core 只把 identity 写入 session.workspace_id，
       // workingDirectory 仍是远端机器上的实际路径；本地 workspace 保持 undefined。
-      workspaceIdentity: workspace.workspaceIdentity as WorkspaceId | undefined,
     },
     // ZCode Protocol app-server 以前没有注入可等待的交互 broker，
     // core 遇到 permission / AskUserQuestion 只能走默认拒绝，UI 永远收不到阻塞请求。
@@ -3922,7 +3787,6 @@ async function createRecord(
             requestClient: context.requestClient.bind(context),
             sessionId,
             workspacePath: workspace.workspacePath,
-            workspaceIdentity: workspace.workspaceIdentity,
           }),
         }
       : {}),
@@ -3947,12 +3811,6 @@ async function createRecord(
             };
           })(),
         }
-      : {}),
-    // 只接入 Host 已开放的工具面；缺省不注入。复用现行异步工厂，
-    // 不恢复旧 deferred ModelAdapter/Registry overlay，也不改变 Session Selection。
-    ...(("offPeakToolEnabled" in params && params.offPeakToolEnabled === true) ||
-    context.appRuntimePreferences.offPeakToolEnabled === true
-      ? { offPeakPort: createProtocolOffPeakPort(context, () => ownSessionRecord) }
       : {}),
     resolveInitialBashShellSelection: startupPreferences.resolveInitialBashShellSelection,
     // 修复：这里曾按 workspace 身份排除远程，远端 Host 有快照也接不上，推送的子智能体要新建 task 才能用。
@@ -3989,7 +3847,7 @@ async function createRecord(
       runId: `workspace-hook-run:${sessionId}:${crypto.randomUUID()}`,
       workspaceLabel:
         workspace.workspacePath.split(/[\\/]/u).filter(Boolean).at(-1) ?? workspace.workspacePath,
-      ...(workspace.remoteSessionId ? { remoteSessionId: workspace.remoteSessionId } : {}),
+      ...(workspace.attachmentSessionId ? { attachmentSessionId: workspace.attachmentSessionId } : {}),
     },
     sessionId,
     sessionStore: context.deps.sessionStore,
@@ -4002,6 +3860,7 @@ async function createRecord(
     app,
     appControlEnabled: startupPreferences.appControlEnabled === true,
     createdAt: now,
+    ...(params.directoryWorkspace ? { directoryWorkspace: params.directoryWorkspace } : {}),
     eventStore,
     memoryEnabled: startupPreferences.memoryEnabled,
     subagentRuntimeConfigEnabled: startupPreferences.subagentRuntimeConfigEnabled,
@@ -4201,8 +4060,7 @@ async function snapshotWithDiagnostics(
     slashCommandOptions: {
       pluginPreparation: context.deps?.pluginPreparation,
       pluginDiscovery: context.deps?.pluginDiscovery,
-      workspaceIdentity: record.workspace.workspaceIdentity,
-      remoteSessionId: record.workspace.remoteSessionId,
+      attachmentSessionId: record.workspace.attachmentSessionId,
       // session snapshot 的 `/` 目录与 workspace presentation 必须给出同一份灰度结论，
       // 否则关闭态下侧栏面板还能看到 `workflow`。
       dynamicWorkflowEnabled: context.appRuntimePreferences.dynamicWorkflowEnabled,
@@ -4444,16 +4302,7 @@ async function getPersistedSession(
   if (!sessionStore) return null;
   const session = await sessionStore.getSession(sessionId as SessionId);
   if (!session) return null;
-  // 协议冷恢复先用 session.path 创建 runtime，必须在物化前清理旧版 identity/cwd 混写数据。
-  return await repairPersistedRemoteSessionPaths(sessionStore, session, {
-    onPersistenceFailure: (error) => {
-      context.logger?.warn("Session path repair persistence failed; using in-memory repair", {
-        errorMessage: error instanceof Error ? error.message : String(error),
-        event: "zcode_protocol.session.path_repair.persist_failed",
-        sessionId,
-      });
-    },
-  });
+  return session;
 }
 
 /**

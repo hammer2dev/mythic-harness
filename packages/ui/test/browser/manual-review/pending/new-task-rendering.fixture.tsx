@@ -1,13 +1,11 @@
 import { useCallback, useState } from "react";
 import { Event, ProxyChannel } from "@zcode/rpc";
-import { useRemoteWorkspaceHistory } from "@/root/useRemoteWorkspaceHistory.js";
 import { createRoot } from "react-dom/client";
 import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
 import { ChatLoading } from "@/components/ai-elements/chat-loading.js";
 import { Spinner } from "@/components/ui/spinner.js";
 import { ServiceProvider } from "@/hooks/useServices.js";
 import { WorkspaceHeaderTitleSection } from "@/WorkspaceHeaderSections.js";
-import { buildRemoteHostWorkspaceIdentity } from "@zcode/shared";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import {
   ProjectDirectoryProvider,
@@ -142,22 +140,9 @@ const activityStore = {
 const tabState = {
   tabs: [],
   activeWorkspacePath: "/example",
-  activeWorkspaceIdentity: null,
   openSettingsTab: noop,
 };
 const tabStore = { getState: () => tabState, subscribe: () => noop };
-const remoteDirectory = {
-  hosts: [
-    {
-      id: "remote:server:header-host",
-      kind: "ssh",
-      target: { kind: "ssh", host: "original.example.com", username: "dev", port: 22 },
-      connectionStatus: "offline",
-      position: 0,
-    },
-  ],
-  entries: [],
-};
 const services = {
   credentialService: ProxyChannel.toService({
     call: async <T,>() => null as T,
@@ -175,10 +160,6 @@ const services = {
       additionalDirectories: [],
     }),
   },
-  remoteProjectService: {
-    readDirectory: async () =>
-      expansion ? structuredClone(remoteDirectory) : { hosts: [], entries: [] },
-  },
   broadcastService: { onMessage: dispose },
   zcodeTaskService: {
     onDynamicWorkspaceEvent: () => dispose,
@@ -193,7 +174,6 @@ const common = {
   workspacePath: "/example",
   theme,
   isDesktop: !mobile,
-  isWebRemoteControl: mobile,
   onSelectTask: (...args: unknown[]) => {
     Object.assign(window, { __selectedTask: args });
     if (sessionSwitch)
@@ -220,7 +200,6 @@ const actions = {
   tabStoreApi: tabStore as never,
   addTab: () => "/example",
   activeWorkspacePath: "/example",
-  activeWorkspaceIdentity: null,
   supportsSettings: true,
   allowOpenWorkspace: true,
   preferDirectoryBrowser: false,
@@ -228,13 +207,6 @@ const actions = {
   updateAppSettings: async () => {},
   setOAuthError: noop,
   setUser: noop,
-  workbenchGroupClientMode: mobile
-    ? ("web-remote-replayable" as const)
-    : ("desktop-continuous" as const),
-  // 手机 bridge 只模拟导航完成；Renderer 仍走实际 replayable 分支。
-  openMobileProjectDraft: async () => {
-    useZCodeSessionStore.getState().startDraft("/example");
-  },
 };
 function Controls() {
   const directory = useOptionalProjectDirectory()!;
@@ -282,15 +254,6 @@ function Controls() {
         </>
       )}
       <button
-        data-testid="change-header-device"
-        onClick={() => {
-          remoteDirectory.hosts[0]!.target.host = "updated.example.com";
-          void directory.refresh();
-        }}
-      >
-        Change header device
-      </button>
-      <button
         data-testid="refresh-directory"
         onClick={async () => {
           await directory.refresh();
@@ -328,24 +291,17 @@ function Fixture() {
   const openAutomations = useCallback(() => setNavigationPage("automations"), []);
   const openPlugins = useCallback(() => setNavigationPage("plugins"), []);
   const task = useZCodeSessionStore((state) => state.workspaces["/example"]?.activeTaskId);
-  // 模拟 Root 每轮装配导航实现；执行和侧栏均使用真实生产 hook/组件。
-  const remote = useRemoteWorkspaceHistory({
-    intl: actions.intl,
-    services,
-    platform: actions.platform,
-    supportsSettings: false,
-    isDesktop: !mobile,
-    allowRemoteWorkspace: false,
-    tabStoreApi: actions.tabStoreApi,
-    activateTabByPath: activate,
-    addTab: noop,
-  });
+  const remote = {
+    handleSelectRemoteProject: noop,
+    handleReconnectRemoteWorkspace: noop,
+  };
+
   const navigation = useRootWorkspaceActions({
     ...actions,
     openRemoteProjectWorkspace: async () => {},
   });
   return (
-    <ProjectDirectoryProvider isDesktop={!mobile}>
+    <ProjectDirectoryProvider>
       <div className="flex h-screen bg-background text-foreground">
         <div className="w-64 shrink-0 bg-sidebar">
           <ProjectSidebar
@@ -367,12 +323,7 @@ function Fixture() {
             <>
               <WorkspaceHeaderTitleSection
                 workspaceAbsPath="/example"
-                workspaceIdentity={
-                  mobile
-                    ? buildRemoteHostWorkspaceIdentity("remote:server:header-host", "/example")
-                    : undefined
-                }
-                isWebRemoteControl={mobile}
+                workspacePath="/example"
                 projectName="Project 0"
                 activeTaskTitle={headerTitle}
                 activeTaskId="old-session"

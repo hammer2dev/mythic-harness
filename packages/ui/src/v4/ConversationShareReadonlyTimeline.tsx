@@ -116,8 +116,7 @@ export interface ConversationShareReadonlyTimelineProps {
   artifactNames?: ReadonlyMap<string, string>;
   artifactWorkspaceRelativePaths?: ReadonlyMap<string, string>;
   workspacePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   onOpenFileLink?: (target: MessageFileLinkTarget) => void;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
   /**
@@ -417,8 +416,7 @@ const EMPTY_ATTACHMENTS: readonly unknown[] = [];
 interface ArtifactOpenContextValue {
   artifactWorkspaceRelativePaths: ReadonlyMap<string, string>;
   workspacePath: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   onOpenFileLink?: (target: MessageFileLinkTarget) => void;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
   openAction?: ConversationShareArtifactOpenAction;
@@ -710,11 +708,8 @@ const ArtifactPresentation = memo(function ArtifactPresentation({
           title: row.displayName,
           path: localPath,
           workspacePath: artifactOpenContext.workspacePath,
-          ...(artifactOpenContext.workspaceIdentity
-            ? { workspaceIdentity: artifactOpenContext.workspaceIdentity }
-            : {}),
-          ...(artifactOpenContext.workspaceRemoteSessionId
-            ? { workspaceRemoteSessionId: artifactOpenContext.workspaceRemoteSessionId }
+          ...(artifactOpenContext.workspaceAttachmentSessionId
+            ? { workspaceAttachmentSessionId: artifactOpenContext.workspaceAttachmentSessionId }
             : {}),
         }
       : null;
@@ -1215,8 +1210,7 @@ function ConversationShareReadonlyTimelineContent({
   artifactNames = EMPTY_ARTIFACT_NAMES,
   artifactWorkspaceRelativePaths = EMPTY_ARTIFACT_WORKSPACE_RELATIVE_PATHS,
   workspacePath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
   onOpenFileLink,
   onOpenCodeViewer,
   artifactOpenAction,
@@ -1310,8 +1304,7 @@ function ConversationShareReadonlyTimelineContent({
       artifactWorkspaceRelativePaths,
       workspacePath,
       openAction: artifactOpenAction,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
-      ...(workspaceRemoteSessionId ? { workspaceRemoteSessionId } : {}),
+      ...(workspaceAttachmentSessionId ? { workspaceAttachmentSessionId } : {}),
       ...(onOpenFileLink ? { onOpenFileLink } : {}),
       ...(onOpenCodeViewer ? { onOpenCodeViewer } : {}),
     };
@@ -1320,9 +1313,8 @@ function ConversationShareReadonlyTimelineContent({
     artifactWorkspaceRelativePaths,
     onOpenCodeViewer,
     onOpenFileLink,
-    workspaceIdentity,
     workspacePath,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
   ]);
   return (
     <ToolSnapshotContext.Provider value={toolSnapshots}>
@@ -1402,8 +1394,7 @@ function ConversationShareReadonlyTimelineContent({
                                         path,
                                         label: artifactNames.get(id) ?? path,
                                         workspacePath,
-                                        workspaceIdentity,
-                                        workspaceRemoteSessionId,
+                                        workspaceAttachmentSessionId,
                                       });
                                   }
                                 : undefined

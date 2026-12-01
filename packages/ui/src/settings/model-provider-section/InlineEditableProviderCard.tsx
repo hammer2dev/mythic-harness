@@ -7,16 +7,17 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type ReactNode,
   type Ref,
 } from "react";
 import {
   getProviderFormApiKey,
+  getProviderFormApiKeyManagementUrl,
   getProviderFormLabel,
   type ProviderSettingsFormProvider,
   type ProviderSettingsFormModel,
 } from "@/lib/providerSettingsFormTypes.js";
 import type { ModelConnectivityResult } from "@zcode/shared";
+import type { ProviderSettingsView } from "@zcode/services";
 import {
   isApiKeyAccess,
   type ProviderApiType,
@@ -24,8 +25,7 @@ import {
 } from "@zcode/provider";
 import { logger } from "@/logger.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { Switch } from "@/components/ui/switch.js";
-import { ControlHintTooltip } from "@/ControlHintTooltip.js";
+import { usePlatform } from "@/hooks/usePlatform.js";
 import { isImeComposingKeyEvent } from "@/lib/imeComposition.js";
 import { resolvePendingProviderDraftSave, type ProviderDraftValues } from "./ProviderDraftSave.js";
 import {
@@ -36,11 +36,10 @@ import {
 } from "./ProviderCardSections.js";
 import { resolveModelProviderDisplayName } from "./constants.js";
 import { useProviderDetailFeedback } from "./ProviderDetailFeedback.js";
-import { MODEL_PROVIDER_TEXT_IDLE_TRIGGER_MS, useIdleTrigger } from "./useIdleTrigger.js";
+import { useIdleTrigger } from "./useIdleTrigger.js";
 import { useOptimisticReorder } from "./useOptimisticReorder.js";
 
 export type ProviderNameEditKeyAction = "commit" | "cancel";
-export type ProviderDraftCleanupAction = "commit" | "skip-delete";
 interface ProviderSaveNotificationTarget {
   modelId?: string;
   operation?: "delete";
@@ -48,60 +47,11 @@ interface ProviderSaveNotificationTarget {
   draftOwnsRetry?: boolean;
 }
 
-export const PROVIDER_TEXT_INPUT_IDLE_SAVE_MS = MODEL_PROVIDER_TEXT_IDLE_TRIGGER_MS;
-
 export function shouldApplyProviderSaveCompletion(
   currentRevision: number,
   completedRevision: number,
 ): boolean {
   return currentRevision === completedRevision;
-}
-
-export function resolveProviderDraftCleanupAction({
-  deleteRequested,
-}: {
-  deleteRequested: boolean;
-}): ProviderDraftCleanupAction {
-  return deleteRequested ? "skip-delete" : "commit";
-}
-
-function isPromiseLike(value: unknown): value is PromiseLike<void> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "then" in value &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
-}
-
-export function runProviderDeleteWithDraftCleanupGuard({
-  deleteRequestedRef,
-  onDelete,
-}: {
-  deleteRequestedRef: { current: boolean };
-  onDelete?: () => void | Promise<void>;
-}) {
-  if (!onDelete) {
-    return;
-  }
-
-  deleteRequestedRef.current = true;
-  try {
-    const result = onDelete();
-    if (isPromiseLike(result)) {
-      void Promise.resolve(result)
-        .catch(() => undefined)
-        .finally(() => {
-          deleteRequestedRef.current = false;
-        });
-      return;
-    }
-  } catch (error) {
-    deleteRequestedRef.current = false;
-    throw error;
-  }
-
-  deleteRequestedRef.current = false;
 }
 
 export function resolveProviderNameEditKeyAction(event: {
@@ -154,17 +104,8 @@ export function InlineEditableProviderCard({
   onSavePersonalModelDraft,
   onSetPersonalModelEnabled,
   onDeletePersonalModel,
-  onDelete,
   onTestModel,
   onReorderModelIds,
-  readOnlyEndpoints,
-  presetApiKeyUrl,
-  onOpenPresetApiKey,
-  statusSection,
-  nameEditable,
-  headerVisible = true,
-  headerActionsVisible,
-  providerToggleVisible = true,
   settingsRevision,
   flushDraftRef,
   onListDraftModels,
@@ -184,19 +125,10 @@ export function InlineEditableProviderCard({
     providerId: string,
     modelId: string,
     enabled: boolean,
-  ) => Promise<unknown>;
+  ) => Promise<ProviderSettingsView | void>;
   onDeletePersonalModel?: (providerId: string, modelId: string) => Promise<unknown>;
-  onDelete?: () => void | Promise<void>;
   onTestModel?: (providerId: string, modelId: string) => Promise<ModelConnectivityResult>;
   onReorderModelIds?: (modelIds: string[]) => Promise<void>;
-  readOnlyEndpoints?: boolean;
-  presetApiKeyUrl?: string;
-  onOpenPresetApiKey?: () => void;
-  statusSection?: ReactNode;
-  nameEditable?: boolean;
-  headerVisible?: boolean;
-  headerActionsVisible?: boolean;
-  providerToggleVisible?: boolean;
   settingsRevision?: number;
   flushDraftRef?: Ref<() => Promise<void>>;
   onListDraftModels?: () => Promise<string[]>;
@@ -204,6 +136,7 @@ export function InlineEditableProviderCard({
   onCommitDraftModel?: (originalModelId: string, model: ProviderSettingsFormModel) => void;
 }) {
   const { intl } = useZCodeIntl();
+  const platform = usePlatform();
   const { dismissFeedback, showFeedback } = useProviderDetailFeedback();
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState(getProviderFormLabel(provider));
@@ -213,7 +146,6 @@ export function InlineEditableProviderCard({
   const [baseUrlValue, setBaseUrlValue] = useState(provider.config.api?.baseUrl ?? "");
   const [apiKeyValue, setApiKeyValue] = useState(getProviderFormApiKey(provider));
   const [apiKeyVisible, setApiKeyVisible] = useState(false);
-  const [savingEnabled, setSavingEnabled] = useState(false);
   const authoritativeModels = useMemo(
     () => resolveVisibleProviderModelsForEdit(provider),
     [provider],
@@ -227,12 +159,11 @@ export function InlineEditableProviderCard({
   const nameCompositionActiveRef = useRef(false);
   const nameEditProviderIdRef = useRef<string | null>(null);
   const technicalInputCompositionActiveRef = useRef(false);
-  const deleteRequestedRef = useRef(false);
   const selfSaveRequestedRef = useRef(false);
   const providerIdRef = useRef(provider.providerId);
   const dirtyProviderFieldsRef = useRef(new Set<keyof ProviderDraftValues>());
   const draftRevisionRef = useRef(0);
-  const lastSubmittedDraftSignatureRef = useRef<string | null>(null);
+  const submittedDraftRef = useRef<{ signature: string; promise: Promise<void> } | null>(null);
   const providerDisplayName = resolveModelProviderDisplayName(provider);
   const saveNotificationRef = useRef({
     providerId: provider.providerId,
@@ -267,7 +198,7 @@ export function InlineEditableProviderCard({
       setEditingName(false);
       draftRevisionRef.current += 1;
       dirtyProviderFieldsRef.current.clear();
-      lastSubmittedDraftSignatureRef.current = null;
+      submittedDraftRef.current = null;
     }
     const syncField = <TKey extends keyof ProviderDraftValues>(
       key: TKey,
@@ -390,7 +321,7 @@ export function InlineEditableProviderCard({
         await target([...modelIds]);
       });
     },
-    [provider.providerId, runSaveOperation],
+    [runSaveOperation],
   );
   const optimisticModelOrder = useOptimisticReorder({
     authoritativeIds: authoritativeModelIds,
@@ -405,7 +336,7 @@ export function InlineEditableProviderCard({
   );
 
   const saveProviderWithCleanupGuard = useCallback(
-    async (nextProvider: ProviderSettingsFormProvider, onFailure?: () => void): Promise<void> => {
+    async (nextProvider: ProviderSettingsFormProvider): Promise<void> => {
       const operation = async () => {
         await onSave(nextProvider);
       };
@@ -414,7 +345,6 @@ export function InlineEditableProviderCard({
           providerId: provider.providerId,
           error,
         });
-        onFailure?.();
         throw error;
       });
     },
@@ -426,23 +356,21 @@ export function InlineEditableProviderCard({
   const commitPendingDraft = useCallback(
     async (reason: string, nameConfirmed = false): Promise<void> => {
       cancelIdleDraftSaveRef.current();
-      const nextProvider = resolvePendingProviderDraftSave({
-        provider,
-        draft: draftRef.current,
-        readOnlyEndpoints,
-        nameConfirmed,
-        now: Date.now,
-      });
-      if (!nextProvider) {
-        return;
-      }
       const signature = JSON.stringify({
         ...draftRef.current,
         nameValue: nameConfirmed ? draftRef.current.nameValue : getProviderFormLabel(provider),
       });
-      if (lastSubmittedDraftSignatureRef.current === signature) return;
-      lastSubmittedDraftSignatureRef.current = signature;
-
+      const submitted = submittedDraftRef.current;
+      // 点击「完成」前的失焦会提交同一草稿。必须等待这次写入，才能关闭弹窗。
+      if (submitted?.signature === signature) return submitted.promise;
+      const nextProvider = resolvePendingProviderDraftSave({
+        provider,
+        draft: draftRef.current,
+        nameConfirmed,
+      });
+      if (!nextProvider) {
+        return;
+      }
       // Linux 下点击左侧供应商切换时，输入框 blur 与 Popover 关闭顺序不稳定，
       // 连接草稿可能在组件卸载前还没走到 blur 保存。这里在切换/卸载前兜底提交，
       // 避免“新供应商接口地址一切走就恢复为空”。
@@ -450,13 +378,16 @@ export function InlineEditableProviderCard({
         providerId: provider.providerId,
         reason,
       });
-      await saveProviderWithCleanupGuard(nextProvider, () => {
-        if (lastSubmittedDraftSignatureRef.current === signature) {
-          lastSubmittedDraftSignatureRef.current = null;
+      const promise = saveProviderWithCleanupGuard(nextProvider).catch((error) => {
+        if (submittedDraftRef.current?.promise === promise) {
+          submittedDraftRef.current = null;
         }
+        throw error;
       });
+      submittedDraftRef.current = { signature, promise };
+      return promise;
     },
-    [provider, readOnlyEndpoints, saveProviderWithCleanupGuard],
+    [provider, saveProviderWithCleanupGuard],
   );
   useImperativeHandle(flushDraftRef, () => () => commitPendingDraft("dialog-complete", true), [
     commitPendingDraft,
@@ -469,41 +400,9 @@ export function InlineEditableProviderCard({
   const scheduleIdleDraftSave = idleDraftSave.schedule;
   const cancelIdleDraftSave = idleDraftSave.cancel;
 
-  const handleProviderEnabledChange = async (enabled: boolean) => {
-    if (savingEnabled) return;
-    cancelIdleDraftSave();
-    setSavingEnabled(true);
-    // 同一次保存带上尚未提交的连接草稿，避免开关保存把刚输入的 Key 覆盖回旧值。
-    const draft =
-      resolvePendingProviderDraftSave({
-        provider,
-        draft: draftRef.current,
-        readOnlyEndpoints,
-        now: Date.now,
-      }) ?? provider;
-    try {
-      await saveProviderWithCleanupGuard({ ...draft, enabledUpdate: enabled });
-    } catch {
-      // 统一保存入口已记录错误及可重试反馈；不乐观覆盖权威 enabled。
-    } finally {
-      setSavingEnabled(false);
-    }
-  };
-
   useEffect(() => {
     return () => {
       cancelIdleDraftSave();
-      const cleanupAction = resolveProviderDraftCleanupAction({
-        deleteRequested: deleteRequestedRef.current,
-      });
-      if (cleanupAction === "skip-delete") {
-        // 确认删除会触发详情卡片卸载；如果 cleanup 继续补保存草稿，
-        // 被删除的 provider 会在 delete 后又被 save 重新创建。
-        logger.info("[ModelProviderSection] 删除中的供应商跳过 cleanup 草稿保存", {
-          providerId: provider.providerId,
-        });
-        return;
-      }
       if (selfSaveRequestedRef.current) {
         selfSaveRequestedRef.current = false;
         // 模型编辑会先保存新的有效模型列表，随后父层乐观更新会触发本组件 cleanup。
@@ -725,11 +624,12 @@ export function InlineEditableProviderCard({
   const handleModelEnabledChange = useCallback(
     async (modelId: string, enabled: boolean) => {
       if (!onSetPersonalModelEnabled) throw new Error("当前设置入口未装配 Model 启停能力");
-      await runSaveOperation(
-        () =>
-          onSetPersonalModelEnabled(provider.providerId, modelId, enabled).then(() => undefined),
-        { modelId },
-      );
+      let savedRevision: number | undefined;
+      await runSaveOperation(async () => {
+        const view = await onSetPersonalModelEnabled(provider.providerId, modelId, enabled);
+        savedRevision = view?.revision;
+      }, { modelId });
+      return savedRevision;
     },
     [onSetPersonalModelEnabled, provider.providerId, runSaveOperation],
   );
@@ -767,112 +667,62 @@ export function InlineEditableProviderCard({
     [onReorderModelIds, optimisticModelOrder, provider.providerId],
   );
 
-  const handleDeleteProvider = useCallback(() => {
-    runProviderDeleteWithDraftCleanupGuard({
-      deleteRequestedRef,
-      onDelete,
-    });
-  }, [onDelete]);
-
-  const headerProviderName = providerDisplayName;
-  const isAccountProvider = provider.config.access?.type === "zhipu-account";
   const isApiKeyProvider = isApiKeyAccess(provider.config.access);
-  const effectiveHeaderVisible = headerVisible && statusSection === undefined;
+  const apiKeyManagementUrl = provider.templateId
+    ? getProviderFormApiKeyManagementUrl(provider)
+    : undefined;
 
   return (
     <div className="min-w-0 space-y-6">
-      {effectiveHeaderVisible ? (
-        <ProviderCardHeader
-          providerName={headerProviderName}
-          logo={provider.config.logo}
-          editingName={editingName}
-          nameValue={nameValue}
-          nameEditable={nameEditable}
-          onNameChange={handleNameValueChange}
-          onNameBlur={handleNameBlur}
-          onNameKeyDown={handleNameKeyDown}
-          onNameCompositionStart={() => {
-            nameCompositionActiveRef.current = true;
-          }}
-          onNameCompositionEnd={() => {
-            nameCompositionActiveRef.current = false;
-          }}
-          onStartEditName={handleStartEditName}
-          onDelete={onDelete ? handleDeleteProvider : undefined}
-          actionsVisible={headerActionsVisible}
-          providerToggle={
-            isAccountProvider || !providerToggleVisible ? undefined : (
-              <ControlHintTooltip
-                standalone
-                title={intl.formatMessage({
-                  id: provider.enabled
-                    ? "settings.modelProvider.disableProvider"
-                    : "settings.modelProvider.enableProvider",
-                })}
-              >
-                {/* Tooltip 的 data-state 不能覆盖 Switch 的 checked 状态，否则轨道样式会消失。 */}
-                <span className="inline-flex">
-                  <Switch
-                    // 共享开关左右各扩展 12px，会覆盖相邻菜单；本标题栏仅保留 4px 横向热区。
-                    className="after:-inset-x-1"
-                    data-testid="model-provider-enabled-switch"
-                    aria-label={intl.formatMessage({
-                      id: provider.enabled
-                        ? "settings.modelProvider.disableProvider"
-                        : "settings.modelProvider.enableProvider",
-                    })}
-                    checked={provider.enabled}
-                    disabled={savingEnabled}
-                    onCheckedChange={(enabled) => {
-                      void handleProviderEnabledChange(enabled);
-                    }}
-                  />
-                </span>
-              </ControlHintTooltip>
-            )
-          }
-        />
-      ) : null}
+      <ProviderCardHeader
+        providerName={providerDisplayName}
+        logo={provider.config.logo}
+        editingName={editingName}
+        nameValue={nameValue}
+        onNameChange={handleNameValueChange}
+        onNameBlur={handleNameBlur}
+        onNameKeyDown={handleNameKeyDown}
+        onNameCompositionStart={() => {
+          nameCompositionActiveRef.current = true;
+        }}
+        onNameCompositionEnd={() => {
+          nameCompositionActiveRef.current = false;
+        }}
+        onStartEditName={handleStartEditName}
+      />
 
-      {statusSection}
-
-      {!isAccountProvider || isApiKeyProvider ? (
-        <section className="@container/provider-connection space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
-          <h3 className="text-ui-lg font-semibold text-foreground">
-            {intl.formatMessage({ id: "settings.modelProvider.connectionTitle" })}
-          </h3>
-          {!isAccountProvider ? (
-            <div className="grid min-w-0 grid-cols-1 gap-4 @min-[38rem]/provider-connection:grid-cols-2">
-              <ProviderConnectionSection
-                provider={provider}
-                readOnly={readOnlyEndpoints}
-                apiFormat={apiFormat}
-                baseUrlValue={baseUrlValue}
-                onApiFormatChange={handleApiFormatChange}
-                onBaseUrlChange={handleBaseUrlValueChange}
-                onBaseUrlBlur={saveConnection}
-                onBaseUrlKeyDown={handleTextCommitKeyDown}
-                onBaseUrlCompositionStart={handleTechnicalInputCompositionStart}
-                onBaseUrlCompositionEnd={handleTechnicalInputCompositionEnd}
-              />
-            </div>
-          ) : null}
-          {isApiKeyProvider ? (
-            <ProviderApiKeySection
-              apiKeyValue={apiKeyValue}
-              apiKeyVisible={apiKeyVisible}
-              presetApiKeyUrl={presetApiKeyUrl}
-              onOpenPresetApiKey={onOpenPresetApiKey}
-              onApiKeyChange={handleApiKeyValueChange}
-              onApiKeyBlur={handleApiKeyBlur}
-              onApiKeyKeyDown={handleTextCommitKeyDown}
-              onApiKeyCompositionStart={handleTechnicalInputCompositionStart}
-              onApiKeyCompositionEnd={handleTechnicalInputCompositionEnd}
-              onToggleApiKeyVisibility={() => setApiKeyVisible((value) => !value)}
-            />
-          ) : null}
-        </section>
-      ) : null}
+      <section className="@container/provider-connection space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
+        <h3 className="text-ui-lg font-semibold text-foreground">
+          {intl.formatMessage({ id: "settings.modelProvider.connectionTitle" })}
+        </h3>
+        <div className="grid min-w-0 grid-cols-1 gap-4 @min-[38rem]/provider-connection:grid-cols-2">
+          <ProviderConnectionSection
+            apiFormat={apiFormat}
+            baseUrlValue={baseUrlValue}
+            onApiFormatChange={handleApiFormatChange}
+            onBaseUrlChange={handleBaseUrlValueChange}
+            onBaseUrlBlur={saveConnection}
+            onBaseUrlKeyDown={handleTextCommitKeyDown}
+            onBaseUrlCompositionStart={handleTechnicalInputCompositionStart}
+            onBaseUrlCompositionEnd={handleTechnicalInputCompositionEnd}
+          />
+        </div>
+        {isApiKeyProvider ? (
+          <ProviderApiKeySection
+            apiKeyValue={apiKeyValue}
+            apiKeyVisible={apiKeyVisible}
+            onOpenPresetApiKey={
+              apiKeyManagementUrl ? () => platform.openExternal(apiKeyManagementUrl) : undefined
+            }
+            onApiKeyChange={handleApiKeyValueChange}
+            onApiKeyBlur={handleApiKeyBlur}
+            onApiKeyKeyDown={handleTextCommitKeyDown}
+            onApiKeyCompositionStart={handleTechnicalInputCompositionStart}
+            onApiKeyCompositionEnd={handleTechnicalInputCompositionEnd}
+            onToggleApiKeyVisibility={() => setApiKeyVisible((value) => !value)}
+          />
+        ) : null}
+      </section>
 
       <ProviderModelsSection
         // 不同 Provider 可以有同名模型；不能复用上一供应商的打开中草稿和版本。

@@ -21,21 +21,32 @@ export type { WorkspacePluginTrustContract, WorkspacePluginTrustReasonCode } fro
 // 项目目录插件信任（docs/plugins/workspace-plugin-dir-trust.md）。
 // 项目 `.zcode/config.json` 的 `plugins.dirs` 只产生候选；只有用户在设置页逐个信任、
 // 记录写进用户域存储后，插件发现才会启用它。记录键是 Trust identity（与 Hook 信任同一
-// resolver：远程用 workspaceIdentity，受管 worktree 归一到源仓库）+ 插件根相对路径 +
+// resolver：远程用 workspaceAnchor，受管 worktree 归一到源仓库）+ 插件根相对路径 +
 // 声明摘要。仓库文件不能写入或伪造这里的记录。
 // ============================================================
 
 const STORE_NAME = "workspace-plugin-trust-v1.json";
 const DIGEST_PATTERN = /^[a-f0-9]{64}$/u;
 
-const recordSchema = z
+const recordSchema = z.preprocess(
+  (value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const record = { ...(value as Record<string, unknown>) };
+    if (typeof record.workspacePath !== "string" && typeof record.workspaceIdentity === "string") {
+      record.workspacePath = record.workspaceIdentity;
+    }
+    delete record.workspaceIdentity;
+    return record;
+  },
+  z
   .object({
-    workspaceIdentity: z.string().min(1),
+    workspacePath: z.string().min(1),
     pluginRoot: z.string().min(1),
     declarationDigest: z.string().regex(DIGEST_PATTERN),
     grantedAt: z.string().datetime(),
   })
-  .strict();
+  .strict(),
+);
 const storeSchema = z
   .object({ schemaVersion: z.literal(1), records: z.array(recordSchema) })
   .strict();
@@ -54,9 +65,6 @@ async function resolveStorePath(userConfigPath: string | undefined): Promise<str
 function resolveTrustIdentity(target: WorkspaceTarget): Promise<string> {
   return resolveWorkspaceHookTrustIdentityForWorkspace({
     workspacePath: resolve(target.workingDirectory),
-    ...(target.workspaceIdentity?.trim()
-      ? { workspaceIdentity: target.workspaceIdentity.trim() }
-      : {}),
     ...(target.env ? { env: target.env } : {}),
   });
 }
@@ -88,7 +96,7 @@ export async function resolveWorkspacePluginDiscovery(
       await resolveStorePath(input.configResult.sources.user.path),
     );
     trusted = records
-      .filter((record) => record.workspaceIdentity === identity)
+      .filter((record) => record.workspacePath === identity)
       .map(({ pluginRoot, declarationDigest }) => ({ pluginRoot, declarationDigest }));
   } catch (error) {
     input.logger?.warn("Workspace plugin trust store unreadable; project plugins stay pending", {
@@ -144,11 +152,11 @@ export async function setWorkspacePluginTrust(
     }
     // 同一插件根只保留最新一条：声明更新后重新信任会替换旧摘要，撤销删掉该根的全部记录。
     const next = records.filter(
-      (record) => record.workspaceIdentity !== identity || record.pluginRoot !== input.pluginRoot,
+      (record) => record.workspacePath !== identity || record.pluginRoot !== input.pluginRoot,
     );
     if (input.trusted)
       next.push({
-        workspaceIdentity: identity,
+        workspacePath: identity,
         pluginRoot: input.pluginRoot,
         declarationDigest: input.declarationDigest,
         grantedAt: new Date().toISOString(),

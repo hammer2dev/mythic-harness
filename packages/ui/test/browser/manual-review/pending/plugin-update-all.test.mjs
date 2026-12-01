@@ -71,9 +71,7 @@ for (const [width, locale, theme] of [
       page.on("pageerror", (error) => errors.push(error.message));
       const label = `${change}-${width}-${locale}-${theme}`;
       try {
-        await page.goto(
-          `${origin}fixture?locale=${locale}&theme=${theme}&mobile=${width < 600 ? 1 : 0}`,
-        );
+        await page.goto(`${origin}fixture?locale=${locale}&theme=${theme}`);
         const update = page.getByTestId("plugin-settings-update-all");
         await update.click();
         await page.waitForFunction(() =>

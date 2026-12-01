@@ -1,12 +1,12 @@
 # 会话分享与继续工作 V1
 
-> 当前版本已下线会话分享。本文保存原功能规格。
+> 独立分享站继续提供公开链接的匿名预览。桌面发布、导入、分享管理及对应旧测试已退役。下文的作者侧设计、接口和联调记录供历史查阅。
 
 ## 状态
 
-- 当前事实 spec，日期：2026-10-28（新增「分享有效期与分享管理」）。
-- API 基线：会话分享接口 revision 27，加 2026-08-12 联调约定。
-- 本文同时约束发布端、Desktop 导入端和同仓库 `packages/web` 的独立 share 落地页契约。
+- 当前入口为 `packages/web-share` 的匿名公开预览。
+- 下文保留 2026-10-28 的历史设计、revision 27 接口与联调约定。
+- 桌面作者和接收方 RPC 已退役，Agent 的通用共享上下文协议仍独立运行。
 
 ## 文本 URI 分享规则
 
@@ -16,9 +16,7 @@ Base64 二进制字段、未完成行及 session artifact 引用的原有约束�
 
 ## 产品边界
 
-V1 支持 Desktop 本地、SSH、WSL、Docker workspace 发起分享。手机 `/remote` 和普通 Web
-不得发起分享；`packages/web` 的 `/cn/share/:share_code` 只消费 preview API 并通过 deep link 唤起 Desktop。Desktop Server
-Remote 首期不支持。
+独立分享站通过两个语言入口提供公开链接的匿名预览。
 
 运行中的会话可以分享此前已经完成的 product turn；运行中的 turn 可展示但不可选择。分享选择以
 `productTurnId` 为身份，`rowId` 只用于 timeline 定位。标题默认当前任务标题并允许仅为本次分享编辑，
@@ -35,15 +33,13 @@ Desktop UI
 
 Web preview
   -> https://zcode.z.ai/cn/share/<share_code>
-  -> zcode://share/import?code=<share_code>
-  -> Desktop continuation
-  -> 当前本地 workspace 新 task/session + shared_context + 全部产物
+  -> 匿名 Preview API
+  -> 公开对话的只读页面
 ```
 
 Share 落地页是独立静态构建：`pnpm run build:web-share` 使用 Vite `base=/cn/share/`，由
 `Dockerfile.web-share` 和 `nginx.web-share.conf` 发布到 `/cn/share` 与 `/share` 两个语言入口。
-两者共用同一份 SPA 和静态资源，路径前缀决定中文或英文 UI locale；它与 `/remote/v4` 使用独立镜像、
-Deployment、CI Job 和回滚版本；公开 Preview 匿名访问，private Preview 使用同源 Web OAuth。
+两个路径前缀共用同一份 SPA 和静态资源，分别使用中文和英文。公开 Preview 采用匿名请求。
 
 裁剪构建只安装 `@zcode/web-share` 的依赖闭包。复用的 Web/UI 源文件不能依赖完整工作区的
 `node_modules` 链接；Vite 对 `@zcode/shared` 根入口使用精确匹配的源码别名，避免从 Web
@@ -56,44 +52,17 @@ Deployment、CI Job 和回滚版本；公开 Preview 匿名访问，private Prev
 并确认 `/cn/share`、`/share` 两个入口和 callback 都能访问，同时不服务 `/remote/v4`；这些
 base 路径和路由隔离在单测里覆盖不到，改动 Dockerfile 或 nginx 配置后应该跑一次。
 
-OAuth callback 按语言入口提供 `/cn/share/callback` 与 `/share/callback`，登录凭据仍写入同源
-`BrowserOAuthCredentialRepo`，因此登录后两个 Share 入口、`/remote` 和其他 Web 路径共享同一 Web
-session。Web JWT 不进入 Deep Link，也不传给 Desktop。两个入口不互相重定向，避免英文页面被切换为
-中文 locale；静态资源和 callback 均由 share 镜像独立托管。
-
-权限映射固定为：`private` 需要 owner Web OAuth 后才能 Preview/import；`public_readonly` 和
-`public_importable` 的 Preview 完全匿名开放。匿名请求 private 时，`401/3213` 或隐匿策略下的
-`404/3211` 都只能显示通用登录提示；登录后仍为 `404` 时不得泄漏分享存在性或 owner 信息。
-Desktop continuation 携带可选登录态，客户端不得因本地缺少 JWT 而跳过请求；最终 import 权限由
-服务端根据 share code、访问模式和可选用户身份判定。
+独立分享站已停用第一方账号入口。旧的管理和回调地址在各自语言入口显示停用状态。
+两种公开分享 `public_importable` 与 `public_readonly` 都可预览。桌面导入已下线，网页已移除导入操作。
+private 仍由服务端校验访问权限。独立站发起匿名请求，401/3213 显示分享不可访问，
+404/3211 显示找不到分享内容。页面不披露分享是否存在、拥有者或平台信息。
 
 ### 找不到分享内容页
 
-已登录且 Preview 返回 `not_found` 时，沿用居中状态卡片，显示「找不到分享内容」及
-「链接可能无效、分享已被移除，或当前登录账号无法访问。」；独立一段提示
-「Z.ai 与 BigModel 的账号数据不互通。请检查是否选错了登录平台或使用了其他账号。」
-账号提示是排查建议，不推断分享是否存在、所属平台或 owner。中英文提供同义文案。
-
-操作区从左到右为描边「重试」和主按钮「回到首页」。首页复用既有官网地址
-`https://zcode.z.ai`，同标签页导航，不清理登录态。按钮优先并排，窄屏或长文案允许换行；
-使用现有主题与 UI 字号 token，兼容桌面、手机 Web 和深浅主题。
-
-```text
-Preview not_found → 现有 Loader
-  ├─ 无 token → 登录选择页
-  └─ 有 token → 找不到分享内容 + 账号排查提示
-                   ├─ 重试 → 当前 token 再请求 Preview
-                   └─ 回到首页 → 官网导航
-```
-
-状态仍由 `ConversationShareLandingLoader` 唯一持有，状态组件只负责展示。
-不修改错误映射、OAuth、其他错误页、Desktop continuous 或手机 remote replayable 链路。
-
-验收用例 SHARE-NF01（pending）：启动 `pnpm dev:web-share:mock` 后运行
+匿名 Preview 返回 not_found 时显示居中状态卡片和错误详情，提供同标签页的「回到首页」操作。
+验收用例 SHARE-NF01（pending）使用 `pnpm dev:web-share:mock`，运行
 `node packages/web/test/e2e/sharing/content/manual-review/pending/share-not-found.mjs`。
-通过匿名访问 fixture → 登录 → 检查账号提示 → 重试 → 同标签页首页导航，验证上述边界；
-另覆盖中英文、320px 手机/桌面视口、深浅主题、无横向溢出及过期页不出现新增内容。
-首页请求由浏览器测试拦截，不依赖外网。组件单测补充其他错误状态的隔离断言。
+覆盖中英 401、404、隐匿私有分享、过期提示和停用的管理、回调地址。
 
 本地 Share 验证入口：`pnpm dev:web-share:test` 启动与生产相同的 `@zcode/web-share` Vite 入口，
 固定连接测试环境；启动后手动打开
@@ -513,7 +482,7 @@ Zai Light/Dark 和中英文。手机 remote 与普通 Web 继续不提供分享�
 当前轮次内容、候选集合、文件变更状态或能力发生变化时，只失效受影响轮次。
 缓存不进入数据库或 conversation snapshot，取消/完成分享或切换 session/workspace 时清理。
 
-分享浮窗交互归入 `packages/ui/src/conversation-share-interaction/` 受管模块。模块提供浮窗、
+分享浮窗交互归入 `retired:packages/ui/src/conversation-share-interaction/` 受管模块。模块提供浮窗、
 预检提示、范围事务动作以及预检请求与响应处理器；调用方通过登记的入口访问。selection store 仍独占范围草稿，
 SessionPane 仍独占预检缓存和发布状态，模块不增加持久化或独立业务状态。手机远控不新增分享入口。
 
@@ -554,52 +523,9 @@ publish({ …, ttlMs }) → 服务层按当次 capabilities 校验 → prepare {
 - Web 落地页显示「分享已撤销」，不提供重试。导入显示同义提示。
 - 发布或幂等重试遇到 `3218` 与 `3211/3212` 同样处理：清除旧 attempt，提示重新生成链接。
 
-### 分享管理页
+### Web 分享管理页
 
-入口：`/share/manage`（英文）与 `/cn/share/manage`（中文），由 web-share 同一 SPA 在解析分享码之前匹配。nginx 已有 `/share/`、`/cn/share/` 的 SPA 回退，不需要新增 location。落地页在已登录时于元信息行显示「管理我的分享」入口，顶部栏不变。
-
-```text
-ConversationShareManagePage（页面内唯一状态 owner）
-  ├─ 无 token ─────────────► 登录选择页（两个 provider）→ OAuth 回到管理页
-  ├─ GET /shares/mine ─────► items[]、nextCursor
-  ├─ GET /shares/capabilities ─► 有效期选项（与首屏列表独立，不阻塞列表，只取一次）
-  │     └─ 加载更多 ───────► GET /shares/mine?cursor=nextCursor，按 share_id 去重追加
-  └─ 行操作（同一行串行，进行中禁用该行操作）
-        PATCH / revoke / restore ─► 用响应项替换该行
-        DELETE ──────────────────► 移除该行
-        失败 ────────────────────► 行内错误；3211/3212 从列表移除该行
-```
-
-- 服务端响应是唯一事实源。不做乐观更新，不在客户端推算过期状态；行内只按 `expires_at` 显示剩余时间。
-- 列表是一张卡片，行之间用分隔线隔开，每行是紧凑的三行结构：
-
-  ```text
-  标题（单行截断）                              [生效中 / 已撤销]
-  可见范围 · 导入权限（仅「凭链接查看」时显示）· 剩余时间
-  创建时间                                       [复制] [打开] [⋯]
-  ```
-
-  - 剩余时间按 `expires_at - 渲染时刻` 显示：至少 1 天显示「剩余 N 天」，至少 1 小时显示「剩余 N 小时」，否则显示「不足 1 小时」。悬停显示完整到期时间。只用于展示，不据此判定过期。
-  - 复制链接、打开是图标按钮，带 `aria-label` 与悬停提示。
-  - 「⋯」更多菜单按分组平铺，组间用分隔线：可见范围（单选）、导入权限（单选；仅自己时禁用）、有效期（从现在起）（选择后立即提交）、撤销或恢复与删除（危险样式）。不用子菜单，因为 320px 下子菜单会超出视口。
-  - 顶部栏与分享落地页使用同一套品牌组合：左侧是 32px 应用图标 + 字标（复用落地页的 `ShareBrandMark`），
-    间距 16px 后是 `text-ui-lg` 页面标题「我的分享」（单行截断），右侧是主题按钮。顶部栏与列表使用同一内容宽度。
-    列表分页且服务端不返回总数，所以不显示分享总数。
-
-    ```text
-    [■Z ZCODE]  我的分享 ………………………………………… [☾]
-    ```
-
-- 可见范围：「仅自己」或「凭链接查看」。导入权限：「仅查看」或「可导入并继续」。映射到 `access_mode`：私有 → `private`；链接 + 仅查看 → `public_readonly`；链接 + 可导入 → `public_importable`。选择「仅自己」时导入权限控件禁用；从「仅自己」改为「凭链接查看」时先设为「仅查看」，用户再按需放开导入。
-- 二次确认：从「仅自己」改为「凭链接查看」、撤销、删除都弹确认对话框。删除的文案说明不可恢复；撤销的文案说明已签发的短期下载链接和已导入的副本不受影响。
-- 有效期：从当前时间重新计算，提交 `ttl_ms`。选项与发布端规则相同：1 小时 / 1 天 / 7 天 / 30 天中落在服务端 `[min_ttl_ms, max_ttl_ms]` 内的值，并入服务端默认值。管理页没有预检，所以加载首屏时请求一次 `GET /shares/capabilities` 作为范围来源。该请求与列表独立，不阻塞列表；返回前不显示有效期分组，返回时登录 token 已变化则丢弃结果。服务端未声明范围或该请求失败时不显示有效期分组，不影响列表与其他操作；该请求返回 401 时与列表一样回到登录页。
-- 分页：每页 20 条，底部「加载更多」，无下一页时隐藏。
-- 401 或 token 失效时清理登录态并回到登录页，与落地页一致。
-- 首屏的列表与有效期两个请求并行。任一请求先返回 401 时，页面回到登录页并清理登录态；之后迟到的另一个响应（成功或失败）一律丢弃，不能把页面改回列表或错误页。判断依据与有效期请求相同：响应返回时当前 token 已不是发请求时的 token。
-- 兼容中英文、320px 手机与桌面视口、Zai Light / Zai Dark。
-
-验收用例 SHARE-MG01（pending）：启动 `pnpm dev:web-share:mock` 后运行
-`node packages/web/test/e2e/sharing/content/manual-review/pending/share-manage.mjs`。覆盖：未登录显示登录页 → 登录后列表 → 加载更多 → 有效期菜单只含服务端范围内的选项（mock 上限 7 天，不出现 30 天；`?mockTtlDelayMs` 模拟慢响应时列表照常出现，返回后分组出现） → 有效期请求先返回 401、列表迟到成功时（`?mockTtlAuthFail=1&mockListDelayMs=N`）页面停留在登录页，不显示列表→ 从更多菜单修改有效期 → 私有改公开的确认与取消 → 导入权限在私有时禁用 → 撤销确认后状态变化与恢复 → 删除确认后移除；中英文、320px/1280px、深浅主题与无横向溢出。
+独立站的第一方账号管理入口已停用。原管理地址显示停用信息。
 
 ### 来源会话（source_session_id）
 
@@ -618,7 +544,7 @@ GET /shares/mine ─► items[{…, source_session_id?}]   （只在管理 API �
 
 ### 设置页分享管理（桌面端）
 
-入口：设置 → 数据与统计 → 分享管理（排在归档管理之后）。只在桌面端显示；Web 与手机远控继续使用 `/share/manage`。
+入口：设置 → 数据与统计 → 分享管理（排在归档管理之后）。该入口属于桌面端。
 
 ```text
 SettingsShareManagement（页面内唯一状态 owner；服务端响应是唯一事实源）
@@ -642,7 +568,7 @@ SettingsShareManagement（页面内唯一状态 owner；服务端响应是唯一
 - 跳转解析只读 Host 本地索引的已存在行（排除已删除），不写任何会话字段。
 - 兼容中英文、Zai Light / Zai Dark；遵守 DESIGN.md 的设置页内容区规范。
 
-验收用例 SHARE-MG02（desktop E2E）：接在 `packages/desktop/test/e2e/conversation-session/sharing/conversation-session-share-publish-import.test.ts` 的 SHARE18 之后，复用其中真实发布的会话 A 分享；mock 分享服务端另预置「其他设备会话」与「无来源」两条分享（测试专用 `POST /shares/__e2e/seed-managed`）。覆盖：进入设置页分享管理时首次列表请求认证失效（`POST /shares/__e2e/fail-next-manage` 注入，不经过全局登录失效流程）→ 显示「重试」→ 重试后列表加载 → 本机会话 A 的分享显示跳转、预置两条不显示 → 不出现权限与有效期控件 → 停止分享确认后状态变为已停止且公开预览返回 410，恢复后重新可访问 → 删除确认后移除 → 在会话 B 中点击跳转后离开设置页并切到会话 A。
+验收用例 SHARE-MG02（desktop E2E）：接在 旧作者侧用例（已退役） 的 SHARE18 之后，复用其中真实发布的会话 A 分享；mock 分享服务端另预置「其他设备会话」与「无来源」两条分享（测试专用 `POST /shares/__e2e/seed-managed`）。覆盖：进入设置页分享管理时首次列表请求认证失效（`POST /shares/__e2e/fail-next-manage` 注入，不经过全局登录失效流程）→ 显示「重试」→ 重试后列表加载 → 本机会话 A 的分享显示跳转、预置两条不显示 → 不出现权限与有效期控件 → 停止分享确认后状态变为已停止且公开预览返回 410，恢复后重新可访问 → 删除确认后移除 → 在会话 B 中点击跳转后离开设置页并切到会话 A。
 
 ## 发布错误详情契约
 
@@ -728,7 +654,7 @@ rule 缺失/未知的情况；`preparation_state_invalid`、`artifact_count_limi
 限流（3002 或 HTTP 429，含非 JSON 的网关 429）响应带合法 Retry-After-Ms / Retry-After 时，单句提示写明
 需要等待的秒数；等待超过 10 分钟的值不展示，沿用“请稍后再试”。
 
-验收用例 SHARE-E2E-04（desktop E2E）：接在 `conversation-session-share-publish-import.test.ts` 的
+验收用例 SHARE-E2E-04（desktop E2E）：接在 旧作者侧用例（已退役） 的
 SHARE25 之后。会话包含一轮纯文本和一轮 PDF 预览卡片；mock 分享服务端通过测试专用
 `POST /shares/__e2e/fail-next-upload` 让下一次上传返回 3208 `pdf_structure_invalid`（mock 自动补
 `artifact_id`）。断言错误详情包含 PDF 文件名与“已损坏或格式不完整”，「重试生成链接」置灰并提示先取消

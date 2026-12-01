@@ -4,6 +4,7 @@ import {
 } from "#e2e/helpers/incoming-message-evidence";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { atomicWritePrivateTextFile } from "@zcode/shared/node";
 import {
   TID_CHAT_ASSISTANT_HISTORY_CONTENT,
   TID_CHAT_ASSISTANT_HISTORY_TRIGGER,
@@ -108,9 +109,17 @@ const BG21_RELEASE_FILE = resolveE2ERuntimePath(
   "conversation-session-background",
   "bg21-child-tool-release",
 );
+const BG37_RELEASE_FILE = resolveE2ERuntimePath(
+  "conversation-session-background",
+  "bg37-bash-release",
+);
 const BG38_STARTED_FILE = resolveE2ERuntimePath(
   "conversation-session-background",
   "bg38-bash-started",
+);
+const BG38_RELEASE_FILE = resolveE2ERuntimePath(
+  "conversation-session-background",
+  "bg38-bash-release",
 );
 const BACKGROUND_SEND_NOW_QUEUE_RELEASE_FILE = resolveE2ERuntimePath(
   "conversation-session-background",
@@ -281,6 +290,7 @@ describe("会话区 Background Runtime Task E2E", () => {
     // BG21 / send-now 的 child Bash 使用文件 barrier；失败收尾也要先释放，
     // 避免遗留后台进程。
     await Promise.all([
+      writeFile(BG37_RELEASE_FILE, "release\n", "utf-8").catch(() => undefined),
       writeFile(BG21_RELEASE_FILE, "release\n", "utf-8").catch(() => undefined),
       writeFile(BACKGROUND_SEND_NOW_QUEUE_RELEASE_FILE, "release\n", "utf-8").catch(
         () => undefined,
@@ -614,6 +624,7 @@ describe("会话区 Background Runtime Task E2E", () => {
     this.timeout(BACKGROUND_E2E_TIMEOUT_MS);
 
     await startNewBackgroundDraft();
+    await rm(BG37_RELEASE_FILE, { force: true });
     const prompt =
       "E2E_BG37_EXPLICIT_TIMEOUT: Start an explicit background Bash whose timeout is shorter than its runtime, then report after completion.";
     const requestCountBefore = await getUpstreamRequestRecordCount();
@@ -640,7 +651,14 @@ describe("会话区 Background Runtime Task E2E", () => {
     )?.[1];
     expect(outputPath).toBeTruthy();
     // 根因回归：后台 launch 成功不能代替实时落盘证据；在 DONE 之前读取同一路径。
-    const runningOutput = await readFile(outputPath!, "utf8");
+    let runningOutput = "";
+    await browser.waitUntil(
+      async () => {
+        runningOutput = await readFile(outputPath!, "utf8");
+        return runningOutput.includes("E2E_BG37_STARTED");
+      },
+      { timeout: 15_000, interval: 100, timeoutMsg: "BG37 stdout 未写入 STARTED" },
+    );
     expect(runningOutput).toContain("E2E_BG37_STARTED");
     expect(runningOutput).not.toContain("E2E_BG37_DONE");
     await waitForBackgroundTaskControlRow(
@@ -648,12 +666,14 @@ describe("会话区 Background Runtime Task E2E", () => {
       "BG37 explicit timeout bash",
       "BG37 explicit Bash 没有出现在 background control UI",
     );
-    await browser.pause(100);
+    // 固定夹具给 Bash 4 秒前台超时。用 release 文件控制自然完成，可先确认后台进程确实活过这个期限。
+    await browser.pause(4_100);
     await waitForBackgroundTaskControlRow(
       "bash",
       "BG37 explicit timeout bash",
       "BG37 explicit Bash 越过 input timeout 后不应被终止",
     );
+    await atomicWritePrivateTextFile(BG37_RELEASE_FILE, "release\n");
 
     const notificationIndex = await waitForFirstRequestIndex(
       {
@@ -695,54 +715,63 @@ describe("会话区 Background Runtime Task E2E", () => {
   it("explicit Bash commit 后停止 parent turn 不会终止后台进程", async function () {
     this.timeout(BACKGROUND_E2E_TIMEOUT_MS);
 
-    await rm(BG38_STARTED_FILE, { force: true }).catch(() => undefined);
+    await Promise.all([
+      rm(BG38_STARTED_FILE, { force: true }),
+      rm(BG38_RELEASE_FILE, { force: true }),
+    ]);
     await startNewBackgroundDraft();
-    const prompt =
-      "E2E_BG38_PARENT_ABORT: Start an explicit background Bash, keep the parent turn running, and let me stop that turn after the task starts.";
-    const requestCountBefore = await getUpstreamRequestRecordCount();
-    await sendV4PromptAndWaitAccepted(
-      prompt,
-      "E2E_BG38_PARENT_ABORT",
-      "BG38 prompt 没有被 composer 接受",
-    );
-    await waitForToolCallBlockByToolCallId("toolu_e2e_bg38_parent_abort", 60000);
-    await respondToBackgroundBlockers();
+    let launchIndex: number;
+    try {
+      const prompt =
+        "E2E_BG38_PARENT_ABORT: Start an explicit background Bash, keep the parent turn running, and let me stop that turn after the task starts.";
+      const requestCountBefore = await getUpstreamRequestRecordCount();
+      await sendV4PromptAndWaitAccepted(
+        prompt,
+        "E2E_BG38_PARENT_ABORT",
+        "BG38 prompt 没有被 composer 接受",
+      );
+      await waitForToolCallBlockByToolCallId("toolu_e2e_bg38_parent_abort", 60000);
+      await respondToBackgroundBlockers();
 
-    const launchIndex = await waitForFirstRequestIndex(
-      {
-        includes: ["E2E_BG38_PARENT_ABORT", "Command running in background"],
-      },
-      requestCountBefore,
-      "BG38 explicit Bash 没有完成 background commit",
-    );
-    await waitForBackgroundTaskControlRow(
-      "bash",
-      "BG38 parent abort bash",
-      "BG38 committed Bash 没有出现在 background control UI",
-    );
-    let startedMarker = "";
-    await browser.waitUntil(
-      async () => {
-        startedMarker = await readFile(BG38_STARTED_FILE, "utf-8").catch(() => "");
-        return startedMarker.includes("E2E_BG38_STARTED");
-      },
-      {
-        timeout: 30000,
-        timeoutMsg: `BG38 Bash 没有写出 started marker; latest=${startedMarker}`,
-      },
-    );
-    await waitForMainLoading("BG38 parent turn 在 stop 前没有保持 running");
-    await clickV4Stop();
-    await waitForV4ConversationState(
-      (snapshot) => snapshot.state !== "streaming",
-      "BG38 parent turn stop 后没有退出 streaming",
-      30000,
-    );
-    await waitForBackgroundTaskControlRow(
-      "bash",
-      "BG38 parent abort bash",
-      "BG38 parent turn stop 后后台 control row 不应消失",
-    );
+      launchIndex = await waitForFirstRequestIndex(
+        {
+          includes: ["E2E_BG38_PARENT_ABORT", "Command running in background"],
+        },
+        requestCountBefore,
+        "BG38 explicit Bash 没有完成 background commit",
+      );
+      await waitForBackgroundTaskControlRow(
+        "bash",
+        "BG38 parent abort bash",
+        "BG38 committed Bash 没有出现在 background control UI",
+      );
+      let startedMarker = "";
+      await browser.waitUntil(
+        async () => {
+          startedMarker = await readFile(BG38_STARTED_FILE, "utf-8").catch(() => "");
+          return startedMarker.includes("E2E_BG38_STARTED");
+        },
+        {
+          timeout: 30000,
+          timeoutMsg: `BG38 Bash 没有写出 started marker; latest=${startedMarker}`,
+        },
+      );
+      await waitForMainLoading("BG38 parent turn 在 stop 前没有保持 running");
+      await clickV4Stop();
+      await waitForV4ConversationState(
+        (snapshot) => snapshot.state !== "streaming",
+        "BG38 parent turn stop 后没有退出 streaming",
+        30000,
+      );
+      await waitForBackgroundTaskControlRow(
+        "bash",
+        "BG38 parent abort bash",
+        "BG38 parent turn stop 后后台 control row 不应消失",
+      );
+    } finally {
+      // 终态会移除 control row。先确认 Stop 后 Bash 仍在运行，再释放子任务。
+      await atomicWritePrivateTextFile(BG38_RELEASE_FILE, "release\n");
+    }
 
     const notificationIndex = await waitForFirstRequestIndex(
       {

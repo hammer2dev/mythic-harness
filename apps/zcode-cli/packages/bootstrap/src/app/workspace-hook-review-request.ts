@@ -10,7 +10,7 @@ import type { WorkspaceHookReviewHostPort } from "./workspace-hook-review-types.
 export function buildWorkspaceHookReviewRequest(input: {
   snapshot: WorkspaceHookBundleSnapshot;
   evaluation: WorkspaceHookSnapshotEvaluation;
-  /** request 对外的 workspaceIdentity：会话 workspaceKey。UI 按它匹配 review binding（D23）。 */
+  /** request 对外的 workspaceAnchor：会话 workspaceKey。UI 按它匹配 review binding（D23）。 */
   workspaceKey: string;
   reviewFlowId: string;
   generation: number;
@@ -46,11 +46,11 @@ export function buildWorkspaceHookReviewRequest(input: {
     generation: input.generation,
     interactionId: `workspace-hook-interaction:${input.createId()}`,
     sessionId: input.sessionId,
+    workspacePath: input.workspaceKey || input.snapshot.workspacePath,
     taskId: input.host.taskId,
     runId: input.host.runId,
-    workspaceIdentity: input.workspaceKey,
     workspaceLabel: input.host.workspaceLabel,
-    ...(input.host.remoteSessionId ? { remoteSessionId: input.host.remoteSessionId } : {}),
+    ...(input.host.attachmentSessionId ? { attachmentSessionId: input.host.attachmentSessionId } : {}),
     bundleDigest: input.snapshot.bundleDigest,
     createdAt,
     deadlineAt: createdAt + WORKSPACE_HOOK_REVIEW_TIMEOUT_MS,
@@ -95,10 +95,10 @@ export function toWorkspaceHookReviewTarget(
 ): WorkspaceHookReviewTarget {
   return {
     sessionId: request.sessionId,
+    ...(request.workspacePath ? { workspacePath: request.workspacePath } : {}),
     taskId: request.taskId,
     runId: request.runId,
-    ...(request.remoteSessionId ? { remoteSessionId: request.remoteSessionId } : {}),
-    workspaceIdentity: request.workspaceIdentity,
+    ...(request.attachmentSessionId ? { attachmentSessionId: request.attachmentSessionId } : {}),
     bundleDigest: request.bundleDigest,
     reviewFlowId: request.reviewFlowId,
     generation: request.generation,

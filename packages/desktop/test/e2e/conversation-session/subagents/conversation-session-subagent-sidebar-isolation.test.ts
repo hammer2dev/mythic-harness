@@ -1,8 +1,8 @@
-import { waitForToolCallBlockByToolCallId } from "#e2e/helpers/conversation-session-tool";
+import { waitForFoldedToolCallBlockByToolCallId } from "#e2e/helpers/conversation-session-tool";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { TID_TASK_ITEM, TID_V4_SUBAGENT_OPEN_SIDE_PANE, testId } from "@zcode/shared/test-ids";
-import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
+import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
   prepareV4ConversationE2E,
   sendV4Prompt,
@@ -36,7 +36,7 @@ describe("子代理冷恢复主列表隔离", () => {
     const parentId = (await getV4PaneSnapshot()).sessionId;
     if (!parentId) throw new Error("missing parent session");
     const childId = readChildId(parentId);
-    await openChild();
+    await openChild(childId);
     await assertChildIsolated(childId);
 
     // 真正重启 CLI 清空 detached publisher；打开历史详情必须恢复原身份。
@@ -45,7 +45,7 @@ describe("子代理冷恢复主列表隔离", () => {
     await parent.waitForDisplayed({ timeout: 30000 });
     await parent.click();
     await waitForV4AssistantMessageContaining(PARENT_DONE, 30000);
-    await openChild();
+    await openChild(childId);
     await assertChildIsolated(childId);
     expect(readChildId(parentId)).toBe(childId);
   });
@@ -66,13 +66,9 @@ function readChildId(parentId: string): string {
   }
 }
 
-async function openChild() {
-  const block = await waitForToolCallBlockByToolCallId("toolu_e2e_subagent_sidebar", 30000);
-  const action = $(`[data-testid="${block.testId}"]`).$(
-    `[data-testid^="${TID_V4_SUBAGENT_OPEN_SIDE_PANE}-"]`,
-  );
-  await action.waitForDisplayed({ timeout: 30000 });
-  await action.click();
+async function openChild(childId: string) {
+  await waitForFoldedToolCallBlockByToolCallId("toolu_e2e_subagent_sidebar", 30000);
+  await clickTestIdByDom(testId(TID_V4_SUBAGENT_OPEN_SIDE_PANE, childId), { timeout: 30000 });
 }
 
 async function assertChildIsolated(childId: string) {

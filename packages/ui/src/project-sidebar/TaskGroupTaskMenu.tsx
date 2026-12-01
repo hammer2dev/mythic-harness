@@ -6,6 +6,8 @@ import {
   ContextMenuSeparator,
 } from "@/components/ui/context-menu.js";
 import { useProjectDirectory } from "@/project-sidebar/ProjectDirectoryProvider.js";
+import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
+import { isWorkspaceReadOnly } from "@/store/tabStore.js";
 import {
   taskGroupTitleMessageId,
   groupTaskRef,
@@ -17,8 +19,11 @@ import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 export function TaskGroupTaskMenu({ task }: { task: ProjectTask }) {
   const { groups } = useProjectDirectory();
+  const workspaceReadOnly = useOptionalTabStore((state) =>
+    isWorkspaceReadOnly(state, task.workspacePath, undefined),
+  );
   const { intl } = useZCodeIntl();
-  if (!groups.available || task.archived) return null;
+  if (!groups.available || task.archived || workspaceReadOnly) return null;
   const parent = groups.parents.get(taskGroupKey(task)) ?? null;
   const move = (groupId: string | null) => {
     void groups

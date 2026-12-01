@@ -1,11 +1,11 @@
-import { TID_CHAT_MODEL_SELECT_TRIGGER, TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
+import { TID_CHAT_MODEL_SELECT_TRIGGER } from "@zcode/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
-  clickTestIdByDom,
   waitForWorkspaceApp,
   type E2EModelProviderSnapshot,
 } from "#e2e/helpers/desktop-app";
+import { leaveModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import {
   assertUpstreamRequestCapture,
   waitForUpstreamNetworkCapture,
@@ -97,10 +97,7 @@ describe("会话区 OpenAI-compatible 思考开关请求字段 E2E", () => {
 
 async function createProvider(modelId: string, providerName: string) {
   const provider = await createCustomOpenAIChatCompletionsProvider({ modelId, providerName });
-  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "设置页返回按钮没有出现",
-  });
+  await leaveModelProviderSettings();
   await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
   return provider;
 }

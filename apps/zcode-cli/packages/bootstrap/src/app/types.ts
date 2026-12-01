@@ -43,7 +43,6 @@ import type {
   ModelSelection,
   ModelToolCall,
   ModelUsage,
-  OffPeakPort,
   TopicResourcePort,
   PdfDocumentPort,
   PermissionBrokerPort,
@@ -129,7 +128,7 @@ export interface WorkspaceHookReviewHostContext {
   taskId: string;
   runId: string;
   workspaceLabel: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export type RespondWorkspaceHookReviewInput = WorkspaceHookReviewTarget & {
@@ -211,7 +210,7 @@ export interface ZCodeAppOptions {
    */
   officialCommandEnv?: (
     sessionId: string,
-    workspace: { workspacePath: string; workspaceIdentity?: string },
+    workspace: { workspacePath: string; },
     observer?: OfficialCommandSessionObserver,
   ) => Promise<Record<string, string>>;
   /** 资源遥测旁路；由协议宿主注入，主任务和 workflow 的执行适配器共用。 */
@@ -254,7 +253,6 @@ export interface ZCodeAppOptions {
   /** 可信启动装配，不能从项目配置或模型输入填充。 */
   sessionControl?: SessionControlBinding;
   automationPort?: AutomationPort;
-  offPeakPort?: OffPeakPort;
   topicResourcePort?: TopicResourcePort;
   pluginDiscoveryPort?: PluginDiscoveryPort;
   /** 首次真实用户执行或 cold-resume fallback 时解析一次，之后由 app 生命周期缓存。 */
@@ -379,7 +377,6 @@ export interface ZCodeApp {
   ): Promise<WorkspaceHookReviewCommandResult>;
   /** 软门禁:按需开审核 flow,无 pending 项时为安全 no-op */
   requestWorkspaceHookReview(input: {
-    workspaceIdentity: string;
     bundleDigest: string;
   }): Promise<WorkspaceHookReviewCommandResult>;
   /**

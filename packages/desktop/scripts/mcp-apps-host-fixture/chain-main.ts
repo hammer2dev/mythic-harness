@@ -32,7 +32,6 @@ app
     const wire = (params: any) => {
       const {
         workspacePath,
-        workspaceIdentity,
         scopeId: _scope,
         resourceUri: _uri,
         ownerWebContentsId: _owner,
@@ -43,9 +42,8 @@ app
       return {
         ...rest,
         workspace: {
-          workspacePath,
-          workspaceKey: workspaceIdentity?.trim() || workspacePath,
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
+          workspaceKey: workspacePath?.trim() || workspacePath,
+          ...(workspacePath ? { workspacePath } : {}),
         },
       };
     };
@@ -83,8 +81,8 @@ app
       return {
         scope: {
           workspacePath: scope.workspace.workspacePath,
-          ...(scope.workspace.workspaceIdentity
-            ? { workspaceIdentity: scope.workspace.workspaceIdentity }
+          ...(scope.workspace.workspacePath
+            ? { workspacePath: scope.workspace.workspacePath }
             : {}),
           sessionId: scope.sessionId,
           scope: { kind: "surface", surfaceId: "same" },

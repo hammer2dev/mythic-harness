@@ -8,7 +8,7 @@
       "description": "TurnError 后冷恢复打开历史 task 的主 turn 500 响应。",
       "metadata": {
         "kind": "main",
-        "timingPolicy": "fault-stream",
+        "timingPolicy": "controlled-stream",
         "source": "synthetic",
         "syntheticReason": "稳定制造 accepted future queue 和可观测的冷恢复清理窗口。"
       },
@@ -21,13 +21,22 @@
         "bodyExcludes": ["Generate a concise title", "CRITICAL: Respond with TEXT ONLY"]
       },
       "response": {
-        "delayMs": 3000,
         "statusCode": 500,
         "statusMessage": "Internal Server Error",
         "headers": {
           "content-type": "application/json; charset=utf-8"
         },
-        "body": "{\"error\":{\"message\":\"synthetic provider failure\",\"type\":\"provider_error\",\"code\":\"e2e_turn_error_history_activity\"}}"
+        "chunks": [
+          {
+            "offsetMs": 0,
+            "text": "{"
+          },
+          {
+            "offsetMs": 0,
+            "text": "\"error\":{\"message\":\"synthetic provider failure\",\"type\":\"provider_error\",\"code\":\"e2e_turn_error_history_activity\"}}"
+          }
+        ],
+        "releaseAfterChunks": 1
       }
     },
     {

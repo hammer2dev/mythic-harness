@@ -31,9 +31,9 @@ function getErrorMessage(error: unknown): string {
 export function useModelTrajectory(
   workspacePath: string,
   taskId: string | null,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): ModelTrajectoryState & { refresh: () => void } {
-  const zcodeTaskService = useZCodeTaskService(workspacePath, undefined, workspaceIdentity);
+  const zcodeTaskService = useZCodeTaskService(workspacePath, undefined, undefined);
   const [state, setState] = useState<ModelTrajectoryState>(INITIAL_STATE);
   const [reloadToken, setReloadToken] = useState(0);
   const requestVersionRef = useRef(0);
@@ -73,7 +73,6 @@ export function useModelTrajectory(
         logger.warn("[useModelTrajectory] 读取模型调用轨迹失败", {
           workspacePath,
           taskId,
-          workspaceIdentity,
           error: message,
         });
         setState({ loading: false, data: null, error: message });
@@ -82,7 +81,7 @@ export function useModelTrajectory(
     return () => {
       disposed = true;
     };
-  }, [zcodeTaskService, taskId, workspaceIdentity, workspacePath, reloadToken]);
+  }, [zcodeTaskService, taskId, workspacePath, reloadToken]);
 
   return { ...state, refresh };
 }

@@ -338,7 +338,6 @@ export function bindRemoteProjectIdentities(
         ...tree,
         tasks: tree.tasks.map((task) => ({
           ...task,
-          workspaceIdentity: identities.get(task.workspacePath)!,
         })),
       };
     },
@@ -351,7 +350,6 @@ export function bindRemoteProjectIdentities(
       const directories = await service.prepareSession(params);
       return {
         ...directories,
-        workspaceIdentity: await resolveIdentity(directories.workspacePath),
       };
     },
     async resolveSessionDirectories(task, hostId) {
@@ -360,7 +358,6 @@ export function bindRemoteProjectIdentities(
       // 以所属 Host 返回的真实目录解析身份，不复制请求身份或放宽导航校验。
       return {
         ...directories,
-        workspaceIdentity: await resolveIdentity(directories.workspacePath),
       };
     },
   };

@@ -286,7 +286,6 @@ describe("CommandInbox 幂等（§6.2/§6.3）", () => {
         additionalDirectories: ["/project/second"],
         dynamicWorkflowEnabled: false,
         dynamicWorkflowMode: undefined,
-        offPeakToolEnabled: true,
       },
     });
     expect(retry.ack.status).toBe("duplicate");

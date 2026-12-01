@@ -1,6 +1,5 @@
 import { basename, join } from "node:path";
 import { readFile } from "node:fs/promises";
-import { chromium, type Browser, type Page } from "playwright-core";
 import {
   testId,
   TID_TASK_ITEM,
@@ -8,8 +7,6 @@ import {
   TID_CONFIRM_DIALOG_CONFIRM,
 } from "@zcode/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
-import { openMobilePairingPage, seedMobileFixtureLogin } from "#e2e/helpers/mobile-pairing";
-import { obtainUnreadPairingUrl } from "#e2e/helpers/web-remote-unread";
 import { waitForUpstreamNetworkRequestStarted } from "#e2e/helpers/upstream-capture";
 import {
   getV4ConversationState,
@@ -68,19 +65,12 @@ async function sendAndFinish(marker: string) {
 }
 
 describe("无项目工作区共享 CLI", () => {
-  let webBrowser: Browser | undefined;
-  let mobile: Page | undefined;
   after(async () => {
-    if (mobile && process.env.ZCODE_E2E_ARTIFACT_DIR)
-      await mobile
-        .screenshot({ path: join(process.env.ZCODE_E2E_ARTIFACT_DIR, "STCLI-mobile.png") })
-        .catch(() => undefined);
-    await webBrowser?.close();
     await browser.electron.restoreAllMocks();
     await clearAppData();
   });
 
-  it("STCLI01–07 共享、草稿释放、单任务重启、移动与进程退出恢复保持身份隔离", async function () {
+  it("STCLI01–06 共享、草稿释放、单任务重启、移动与进程退出恢复保持身份隔离", async function () {
     this.timeout(360_000);
     await prepareV4ConversationE2E();
     await startNewV4Draft();
@@ -154,37 +144,6 @@ describe("无项目工作区共享 CLI", () => {
     );
     expect(await readAgents()).toEqual(agentsA);
     await sendAndFinish("E2E_SHARED_CLI_A_RESTARTED");
-
-    const pairingUrl = await obtainUnreadPairingUrl(
-      new URL(process.env.ZCODE_WEB_REMOTE_CONTROL_URL!).origin,
-    );
-    webBrowser = await chromium.launch({
-      executablePath: process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE,
-      headless: true,
-      args: ["--no-sandbox"],
-    });
-    const context = await webBrowser.newContext({
-      viewport: { width: 390, height: 844 },
-      isMobile: true,
-      hasTouch: true,
-      locale: "zh-CN",
-    });
-    await seedMobileFixtureLogin(context);
-    mobile = await context.newPage();
-    await openMobilePairingPage(mobile, pairingUrl, {
-      artifactDir: process.env.ZCODE_E2E_ARTIFACT_DIR!,
-      caseMarker: "STCLI07",
-      phase: "shared",
-      readySelector: `[data-testid="${testId(TID_TASK_ITEM, taskB!)}"]`,
-    });
-    await mobile.getByTestId(testId(TID_TASK_ITEM, taskB!)).first().tap();
-    await mobile.locator(`[data-session-id="${taskB}"]`).waitFor();
-    await mobile.getByText("E2E_SHARED_CLI_B_CONTINUE reply briefly", { exact: true }).waitFor();
-    expect(
-      await mobile.getByText("E2E_SHARED_CLI_A_RESTARTED reply briefly", { exact: true }).count(),
-    ).toBe(0);
-    await mobile.reload();
-    await mobile.getByText("E2E_SHARED_CLI_B_CONTINUE reply briefly", { exact: true }).waitFor();
     expect(await readAgents()).toEqual(agentsA);
 
     // 移动只更改项目归属，既有运行实例和 cwd 保持稳定。
@@ -223,14 +182,5 @@ describe("无项目工作区共享 CLI", () => {
       afterA.some((agent) => agent.pid !== nextShared!.pid && agent.name.includes("-draft-")),
     ).toBe(true);
     expect(afterA.length).toBeGreaterThan(agentsA.length);
-    // 清理与换代只恢复订阅，手机不能重放原输入，也不能订阅到移入项目的 A。
-    await mobile.reload();
-    await mobile.getByText("E2E_SHARED_CLI_B_RECOVERED reply briefly", { exact: true }).waitFor();
-    expect(
-      await mobile.getByText("E2E_SHARED_CLI_B_RECOVERED reply briefly", { exact: true }).count(),
-    ).toBe(1);
-    expect(
-      await mobile.getByText("E2E_SHARED_CLI_A_RECOVERED reply briefly", { exact: true }).count(),
-    ).toBe(0);
   });
 });

@@ -120,7 +120,7 @@ export function BrowserToolbar({
           failureStage: "browser_navigate",
         })
       }
-      className="flex items-center h-12 px-3 gap-2"
+      className="flex h-12 items-center gap-1 px-2 @min-[17rem]/browser-pane:gap-2 @min-[17rem]/browser-pane:px-3"
     >
       <BrowserIconButton
         icon={<ChevronLeft className="h-4 w-4" />}

@@ -216,11 +216,9 @@ describe("MCP connection pool isolation", () => {
 
     await sessionA.connectServer("browser_use", config, {
       workingDirectory: "/workspace",
-      workspaceIdentity: "local-workspace-a",
     });
     await sessionB.connectServer("browser_use", config, {
       workingDirectory: "/workspace",
-      workspaceIdentity: "local-workspace-a",
     });
 
     expect(created).toHaveLength(1);
@@ -262,7 +260,6 @@ describe("MCP connection pool isolation", () => {
     };
     const connectOptions = {
       workingDirectory: "/workspace",
-      workspaceIdentity: "local-workspace-a",
     };
     const sessionA = pool.acquireLease({ leaseId: "session-a", sessionId: "session-a" });
 
@@ -291,7 +288,7 @@ describe("MCP connection pool isolation", () => {
     await pool.close();
   });
 
-  it("does not share default/legacy servers or remote workspaces with different identities", async () => {
+  it("does not share default servers or workspace servers in different directories", async () => {
     const createAdapter = vi.fn(({ serverName }: { serverName: string }) =>
       createFakeAdapter(serverName),
     );
@@ -314,12 +311,10 @@ describe("MCP connection pool isolation", () => {
       type: "stdio",
     };
     await sessionA.connectServer("browser_use", shared, {
-      workingDirectory: "/same-path",
-      workspaceIdentity: "ssh://host-a/workspace",
+      workingDirectory: "/workspace-a",
     });
     await sessionB.connectServer("browser_use", shared, {
-      workingDirectory: "/same-path",
-      workspaceIdentity: "ssh://host-b/workspace",
+      workingDirectory: "/workspace-b",
     });
     expect(createAdapter).toHaveBeenCalledTimes(4);
 
@@ -364,18 +359,16 @@ describe("MCP connection pool isolation", () => {
 
     await sessionA.connectServer("browser_use", config, {
       workingDirectory: "/workspace/path",
-      workspaceIdentity: "remote:workspace-a",
     });
     await sessionB.connectServer("browser_use", config, {
       workingDirectory: "/workspace/path",
-      workspaceIdentity: "remote:workspace-a",
     });
 
     expect(connectionContexts).toEqual([
       {
         mcpConnectionId: expect.any(String),
         mcpIsolation: "workspace",
-        workspaceKey: "remote:workspace-a",
+        workspaceKey: "/workspace/path",
       },
     ]);
     const connectionId = (connectionContexts[0] as { mcpConnectionId: string }).mcpConnectionId;
@@ -385,7 +378,7 @@ describe("MCP connection pool isolation", () => {
         event: "mcp.pool.connection.created",
         mcpConnectionId: connectionId,
         mcpIsolation: "workspace",
-        workspaceKey: "remote:workspace-a",
+        workspaceKey: "/workspace/path",
       }),
     );
     expect(info).toHaveBeenCalledWith(

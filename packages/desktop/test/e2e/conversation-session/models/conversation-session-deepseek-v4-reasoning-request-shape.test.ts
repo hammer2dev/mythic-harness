@@ -4,11 +4,6 @@ import { resolve } from "node:path";
 import {
   TID_CHAT_MODEL_SELECT_TRIGGER,
   TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
-  TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
-  testId,
 } from "@zcode/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
@@ -20,6 +15,10 @@ import {
   type E2EModelProviderSnapshot,
 } from "#e2e/helpers/desktop-app";
 import { saveProviderModelMetadataDialog } from "#e2e/helpers/custom-openai-provider";
+import {
+  addModelThroughCatalog,
+  openProviderModelMetadataDialogFromCard,
+} from "#e2e/helpers/provider-model-metadata-dialog";
 import {
   assertUpstreamRequestCapture,
   waitForUpstreamNetworkCapture,
@@ -41,6 +40,10 @@ import {
   waitForV4ComposerText,
   waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 import { startConversationModelProviderReplayServer } from "#e2e/helpers/model-provider-replay";
 import { createAndConfigurePersonalProvider } from "#e2e/helpers/personal-provider-settings";
 import { sel } from "#e2e/helpers/selectors";
@@ -82,10 +85,7 @@ describe("会话区 DeepSeek V4 思考档位请求字段 E2E", () => {
     const providerName = `${UPSTREAM_V4_PROVIDER_NAME_PREFIX} ${runId}`;
     const provider = await createCustomUpstreamV4Provider(providerName);
 
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "设置页返回按钮没有出现",
-    });
+    await leaveModelProviderSettings();
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 
     await selectUpstreamProviderModelById(UPSTREAM_V4_MODEL, {
@@ -207,59 +207,9 @@ function normalizeReplayRootBaseUrl(baseURL: string) {
   return trimmed.endsWith("/anthropic") ? trimmed.slice(0, -"/anthropic".length) : trimmed;
 }
 
-async function openModelProviderSettings() {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "没有找到设置入口按钮",
-  });
-  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
-}
-
 async function addModelThroughMetadataDialog(modelId: string) {
-  await browser.waitUntil(
-    () =>
-      browser.execute(() => {
-        const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-        return Boolean(dialog?.querySelector("input"));
-      }),
-    {
-      timeout: 15000,
-      timeoutMsg: "新增 DeepSeek V4 provider 模型 metadata 弹窗没有出现",
-    },
-  );
-
-  const inputIndex = await browser.execute(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    if (!dialog) {
-      return -1;
-    }
-    const inputs = Array.from(dialog.querySelectorAll<HTMLInputElement>("input"));
-    return inputs.findIndex((input) => {
-      const label = input.parentElement?.querySelector("label")?.textContent?.trim() ?? "";
-      const placeholder = input.getAttribute("placeholder") ?? "";
-      return [label, placeholder].some((text) => /^(模型 ID|Model ID)$/i.test(text.trim()));
-    });
-  });
-  if (inputIndex < 0) {
-    throw new Error("新增 DeepSeek V4 provider 模型 metadata 弹窗没有模型 ID 输入框");
-  }
-
-  const inputs = await $$('[role="dialog"] input');
-  const modelInput = inputs[inputIndex];
-  if (!modelInput) {
-    throw new Error(`新增 DeepSeek V4 provider 模型 metadata 输入框索引失效: ${inputIndex}`);
-  }
-  await modelInput.waitForDisplayed({ timeout: 5000 });
-  await modelInput.setValue(modelId);
-  await browser.waitUntil(async () => (await modelInput.getValue()) === modelId, {
-    timeout: 5000,
-    timeoutMsg: `新增 DeepSeek V4 provider 模型 ID 没有写入输入框: ${modelId}`,
-  });
-
+  await addModelThroughCatalog(modelId);
+  await openProviderModelMetadataDialogFromCard();
   await saveProviderModelMetadataDialog("DeepSeek V4 provider");
 }
 

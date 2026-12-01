@@ -13,6 +13,10 @@ vi.mock("#e2e/helpers/upstream-provider", () => ({}));
 vi.mock("#e2e/helpers/e2e-electron-reload", () => ({}));
 vi.mock("#e2e/helpers/personal-provider-settings", () => ({}));
 vi.mock("#e2e/helpers/provider-model-metadata-dialog", () => ({}));
+vi.mock("#e2e/helpers/settings-model-provider-boundary", () => ({
+  openModelProviderSettings: vi.fn(),
+  leaveModelProviderSettings: vi.fn(),
+}));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -25,6 +29,8 @@ function install() {
       {
         getAttribute: (name: string) => (name === "aria-label" ? "Refresh" : null),
         disabled: false,
+        innerText: "",
+        offsetParent: {},
         click: vi.fn(),
       },
     ],
@@ -32,7 +38,14 @@ function install() {
   const window = {
     __zcodeTabStoreE2E: { getState: () => ({ activeWorkspacePath: "/fixture/unclassified" }) },
   };
-  vi.stubGlobal("$", () => ({ waitForDisplayed: vi.fn() }));
+  vi.stubGlobal("$", () => ({
+    waitForDisplayed: vi.fn(),
+    $: () => ({
+      waitForDisplayed: vi.fn(),
+      getAttribute: () => null,
+      click: vi.fn(),
+    }),
+  }));
   vi.stubGlobal("browser", {
     execute: async (fn: (...args: unknown[]) => unknown, ...args: unknown[]) =>
       runInNewContext(`(${fn.toString()})(...args)`, { document, window, args }),

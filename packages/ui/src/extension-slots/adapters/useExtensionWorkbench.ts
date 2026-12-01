@@ -16,7 +16,7 @@ export function useExtensionWorkbenchPane(entry: WorkbenchPaneReport | null): vo
     if (!service || !serialized) return;
     const parsed = JSON.parse(serialized) as WorkbenchPaneReport;
     const key = JSON.stringify([
-      parsed.workspaceIdentity?.trim() || parsed.workspacePath,
+      parsed.workspacePath,
       parsed.paneId,
     ]);
     return getWorkbenchReporter(service).set(key, parsed);

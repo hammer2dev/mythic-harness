@@ -54,7 +54,6 @@ const taskMetaRealtimeSchema = z.object({
   title: z.string(),
   titleOverridden: z.boolean().optional(),
   workspacePath: nonEmptyString,
-  workspaceIdentity: nonEmptyString.optional(),
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
   // realtime deliver 的运行时 schema 之前把 mode 放宽成 string，
@@ -83,9 +82,8 @@ const taskMetaRealtimeSchema = z.object({
 });
 export function resolveWorkspaceKey(params: {
   workspacePath: string;
-  workspaceIdentity?: string;
 }): string {
-  return params.workspaceIdentity?.trim() || params.workspacePath;
+  return params.workspacePath;
 }
 export const taskRealtimeReasonSchema = z.enum([
   "task_created",
@@ -111,7 +109,6 @@ const taskRealtimeEnvelopeSchema = z
   .object({
     eventId: nonEmptyString,
     workspacePath: nonEmptyString,
-    workspaceIdentity: nonEmptyString.optional(),
     workspaceKey: nonEmptyString,
     traceId: nonEmptyString,
     createdAt: z.number().int().nonnegative(),
@@ -131,14 +128,14 @@ const taskRealtimeInvalidationBaseEventSchema = taskRealtimeEnvelopeSchema
   .strict();
 const addWorkspaceKeyIssue = (
   ctx: z.RefinementCtx,
-  event: { workspacePath: string; workspaceIdentity?: string; workspaceKey: string },
+  event: { workspacePath: string; workspaceKey: string },
 ) => {
   const expectedWorkspaceKey = resolveWorkspaceKey(event);
   if (event.workspaceKey !== expectedWorkspaceKey) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["workspaceKey"],
-      message: "workspaceKey must match workspaceIdentity fallback rule",
+      message: "workspaceKey must match workspacePath",
     });
   }
 };
@@ -258,7 +255,6 @@ export const taskStreamMirrorOpSchema = z.discriminatedUnion("kind", [
 const taskStreamMirrorTargetRawSchema = z
   .object({
     workspacePath: nonEmptyString,
-    workspaceIdentity: nonEmptyString.optional(),
     workspaceKey: nonEmptyString,
     taskId: nonEmptyString,
     runId: nonEmptyString,
@@ -318,7 +314,6 @@ const taskOwnerCommandBaseSchema = z
   .object({
     commandRequestId: nonEmptyString,
     workspacePath: nonEmptyString,
-    workspaceIdentity: nonEmptyString.optional(),
     workspaceKey: nonEmptyString,
     taskId: nonEmptyString,
     runId: nonEmptyString,
@@ -348,7 +343,7 @@ const taskRespondElicitationOwnerCommandRequestSchema = taskOwnerCommandBaseSche
 const taskRespondWorkspaceHookReviewOwnerCommandRequestSchema = taskOwnerCommandBaseSchema
   .extend({
     type: z.literal("respond_workspace_hook_review"),
-    remoteSessionId: nonEmptyString.optional(),
+    attachmentSessionId: nonEmptyString.optional(),
     sessionId: nonEmptyString,
     bundleDigest: z.string().regex(/^[a-f0-9]{64}$/u),
     reviewFlowId: nonEmptyString,
@@ -357,22 +352,12 @@ const taskRespondWorkspaceHookReviewOwnerCommandRequestSchema = taskOwnerCommand
     decision: workspaceHookReviewDecisionSchema,
   })
   .strict()
-  .superRefine((command, context) => {
-    if (command.remoteSessionId && !command.workspaceIdentity) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["workspaceIdentity"],
-        message: "remote workspace Hook review response requires workspaceIdentity",
-      });
-    }
-  });
 const zcodeTaskRuntimeCommandBaseSchema = z
   .object({
     commandId: nonEmptyString,
     taskId: nonEmptyString,
     traceId: nonEmptyString,
     workspacePath: nonEmptyString,
-    workspaceIdentity: nonEmptyString.optional(),
     workspaceKey: nonEmptyString,
     status: z.enum(["accepted", "running", "failed"]),
     createdAt: z.number().int().nonnegative(),

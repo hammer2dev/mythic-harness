@@ -30,7 +30,7 @@ function projectHooks(command: Record<string, unknown>, root: Record<string, unk
 async function snapshotFor(
   root: string,
   value: unknown,
-  options: { projectConfigPath?: string; workspaceIdentity?: string } = {},
+  options: { projectConfigPath?: string; workspacePath?: string } = {},
 ) {
   const path = join(root, ".zcode", "config.json");
   await writeJson(path, value);
@@ -38,7 +38,7 @@ async function snapshotFor(
     env: {},
     skipUserConfig: true,
     workingDirectory: root,
-    workspaceIdentity: options.workspaceIdentity,
+    workspacePath: options.workspacePath,
     projectConfigPath: options.projectConfigPath,
   });
   return { path, result, snapshot: result.sources.project.workspaceHookSnapshot };
@@ -61,7 +61,7 @@ describe("workspace hook trust phase 1 discovery", () => {
         env: {},
         skipUserConfig: true,
         workingDirectory: root,
-        workspaceIdentity: "workspace:test",
+        workspacePath: "workspace:test",
       });
       const snapshot = result.sources.project.workspaceHookSnapshot;
 
@@ -69,7 +69,7 @@ describe("workspace hook trust phase 1 discovery", () => {
       expect(snapshot).toMatchObject({
         schemaVersion: 1,
         // 非远程的自报 identity 不进入 Hook Trust，按执行目录计算（D23）。
-        workspaceIdentity: root,
+        workspacePath: root,
         digestAlgorithm: "sha256",
       });
       expect(snapshot?.sourceFiles).toHaveLength(2);

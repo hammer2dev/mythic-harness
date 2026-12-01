@@ -120,6 +120,8 @@ export interface ZCodeProtocolSessionRecord {
   updatedAt: number;
   lastOutcome?: "completed" | "interrupted" | "error";
   workspace: ZCodeWorkspaceRef;
+  /** 冷恢复时经父链校验的请求工作区。workspace 保留持久化执行 cwd。 */
+  directoryWorkspace?: ZCodeWorkspaceRef;
   activeAbortController?: AbortController;
   /** 仅属于本实例；被手动关闭、删除或替换时移除。 */
   pluginReload?: { check(): void; dispose(): void };
@@ -154,8 +156,6 @@ export interface ZCodeProtocolAgentServerContext {
   appRuntimePreferences: {
     askUserQuestionAutoResolutionEnabled: boolean;
     modelIoFullRetentionEnabled: boolean;
-    /** host 同步的 Off-Peak 工具面门禁；缺省 false（fail-closed），供 v4 冷恢复等无 host 参数的路径读取。 */
-    offPeakToolEnabled: boolean;
     /**
      * host 同步的动态工作流灰度门。
      * 缺省 false（fail-closed）：不认识该方法的旧 Host 或还没来得及同步的启动窗口里，

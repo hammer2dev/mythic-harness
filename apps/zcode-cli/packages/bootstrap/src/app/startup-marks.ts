@@ -43,8 +43,7 @@ export async function resolveStartupPlugins(input: {
         : discoverNodePlugins
     )(
       {
-        workspaceIdentity: input.options.runtimeConfig?.memory?.workspaceIdentity,
-        remoteSessionId: input.options.runtimeConfig?.remoteSessionId,
+        attachmentSessionId: input.options.runtimeConfig?.attachmentSessionId,
         config: secrets.configResult.config.plugins,
         env: input.env ?? process.env,
         officialPluginRoots: await resolveOfficialPluginRoots({
@@ -67,7 +66,6 @@ export async function resolveStartupPlugins(input: {
           env: input.env,
           logger: input.logger,
           workingDirectory: input.workingDirectory,
-          workspaceIdentity: input.options.runtimeConfig?.memory?.workspaceIdentity,
         }),
       },
       { signal: input.options.pluginPreparation?.signal },

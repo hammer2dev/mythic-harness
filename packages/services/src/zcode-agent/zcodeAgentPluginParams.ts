@@ -8,9 +8,8 @@ import type { McpAppsAppToolCallResult, McpAppsAppToolDescriptor } from "@zcode/
 
 export interface ZCodeAgentWorkspaceTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 远程 workspace 的运行时会话身份；只用于隔离/路由，不能替代 workspacePath。 */
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface ZCodeAgentPluginMutationTarget extends ZCodeAgentWorkspaceTarget {

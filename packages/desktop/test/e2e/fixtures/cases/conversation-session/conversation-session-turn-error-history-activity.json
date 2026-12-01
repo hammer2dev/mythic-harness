@@ -13,7 +13,7 @@
       "description": "TurnError 后冷恢复打开历史 task 的主 turn 500 响应。",
       "kind": "main",
       "source": "synthetic",
-      "timingPolicy": "fault-stream",
+      "timingPolicy": "controlled-stream",
       "syntheticReason": "稳定制造 accepted future queue 和可观测的冷恢复清理窗口。"
     },
     {

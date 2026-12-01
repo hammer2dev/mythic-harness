@@ -8,6 +8,7 @@ import type {
   E2ENetworkCaptureRecord,
 } from "./network-capture-proxy.js";
 import type { RefreshProfile } from "./subagent-refresh-settings.js";
+import { readWindowsRuntimeHostPids } from "./subagent-snapshot-wait.js";
 import { exportPromptTrajectory } from "./prompt-trajectory-export.js";
 import {
   assertCompleteToolHistory,
@@ -79,8 +80,12 @@ export async function failBoundaryReads(sessionIds: string[]) {
 }
 export async function boundaryRpcReads() {
   const root = process.env.ZCODE_E2E_ARTIFACT_DIR!;
-  const paths = (await readdir(root)).filter((p) => /^subagent-config-rpc-\d+\.jsonl$/u.test(p));
-  return (
+  const [files, hostPids] = await Promise.all([
+    readdir(root),
+    process.platform === "win32" ? readWindowsRuntimeHostPids() : undefined,
+  ]);
+  const paths = files.filter((p) => /^subagent-config-rpc-\d+\.jsonl$/u.test(p));
+  const reads = (
     await Promise.all(
       paths.map(async (p) =>
         (await readFile(join(root, p), "utf8"))
@@ -92,7 +97,7 @@ export async function boundaryRpcReads() {
               JSON.parse(line) as {
                 time: number;
                 pid: number;
-                hostPid: number;
+                parentPid: number;
                 cwd: string;
                 kind: string;
                 sessionId: string;
@@ -102,6 +107,7 @@ export async function boundaryRpcReads() {
       ),
     )
   ).flat();
+  return reads.map(({ parentPid, ...read }) => ({ ...read, hostPid: hostPids?.get(parentPid) ?? parentPid }));
 }
 export async function assertChildTrajectory(childId: string, ids: string[]) {
   const requests = await Promise.all(ids.map((id) => waitForSubagentRequest(id)));

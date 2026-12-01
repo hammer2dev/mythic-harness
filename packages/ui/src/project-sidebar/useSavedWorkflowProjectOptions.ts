@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { buildRemoteHostWorkspaceIdentity } from "@zcode/shared";
 import type { AutomationWorkspaceOption } from "@/settings/automationWorkspaceOptions.js";
 import { useOptionalProjectDirectory } from "@/project-sidebar/ProjectDirectoryProvider.js";
 import { projectKey } from "@/project-sidebar/view.js";
@@ -21,9 +20,6 @@ export function useSavedWorkflowProjectOptions(): AutomationWorkspaceOption[] {
             hostId: project.hostId,
             workspacePath: root,
             label: project.name,
-            ...(project.hostId === "local"
-              ? {}
-              : { workspaceIdentity: buildRemoteHostWorkspaceIdentity(project.hostId, root) }),
           },
         ];
       }),

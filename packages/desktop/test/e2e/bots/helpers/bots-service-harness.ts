@@ -1,4 +1,3 @@
-import { remoteHostIdFromWorkspaceIdentity } from "@zcode/shared";
 import { readFile } from "node:fs/promises";
 
 import type { ModelSelectionView } from "@zcode/provider";
@@ -195,7 +194,7 @@ export function createBotsServiceHarness(options: BotsServiceHarnessOptions): Bo
       get: async () => ({
         locale: "zh-CN",
         recentProjects: [E2E_BOT_WORKSPACE],
-        lastWorkspaceSession: [],
+        lastActiveWorkspace: null,
         enabledBuiltinAgentCliProviders: ["glm"],
       }),
       update: async () => undefined,
@@ -314,16 +313,13 @@ export function createRecordingFeishuFetch(requests: RecordedRequest[]): typeof 
 
 /** case-local 项目事实；不依赖真实 settings 历史或在线 runtime。 */
 export function createBotProjectFixture(
-  workspaces: Array<{ workspacePath: string; workspaceIdentity?: unknown; projectId?: unknown }> = [
+  workspaces: Array<{ workspacePath: string; projectId?: unknown }> = [
     { workspacePath: E2E_BOT_WORKSPACE },
   ],
 ) {
   const projects = workspaces.map((workspace, index) => ({
     id: typeof workspace.projectId === "string" ? workspace.projectId : `e2e-project-${index}`,
-    hostId:
-      typeof workspace.workspaceIdentity === "string"
-        ? remoteHostIdFromWorkspaceIdentity(workspace.workspaceIdentity)!
-        : "local",
+    hostId: "local",
     name: `E2E project ${index}`,
     roots: [{ rootPath: workspace.workspacePath, position: 0, isPrimary: true }],
     nameOverridden: false,

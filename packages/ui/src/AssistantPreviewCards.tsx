@@ -28,8 +28,7 @@ export function buildAssistantPreviewCardFileSource(
   card: Extract<AssistantPreviewCard, { type: "markdown" | "file" }>,
   scope: {
     workspacePath?: string;
-    workspaceIdentity?: string;
-    workspaceRemoteSessionId?: string;
+    workspaceAttachmentSessionId?: string;
   },
 ): CodeViewerSource {
   return {
@@ -37,9 +36,8 @@ export function buildAssistantPreviewCardFileSource(
     title: card.title,
     path: card.path,
     ...(scope.workspacePath ? { workspacePath: scope.workspacePath } : {}),
-    ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
-    ...(scope.workspaceRemoteSessionId
-      ? { workspaceRemoteSessionId: scope.workspaceRemoteSessionId }
+    ...(scope.workspaceAttachmentSessionId
+      ? { workspaceAttachmentSessionId: scope.workspaceAttachmentSessionId }
       : {}),
   };
 }
@@ -49,8 +47,7 @@ export function buildAssistantPreviewPptxAutoOpenRequest(
   baseKey: string,
   scope: {
     workspacePath?: string;
-    workspaceIdentity?: string;
-    workspaceRemoteSessionId?: string;
+    workspaceAttachmentSessionId?: string;
   },
 ): AssistantPreviewCardsAutoOpenRequest | null {
   const pptxCards = visibleCards.filter(
@@ -70,23 +67,19 @@ export function buildAssistantPreviewPptxAutoOpenRequest(
 interface AssistantPreviewCardsProps {
   cards: AssistantPreviewCard[];
   workspacePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   onOpenBrowserUrl?: (url: string) => void;
   onOpenFileLink?: (target: MessageFileLinkTarget) => void;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
   /** Desktop 完成态生成产物：批量打开本轮已通过校验的 PPTX。 */
   autoOpenPptxKey?: string;
   onAutoOpenPptx?: (request: AssistantPreviewCardsAutoOpenRequest) => void;
-  compactForRemoteControl?: boolean;
 }
 
 export function shouldRenderAssistantPreviewCardAsFile(
   card: AssistantPreviewCard,
   scope: {
-    workspaceIdentity?: string;
-    workspaceRemoteSessionId?: string;
-    compactForRemoteControl?: boolean;
+    workspaceAttachmentSessionId?: string;
   },
 ): boolean {
   const filePath = getAssistantPreviewCardFilePath(card);
@@ -102,14 +95,13 @@ export function useAssistantPreviewCardValidation(
   cards: AssistantPreviewCard[],
   scope: {
     workspacePath?: string;
-    workspaceIdentity?: string;
-    workspaceRemoteSessionId?: string;
+    workspaceAttachmentSessionId?: string;
   } = {},
 ): AssistantPreviewCardValidationResult {
   const { fileService } = useWorkspaceServices(
     scope.workspacePath,
-    scope.workspaceRemoteSessionId,
-    scope.workspaceIdentity,
+    scope.workspaceAttachmentSessionId,
+    undefined,
   );
   const cardsSignature = useMemo(() => getAssistantPreviewCardsValidationSignature(cards), [cards]);
   const validationCardsRef = useRef({ cards, signature: cardsSignature });
@@ -185,20 +177,17 @@ export function useAssistantPreviewCardValidation(
 export function AssistantPreviewCards({
   cards,
   workspacePath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
   onOpenBrowserUrl,
   onOpenFileLink,
   onOpenCodeViewer,
   autoOpenPptxKey,
   onAutoOpenPptx,
-  compactForRemoteControl,
 }: AssistantPreviewCardsProps) {
   const { intl } = useZCodeIntl();
   const { visibleCards, settled } = useAssistantPreviewCardValidation(cards, {
     workspacePath,
-    workspaceIdentity,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
   });
 
   useEffect(() => {
@@ -206,8 +195,7 @@ export function AssistantPreviewCards({
 
     const request = buildAssistantPreviewPptxAutoOpenRequest(visibleCards, autoOpenPptxKey, {
       workspacePath,
-      workspaceIdentity,
-      workspaceRemoteSessionId,
+      workspaceAttachmentSessionId,
     });
     if (!request) return;
 
@@ -219,9 +207,8 @@ export function AssistantPreviewCards({
     onAutoOpenPptx,
     settled,
     visibleCards,
-    workspaceIdentity,
     workspacePath,
-    workspaceRemoteSessionId,
+    workspaceAttachmentSessionId,
   ]);
 
   if (!settled || visibleCards.length === 0) {
@@ -237,12 +224,10 @@ export function AssistantPreviewCards({
           animationDelayMs={Math.min(index * 36, 240)}
           subtitle={intl.formatMessage({ id: card.subtitleId })}
           workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
-          workspaceRemoteSessionId={workspaceRemoteSessionId}
+          workspaceAttachmentSessionId={workspaceAttachmentSessionId}
           onOpenBrowserUrl={onOpenBrowserUrl}
           onOpenFileLink={onOpenFileLink}
           onOpenCodeViewer={onOpenCodeViewer}
-          compactForRemoteControl={compactForRemoteControl}
         />
       ))}
     </div>
@@ -254,30 +239,24 @@ function AssistantPreviewCardRow({
   animationDelayMs,
   subtitle,
   workspacePath,
-  workspaceIdentity,
-  workspaceRemoteSessionId,
+  workspaceAttachmentSessionId,
   onOpenBrowserUrl,
   onOpenFileLink,
   onOpenCodeViewer,
-  compactForRemoteControl,
 }: {
   card: AssistantPreviewCard;
   animationDelayMs: number;
   subtitle: string;
   workspacePath?: string;
-  workspaceIdentity?: string;
-  workspaceRemoteSessionId?: string;
+  workspaceAttachmentSessionId?: string;
   onOpenBrowserUrl?: (url: string) => void;
   onOpenFileLink?: (target: MessageFileLinkTarget) => void;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
-  compactForRemoteControl?: boolean;
 }) {
   const { intl } = useZCodeIntl();
   const filePath = getAssistantPreviewCardFilePath(card);
   const renderAsFile = shouldRenderAssistantPreviewCardAsFile(card, {
-    workspaceIdentity,
-    workspaceRemoteSessionId,
-    compactForRemoteControl,
+    workspaceAttachmentSessionId,
   });
   const descriptor = filePath ? resolveFileDisplayDescriptor(filePath) : null;
   const fileSource =
@@ -287,8 +266,7 @@ function AssistantPreviewCardRow({
           title: card.title,
           path: filePath,
           ...(workspacePath ? { workspacePath } : {}),
-          ...(workspaceIdentity ? { workspaceIdentity } : {}),
-          ...(workspaceRemoteSessionId ? { workspaceRemoteSessionId } : {}),
+          ...(workspaceAttachmentSessionId ? { workspaceAttachmentSessionId } : {}),
         }
       : null;
   return (
@@ -354,7 +332,7 @@ function AssistantPreviewCardRow({
               localPath: card.url.startsWith("file:") ? card.filePath : undefined,
               // 远程工作区的 filePath 是远端路径，不能交给本机文件管理器定位。
               sourcePath:
-                workspaceIdentity || workspaceRemoteSessionId ? undefined : card.filePath,
+                workspaceAttachmentSessionId ? undefined : card.filePath,
             }
           : {
               type: "file",
@@ -368,8 +346,7 @@ function AssistantPreviewCardRow({
                   ? fileSource!
                   : buildAssistantPreviewCardFileSource(card, {
                       workspacePath,
-                      workspaceIdentity,
-                      workspaceRemoteSessionId,
+                      workspaceAttachmentSessionId,
                     }),
             }
       }

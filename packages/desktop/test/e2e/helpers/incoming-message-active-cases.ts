@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { TID_V4_SESSION_PANE, testId } from "@zcode/shared/test-ids";
+import { releaseControlledReplay, waitForControlledReplay } from "./controlled-replay.js";
 import { waitForDefaultWorkspaceReady } from "./desktop-app.js";
 import {
   INCOMING_MESSAGE_MODES,
@@ -81,10 +82,13 @@ export function registerIncomingMessageActiveCases(): void {
           if (anchor === "tool")
             await waitForToolCallBlockByToolCallId(`${fixture}-parent-peer-gate`, 30_000);
           expect((await getV4PaneSnapshot()).canStop).toBe(true);
-          if (anchor === "text")
+          if (anchor === "text") {
+            await waitForControlledReplay(`${fixture}-main-wait-peer`);
             await sendV4Prompt(
               `${marker}_GUIDE_PEER: Continue this same turn.\n${REMINDER_INJECTION}`,
             );
+            await waitForIncomingPendingGuide(`${marker}_GUIDE_PEER`);
+          }
           await release("child-message");
           const coordinator = await waitForStage("child-reply");
           await assertIncomingMessage(coordinator.requestJson, {
@@ -95,7 +99,11 @@ export function registerIncomingMessageActiveCases(): void {
             body: `${marker}_QUESTION: Claude Code / Claude session / CLAUDE.md must stay verbatim in this body.\n${REMINDER_INJECTION}`,
           });
           await waitForStage("child-continue");
-          if (anchor === "tool") await release("parent-peer");
+          if (anchor === "tool") {
+            await release("parent-peer");
+          } else {
+            await releaseControlledReplay(`${fixture}-main-wait-peer`);
+          }
           await waitForStage("compact-overflow");
           const compact = await waitForStage("compact-summary");
           expect(JSON.stringify(compact.requestJson)).not.toContain("<subagent-message>");
@@ -149,8 +157,11 @@ export function registerIncomingMessageActiveCases(): void {
               ),
             { timeout: 30_000, timeoutMsg: "运行中的 child 没有 background work 投影" },
           );
-          if (anchor === "text")
+          if (anchor === "text") {
+            await waitForControlledReplay(`${fixture}-main-wait-task`);
             await sendV4Prompt(`${marker}_GUIDE_TASK: Continue until the task event is consumed.`);
+            await waitForIncomingPendingGuide(`${marker}_GUIDE_TASK`);
+          }
           await release("child-final");
           await waitForStage("child-final");
           // 等待 CLI completion 投影清掉该子 Agent，再结束主工具，避免靠 sleep 猜事件入队。
@@ -166,7 +177,11 @@ export function registerIncomingMessageActiveCases(): void {
               ),
             { timeout: 30_000, timeoutMsg: "child completion 未回流" },
           );
-          if (anchor === "tool") await release("parent-task");
+          if (anchor === "tool") {
+            await release("parent-task");
+          } else {
+            await releaseControlledReplay(`${fixture}-main-wait-task`);
+          }
           const task = await waitForStage("main-task-consumed");
           const taskWire = await assertIncomingMessage(task.requestJson, {
             presentation: "task_notification_steer",
@@ -340,6 +355,28 @@ function assertGuideBeforeIncoming(
   }
   expect(messages[guide.index - 1]?.role).toBe("assistant");
   expect(wireText(messages[guide.index - 1]?.content)).toContain(markers.assistant);
+}
+
+async function waitForIncomingPendingGuide(marker: string) {
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        (paneId, expected) => {
+          const pane = document.querySelector(`[data-testid="${paneId}"]`);
+          const rows = pane?.querySelectorAll<HTMLElement>(
+            '[data-v4-pending-guide-list="true"] [data-row-id]',
+          );
+          return Array.from(rows ?? []).some(
+            (row) =>
+              row.innerText.includes(expected) &&
+              Boolean(row.querySelector('[data-v4-user-input-status="true"]')),
+          );
+        },
+        testId(TID_V4_SESSION_PANE, V4_MAIN_PANE_ID),
+        marker,
+      ),
+    { timeout: 30_000, timeoutMsg: `BG25 父回合没收到待处理的 Guide: ${marker}` },
+  );
 }
 
 async function waitForIncomingFixture(id: string, afterIndex: number) {

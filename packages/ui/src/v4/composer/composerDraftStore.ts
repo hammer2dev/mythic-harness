@@ -11,7 +11,6 @@
 import { logger } from "@/logger.js";
 import {
   modelSelectionSchema,
-  remoteHostIdFromWorkspaceIdentity,
   type ModelSelection,
 } from "@zcode/shared";
 import { submissionModeSchema, type SubmissionMode } from "@zcode/shared/zcode-protocol-v4";
@@ -125,14 +124,12 @@ export function releasePendingTaskDraftCommand(
 
 export function resolveComposerScope(
   projectId: string | null | undefined,
-  workspaceIdentity?: string,
+  _unused?: string,
   clientNamespace = "desktop",
 ): ComposerScope {
   return {
     clientNamespace,
-    hostId: workspaceIdentity
-      ? (remoteHostIdFromWorkspaceIdentity(workspaceIdentity) ?? workspaceIdentity)
-      : "local",
+    hostId: "local",
     projectId: projectId ?? null,
   };
 }
@@ -214,9 +211,9 @@ function getStorage(): Storage | null {
 
 export function getV4ComposerDraftStorageKey(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
 ): string {
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   return `${STORAGE_KEY_PREFIX}${encodeURIComponent(workspaceKey)}`;
 }
 
@@ -331,11 +328,11 @@ function editScopeDraftKey(storageKey: string, scopeId: string): string {
 
 export function readV4ComposerDraft(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   scopeId: string,
   scope?: ComposerScope,
 ): V4ComposerDraft | null {
-  const key = draftStorageKey(workspacePath, workspaceIdentity, scopeId, scope);
+  const key = draftStorageKey(workspacePath, undefined, scopeId, scope);
   if (isComposerEditScopeId(scopeId)) {
     return editScopeDrafts.get(editScopeDraftKey(key, scopeId)) ?? null;
   }
@@ -344,7 +341,7 @@ export function readV4ComposerDraft(
   if (!draft || typeof draft.text !== "string") {
     // 旧记录只有显式项目归属才能认领；未归类历史不能靠最近目录猜测。
     if (!file.legacyClaimed && scopeId === V4_DRAFT_SCOPE_ROOT && scope?.projectId) {
-      const legacy = readDraftFile(getV4ComposerDraftStorageKey(workspacePath, workspaceIdentity))
+      const legacy = readDraftFile(getV4ComposerDraftStorageKey(workspacePath, undefined))
         .scopes[scopeId];
       if (legacy?.projectId === scope.projectId) return legacy;
     }
@@ -355,12 +352,12 @@ export function readV4ComposerDraft(
 
 export function persistV4ComposerDraft(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   scopeId: string,
   draft: Omit<V4ComposerDraft, "updatedAt">,
   scope?: ComposerScope,
 ) {
-  const key = draftStorageKey(workspacePath, workspaceIdentity, scopeId, scope);
+  const key = draftStorageKey(workspacePath, undefined, scopeId, scope);
   if (isComposerEditScopeId(scopeId)) {
     const { projectId: _projectId, taskGroupId: _taskGroupId, ...content } = draft;
     editScopeDrafts.set(editScopeDraftKey(key, scopeId), { ...content, updatedAt: Date.now() });
@@ -397,7 +394,7 @@ export function persistV4ComposerDraft(
     scope?.projectId &&
     (hadDraft ||
       Boolean(file.scopes[scopeId]) ||
-      readDraftFile(getV4ComposerDraftStorageKey(workspacePath, workspaceIdentity)).scopes[scopeId]
+      readDraftFile(getV4ComposerDraftStorageKey(workspacePath, undefined)).scopes[scopeId]
         ?.projectId === scope.projectId)
   )
     file.legacyClaimed = true;
@@ -407,12 +404,12 @@ export function persistV4ComposerDraft(
 /** 旧版关闭分组草稿只撤销 placement；不能连带清空正在编辑的正文和项目。 */
 export function clearV4ComposerDraftTaskGroup(
   workspacePath: string,
-  workspaceIdentity?: string,
+  _unused?: string,
   scope?: ComposerScope,
 ) {
-  const key = draftStorageKey(workspacePath, workspaceIdentity, V4_DRAFT_SCOPE_ROOT, scope);
+  const key = draftStorageKey(workspacePath, undefined, V4_DRAFT_SCOPE_ROOT, scope);
   const file = readDraftFile(key);
-  const draft = readV4ComposerDraft(workspacePath, workspaceIdentity, V4_DRAFT_SCOPE_ROOT, scope);
+  const draft = readV4ComposerDraft(workspacePath, undefined, V4_DRAFT_SCOPE_ROOT, scope);
   if (!draft || draft.taskGroupId === undefined) return true;
   // 分组只是草稿的组织意图；关闭时必须沿用项目 key，不能修改同目录的其他项目。
   delete draft.taskGroupId;
@@ -423,11 +420,11 @@ export function clearV4ComposerDraftTaskGroup(
 
 export function clearV4ComposerDraft(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   scopeId: string,
   scope?: ComposerScope,
 ) {
-  const key = draftStorageKey(workspacePath, workspaceIdentity, scopeId, scope);
+  const key = draftStorageKey(workspacePath, undefined, scopeId, scope);
   if (isComposerEditScopeId(scopeId)) {
     editScopeDrafts.delete(editScopeDraftKey(key, scopeId));
     return true;
@@ -441,7 +438,7 @@ export function clearV4ComposerDraft(
     scope?.projectId &&
     (hadDraft ||
       Boolean(file.scopes[scopeId]) ||
-      readDraftFile(getV4ComposerDraftStorageKey(workspacePath, workspaceIdentity)).scopes[scopeId]
+      readDraftFile(getV4ComposerDraftStorageKey(workspacePath, undefined)).scopes[scopeId]
         ?.projectId === scope.projectId)
   )
     file.legacyClaimed = true;

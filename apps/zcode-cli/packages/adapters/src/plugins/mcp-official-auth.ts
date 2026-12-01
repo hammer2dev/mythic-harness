@@ -5,9 +5,33 @@
  * 且与模板变量解析、传输层字段解析没有耦合——放一起只会让 mcp.ts 继续膨胀（它已到 max-lines 上限）。
  */
 import type { McpOfficialProvenance, ZCodeOfficialMcpAuthConfig } from "@zcode/contracts";
+import {
+  DESKTOP_RETIRED_ACCOUNT_PLUGIN_IDS,
+  ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV,
+  ZCODE_OFFICIAL_MCP_AUTH_TYPE,
+} from "@zcode/shared";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const NO_RETIRED_PLUGINS: ReadonlySet<string> = new Set();
+
+function isDesktopAccountMcpRetired(env?: NodeJS.ProcessEnv): boolean {
+  return env?.[ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV] === "1";
+}
+
+export function getRetiredDesktopAccountPluginIds(env?: NodeJS.ProcessEnv): ReadonlySet<string> {
+  return isDesktopAccountMcpRetired(env) ? DESKTOP_RETIRED_ACCOUNT_PLUGIN_IDS : NO_RETIRED_PLUGINS;
+}
+
+export function isRetiredDesktopAccountMcp(server: unknown, env?: NodeJS.ProcessEnv): boolean {
+  return (
+    isDesktopAccountMcpRetired(env) &&
+    isRecord(server) &&
+    isRecord(server.auth) &&
+    server.auth.type === ZCODE_OFFICIAL_MCP_AUTH_TYPE
+  );
 }
 
 /**
@@ -23,7 +47,7 @@ export function parseZCodeOfficialAuth(
     throw new Error(`MCP server ${mcpKey}: auth must be an object`);
   }
   // 精确值匹配，区分大小写；zcode-official、zcode_official_auth 等别名一律拒绝。
-  if (value.type !== "zcode_official") {
+  if (value.type !== ZCODE_OFFICIAL_MCP_AUTH_TYPE) {
     throw new Error(`MCP server ${mcpKey}: unsupported auth type: ${String(value.type)}`);
   }
   if (value.provider !== "jwt_token") {

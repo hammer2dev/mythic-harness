@@ -80,7 +80,7 @@ export class McpUiInstances {
       sessionId: string;
       pluginId: string;
       serverName: string;
-      workspace?: { workspaceIdentity?: string; workspacePath: string };
+      workspace?: { workspacePath: string };
     },
     source: Source | null,
   ): InstanceRecord {
@@ -92,7 +92,7 @@ export class McpUiInstances {
       record.lease.appIdentity !== lease.appIdentity ||
       (scope.workspace &&
         record.binding.workspace !==
-          (scope.workspace.workspaceIdentity?.trim() || scope.workspace.workspacePath)) ||
+          (scope.workspace.workspacePath)) ||
       record.binding.sessionId !== scope.sessionId ||
       record.binding.pluginId !== scope.pluginId ||
       record.binding.serverName !== scope.serverName

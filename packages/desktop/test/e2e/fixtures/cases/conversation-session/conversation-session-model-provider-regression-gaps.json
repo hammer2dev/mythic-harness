@@ -23,6 +23,13 @@
       "syntheticReason": "请求模型和会话状态由 E2E 断言，响应只负责稳定完成。"
     },
     {
+      "id": "model-provider-regression-gaps-queue-running",
+      "kind": "main",
+      "source": "synthetic",
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "同时入队和停止必须发生在同一个仍在途的真实模型请求中。"
+    },
+    {
       "id": "model-provider-regression-gaps-slow",
       "kind": "main",
       "source": "synthetic",

@@ -6,11 +6,11 @@ import { logger } from "@/logger.js";
 
 export function useSelectionCommentSupport(
   workspacePath: string,
-  workspaceIdentity: string | undefined,
+  _unused: string | undefined,
   enabled: boolean,
 ): boolean {
   const { zcodeAgentService } = useServices();
-  const key = `${workspaceIdentity?.trim() ?? ""}\0${workspacePath}`;
+  const key = `${""}\0${workspacePath}`;
   const [state, setState] = useState<{ key: string; supported: boolean } | null>(null);
   useEffect(() => {
     if (!enabled) return;
@@ -20,7 +20,6 @@ export function useSelectionCommentSupport(
     query
       .call(zcodeAgentService, {
         workspacePath,
-        ...(workspaceIdentity ? { workspaceIdentity } : {}),
       })
       .then(
         (supported) => {
@@ -34,6 +33,6 @@ export function useSelectionCommentSupport(
     return () => {
       disposed = true;
     };
-  }, [enabled, key, workspaceIdentity, workspacePath, zcodeAgentService]);
+  }, [enabled, key, workspacePath, zcodeAgentService]);
   return enabled && state?.key === key && state.supported;
 }

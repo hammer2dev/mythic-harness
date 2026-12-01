@@ -249,8 +249,6 @@ it("files 规则裁剪已核实为构建期的依赖，且保留 @babel/runtime"
     "!node_modules/baseline-browser-mapping/**",
     "!node_modules/node-gyp/**",
     "!node_modules/node-addon-api/**",
-    "!node_modules/cpu-features/**",
-    "!node_modules/nan/**",
   ]) {
     expect(files).toContain(pattern);
   }

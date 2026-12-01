@@ -19,20 +19,17 @@ import {
  */
 export function useSidePaneFullView({
   workspacePath,
-  workspaceIdentity,
   ownerId,
   isSidePaneOpen,
   enabled,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
   ownerId: string | null;
   isSidePaneOpen: boolean;
   enabled: boolean;
 }): SidePaneFullViewController {
   const memoryKey = buildTaskSidePaneMemoryKey({
     workspacePath,
-    workspaceIdentity,
     taskId: ownerId,
   });
   const scope = `${memoryKey ?? ""}::${ownerId ?? ""}`;

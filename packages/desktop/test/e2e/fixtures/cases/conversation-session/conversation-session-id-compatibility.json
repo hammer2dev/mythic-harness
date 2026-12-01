@@ -65,20 +65,6 @@
       "syntheticReason": "验证原会话 ID 的持久化、完整重启与引用读取，模型只产生固定响应和精确工具调用。"
     },
     {
-      "id": "sid-mobile-0",
-      "kind": "main",
-      "source": "synthetic",
-      "timingPolicy": "fast-text",
-      "syntheticReason": "验证原会话 ID 的持久化、完整重启与引用读取，模型只产生固定响应和精确工具调用。"
-    },
-    {
-      "id": "sid-mobile-1",
-      "kind": "main",
-      "source": "synthetic",
-      "timingPolicy": "fast-text",
-      "syntheticReason": "验证原会话 ID 的持久化、完整重启与引用读取，模型只产生固定响应和精确工具调用。"
-    },
-    {
       "id": "sid-retry",
       "kind": "main",
       "source": "synthetic",

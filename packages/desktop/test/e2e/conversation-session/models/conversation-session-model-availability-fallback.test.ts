@@ -3,16 +3,10 @@ import {
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_V4_COMPOSER_SEND,
   TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
-import {
-  DEFAULT_WORKSPACE,
-  clearAppData,
-  clickTestIdByDom,
-  waitForWorkspaceApp,
-} from "#e2e/helpers/desktop-app";
+import { DEFAULT_WORKSPACE, clearAppData, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import {
   assertUpstreamRequestCapture,
   waitForUpstreamNetworkCapture,
@@ -137,11 +131,7 @@ describe("模型不可用时保留选择 E2E", () => {
 });
 
 async function disableProvider(providerId: string) {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 15000 });
-  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15000,
-  });
+  await openModelProviderSettings();
   const edit = sel(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
   const toggle = $(`[data-testid="model-provider-row"]:has(${edit}) button[role="switch"]`);
   await toggle.waitForClickable({ timeout: 15000 });

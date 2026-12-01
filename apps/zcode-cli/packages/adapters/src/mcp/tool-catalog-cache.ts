@@ -180,7 +180,7 @@ function createStdioCacheKey(
 ): string {
   const workingDirectory = scope.workingDirectory?.trim() || process.cwd();
   const serverCwd = config.cwd ? resolve(workingDirectory, config.cwd) : workingDirectory;
-  const workspaceKey = scope.workspaceIdentity?.trim() || workingDirectory;
+  const workspaceKey = workingDirectory;
   const command = normalizeCommand(config.command, serverCwd);
   const env = normalizeEnv(
     Object.fromEntries(

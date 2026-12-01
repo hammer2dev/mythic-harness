@@ -1,4 +1,5 @@
 import type { ModelSelectionView } from "@zcode/provider";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import {
   BUILTIN_MODEL_PROVIDER_IDS,
   decodeCustomModelValue,
@@ -45,6 +46,11 @@ interface ModelCatalogSnapshot {
 }
 
 describe("BigModel 登录后 Subagent runtime catalog 滞后", () => {
+  // 官方账号 Provider（zhipu-account）与 Start/Team 套餐 UI 随第一方账号功能退役，环境供应商列表已过滤这些行。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
+
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
@@ -217,10 +223,7 @@ async function startBigModelLoginFromSettings() {
     timeout: 20_000,
     timeoutMsg: "没有打开设置页",
   });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 20_000,
-    timeoutMsg: "设置页没有模型供应商分区入口",
-  });
+  await openModelProviderSettings();
   await clickTestIdByDom(
     testId(TID_MODEL_PROVIDER_NAV_ITEM, `preset:${BUILTIN_MODEL_PROVIDER_IDS.bigmodelStartPlan}`),
     {

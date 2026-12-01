@@ -8,7 +8,6 @@ export const appControlModule = {
     "project",
     "provider",
     "project-storage",
-    "remote-projects",
   ],
   provides: ["app-control"],
   publicEntrypoints: ["index.ts", "contract.ts", "discovery-directory.ts"],

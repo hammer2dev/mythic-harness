@@ -11,7 +11,6 @@ import {
   createRootTraceContext,
   createSessionId,
   createTurnId,
-  createWorkspaceId,
   type MessageInfo,
   type MessagePart,
   type MessageWithParts,
@@ -39,7 +38,9 @@ const NOW = Date.parse("2026-07-16T12:00:00.000Z");
 const MEMORY_UPDATE_FIXTURE = readFileSync(
   new URL("./fixtures/memory/memory-update.md", import.meta.url),
   "utf8",
-).trimEnd();
+)
+  .replaceAll("\r\n", "\n")
+  .trimEnd();
 const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
@@ -51,14 +52,13 @@ afterEach(async () => {
 describe("Dream session selection", () => {
   it("keeps Main-equivalent sessions from the current workspace and leaves recency to transcript mtime", () => {
     const current = createSessionId("current");
-    const workspaceIdentity = createWorkspaceId("remote:opaque");
     const sessions = [
-      session("one", NOW, { workspaceID: workspaceIdentity }),
-      session("two", NOW - 1, { taskType: "fork", workspaceID: workspaceIdentity }),
-      session("child", NOW, { taskType: "subagent_child", workspaceID: workspaceIdentity }),
-      session("other", NOW, { workspaceID: createWorkspaceId("remote:other") }),
-      session("old", NOW - 10_000, { workspaceID: workspaceIdentity }),
-      session("current", NOW, { workspaceID: workspaceIdentity }),
+      session("one", NOW),
+      session("two", NOW - 1, { taskType: "fork" }),
+      session("child", NOW, { taskType: "subagent_child" }),
+      session("other", NOW, { directory: "/workspace/other-project" }),
+      session("old", NOW - 10_000),
+      session("current", NOW),
     ];
 
     expect(
@@ -66,7 +66,6 @@ describe("Dream session selection", () => {
         currentSessionId: current,
         sessions,
         workspacePath: WORKSPACE_PATH,
-        workspaceIdentity,
       }).map((item) => item.id),
     ).toEqual([createSessionId("one"), createSessionId("two"), createSessionId("old")]);
   });
@@ -267,7 +266,9 @@ describe("AgentRuntime Dream handler", () => {
     expect(recallState.recalledContentCharacters).toBe(123);
 
     await runtime.executeTurn("next");
-    const expectedUpdate = MEMORY_UPDATE_FIXTURE.replaceAll("<MEMORY_ROOT>", memoryRoot);
+    const expectedUpdate = MEMORY_UPDATE_FIXTURE
+      .replaceAll("<MEMORY_ROOT>/release-tagging-policy.md", factPath)
+      .replaceAll("<MEMORY_ROOT>/MEMORY.md", indexPath);
     const nextRequest = mainRequests[1] ?? [];
     const updateIndex = nextRequest.findIndex(
       (message) => message.role === "system" && message.content === expectedUpdate,
@@ -384,7 +385,7 @@ describe("AgentRuntime Dream handler", () => {
 function session(
   id: string,
   updated: number,
-  options: Partial<Pick<SessionInfo, "directory" | "taskType" | "workspaceID">> = {},
+  options: Partial<Pick<SessionInfo, "directory" | "taskType">> = {},
 ): SessionInfo {
   return {
     id: id.startsWith("sess_") ? createSessionId(id) : createSessionId(id),
@@ -395,7 +396,6 @@ function session(
     time: { created: updated, updated },
     title: id,
     version: "test",
-    workspaceID: options.workspaceID,
   };
 }
 

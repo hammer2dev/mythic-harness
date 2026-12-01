@@ -24,7 +24,6 @@ export function syncBotTaskConfigOptionsToStore(params: {
     "setTaskConfigOptions"
   >;
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
   configOptions: ZCodeConfigOption[];
 }) {
@@ -35,7 +34,7 @@ export function syncBotTaskConfigOptionsToStore(params: {
     params.workspacePath,
     params.taskId,
     params.configOptions,
-    params.workspaceIdentity,
+    undefined,
   );
 }
 
@@ -58,7 +57,6 @@ export function shouldRefreshBotTaskList(
 export function shouldMirrorBotTaskStreamToStore(params: {
   activeTaskId: string | null;
   taskId: string;
-  workspaceIdentity?: string;
 }): boolean {
   if (params.activeTaskId !== params.taskId) {
     return true;
@@ -66,7 +64,7 @@ export function shouldMirrorBotTaskStreamToStore(params: {
 
   // Bugfix: 远端 Bot task 的 stream 来自 bot runtime host，不一定会被当前 ChatView 的 ZCode Agent stream 订阅收到。
   // 之前 active task 直接跳过 bot broadcast，导致消息内容要切换任务重新拉 snapshot 后才显示。
-  return Boolean(params.workspaceIdentity?.trim());
+  return false;
 }
 
 export function useBotBroadcastEffects(
@@ -83,13 +81,12 @@ export function useBotBroadcastEffects(
         const zcodeSessionStore = useZCodeSessionStore.getState();
         const workspaceState = zcodeSessionStore.getWorkspaceState(
           stream.workspacePath,
-          stream.workspaceIdentity,
+          undefined,
         );
         if (
           !shouldMirrorBotTaskStreamToStore({
             activeTaskId: workspaceState.activeTaskId,
             taskId: stream.taskId,
-            workspaceIdentity: stream.workspaceIdentity,
           })
         ) {
           return;
@@ -109,17 +106,17 @@ export function useBotBroadcastEffects(
               stream.taskId,
               "streaming",
               undefined,
-              stream.workspaceIdentity,
+              undefined,
             );
             break;
           case "permission_request":
-            zcodeSessionStore.setTaskPermissionRequest(stream.workspacePath, stream.taskId, event, stream.workspaceIdentity);
+            zcodeSessionStore.setTaskPermissionRequest(stream.workspacePath, stream.taskId, event, undefined);
             zcodeSessionStore.setTaskRuntimeState(
               stream.workspacePath,
               stream.taskId,
               "streaming",
               undefined,
-              stream.workspaceIdentity,
+              undefined,
             );
             break;
           case "task_complete":
@@ -128,10 +125,10 @@ export function useBotBroadcastEffects(
               stream.taskId,
               "completed",
               undefined,
-              stream.workspaceIdentity,
+              undefined,
             );
-            zcodeSessionStore.setTaskPermissionRequest(stream.workspacePath, stream.taskId, null, stream.workspaceIdentity);
-            zcodeSessionStore.setTaskError(stream.workspacePath, stream.taskId, null, stream.workspaceIdentity);
+            zcodeSessionStore.setTaskPermissionRequest(stream.workspacePath, stream.taskId, null, undefined);
+            zcodeSessionStore.setTaskError(stream.workspacePath, stream.taskId, null, undefined);
             break;
           case "task_error": {
             const normalizedError = normalizeZCodeUiError(
@@ -151,10 +148,10 @@ export function useBotBroadcastEffects(
               stream.taskId,
               "failed",
               normalizedError.message,
-              stream.workspaceIdentity,
+              undefined,
             );
-            zcodeSessionStore.setTaskPermissionRequest(stream.workspacePath, stream.taskId, null, stream.workspaceIdentity);
-            zcodeSessionStore.setTaskError(stream.workspacePath, stream.taskId, normalizedError, stream.workspaceIdentity);
+            zcodeSessionStore.setTaskPermissionRequest(stream.workspacePath, stream.taskId, null, undefined);
+            zcodeSessionStore.setTaskError(stream.workspacePath, stream.taskId, normalizedError, undefined);
             break;
           }
           case "task_warning":
@@ -173,14 +170,14 @@ export function useBotBroadcastEffects(
                   taskId: event.taskId,
                 },
               ),
-              stream.workspaceIdentity,
+              undefined,
             );
             break;
           case "usage_update":
             {
               const workspaceState = zcodeSessionStore.getWorkspaceState(
                 stream.workspacePath,
-                stream.workspaceIdentity,
+                undefined,
               );
               const previousUsage =
                 workspaceState.taskRuntimeByTaskId[stream.taskId]?.usage ?? null;
@@ -199,7 +196,6 @@ export function useBotBroadcastEffects(
               });
               recordTaskContextUsageUpdate({
                 workspacePath: stream.workspacePath,
-                workspaceIdentity: stream.workspaceIdentity,
                 taskId: stream.taskId,
                 size: event.size,
                 used: event.used,
@@ -208,13 +204,13 @@ export function useBotBroadcastEffects(
                 stream.workspacePath,
                 stream.taskId,
                 event.size,
-                stream.workspaceIdentity,
+                undefined,
               );
               zcodeSessionStore.setTaskUsage(
                 stream.workspacePath,
                 stream.taskId,
                 nextUsage,
-                stream.workspaceIdentity,
+                undefined,
               );
             }
             break;
@@ -224,7 +220,7 @@ export function useBotBroadcastEffects(
                 stream.workspacePath,
                 stream.taskId,
                 event.apiRetry ?? null,
-                stream.workspaceIdentity,
+                undefined,
               );
             }
             break;
@@ -244,7 +240,7 @@ export function useBotBroadcastEffects(
       const zcodeSessionStore = useZCodeSessionStore.getState();
       const workspaceState = zcodeSessionStore.getWorkspaceState(
         refresh.workspacePath,
-        refresh.workspaceIdentity,
+        undefined,
       );
       const provider = refresh.task?.provider ?? refresh.provider;
       const shouldSyncVisibleTaskConfig = workspaceState.activeTaskId === refresh.taskId;
@@ -255,14 +251,13 @@ export function useBotBroadcastEffects(
         zcodeSessionStore.bindRuntimeProvider(
           refresh.workspacePath,
           provider,
-          refresh.workspaceIdentity,
+          undefined,
         );
       }
       if (refresh.configOptions) {
         syncBotTaskConfigOptionsToStore({
           zcodeSessionStore,
           workspacePath: refresh.workspacePath,
-          workspaceIdentity: refresh.workspaceIdentity,
           taskId: refresh.taskId,
           configOptions: refresh.configOptions,
         });
@@ -272,7 +267,7 @@ export function useBotBroadcastEffects(
         refresh.taskId,
         resolveBotTaskBroadcastRuntimeStatus(refresh.event),
         undefined,
-        refresh.workspaceIdentity,
+        undefined,
       );
       if (refresh.task) {
         // Bugfix: Bot 状态变化以前靠 bumpTaskListVersion 整表重查。
@@ -282,14 +277,12 @@ export function useBotBroadcastEffects(
         if (refresh.event === "created") {
           insertTaskIntoTaskCaches({
             workspacePath: refresh.workspacePath,
-            workspaceIdentity: refresh.workspaceIdentity,
             task: refresh.task,
             membership,
           });
         } else {
           syncTaskMetaToTaskCaches({
             workspacePath: refresh.workspacePath,
-            workspaceIdentity: refresh.workspaceIdentity,
             task: refresh.task,
             membership,
             ensureInWorkspaceTaskCache: true,
@@ -304,14 +297,14 @@ export function useBotBroadcastEffects(
           refresh.workspacePath,
           refresh.taskId,
           refresh.permissionRequest,
-          refresh.workspaceIdentity,
+          undefined,
         );
       } else if (refresh.event === "permission_resolved" && refresh.requestId) {
         zcodeSessionStore.removeTaskPermissionRequest(
           refresh.workspacePath,
           refresh.taskId,
           refresh.requestId,
-          refresh.workspaceIdentity,
+          undefined,
         );
       } else if (refresh.event === "elicitation_request" && refresh.elicitationRequest) {
         // Bugfix: Bot channel 消费 AskUserQuestion 后，下一题只会先到 Bot runtime。
@@ -320,7 +313,7 @@ export function useBotBroadcastEffects(
           refresh.workspacePath,
           refresh.taskId,
           refresh.elicitationRequest,
-          refresh.workspaceIdentity,
+          undefined,
         );
       } else if (refresh.event === "elicitation_resolved" && refresh.requestId) {
         // Bugfix: Bot 代用户提交 AskUserQuestion 时，当前 UI 窗口不一定能收到 ZCode Agent stream 的
@@ -329,18 +322,18 @@ export function useBotBroadcastEffects(
           refresh.workspacePath,
           refresh.taskId,
           refresh.requestId,
-          refresh.workspaceIdentity,
+          undefined,
         );
       } else if (refresh.event === "completed" || refresh.event === "error") {
         zcodeSessionStore.setTaskPermissionRequest(
           refresh.workspacePath,
           refresh.taskId,
           null,
-          refresh.workspaceIdentity,
+          undefined,
         );
       }
       if (shouldRefreshBotTaskList(refresh.event, Boolean(refresh.task))) {
-        zcodeSessionStore.bumpTaskListVersion(refresh.workspacePath, refresh.workspaceIdentity);
+        zcodeSessionStore.bumpTaskListVersion(refresh.workspacePath, undefined);
       }
     });
     return () => disposable.dispose();

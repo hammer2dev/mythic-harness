@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -10,8 +10,8 @@ import { chromium } from "playwright-core";
 
 const root = fileURLToPath(new URL("../../../../../../", import.meta.url));
 const entry =
-  "/packages/ui/test/browser/manual-review/pending/project-device-visibility.fixture.tsx";
-const artifacts = join(root, "packages/desktop/.e2e-artifacts/project-hover-lifecycle");
+  "/packages/ui/test/browser/manual-review/pending/project-hover-lifecycle.fixture.tsx";
+const artifacts = join(root, "packages/desktop/.e2e-artifacts/project-hover-lifecycle/local");
 let server, browser, origin;
 before(async () => {
   await mkdir(artifacts, { recursive: true });
@@ -20,11 +20,18 @@ before(async () => {
     configFile: false,
     plugins: [
       {
-        name: "project-device-visibility-fixture",
+        name: "project-hover-lifecycle-fixture",
         enforce: "pre",
         load(id) {
           if (id.endsWith("/project-sidebar/ProjectDirectoryProvider.tsx"))
-            return "export const useProjectDirectory=()=>window.__projectDeviceDirectory; export const useOptionalProjectDirectory=useProjectDirectory; export const useProjectSelectionDirectory=()=>({...window.__projectDeviceDirectory, allProjects:window.__projectDeviceDirectory.projects}); export const useOptionalProjectSelectionDirectory=useProjectSelectionDirectory;";
+            return `
+              export const ProjectDirectoryProvider = ({ children }) => children;
+              export const useProjectDirectory = () => window.projectHoverDirectory;
+              export const useOptionalProjectDirectory = useProjectDirectory;
+              export const useOptionalProjectDirectoryActions = useProjectDirectory;
+              export const useProjectSelectionDirectory = useProjectDirectory;
+              export const useOptionalProjectSelectionDirectory = useProjectDirectory;
+            `;
         },
         configureServer(vite) {
           vite.middlewares.use(async (req, res, next) => {
@@ -42,9 +49,9 @@ before(async () => {
       react(),
       tailwindcss(),
     ],
-    resolve: { alias: { "@": `${root}packages/ui/src` } },
+    resolve: { alias: { "@": join(root, "packages/ui/src") } },
     optimizeDeps: { entries: [entry.slice(1)] },
-    server: { host: "127.0.0.1", port: 0, hmr: false },
+    server: { host: "127.0.0.1", port: 0, watch: null, hmr: false },
   });
   await server.listen();
   origin = server.resolvedUrls.local[0];
@@ -59,7 +66,7 @@ after(async () => {
   await server?.close();
 });
 
-const cards = '[data-testid="project-identity-details"], [data-testid="remote-identity-details"]';
+const cards = '[data-testid="project-identity-details"]';
 async function nextFrameCards(page) {
   return page.evaluate(
     (selector) =>
@@ -77,11 +84,11 @@ async function nextFrameCards(page) {
   );
 }
 
-for (const local of [true, false])
+describe("VP20 local project hover lifecycle", () => {
   for (const width of [390, 1200])
     for (const theme of ["light", "dark"])
       test(
-        `VP20 hover lifecycle ${local ? "local" : "remote"}/${width}/${theme}`,
+        `${width}/${theme}`,
         { timeout: 60000 },
         async () => {
           const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -91,7 +98,8 @@ for (const local of [true, false])
           const report = [];
           try {
             await page.goto(
-              `${origin}fixture?${new URLSearchParams({ local: local ? "1" : "0", theme, locale: theme === "light" ? "zh-CN" : "en-US", mobile: width === 390 ? "1" : "0" })}`,
+              `${origin}fixture?${new URLSearchParams({ theme, locale: theme === "light" ? "zh-CN" : "en-US" })}`,
+              { waitUntil: "domcontentloaded", timeout: 30000 },
             );
             await page.getByTestId("composer-workspace-trigger").waitFor();
             await page.evaluate((selector) => {
@@ -157,13 +165,18 @@ for (const local of [true, false])
               await page.waitForTimeout(150);
               assert.equal(await details.count(), 1, `${entry}: gap stays reachable`);
               await page.mouse.move(right ? box.x + 12 : box.x + box.width - 12, y);
-              await details.locator("dd").last().dblclick();
+              await details.getByText("/work/alpha", { exact: true }).dblclick();
               assert.ok(
-                await page.evaluate(() => Boolean(getSelection()?.toString())),
+                await page.evaluate((selector) => {
+                  const selection = getSelection();
+                  return Boolean(
+                    selection?.toString() && selection.anchorNode?.parentElement?.closest(selector),
+                  );
+                }, cards),
                 `${entry}: selectable text`,
               );
               await page.screenshot({
-                path: join(artifacts, `${local}-${width}-${theme}-${entry}.png`),
+                path: join(artifacts, `${width}-${theme}-${entry}.png`),
               });
               await page.mouse.move(width - 2, 898);
               assert.deepEqual(
@@ -197,7 +210,7 @@ for (const local of [true, false])
             assert.deepEqual(await nextFrameCards(page), []);
             assert.deepEqual(errors, []);
             await writeFile(
-              join(artifacts, `${local}-${width}-${theme}.json`),
+              join(artifacts, `${width}-${theme}.json`),
               JSON.stringify(
                 { report, trace: await page.evaluate(() => window.hoverTrace) },
                 null,
@@ -207,7 +220,7 @@ for (const local of [true, false])
           } catch (error) {
             console.error(error);
             await writeFile(
-              join(artifacts, `failure-${local}-${width}-${theme}.json`),
+              join(artifacts, `failure-${width}-${theme}.json`),
               JSON.stringify(
                 { report, trace: await page.evaluate(() => window.hoverTrace) },
                 null,
@@ -220,6 +233,7 @@ for (const local of [true, false])
           }
         },
       );
+});
 
 test("VP20 touch keeps project actions without hover details", { timeout: 30000 }, async () => {
   const context = await browser.newContext({
@@ -229,7 +243,7 @@ test("VP20 touch keeps project actions without hover details", { timeout: 30000 
   });
   const page = await context.newPage();
   try {
-    await page.goto(`${origin}fixture?local=1&mobile=1`);
+    await page.goto(`${origin}fixture?theme=light`);
     const toggle = page.getByTestId("virtual-project-toggle").first();
     await toggle.tap();
     assert.equal(await toggle.getAttribute("aria-expanded"), "true");
@@ -238,6 +252,7 @@ test("VP20 touch keeps project actions without hover details", { timeout: 30000 
     await page.getByTestId("composer-workspace-trigger").tap();
     await page.locator('[role="menuitemcheckbox"]').first().tap();
     await page.getByTestId("composer-project-menu").waitFor({ state: "hidden" });
+    await page.locator('[data-selected-project="alpha"]').waitFor();
     await page.waitForTimeout(400);
     assert.equal(await page.locator(cards).count(), 0);
   } finally {

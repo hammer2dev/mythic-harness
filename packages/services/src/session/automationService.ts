@@ -27,7 +27,6 @@ import {
 /** 写/单查操作的 workspace 归属；用于跨 workspace 隔离校验。 */
 export interface AutomationWorkspaceScope {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 /** scope → workspaceKey；缺省返回 undefined（不加归属过滤，供 scheduler/host 跨 workspace 用）。 */
@@ -35,7 +34,6 @@ function resolveScopeKey(scope?: AutomationWorkspaceScope): string | undefined {
   if (!scope?.workspacePath) return undefined;
   return resolveWorkspaceKey({
     workspacePath: scope.workspacePath,
-    workspaceIdentity: scope.workspaceIdentity,
   });
 }
 
@@ -176,14 +174,12 @@ export class AutomationService {
 
   async list(scope?: {
     workspacePath?: string;
-    workspaceIdentity?: string;
   }): Promise<ZCodeAutomation[]> {
     return this.repo.list(scope);
   }
 
   async hasTaskBinding(scope: {
     workspacePath: string;
-    workspaceIdentity?: string;
     targetTaskId: string;
   }): Promise<boolean> {
     return this.repo.hasTaskBinding(scope);

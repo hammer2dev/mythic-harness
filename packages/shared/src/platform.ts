@@ -3,12 +3,6 @@ import type {
   PreinstalledToolsCommand,
 } from "@zcode/shared/preinstalled-tools";
 /* eslint-disable max-lines -- 跨端 platform contract 集中声明 renderer 能力；OAuth 与 browser lifecycle 必须保持 desktop/web 类型合同，本 MR 不拆分平台边界。 */
-import type {
-  DockerConnectOptions,
-  RemoteTarget,
-  SSHConnectOptions,
-  WSLConnectOptions,
-} from "./remoteTarget.js";
 import type { PluginSandboxPlatformPort } from "./mcp-apps/contract.js";
 import type {
   LoadCliMcpFromUserDirectoryRequest,
@@ -18,19 +12,6 @@ import type {
   SaveCliMcpToUserDirectoryRequest,
 } from "./mcp.js";
 import type { OAuthStateRegistration } from "./oauth.js";
-import type {
-  WebRemoteControlAuthStateChange,
-  WebRemoteControlContext,
-  WebRemoteControlReconnectWorkspaceResult,
-  WebRemoteControlStartOperationResult,
-  WebRemoteControlStatus,
-  WebRemoteControlReconnectWorkspaceRequest,
-  WebRemoteControlWorkspaceTarget,
-} from "./web-remote-control.js";
-import type {
-  WebRemoteControlRendererActionRequest,
-  WebRemoteControlRendererActionResult,
-} from "#src/web-remote-relay/index.js";
 import type { AppSettings, Locale } from "./protocol.js";
 import type {
   ExtensionNotificationClick,
@@ -66,7 +47,6 @@ export type {
 
 export interface AppNavigationTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string;
 }
 export type AppNavigationResult =
@@ -88,7 +68,7 @@ export interface TaskNotificationPayload {
 /** Main 将一次能够定位真实 tab 的 browser-use 操作投递给其 origin renderer。 */
 export interface BrowserViewOperationPayload {
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
   tabId: string;
   browserId: string;
@@ -111,7 +91,7 @@ export const BROWSER_VIEW_RESTORE_BOOTSTRAP_URL = "zcode-browser-restore://pendi
 export interface BrowserViewResidencyReportPayload {
   tabId: string;
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
   selected: boolean;
   visible: boolean;
@@ -125,7 +105,7 @@ export interface BrowserViewResidencyReportPayload {
 export interface BrowserViewResidencyTransitionPayload {
   tabId: string;
   workspaceKey: string;
-  remoteSessionId: string | undefined;
+  attachmentSessionId: string | undefined;
   sessionId: string;
   browserId: string;
   browserGeneration: number;
@@ -139,7 +119,7 @@ export interface BrowserViewResidencyTransitionPayload {
 export interface BrowserViewCloseTabRequest {
   tabId: string;
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
 }
 
@@ -148,7 +128,7 @@ export const BROWSER_VIEW_DRAFT_SESSION_ID = "unscoped";
 export interface BrowserViewPromoteDraftTabsRequest {
   tabIds: string[];
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
 }
 
@@ -190,7 +170,7 @@ export function buildLocalMediaPreviewUrl(path: string): string {
 export interface BrowserViewCloseTabNotification {
   tabId: string;
   workspaceKey?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId?: string;
   reason?: "recovery-orphan";
 }
@@ -199,7 +179,7 @@ export interface BrowserViewCloseTabNotification {
 export interface BrowserViewRestoredTabShell {
   tabId: string;
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId: string;
   browserId: string;
   browserGeneration: number;
@@ -213,7 +193,7 @@ export interface BrowserViewRestoredTabShell {
 
 export interface BrowserViewRestoreTabsRequest {
   workspaceKey: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId?: string;
 }
 
@@ -291,8 +271,6 @@ export interface FileApplicationInfo {
 export interface FileApplicationTarget {
   path: string;
   pathKind: "file" | "directory";
-  workspaceIdentity?: string;
-  remoteTarget?: OpenInEditorRemoteTarget;
 }
 
 export interface ApplicationIconInfo {
@@ -308,14 +286,7 @@ export interface ApplicationIconRequest {
   locators: ApplicationIconLocator[];
 }
 
-export type OpenInEditorRemoteTarget =
-  | Pick<SSHConnectOptions, "kind" | "host" | "port" | "username" | "sshConfigAlias">
-  | Pick<WSLConnectOptions, "kind" | "distro" | "user">
-  | Pick<DockerConnectOptions, "kind" | "container">;
-
 export interface OpenInEditorOptions {
-  remoteTarget?: OpenInEditorRemoteTarget;
-  workspaceIdentity?: string;
   pathKind?: "file" | "directory";
 }
 
@@ -380,26 +351,6 @@ export interface PrintPageToPdfResult {
   error?: string;
 }
 
-/**
- * 系统麦克风权限检查结果（docs/chat/composer-voice-input.md「麦克风权限」）。
- * - granted：可以调用 getUserMedia
- * - denied：系统拒绝，需要用户到系统设置开启
- * - unsupported：系统没有权限接口（Linux），由 getUserMedia 的错误决定
- */
-export type MicrophoneAccessResult = "granted" | "denied" | "unsupported";
-
-/**
- * macOS「重新授权」结果（docs/chat/composer-voice-input.md「权限引导浮层」）。
- * - granted：已获得权限
- * - denied：重置后系统弹框中用户仍选择拒绝
- * - restart-required：重置后当前进程仍读到 denied，重启 ZCode 后才会弹框
- * - failed：不能重置（非 macOS、MDM 限制、tccutil 失败），改由系统设置页开启
- */
-export type MicrophoneAccessResetResult = "granted" | "denied" | "restart-required" | "failed";
-
-/** privacy：系统麦克风隐私页；sound：系统声音输入设备页 */
-export type MicrophoneSettingsTarget = "privacy" | "sound";
-
 /** guest 视口内的裁剪区域，全部是 guest CSS px；视口宽高用于换算实际帧的像素比例。 */
 export interface CaptureBrowserGuestPageClip {
   x: number;
@@ -423,62 +374,6 @@ export interface CaptureBrowserGuestPageResult {
   data?: ArrayBuffer;
   /** "guest_not_found" | "guest_not_owned" | "capture_in_progress" | "capture_timeout" | "capture_failed" | "clip_out_of_view" */
   error?: string;
-}
-
-export function createOpenInEditorRemoteTarget(
-  target: RemoteTarget,
-): OpenInEditorRemoteTarget | undefined {
-  switch (target.kind) {
-    case "ssh":
-      // openInEditor 只需要构造 VS Code Remote-SSH URI 的连接标识，
-      // 不应该把 password/privateKeyPassphrase 等凭据字段继续穿过 renderer/preload/main IPC。
-      return {
-        kind: "ssh",
-        host: target.host,
-        port: target.port,
-        username: target.username,
-        ...(target.sshConfigAlias?.trim() ? { sshConfigAlias: target.sshConfigAlias.trim() } : {}),
-      };
-    case "wsl": {
-      const user = target.user?.trim();
-      return {
-        kind: "wsl",
-        distro: target.distro,
-        ...(user ? { user } : {}),
-      };
-    }
-    case "docker":
-      return {
-        kind: "docker",
-        container: target.container,
-      };
-    case "server":
-      return undefined;
-  }
-}
-
-export interface WSLDistro {
-  name: string;
-  isDefault: boolean;
-  state: string;
-  version: 1 | 2 | null;
-}
-
-export interface DockerContainerInfo {
-  id: string;
-  image: string;
-  name: string;
-  state: string;
-  status: string;
-}
-
-export interface SSHConfigAliasOption {
-  alias: string;
-  host?: string;
-  port?: number;
-  username?: string;
-  privateKeyPath?: string;
-  source?: string;
 }
 
 export interface ZCodeStdioTapDevState {
@@ -578,48 +473,12 @@ export interface DesktopWindowChromeState {
   supportsNativeRoundedCorners: boolean;
 }
 
-export interface RemoteServiceSession {
-  sessionId: string;
-}
-
-export interface RemoteConnectionRuntimeLog {
-  label: string;
-  requestId?: string;
-  sessionId?: string;
-  level: "info" | "warn" | "error";
-  source: string;
-  message: string;
-  timestamp: string;
-}
-
-export interface RemoteSessionClosedEvent {
-  sessionId: string;
-  reason: "host-exit";
-  exitCode: number | null;
-  signal: string | null;
-  error?: string;
-  /** true = Source transport 仍在自动恢复预算内，UI 不得做终态失败收口。 */
-  recoverable?: boolean;
-  recoveryAttempt?: number;
-  recoveryLimit?: number;
-  recoveryBudgetExhausted?: boolean;
-  reasonCode?: string;
-  retryable?: boolean;
-}
-
-export interface RemoteSessionReconnectedEvent {
-  previousSessionId: string;
-  sessionId: string;
-  workspacePath: string;
-  workspaceIdentity: string;
-}
-
 export interface EmbeddedBrowserOpenUrlRequest {
   url: string;
   disposition: "default" | "foreground-tab" | "background-tab" | "new-window" | "other";
   /** 触发 popup 的 browser-use tab 归属；旧版事件缺失时由 renderer 按当前 scope 兼容处理。 */
   workspaceKey?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   sessionId?: string;
   browserId?: string;
   browserGeneration?: number;
@@ -704,60 +563,6 @@ export interface EmbeddedBrowserSitePermissionResetRequest {
   origin: string;
 }
 
-export interface ConnectRemoteRequest {
-  target: RemoteTarget;
-  requestId?: string;
-  workspacePath?: string;
-  workspaceIdentity?: string;
-  connectTrigger?: import("./remoteUsageTelemetry.js").RemoteWorkspaceConnectTrigger;
-  confirmSourceServerInstall?: boolean;
-}
-
-export interface CancelPendingRemoteConnectionRequest {
-  requestId?: string;
-}
-
-export interface BindRemoteWorkspaceSessionContextRequest {
-  remoteSessionId: string;
-  workspacePath: string;
-  workspaceIdentity?: string;
-  workspacePurpose?: import("./workspacePurpose.js").WorkspacePurpose;
-}
-
-export interface BindRemoteWorkspaceSessionContextResult {
-  sourceServerId?: string;
-  remoteSessionId: string;
-  workspacePath: string;
-  workspaceIdentity: string;
-  workspacePurpose?: import("./workspacePurpose.js").WorkspacePurpose;
-  /** Desktop 专用的 tab 原地换代提示；不是任务路由身份，手机 replayable 客户端忽略。 */
-  previousWorkspaceIdentity?: string;
-}
-
-export type BindRemoteWorkspaceSessionContextIpcResult =
-  | { success: true; result: BindRemoteWorkspaceSessionContextResult }
-  | {
-      success: false;
-      error: string;
-      reasonCode?: string;
-      retryable?: boolean;
-    };
-
-/**
- * 把 bind IPC 的结构化结果还原成成功结果，或带 code/retryable 的 Error。
- * Bug 原因：preload 抛出的 Error 跨 contextBridge 会丢失自定义属性，renderer 只剩 message；
- * 必须由 preload 原样返回结构化结果，在 renderer 一侧调用本函数。
- */
-export function unwrapRemoteWorkspaceBindResult(
-  result: BindRemoteWorkspaceSessionContextIpcResult,
-): BindRemoteWorkspaceSessionContextResult {
-  if (result.success) return result.result;
-  const error = new Error(result.error) as Error & { code?: string; retryable?: boolean };
-  if (result.reasonCode) error.code = result.reasonCode;
-  if (result.retryable !== undefined) error.retryable = result.retryable;
-  throw error;
-}
-
 export const DesktopCommandIds = {
   NewTask: "newTask",
   OpenWorkspace: "openWorkspace",
@@ -778,7 +583,6 @@ export const DesktopCommandIds = {
   OpenFeedback: "openFeedback",
   OpenCommunity: "openCommunity",
   ExportLogs: "exportLogs",
-  PullMobileLogs: "pullMobileLogs",
   ToggleDevTools: "toggleDevTools",
   OpenResourceManager: "openResourceManager",
   ToggleZCodeStdioTapDevProxy: "toggleZCodeStdioTapDevProxy",
@@ -854,17 +658,6 @@ export interface IPlatformService {
   printPageToPdf?(): Promise<PrintPageToPdfResult>;
 
   /**
-   * 麦克风系统权限（仅 Desktop 实现）。macOS 未询问过时弹出系统授权；
-   * openSettings 只打开固定的系统设置地址，返回 false 表示当前系统没有可跳转的页面。
-   */
-  microphone?: {
-    ensureAccess(): Promise<MicrophoneAccessResult>;
-    /** macOS：重置 ZCode 自己的麦克风授权记录并重新请求；其他系统返回 failed */
-    resetAccess(): Promise<MicrophoneAccessResetResult>;
-    openSettings(target: MicrophoneSettingsTarget): Promise<boolean>;
-  };
-
-  /**
    * 在 main 进程截取内置浏览器 guest 当前可见视口为 PNG。renderer 侧 `<webview>.capturePage()`
    * 会让 renderer 原生崩溃（V8 FATAL），与 Agent 截图一样只能由 main 取帧；仅 Desktop 实现。
    */
@@ -897,84 +690,8 @@ export interface IPlatformService {
     payload: MaterializeWorkflowArtifactFileRequest,
   ): Promise<MaterializeWorkflowArtifactFileResult>;
 
-  /** 订阅当前窗口内远程连接过程日志，返回 disposer */
-  onRemoteConnectionLog(handler: (entry: RemoteConnectionRuntimeLog) => void): () => void;
-
-  /** 订阅远程 workspace session 关闭事件，返回 disposer */
-  onRemoteSessionClosed(handler: (event: RemoteSessionClosedEvent) => void): () => void;
-
-  /** 订阅 Source transport 自动重连后的 logical session 换代事件。 */
-  onRemoteSessionReconnected?(handler: (event: RemoteSessionReconnectedEvent) => void): () => void;
-
   /** 检查目录是否已在其他窗口打开；如果是则激活该窗口并切到对应 tab */
   activateOrSetWorkspace(path: string): Promise<{ activated: boolean }>;
-
-  /** 建立远程连接（Desktop: 在当前窗口创建远程 session；Web: HTTP API） */
-  connectRemote(
-    options: RemoteTarget,
-    requestId?: string,
-    context?: {
-      workspacePath?: string;
-      workspaceIdentity?: string;
-      connectTrigger?: import("./remoteUsageTelemetry.js").RemoteWorkspaceConnectTrigger;
-      confirmSourceServerInstall?: boolean;
-    },
-  ): Promise<{
-    success: boolean;
-    error?: string;
-    reasonCode?: string;
-    retryable?: boolean;
-    sessionId?: string;
-    /** 本次直接复用的在线连接目标，凭据不参与认证也不得持久化。 */
-    reusedConnectionTarget?: RemoteTarget;
-    /** 安装/升级等待时由 Host 确认的实际连接线路。 */
-    profileId?: string;
-    /** WSL 安装/升级等待使用本次已解析身份；预览失败也不能重新选择系统默认值。 */
-    resolvedWslTarget?: Required<WSLConnectOptions>;
-  }>;
-
-  /** Desktop-only：请求在线 Source 的无 workspace 配置 attachment。 */
-  requestSourceSettingsAttachment?(sourceServerId: string): Promise<{ attachmentId: string }>;
-
-  /** 取消当前窗口尚未建立完成的远程连接（可选：Web 平台可忽略） */
-  cancelPendingRemoteConnection?(requestId?: string): Promise<void>;
-
-  /** 将 canonical workspace 身份绑定到已创建的远程 logical session。 */
-  bindRemoteWorkspaceSessionContext?(
-    context: BindRemoteWorkspaceSessionContextRequest,
-  ): Promise<BindRemoteWorkspaceSessionContextResult>;
-
-  /** 为当前 workspace 开启 Web 远程控制能力 */
-  startWebRemoteControl(
-    context: WebRemoteControlContext,
-  ): Promise<WebRemoteControlStartOperationResult>;
-
-  /** 关闭当前窗口已开启的 Web 远程控制能力 */
-  stopWebRemoteControl(): Promise<void>;
-
-  /** 查询当前窗口 Web 远程控制状态 */
-  getWebRemoteControlStatus(): Promise<WebRemoteControlStatus>;
-
-  /** 桌面 OAuth 会话通知；main 独立重读凭据后决定是否恢复远控。 */
-  notifyWebRemoteControlAuthStateChanged?(change: WebRemoteControlAuthStateChange): void;
-
-  /** 订阅当前窗口 Web 远程控制状态变化；旧平台可不实现，UI 会保留轮询兜底 */
-  onWebRemoteControlStatusChanged?(handler: (status: WebRemoteControlStatus) => void): () => void;
-
-  /** 释放当前窗口里已创建的远程 session */
-  disposeRemoteSession(sessionId: string): Promise<void>;
-
-  /** 检查本机 Docker daemon 是否可用 */
-  isDockerAvailable(): Promise<boolean>;
-
-  /** 列出本机可用的 WSL 发行版 */
-  listWSLDistros(): Promise<WSLDistro[]>;
-
-  /** 列出当前可连接的 Docker 容器 */
-  listDockerContainers(): Promise<DockerContainerInfo[]>;
-
-  /** 列出当前机器 SSH config 中可用于快速填表的 alias */
-  listSSHConfigAliases(): Promise<SSHConfigAliasOption[]>;
 
   /** 读取宿主环境中的原生 MCP 用户目录配置；手机远控通过已连接桌面 host 转发。 */
   loadMcpFromUserDirectory?(
@@ -1050,9 +767,6 @@ export interface IPlatformService {
    */
   onPaymentCallback(callback: (url: string) => void): () => void;
 
-  /** 注册 `zcode://share/import?code=...` 导入意图。 */
-  onShareImport?(callback: (payload: { shareCode: string }) => void): () => void;
-
   /** 通知 main process renderer 已就绪，触发缓存的冷启动 deep link 转发 */
   notifyRendererReady(): void;
 
@@ -1097,23 +811,6 @@ export interface IPlatformService {
 
   /** 同步当前窗口所有 tab 的 workspace 路径到 main 进程（用于跨窗口去重） */
   syncWindowTabs(paths: string[]): void;
-
-  /** 同步当前窗口里 Web 远程控制允许切换的 workspace；Web fallback 可忽略 */
-  syncWebRemoteControlWorkspaces?(workspaces: WebRemoteControlWorkspaceTarget[]): void;
-
-  /** 注册 Web 远程控制手机端请求重连 workspace 的回调，返回 disposer */
-  onWebRemoteControlReconnectWorkspace?(
-    handler: (
-      request: WebRemoteControlReconnectWorkspaceRequest,
-    ) => Promise<WebRemoteControlReconnectWorkspaceResult>,
-  ): () => void;
-
-  /** 注册手机远控动作（置顶/归档/新建本地项目）的回调，返回 disposer；Web fallback 不实现 */
-  onWebRemoteControlRendererAction?(
-    handler: (
-      request: WebRemoteControlRendererActionRequest,
-    ) => Promise<WebRemoteControlRendererActionResult>,
-  ): () => void;
 
   /** 同步当前窗口的未读 task 数给宿主环境，用于 Dock / 任务栏徽标聚合 */
   syncWindowUnreadCount(count: number): void;
@@ -1168,7 +865,7 @@ export interface IPlatformService {
   onBrowserViewReady?(
     handler: (payload: {
       workspaceKey: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
       sessionId: string;
       tabId: string;
       browserId: string;
@@ -1184,7 +881,7 @@ export interface IPlatformService {
     handler: (payload: {
       visible: boolean;
       workspaceKey: string;
-      remoteSessionId: string | undefined;
+      attachmentSessionId: string | undefined;
       sessionId: string;
       tabId?: string;
       browserId: string;
@@ -1277,7 +974,7 @@ export interface IPlatformService {
     webContentsId: number;
     active?: boolean;
     workspaceKey?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     /** human browser tab 的对话归属；缺失时 main 必须保持不可认领，避免跨对话泄漏。 */
     sessionId?: string;
     residencyGeneration?: number;

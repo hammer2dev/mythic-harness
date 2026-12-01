@@ -18,6 +18,7 @@ import {
   prepareV4ConversationE2E,
   selectV4TaskById,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4AssistantMessageContaining,
   waitForV4ComposerText,
   waitForV4ConversationState,
@@ -60,8 +61,11 @@ describe("会话区立即发送时前台子代理转后台 E2E", () => {
   it("M07n：前台 Agent 运行中点立即发送，Agent 转后台，完成后通知回到父模型", async function () {
     this.timeout(M07N_TIMEOUT_MS);
 
-    await sendV4Prompt(`${PARENT_MARKER}: launch one foreground Agent and wait for it.`);
-    await waitForV4ComposerText("", "M07n 父消息发送后输入框没有清空");
+    await sendV4PromptAndWaitAccepted(
+      `${PARENT_MARKER}: launch one foreground Agent and wait for it.`,
+      PARENT_MARKER,
+      "M07n 父消息未被接受",
+    );
     await waitForToolCallBlockByToolCallId(TOOL_CALL_ID, 60000);
     // 子代理请求已到 replay server，回复由受控流挂起：此时父轮停在等待前台 Agent。
     await waitForUpstreamRequest(

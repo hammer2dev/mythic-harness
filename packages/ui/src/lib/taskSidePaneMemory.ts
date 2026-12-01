@@ -59,11 +59,9 @@ function pruneTaskSidePaneMemory(): void {
 
 export function buildTaskSidePaneMemoryKey({
   workspacePath,
-  workspaceIdentity,
   taskId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string | null;
 }): string | null {
   // side pane 的语义是“当前 workspace 右侧辅助工作区”，
@@ -72,7 +70,7 @@ export function buildTaskSidePaneMemoryKey({
   // 导致用户正在看的 browser / git / code viewer 像是被“切任务顺手清空”。
   // 这里改回只按 workspace 身份隔离，让同 workspace 的 task 共用同一份 side pane 状态。
   void taskId;
-  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
+  const workspaceKey = workspacePath;
   return workspaceKey.trim() ? workspaceKey : null;
 }
 

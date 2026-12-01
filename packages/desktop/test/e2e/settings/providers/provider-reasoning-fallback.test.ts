@@ -3,13 +3,13 @@ import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
 import {
   TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
 import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 describe("Todo95 未知型号仅添加档位", () => {
   after(async () => {
@@ -51,10 +51,17 @@ describe("Todo95 未知型号仅添加档位", () => {
           }),
       });
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+      await openModelProviderSettings();
       await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
       await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON);
-      await $('[data-model-identity-row="true"] input').setValue(modelId);
+      const catalogDialog = $('[data-testid="model-catalog-add-dialog"]');
+      await catalogDialog.waitForDisplayed({ timeout: 15000 });
+      await catalogDialog.$("input").setValue(modelId);
+      await catalogDialog.$('button[type="submit"]').click();
+      await catalogDialog.waitForExist({ reverse: true, timeout: 15000 });
+      const modelRow = $(`[data-model-provider-model-id="${modelId}"]`);
+      await modelRow.waitForDisplayed({ timeout: 15000 });
+      await modelRow.$("button:has(svg.lucide-pencil)").click();
       const footer = () => $('[data-model-settings-footer="true"]');
       // 智能配置已独立到标题下方；推理档位在高级配置中，不再依赖旧基础区布局。
       const smartSwitch = $('[data-model-recommended-config="true"] [role="switch"]');
@@ -105,7 +112,7 @@ describe("Todo95 未知型号仅添加档位", () => {
       expect(rule?.config.optionSpecs?.maxOutputTokens?.max).toBeUndefined();
       expect(rule?.config.optionSpecs?.reasoningLevel?.values).toEqual(["high"]);
       expect(rule?.config.optionSpecs?.reasoningLevel?.map).toBeUndefined();
-      const probe = $(`[data-model-provider-model-id="${modelId}"] button:has(svg.lucide-unplug)`);
+      const probe = modelRow.$("button:has(svg.lucide-unplug)");
       await probe.waitForClickable({ timeout: 15000 });
       await probe.click();
       await browser.waitUntil(

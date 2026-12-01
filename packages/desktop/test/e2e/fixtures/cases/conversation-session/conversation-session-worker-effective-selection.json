@@ -27,7 +27,21 @@
       "kind": "main",
       "timingPolicy": "fast-text",
       "source": "synthetic",
-      "syntheticReason": "Account 子请求由既有隔离 Coding Plan 数据面返回固定文本；父结果仅证明工具完成。"
+      "syntheticReason": "父模型必须消费独立 API Key 子代理的真实结果后才返回完成标记。"
+    },
+    {
+      "id": "w99-explicit-child",
+      "kind": "main",
+      "source": "synthetic",
+      "timingPolicy": "fast-text",
+      "syntheticReason": "固定显式 API Key 子代理的答复，父调用收到该子任务结果后才完成。"
+    },
+    {
+      "id": "w99-worker-prompt",
+      "kind": "main",
+      "source": "synthetic",
+      "timingPolicy": "fast-text",
+      "syntheticReason": "为真实 Worker 的 Bot、附件和恢复路径提供确定答复，未准入的请求不能到达模型。"
     }
   ]
 }

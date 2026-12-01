@@ -1,7 +1,7 @@
-import { TID_SETTINGS_BACK_BUTTON } from "@zcode/shared/test-ids";
 import { clearAppData, clickTestIdByDom } from "#e2e/helpers/desktop-app";
 import {
   getPluginList,
+  leavePluginManagementSettings,
   openPluginManagementSettings,
   selectPluginSettingsScope,
   waitForPluginControl,
@@ -50,7 +50,7 @@ describe("WPL-002 Workspace Plugin User inheritance and cold-start reload E2E", 
         };
       }, PLUGIN_MCP_PLUGIN_ID),
     ).toEqual({ checked: true, source: null });
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
+    await leavePluginManagementSettings();
 
     await assertWorkspacePluginRuntime("E2E_PLUGIN_MCP_PING_INSTALLED_ENABLED");
   });

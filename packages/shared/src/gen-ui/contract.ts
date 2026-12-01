@@ -56,7 +56,6 @@ export type GenUiReference = z.infer<typeof genUiReferenceSchema>;
 export const genUiScopeSchema = z
   .object({
     workspacePath: z.string().min(1).max(4096),
-    workspaceIdentity: z.string().max(4096).optional(),
     sessionId: z.string().min(1).max(512),
   })
   .strict();
@@ -195,7 +194,7 @@ export interface GenUiStateChange {
   state: GenUiWidgetState | null;
 }
 export function buildGenUiScopeKey(scope: GenUiScope): string {
-  return JSON.stringify([scope.workspaceIdentity?.trim() || scope.workspacePath, scope.sessionId]);
+  return JSON.stringify([scope.workspacePath, scope.sessionId]);
 }
 export function buildGenUiStateKey(target: GenUiStateTarget): string {
   return JSON.stringify([buildGenUiScopeKey(target), target.path]);

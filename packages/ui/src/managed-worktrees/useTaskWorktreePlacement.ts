@@ -17,24 +17,21 @@ export interface TaskWorktreePlacement {
 
 export function useTaskWorktreePlacement({
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
+  attachmentSessionId,
   sessionId,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string | null;
+  attachmentSessionId?: string | null;
   sessionId: string | null | undefined;
 }): TaskWorktreePlacement {
   const { managedWorktreeService } = useServices();
   const { broadcastService } = useBaseWorkspaceServices();
   // Bug 原因：曾从 renderer store 的任务列表缓存读取，新会话与 fork 子任务不在缓存中，
   // cwd 退回 workspace，Git 面板与分叉菜单把 worktree 任务当成普通任务。
-  const local = !workspaceIdentity?.trim() && !remoteSessionId;
+  const local = !attachmentSessionId;
   const meta = useIndexedTaskMeta({
     workspacePath,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId,
     taskId: local ? (sessionId ?? null) : null,
   });
   const worktreeRoot = meta?.worktreeRoot;

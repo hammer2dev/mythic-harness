@@ -29,8 +29,7 @@ export interface PluginActivationPort {
       sessionId: string;
       pluginId: string;
       workspacePath: string;
-      workspaceIdentity?: string;
-      remoteSessionId?: string;
+      attachmentSessionId?: string;
     },
     context: PluginDiscoveryContext,
   ): Promise<PluginActivationStatus>;

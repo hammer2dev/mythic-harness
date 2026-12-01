@@ -56,11 +56,11 @@ prewarming/running、后台工作及独立 compact；不扩展 pending interacti
 | SID01 | 桌面新建并发送                                                         | ID 为 `sess_<UUID v4>`，Host/CLI/消息同 ID                                                                                                                                                                        |
 | SID02 | 隔离库含两种 `session_` 历史，完整重启后打开并继续发送，再次重启       | 原 ID、旧历史和新增消息保留，无改名前缀生成的任务副本                                                                                                                                                             |
 | SID03 | 引用两种旧 ID 并用 `ReadSession`（`sessionId`）读取                    | UI 保留 session 类型，runtime 有引用提示，工具按原 ID 读取并返回历史                                                                                                                                              |
-| SID04 | 手机打开两种旧 ID，引用发送后刷新                                      | 原 ID 与新增消息保留，引用保持 session 类型                                                                                                                                                                       |
+| SID04（退役） | 手机打开两种旧 ID，引用发送后刷新                                      | 原 ID 与新增消息保留，引用保持 session 类型                                                                                                                                                                       |
 | SID05 | 旧客户端不带 sessionId，重复、并发、完整 Host/CLI 重启和预留后崩溃重放 | 同命令只预留一个 UUID；CLI 输入不重复执行；已有 session\_ 精确沿用；已接纳未执行的 firstInput 重启后点击横幅重发使用新 commandId、新 UUID，只执行一次；workspace rekey 保留映射，冲突整笔回滚；隔离和删除保护成立 |
 
-候选位于 `conversation-session/runtime/manual-review/pending/conversation-session-id-compatibility.test.ts`；
-CLI 定向回归覆盖工具 schema/精确查询、混合引用去重和邮箱隔离。手机交互验证单独登记。
+现行桌面用例位于 `conversation-session/runtime/conversation-session-id-compatibility.test.ts`。
+CLI 定向回归覆盖工具 schema、精确查询、混合引用去重和邮箱隔离。SID04 和 SID05 的手机配对变体已退役。
 
 ## Web 远控大 RPC 容量（MRL，2026-10-27 accepted）
 
@@ -268,7 +268,7 @@ GRP06/CR-01（accepted）：首发 accepted 后挂起组织登记，取消原 pa
 
 ## 远程视觉与无障碍（RDUX-A11Y，accepted）
 
-RDUX-HIDE-DEVICE（accepted；桌面 E2E 已转正，浏览器仍为候选）：默认关闭；远程设备设置中开启后，所有桌面项目行隐藏设备名（包括同名、置顶、离线和待处理），图标、状态、未读及完整身份详情保留。关闭恢复，重载与重建 store 保留偏好，两个桌面窗口同步且不回播；手机/Web 项目行及聊天项目菜单不隐藏。UT 验证公开 store 与项目行/设置 UI；浏览器候选 `packages/ui/test/browser/manual-review/pending/project-device-visibility.test.mjs` 验证真实组件交互、多窗口、重载与中英文/深浅/窄屏；桌面正式用例 `packages/desktop/test/e2e/conversation-session/projects/conversation-session-project-device-visibility.test.ts` 验证设置入口与重载持久化。未涉及 SSH 拨号、会话协议或数据迁移，不为这些组合重复连接用例。
+RDUX-HIDE-DEVICE（2026-11-29 已随远端设备设置下线删除，以下为历史记录）：默认关闭；远程设备设置中开启后，所有桌面项目行隐藏设备名（包括同名、置顶、离线和待处理），图标、状态、未读及完整身份详情保留。关闭恢复，重载与重建 store 保留偏好，两个桌面窗口同步且不回播；手机/Web 项目行及聊天项目菜单不隐藏。UT 验证公开 store 与项目行/设置 UI；浏览器候选 `packages/ui/test/browser/manual-review/pending/project-device-visibility.test.mjs` 验证真实组件交互、多窗口、重载与中英文/深浅/窄屏；桌面正式用例 `packages/desktop/test/e2e/conversation-session/projects/conversation-session-project-device-visibility.test.ts` 验证设置入口与重载持久化。未涉及 SSH 拨号、会话协议或数据迁移，不为这些组合重复连接用例。
 
 2026-10-24 验证：受影响单测 534 个规格、5667 条用例通过；浏览器候选 9/9 通过，包含中英文 × 深浅主题 × 390/1200px 布局、同名/置顶/离线/待更新项目、多窗口广播、刷新恢复、详情与手机隔离；截图在 `packages/desktop/.e2e-artifacts/project-device-visibility/`。macOS Desktop 候选 1/1 通过，run `desktop-e2e-20261024002055372-p97632-c28804c7ff42dc30`，验证真实设置入口、开关与刷新持久化；没有模型请求。pending 回放需指定 `E2E_PROVIDER_HTTP_MODE=replay E2E_PROVIDER_REPLAY_FIXTURE_PATH=packages/desktop/test/e2e/fixtures/upstream/common.json`。未实跑原生 Windows/Linux 或实体手机；候选保持 pending，不据此声明 SSH 连接覆盖。
 
@@ -278,7 +278,7 @@ RDUX-HIDE-DEVICE-SSH（accepted / formal）：在本机新建的隔离 SSH 容�
 
 观察与边界：同一 Source 的同名项目按既有规则自动编号；综合用例使用两个远端账号验证真正的跨 Source 同名。测试准备曾误用按目录 basename 校验项目名的 helper，已改为按 workspace identity 操作实际项目行，未改变产品命名或导航逻辑。`local-docker-20261024003926-6473b4` 还观察到一次开关启用前的首发输入框残留：任务已有回复且 idle，但正文未清空，严格断言失败；相同准备条件的后续运行未重现，根因未确认、产品未修复，保留失败截图与 runtime-logs。此次通过不等于已消除该偶发问题。原生 Windows/Linux、实体手机及跨机网络不在本机容器验证范围，候选继续保持 pending。
 
-RDUX-BASELINE（accepted / pending）：侧栏项目行与聊天框项目列表的项目名/设备名保持字号层级并按文字基线对齐，图标垂直居中，长名称单行省略。浏览器候选 `packages/ui/test/browser/manual-review/pending/project-device-baseline.test.mjs` 挂载真实组件，覆盖 390/1200px、深浅主题、中英文和 14/16px 字号。受控项目目录只提供已连接设备事实，不覆盖真实 SSH 连接或正式 Desktop E2E。
+RDUX-BASELINE（2026-11-30 退役，历史覆盖）：远端项目的设备名、项目名与云端图标随对应显示能力下线。浏览器候选及远端设备夹具已删除。
 
 | Case             | 设置、动作及断言                                                                                                                                                                                                                                                                                                                                                | 自动化                                                                                                                                                                                                                                                           |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -389,8 +389,8 @@ TS11-SETTINGS 同时验证默认关闭，以及设置行底部的实验性和原
 
 | Case          | 设置与动作                                              | 必须断言                                                                                                                                                  |
 | ------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TS11-SETTINGS | UI 默认 Off；选择 Auto/Local/Off 并保存；新建和重启恢复 | 磁盘与 UI 一致；Off 全量；Auto Coding Plan 原生搜索，普通 provider Local；显式 Local 包装执行成功；改变设置不改变热会话，冷恢复读取新值并保留真实引用配对 |
-| TS11-INHERIT  | 改设置后 fork 或生成子 Agent；本地/远程 Host 响应       | fork/子 Agent 继承父策略；新根 Runtime 取新值；手机复用 Host，不新增同步状态（单测/协议证据）                                                             |
+| TS11-SETTINGS | UI 默认 Off；选择 Auto/Local/Off 并保存；新建和重启恢复 | 磁盘与 UI 一致；Off 全量；Auto 在套餐 API Key 上走 Native，普通 API Key 走 Local；显式 Local 包装执行成功；改变设置不改变热会话，冷恢复读取新值并保留真实引用配对 |
+| TS11-INHERIT  | 改设置后 fork 或生成子 Agent       | fork/子 Agent 继承父策略；新根 Runtime 取新值（单测/协议证据）                                                             |
 
 用例 `conversation-session-toolsearch-settings.test.ts` 已按用户确认转正。
 本轮不扩展为 Windows/Linux/手机实机或真实模型质量验证；普通 CLI 参数与已有模式 E2E 回归。
@@ -432,9 +432,9 @@ Windows/Linux、手机真机 relay、Desktop Local 包装审批 UI 本次未运�
 
 | ID   | Setup / Action                                    | 断言与自动化入口                                                                                                                        |
 | ---- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| TS01 | Coding Plan Anthropic 缺省 Off，直接执行 TodoRead | 首请求无 ToolSearch、带完整 TodoRead 定义；执行结果成功；冷恢复首请求仍无 defer_loading。正式 `conversation-session-toolsearch.test.ts` |
+| TS01 | 手输套餐 API Key（Anthropic Messages）缺省 Off，直接执行 TodoRead | 首请求无 ToolSearch、带完整 TodoRead 定义；执行结果成功；冷恢复首请求仍无 defer_loading。正式 `conversation-session-toolsearch.test.ts` |
 | TS02 | 非 Coding Plan / force / 不支持协议               | 默认/force、resume/continue、工具不可用、作用域、发送前报错；正式 `conversation-session-toolsearch-cli.test.ts`                         |
-| TS03 | 搜索完切 provider，关闭后再开启                   | 双向切换；只改请求投影，保留配对；正式 `conversation-session-toolsearch-lifecycle.test.ts`                                              |
+| TS03 | 同一 Desktop 会话在两种 API Key provider 间双向切换                   | 双向切换；只改请求投影，保留配对；正式 `conversation-session-toolsearch-lifecycle.test.ts`                                              |
 | TS04 | completed / compact 后退出，重建 runtime          | 首请求恢复、开启/关闭期间 compact 后重启、摘要失败/取消；正式 `toolsearch`、`toolsearch-lifecycle`、`toolsearch-compact`                |
 | TS05 | Rewind / fork / 错误或旧记录                      | fork/edit 隔离、旧/坏 metadata；正式 `toolsearch-lifecycle`、`toolsearch-recovery`；块保序继续由 SQLite 单测覆盖                        |
 | TS06 | MCP alwaysLoad / searchHint / 权限与子 Agent      | 真实 MCP hint/alwaysLoad、CLI 禁用作用域、child 独立发现；正式 `conversation-session-toolsearch-scope.test.ts`                          |
@@ -453,7 +453,7 @@ Windows/Linux、手机真机 relay、Desktop Local 包装审批 UI 本次未运�
 | TS02-CLI      | 真实 CLI 子进程，普通 Anthropic 默认关闭、flag 强开、resume/continue 恢复默认策略、target 与 verifier 作用域、OpenAI force 在 HTTP 请求前失败 | CLI process E2E                               |
 | TS02-TUI      | PTY 输入强开搜索 → 退出 → resume 不带 flag 降级 → continue 再强开；逐轮完成标记与 HTTP 原生引用/schema                                        | TUI process E2E                               |
 | TS09-CATALOG  | Continue 中增加目录，下一正常输入/工具批次才公告；尾部连续 compact 补列、resident/deferred/absent 转换                                        | Runtime / HTTP 集成，streaming on/off 共 8 项 |
-| TS03-SWITCH   | 同一 Desktop session 切 Coding Plan → 普通 Anthropic → Coding Plan；关闭时无 beta/defer/reference/公告，配对不丢，切回立即恢复已发现 schema   | Desktop + provider wire                       |
+| TS03-SWITCH   | 同一 Desktop 会话在套餐 API Key 与普通 Anthropic API Key 间双向切换。Off 不发送 beta/defer/reference 或公告，保留既有工具结果配对   | Desktop + provider wire                       |
 | TS04-COLD     | 重启后的**第一条**请求即包含已发现 schema 与真实引用，不靠重搜补齐                                                                            | Desktop + SQLite 冷恢复                       |
 | TS04-COMPACT  | /compact 成功后下一请求有目录与已发现 schema；再次重启仍从检查点恢复；关闭期间 compact 不丢发现事实；摘要失败/取消不提交候选基线              | Desktop + provider wire                       |
 | TS05-BRANCH   | 搜索之前的稳定轮 fork 不继承未来发现；编辑首轮清除旧分支发现；父分支恢复仍有其真实引用                                                        | Desktop + provider wire                       |
@@ -658,7 +658,7 @@ admission 的权威未来意图，不是 renderer-local 队列。UI 只可在收
 | ID  | 前置状态                                                                                                                                                                                 | 用户/系统事件                      | 规则命中                                             | 期望结果                                                                                                                                                                                                                                                                                            | Review   |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | A01 | `draft`，用户输入普通文本“这是个什么项目”                                                                                                                                                | send                               | firstSend                                            | 创建 session，进入详情页，用户消息可见，session 进入 `prewarming/running`                                                                                                                                                                                                                           | accepted |
-| A02 | `prewarming`，queue=0                                                                                                                                                                    | 用户继续发普通文本                 | sameSessionActiveTurnExclusive + runningPromptQueues | 新输入追加 queue，当前预热/首轮不被打断                                                                                                                                                                                                                                                             | accepted |
+| A02 | 首条模型请求已发出，首个 SSE 事件尚未返回，queue=0                                                                                                                                                                    | 用户继续发普通文本                 | sameSessionActiveTurnExclusive + runningPromptQueues | 新输入追加 queue，当前预热/首轮不被打断                                                                                                                                                                                                                                                             | accepted |
 | A03 | `running`，queue=0                                                                                                                                                                       | 用户发普通文本                     | runningPromptQueues                                  | queue 从 0 变 1，不打断当前轮                                                                                                                                                                                                                                                                       | accepted |
 | A04 | `running`，queue=1                                                                                                                                                                       | 用户发普通文本                     | runningPromptQueues                                  | queue 从 1 变 2，保持 FIFO                                                                                                                                                                                                                                                                          | accepted |
 | A05 | `running`，queue=2                                                                                                                                                                       | 用户发普通文本                     | runningPromptQueues                                  | queue 从 2 变 `3+`，保持 FIFO                                                                                                                                                                                                                                                                       | accepted |
@@ -668,7 +668,7 @@ admission 的权威未来意图，不是 renderer-local 队列。UI 只可在收
 | A09 | `running`，任意 queue，primary / foreground subagent / goal continuation / goal verifier 仍在运行，且存在更早已稳定 assistant 历史                                                       | 用户 fork 稳定 assistant message   | runningStableAssistantForkAllowed                    | 创建 fork session；child 只继承 fork 点前稳定对话历史，不回滚共享 workspace；父 session 当前 active work、queue 和 background work 原样继续                                                                                                                                                         | accepted |
 | A10 | `running`，任意 queue                                                                                                                                                                    | 用户 edit 最后一轮 real user query | latestQueryEditPreemptsActiveTurn                    | 先 stop 当前 active work，再从最后一轮 query 重跑；queue 原样保留且不自动消费                                                                                                                                                                                                                       | accepted |
 | A11 | `draft` 首发已 accepted，pane 正从居中草稿 promotion 到正式 session，首个 snapshot / `userInput` row 尚未到达                                                                            | `sessionId` 绑定并等待权威投影     | firstSendComposerContinuity                          | composer 保持同一 React/编辑器实例，只从居中布局切到底部 dock；timeline 暂时空白且不显示“发送第一条消息开始对话”、不伪造 user row；ACK 成功后只清理原 draft scope，首个权威 user row 到达后正常显示                                                                                                 | accepted |
-| A12 | 已绑定 session 正常发送 `sendText`；CLI 返回 `accepted/duplicate` 并继续工作，但当前 conversation subscription 随后完全静默，同 `sourceCommandId` 的 queue item / real-user row 均未到达 | 等待短暂投影确认窗口               | acceptedInputProjectionSilenceRecovers               | 发起端对当前 owned subscription 只触发一次 same-sub resync；恢复出的 queue/user row 正常显示，命令不重放、CLI 不重复执行、Renderer 不补造 user row；正常及时投影时不发 resync。`sendGoalCommand` direct goal state 不属于本 case。desktop continuous 与 mobile replayable 各保持原 delivery profile | accepted |
+| A12 | 已绑定 session 正常发送 `sendText`；CLI 返回 `accepted/duplicate` 并继续工作，但当前 conversation subscription 随后完全静默，同 `sourceCommandId` 的 queue item / real-user row 均未到达 | 等待短暂投影确认窗口               | acceptedInputProjectionSilenceRecovers               | 发起端对当前 owned subscription 只触发一次 same-sub resync；恢复出的 queue/user row 正常显示，命令不重放、CLI 不重复执行、Renderer 不补造 user row；正常及时投影时不发 resync。`sendGoalCommand` direct goal state 不属于本 case。桌面保持现有 `desktop-continuous` delivery profile | accepted |
 
 ## B. Stop 和队列保留
 
@@ -799,7 +799,7 @@ Task 生命周期动作的产品入口固定在左侧 task 列表：重命名、
 
 E01 标题验收复用 `conversation-session-fork-cold-start-membership.test.ts`：桌面首次 fork 追加 `(2)`，连续 fork 递增为 `(3)`，重启保留标题；手机再次 fork 原父任务仍为 `(2)`。只处理父标题末尾 ASCII 括号中的十进制数字，不查库计数；正则边界由 CLI 测试覆盖。
 
-E10 / BG04 轮内通知回归：真实 background completion 在 active tool loop 中消费后，fork 最终回复，再从 child 连续 fork；完整进程重启后，桌面与手机都能 fork 同一历史。历史保留通知的 `inputPresentation` 与最终回复，不新增用户气泡，不拆开原 product turn。失败 ACK 与传输失败必须显示本地化提示并留在父任务；不自动重试。该语义 accepted，覆盖状态见 fork 组合矩阵 FX14。
+E10 / BG04 轮内通知回归：真实 background completion 在 active tool loop 中消费后，fork 最终回复，再从 child 连续 fork；完整进程重启后，桌面仍能 fork 同一历史。历史保留通知的 `inputPresentation` 与最终回复，不新增用户气泡，不拆开原 product turn。失败 ACK 与传输失败必须显示本地化提示并留在父任务；不自动重试。该语义 accepted，覆盖状态见 fork 组合矩阵 FX14。
 
 ## F. 手动 Compact
 
@@ -1253,16 +1253,16 @@ Composer 代表覆盖普通账号同模型/同档位对应、失效只改变有�
 | I23 | desktop local 隔离 HOME 冷启动；无 OAuth 登录、无 API Key、provider registry 中没有同时具备 endpoint、未禁用模型与所需 credential 的 provider | host warmup；用户跳过启动登录入口并进入空草稿首页；侧栏可同时建立只读 sessions-index 订阅 | providerModelExecutionReadinessGate | host warmup 本身不创建进程；侧栏为读取历史可按需启动唯一 workspace CLI，但不得创建 deferred draft session、不得执行模型请求。workspace prepare 保持等待且不累计失败重试；草稿首页展示已有 `modelConfigMissing` banner，有文本时发送仍禁用且保留草稿，任务列表、历史读取和设置页不被 provider readiness 阻塞 | accepted |
 | I23a | I23 的空草稿首页；composer 已有文本或附件；provider registry 仍无可用 provider/model | 用户输入草稿并检查发送门禁 | draftModelReadinessAdmission | 无完整模型选择时发送按钮禁用；renderer 在 `createSession` / `sendText` / pending command registry 之前拒绝发送；Host 即使已因只读 sessions-index 启动 CLI，也必须再次执行 provider/model 门禁并拒绝写操作。保留输入、附件与历史；继续展示 `modelConfigMissing` banner 及设置/升级入口；不出现 unknown/discarded/重新发送。desktop continuous 与 mobile web replayable 共享这一 UI admission，deliveryKind 与恢复链路不变 | accepted |
 | I24 | I23 的同一 workspace 仍在等待；用户随后在该 Environment 保存一个结构完整且已启用的 provider/model | Provider Config 变更事件到达 Host | providerModelReadinessEnablesWaitingWorkspace | 按统一 `workspaceKey`（优先 trim 后的 workspace identity，否则使用 workspace path）复用已由只读订阅启动的 Worker，或在尚未启动时只启动一次；等待本 Environment Registry 刷新后允许 draft/session 写操作，由当前聊天入口完成草稿模型水合并清除 `modelConfigMissing` banner，保留草稿原文并恢复发送按钮可用；不得因 read→write 升级创建第二个进程；不要求联网连通性探测；后续 provider 再失效不主动终止已运行进程 | accepted |
-| I25 | BigModel Family 当前连接为 Coding Plan，但 renderer last-selected 指向仍可用 DeepSeek | App 真实重启并进入空草稿 | restartPreservesAvailableExternalLastModel | toolbar、deferred draft 与首发请求继续使用 DeepSeek；Family connection selection 不能覆盖全局最后实际模型。首发前必须等待重启后的 provider/runtime readiness 与所选模型稳定，发送后先证明带本 case marker 的物理请求已开始，再等待完整 capture；只看到 toolbar 值不得作为 runtime ready 的替代证据 | accepted |
-| I26 | 当前 BigModel Coding Plan 暴露多个模型，last-selected 为非首个 Highspeed 模型 | App 真实携带非空文字草稿重启并进入空草稿 | restartPreservesAvailableCurrentPlanModel | toolbar、deferred draft 与首发请求继续使用 Highspeed，不无条件回退 `models[0]` | accepted |
-| I27 | BigModel Family 当前连接为 Team Plan，last-selected 指向同 Family 已不可用的旧 Start Plan 模型，Host Configured Default 为 DeepSeek | App 真实重启并进入空草稿 | restartLeavesOldStartPlanSelectionEmptyUntilUserChoice | toolbar 留空且有文本时仍禁发；用户显式选择有效模型后，真实请求使用该模型 | accepted |
-| I28 | BigModel Family 当前连接为 Team Plan，last-selected 指向已不可用的模型成员，Host Configured Default 为 DeepSeek | App 真实重启并进入空草稿 | restartLeavesUnavailableSelectionEmptyUntilUserChoice | toolbar 留空且有文本时仍禁发；用户显式选择有效模型后，真实请求使用该模型 | accepted |
+| I25 | 自定义 API Key 供应商的模型为最后实际选择 | App 真实重启并进入草稿 | restartPreservesAvailableExternalLastModel | toolbar 与 deferred draft 保留模型，按本用例 marker 验证首条真实请求的 model | accepted |
+| I26 | 自定义 API Key 供应商有两个模型，最后实际选择为非首个 | 携带非空草稿真实重启 | restartPreservesAvailableLastModel | toolbar、deferred draft 和首发请求使用已选择的非首个模型 | accepted |
+| I27 | 第一方账号套餐切换 | 历史用例停止执行 | 第一方账号退役 | 不计现行覆盖 | retired |
+| I28 | 自定义 API Key 供应商已不存在最后保存的模型 | App 真实重启并进入草稿 | restartLeavesUnavailableSelectionEmptyUntilUserChoice | toolbar 留空且有文本时仍禁发，显式选择有效模型后实际请求使用该模型 | accepted |
 | I29 | DeepSeek 草稿已配置；BigModel Family 当前连接为按量 API | 用户在设置页切换为 Team Plan，再返回草稿首发 | familyConnectionSwitchPreservesExternalDraft | Family selection 保存为结构化 Team Plan identity；DeepSeek 草稿和真实请求保持不变 | accepted |
 | I30 | DeepSeek 草稿已配置；BigModel Family 当前连接已是 Team Plan | 用户在设置页再次选择同一 Team Plan，再返回草稿首发 | familyConnectionReselectPreservesExternalDraft | 重选是幂等产品操作；DeepSeek 草稿和真实请求保持不变 | accepted |
 | I31 | BigModel Family 当前连接为 Team Plan，last-selected 是该 Plan 内非首个 Highspeed 模型 | 进入当前 Team Plan 设置页后直接返回草稿首发 | settingsRoundTripPreservesCurrentNonDefaultModel | toolbar、deferred draft 与首发请求继续使用 Highspeed，不依赖重复选择当前原生 option，也不回退到 Plan 首个模型 | accepted |
-| I35 | BigModel Coding Plan 的 GLM-5-Turbo 选择 `off`；fixture 等待 Agent `local_setting` schema ready，并在退出前显式 flush 当前 Chromium DOMStorage | App 真实重启进入空草稿 | restartPreservesTurboOffCapabilities | toolbar/draft 仍为 Turbo，思考选项严格为 `off/enabled`，不得出现 `high/max` | accepted |
-| I36 | BigModel Coding Plan 的 GLM-5-Turbo 选择 `enabled`；fixture 等待 Agent `local_setting` schema ready，并在每次退出前显式 flush 当前 Chromium DOMStorage | App 真实重启后发送普通消息 | restartPreservesTurboEnabledRequest | toolbar、draft session 与真实请求均为 Turbo + enabled；不得由 Turbo 默认 `enabled` 掩盖本 case 持久化失败 | accepted |
-| I37 | 当前 renderer 已建立 GLM-5-Turbo deferred draft；本 case 不做 App 重启 | 连续切换 `off → enabled → off` | turboThoughtToggleKeepsModelStable | 每次切换模型保持 Turbo，选项始终二态，不在 DeepSeek/GLM-5.2 间横跳；合并菜单显示 Effort switch 而非 slider，点击／空格调档保持菜单打开，一次外部点击关闭 | accepted |
+| I35 | API Key 供应商的 GLM-5-Turbo 选中 disabled 并有非空草稿 | 保留 Profile 真实重启 | restartPreservesTurboOffCapabilities | toolbar 和恢复草稿保留两档思考能力及 disabled 选择 | accepted |
+| I36 | API Key 供应商的 GLM-5-Turbo 选中 enabled 并有非空草稿 | 保留 Profile 真实重启后发送 | restartPreservesTurboEnabledRequest | toolbar、草稿和首条上游请求一致，请求模型为 GLM-5-Turbo，thinking.type 为 enabled | accepted |
+| I37 | API Key 供应商已选 GLM-5-Turbo | 连续切换 disabled → enabled → disabled | turboThoughtToggleKeepsModelStable | 切换期间模型仍为 Turbo，并继续提供两档思考选择 | accepted |
 | I38 | GLM-5-Turbo deferred draft | 切换 thought 后等待 workspace default 异步回包 | staleWorkspaceConfigCannotOverrideDraftCapabilities | deferred draft 仍是 toolbar 唯一事实源，迟到回包不能注入 `high/max` 或改变模型 | accepted |
 | I39 | 当前为空草稿 GLM-5.2 + `high` 三态配置，Plan 同时提供 Turbo | 用户选择 GLM-5-Turbo | switchingToTurboAtomicallyUpdatesCapabilities | Composer 按目标模型选择 Turbo 默认 `enabled`；model、thought current 与 thought options 原子收敛为 Turbo + `enabled` + `off/enabled`，不继承 5.2 的 `high` 或三态目录；尚未提交时只更新下一次提交意图，不提前改写最近选择 | accepted |
 | I40 | 历史 App Provider Store 与目标 Environment Registry 分叉 | 用户尝试选择仅存在于 App 快照的模型 | providerNotInRegistryModelSwitchRecovery | **已退出**：App 不再持有或向目标 Environment 推送完整 Provider Registry，也不通过 `runtimeModel` 重试。候选必须来自目标 Environment 的 Model Selection View；不可用模型不进入候选 | superseded |
@@ -1390,7 +1390,7 @@ projection，不另做 provider、thought、模式、主题或 locale 的笛卡�
 | ------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
 | CC-HISTORY-01 | 冷启动后搜索未打开目录、未归类、置顶、归档的旧任务标题和正文 | Host 查询全部本机未删除持久任务，排除其他 Host，不依赖 tab/CLI |
 | CC-HISTORY-02 | 点击未打开目录的结果，再次搜索                               | 正确打开历史；归档状态和搜索范围不变                           |
-| CC-HISTORY-03 | 手机通过 shared-host 搜索同一夹具                            | Host 范围和隔离语义一致                                        |
+| CC-HISTORY-03 | 已退役的手机配对后历史搜索 | 桌面历史搜索由 CC-HISTORY-01 和 CC-HISTORY-02 验证 |
 
 不包含正文索引缺失的回填，也不为搜索连接离线设备。
 
@@ -2213,7 +2213,7 @@ renderer-local 的输入便利状态，不属于 conversation projection、已�
 | S05 | `draft` composer 与旧历史分别包含 session、skill、whiteboard mention；当前 workspace 仍有 sessions/skills 候选                        | 输入 `#`、`$`、`¥`、`￥`，再切换历史/草稿并观察 `+` action menu | legacyMentionTriggersRemainAvailable                | 四个触发符仍打开原候选面板并可选择；旧 mention 继续解析和回显。`+` action menu 突出 `@`、`/` 与 `$`、不再单列 `#`，但不得关闭手动输入触发器、删除 provider 或改写旧 canonical 内容。                                                                                                                                                    | accepted |
 | S06 | `draft` composer 所在 authority 有 workspace A/B；另准备不同 remote authority 或未连接 remote workspace C                             | 在 A 输入 `#` 并搜索 B/C 的会话；再输入 `@`                     | hashSessionMentionAggregatesSameAuthorityWorkspaces | `#` 下 A/B 的 sessions-index 会话均进入候选，A 优先且行内显示来源 workspace；C 不进入候选、不得回退到 A/base service。`@` 的对话分组仍只订阅 A。选择 B 后仍插入原 `#sess_...` canonical，不新增跨 Host context transfer。                                                                                                               | accepted |
 | S07 | `draft` composer 所在 authority 有 workspace A/B，每个 workspace 均有超过 20 条会话；B 有一条目标会话不在最近 20 条内                 | 在 A 输入空 query `#`，随后输入目标关键词搜索                   | hashSessionMentionPerWorkspaceResultBudget          | 空 query 时 A/B 按 `workspaceIdentity?.trim() \|\| workspacePath` 各展示最近 20 条，不能全局截断；搜索时先匹配全部历史，再对每个 workspace 的匹配结果保留最多 20 条，因此 B 的较老目标仍可出现。`@` 不应用该跨 workspace 上限。                                                                                                         | accepted |
-| S08 | Session S1 已完成首次 context 初始化；随后用户手动新增 `SKILL.md`；同 workspace 可新建带 prewarm P1 的草稿；另覆盖 S1 runtime restart | 依次在 S1、新草稿和 restart 后的 S1 输入 `/` 与 `$`             | composerSkillCatalogFollowsRuntimeAuthority         | 同一 resident runtime 的 S1 继续展示冻结目录，不出现新 Skill；新草稿在 P1 ready 前从 workspace 当前目录读取，ready 后只读 P1 冻结目录，并在 `/`、`$`/Yen aliases 共用；taskId 仍为 null。S1 cold resume/runtime restart 后按新 runtime 目录更新。scope 切换首帧清空，迟到结果不得跨 workspace/session/prewarm/remote attachment 回填。  | accepted |
+| S08 | Session S1 已完成首次 context 初始化；随后用户手动新增 `SKILL.md`；同 workspace 可新建带 prewarm P1 的草稿；另覆盖 S1 runtime restart | 依次在 S1、新草稿和 restart 后的 S1 输入 `/` 与 `$` | composerSkillCatalogFollowsRuntimeAuthority | 保持同一 resident runtime 的 S1 读取实时 Skill 快照，`/` 与 `$` 都展示新 Skill。新草稿在 P1 ready 前读取 workspace 目录，ready 后读取 P1 的实时快照，`taskId` 仍为 null。S1 cold resume/runtime restart 后重新查询。scope 切换首帧清空，迟到结果不得跨 workspace/session/prewarm/runtime 回填。 | accepted |
 
 S02 按 2026-07-21 用户确认只取 desktop local + completed task 代表。running task 离开后的后台连续流、
 remote/mobile replayable、主题、语言和命令执行均不与“目录是否重新水合”做笛卡尔积；远程
@@ -2247,12 +2247,11 @@ S07 按 2026-08-05 用户确认每个 workspace 的 `#` 候选上限为 20。限
 因此不新增 sessions-index 分页、协议或 Host 状态，也不与 local/remote authority、主题、locale、task
 phase、continuous/replayable 做笛卡尔积；`workspaceKey` 分桶和 `@` 不受限由 focused provider 测试代表。
 
-S08 按 2026-08-20 用户确认，Skill 候选的冻结边界是 resident Agent runtime，而不是永久 conversation
-持久化：新草稿在 prewarm 尚未 ready 时读取 workspace 当前目录，ready 后用 `prewarmSessionId` 读取该
-runtime 冻结目录；已有热 Session 用正式 `sessionId` 读取冻结目录；cold resume/runtime restart 随新 runtime
-重扫。`/` 与 `$`/Yen aliases 共享目录；Settings 仍是 workspace 管理 authority。
-Desktop local 用真实临时 `SKILL.md` 代表发现差异，remote attachment、迟到结果和 runtime revision 用 focused
-hook/protocol tests 证明；canonical mention、provider/model、主题、locale、conversation delivery 不做笛卡尔积。
+S08 遵循当前[实时 Skill 目录](skills-live-catalog.md)合同。草稿在 prewarm ready 前查询 workspace
+目录，ready 后用 `prewarmSessionId` 查询实时快照。已有会话用正式 `sessionId` 查询其当前快照。
+`/`、`$` 和 Yen aliases 使用同一目录。Settings 负责管理 workspace 目录。
+Desktop E2E 在原会话保留期间写入真实 `SKILL.md`，再从两个入口查询同一候选。重启和迟到响应的
+scope 绑定由协议和 UI 的相关测试验证。
 
 ## SFF. Workspace File Search Default Filter / 文件候选过滤默认规则
 
@@ -2788,7 +2787,9 @@ BTL19/20 保留 remote scope 与 non-live logical tab 的进程内不变量；re
 scope 隔离和“不新建 runtime”。provider replay 只固定模型选择，进程内真实 tab 命令仍走
 `node_repl -> host -> main -> webview/CDP`。
 
-## OMCP-SETTINGS. 设置页官方 MCP 授权路由
+## OMCP-SETTINGS. 独立 CLI 鉴权隔离与历史 Desktop 路线
+
+当前产品已退役依赖 `zcode_official` 的桌面和旧手机入口。02/03 通过环回服务和合成授权独立验证真实 CLI，保留其它 MCP 状态用例。
 
 MCP 启动诊断补充：MCP-DIAG-01 接受 Python/Node 依赖缺失、命令缺失的真实进程失败
 与 stderr 脱敏展示；MCP-DIAG-02 接受桌面/390px 手机、中英文/深浅主题的详情建议，
@@ -2796,10 +2797,10 @@ MCP 启动诊断补充：MCP-DIAG-01 接受 Python/Node 依赖缺失、命令缺
 
 | ID               | 前置与操作                                                                             | 预期                                                   | 决策     |
 | ---------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------- |
-| OMCP-SETTINGS-01 | 已登录、受控官方 MCP；无聊天 runtime 时打开设置，再启动聊天 runtime 后刷新             | 两次都取得当前授权头；探测不替换聊天 owner             | accepted |
-| OMCP-SETTINGS-02 | A→B→A 切换并制造重叠刷新；探测进程退出后再次刷新                                       | 回调匹配原工作区，迟到结果不覆盖当前页；重建后重新登记 | accepted |
+| OMCP-SETTINGS-01 | 已登录、受控官方 MCP；无聊天 runtime 时打开设置，再启动聊天 runtime 后刷新             | 两次都取得当前授权头；探测不替换聊天 owner             | retired |
+| OMCP-SETTINGS-02 | 独立 CLI 按 A→B→A 查询，等待控制面进程空闲退出后再次查询 | 授权回调归属正确，控制面按需重建，聊天 runtime identity 不变 | accepted |
 | OMCP-SETTINGS-03 | 未登记工作区、同路径不同 identity、非法参数、其他 consumer、旧聊天 client 发起授权回调 | 拒绝且凭证解析器不被调用；不可信 Origin 同样拒绝       | accepted |
-| OMCP-SETTINGS-04 | 手机 `/remote` 连接同一 Host，在设置页探测；退出登录后刷新                             | 手机探测成功且无凭证透传；退出后不复用旧凭证           | accepted |
+| OMCP-SETTINGS-04 | 手机 `/remote` 连接同一 Host，在设置页探测；退出登录后刷新                             | 手机探测成功且无凭证透传；退出后不复用旧凭证           | retired |
 
 ## BSM. Browser Stateless MCP / Browser 无状态 MCP
 
@@ -3104,7 +3105,7 @@ HookRun* runtime fact
 | HK15 | 15 个 actual execution 的 Hook footer 靠近 sticky composer 或 viewport 底部 | 将真实 Anchor 滚入可视区，触发 hover 后用 WebDriver click 打开详情；确认溢出后滚动内部列表到底 | Popover 四边满足 collision padding；内部 `ul.scrollHeight > clientHeight` 且 computed `overflowY=auto`，滚动后的 DOM 末项位于列表可视 rect 内并等于权威数组末项。测试不得用 DOM direct click 或只断言外壳 rect | accepted |
 | HK17 | 新 session 配置 client-visible SessionStart Hook；用户首条输入即 `/compact`（compact TurnStarted 为 model-only 维护 turn），随后发送一条真实 prompt；另设只有 `/compact` 无后续输入的对照 session | 依次观察 compact marker 轮、下一条真实 turn 与对照 session | maintenanceTurnCannotCarrySessionStartSummary | compact 维护 turn 不渲染 Hook Anchor；SessionStart 摘要（live flush 与 cold merge 归属）归位到下一条 user-visible 真实 turn 的 footer；对照 session 摘要保持 pending，无 orphan Hook row 或 `session-hooks:*` synthetic turn。spec：`docs/chat/conversation-hook-turn-summary.md` | accepted |
 | HK18 | workspace `.zcode/config.json` 中有一条 process Hook，入口为相对路径脚本 `.zcode/hook-trust-missing-script.mjs`，该文件不存在 | 用户进入 设置 → 钩子 | scriptMissingHookIsNotTrustable | 该行没有“信任”按钮，只显示“入口脚本不存在或无法读取”，Switch 锁定关闭；1200px/390px × Zai 深浅主题 × 中英文下文案可见、不溢出行；Hook 零执行，Trust store 不写入（`docs/specs/workspace-hook-trust.md` D24） | accepted |
-| HK19 | 同 HK18 的工作区，手机 Web 远控（390px 触屏）配对后打开该任务 | 从 Hook 图标浮层进入设置 → 钩子 | scriptMissingHookIsNotTrustableOnMobile | 入口脚本缺失行显示“入口脚本不存在或无法读取”，Switch 锁定关闭，无“信任”按钮，行不溢出视口；Zai 深浅主题截图 | accepted |
+| HK19 | 同 HK18 的工作区，手机 Web 远控（390px 触屏）配对后打开该任务 | 从 Hook 图标浮层进入设置 → 钩子 | scriptMissingHookIsNotTrustableOnMobile | 入口脚本缺失行显示“入口脚本不存在或无法读取”，Switch 锁定关闭，无“信任”按钮，行不溢出视口；Zai 深浅主题截图 | retired |
 | HK20 | 源仓库 git 工作区提交一条 SessionStart process Hook（相对入口 `.zcode/hook-trust-worktree.mjs` v1），工作区内改成未提交的 v2 并在源仓库任务中信任；再勾选 worktree 新建任务（worktree 检出 v1） | 在 worktree 任务中点 Hook 图标浮层「去审核」并点「信任」 | worktreeReviewDiscoversWorktreeHooks | 设置页按 worktree 发现，该行显示「信任」，列表上方说明「信任将同时作用于源仓库 <路径> 及其 worktree」；信任后 Trust store 新增一条与源仓库同 identity、不同 digest 的记录，任务的待审核图标消失；1200px/390px × Zai 深浅主题 × 中英文说明可见不溢出。手机远控不读取 worktree 元数据，不在本 case 范围（`docs/git/worktree.md` §7.3、WT-41） | accepted |
 
 HK05（2026-10-26）：提醒改为权限选择器右侧 Hook 图标。新增未读点、点击已读、Esc/外部点击关闭和重开、忽略不写 Trust、待审核归零移除；HK07 的新会话须重新未读。状态边界与响应式要求见 `specs/workspace-hook-trust-soft-gate.md` D4。
@@ -4007,14 +4008,14 @@ Todo109 扩展同一待验用例：首个冷启动在旧进程退出后播种本
 
 | Case    | Setup                                                                               | Action                                                       | Assertion（含非 UI 证据）                                                                                                                                                                                           | 状态     |
 | ------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| W99-E01 | 隔离账号 fixture：个人/Team 有同模型同档位，显式 Subagent 原选择个人；当前已切 Team | 真实启动显式 child；对照运行中父 Model 的隐式 child          | 显式 child 请求使用 Team 同模型/档位；profile 未改；隐式 child 保持父执行 Model，不因后台变化 remap。缺模型/档位失败由对应集成 case 补充                                                                            | accepted |
-| W99-E02 | 同一目标任务、同一已固定 Selection；分别无附件/有附件                               | 沿 task adapter 真实发送并捕获命令/请求                      | 两条链的 Selection、modelExecution 等价；附件有序；不能回退 Session 旧选择；Ticket 上下文用隔离协议 fixture 补充                                                                                                    | accepted |
-| W99-E03 | Bot 有已完成上一轮的任务，原意图指个人，当前 Team 有同模型/档位                     | 通过 Bot 输入入口发下一条消息                                | 新轮请求使用公共解析后的 Team 选择；Bot 原配置不被读取改写；已接纳 busy/queue 的固定输入语义不变，由 admission 集成测试补充                                                                                         | accepted |
+| W99-E01 | 父会话与显式子代理配置不同的普通 API Key 模型 | 从会话调用显式子代理 | 子请求使用 profile 选择的模型和档位，父请求保持父模型，profile 文件内容保持一致 | accepted |
+| W99-E02 | 同一绑定任务的当前模型档位为 low | 沿真实 task adapter 发送显式 high 的执行选择和两份附件 | Worker 请求使用所选 Provider 和 high，按输入顺序接收附件，Session 仍为 low | accepted |
+| W99-E03 | Bot 绑定已完成一轮的任务，绑定模型为 A，Host 默认模型为 B | 沿 Bot 输入入口发送下一条消息 | 下一轮仍使用绑定的 A 与原推理档位，Bot 不另存选择 | accepted |
 | W99-E04 | 已建立会话；Host 已有完整 B，Worker 被受控保持完整 A；B 的所选 Provider 在 A 不可用 | 沿原普通发送路径提交新输入，再释放同步并再次显式提交         | 不新增等待同步追平，在命令准入以 `modelUnavailable` 明确拒绝且不创建新回合，不偷偷换模型；原意图不被清空；完整 B 应用后新提交可执行。此项不要求删除创建/恢复等入口已有 ensure；协议/Registry/请求证据区分接收与应用 | accepted |
 | W99-E05 | SSH 目标 workspace 与手机 shared-host attachment，使用隔离配置                      | Worker 重启后，从桌面/手机观察选择并提交                     | workspaceIdentity/remoteSessionId 指向同一目标；手机不另建 runtime；两类 delivery 守原恢复边界；真实目标进程/协议/请求证明，不以桌面截图替代手机验证                                                                | accepted |
 | W99-E06 | Bot 绑定已有 Session，目标模型支持 low/high                                         | `/model` 改模型，单独改档位；读取桌面/Bot 状态并冷恢复后发送 | 同一 Session 完整选择立即持久化、请求档位一致；Bot 无第二份绑定选型；非法完整选择不先改模型；Composer 未提交草稿行为不变                                                                                            | accepted |
 
-W99-E03 的原意图明确来自绑定 Session，而非另存的 Bot 配置；解析失败保留原意图，只有既定提交边界才保存。W99-E06 的立即保存已获用户裁决，与 Composer 草稿不同。
+W99-E01/E03 过去覆盖个人与 Team 套餐之间的自动重映射。第一方账号退役后，这段历史证据保留在 Todo99。现行 W99-E03 验证绑定 Session 的选择独立于 Host 默认值，W99-E06 验证显式 Bot 命令立即保存。
 
 使用 fast-text 验证普通结果；需保持父执行/同步窗口时用可控屏障或 controlled-stream，说明 synthetic 原因，不靠长 sleep。初始交付、来源错配、失败重交、旧 ACK、过期查询主要用确定性协议/服务测试，详见 W99-01～19。主题、语言、套餐全排列按公共算法剪枝。Bot busy 新意图及辅助独立调用的新语义不在本表强行定义；未确定项单列讨论。
 
@@ -4065,8 +4066,8 @@ WFS03（accepted）：Snippet 运行→完成/失败；运行摘要计时且代�
 
 | ID       | 前置状态                                       | 动作                              | 断言                                                                                               | 决策     |
 | -------- | ---------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- | -------- |
-| DWG-08-A | 服务端成功响应但不下发 `dynamicWorkflow` key   | 打开 `/` 面板、`+` 菜单、自动化页 | `/` 面板有 `goal`、无 `workflow`；`+` 菜单有「添加目标」、无「工作流」；自动化页无两个标题标签     | accepted |
-| DWG-08-B | 服务端下发 `dynamicWorkflow.mode = "alwaysOn"` | 同上                              | `/` 面板 `workflow` 紧随 `goal`；`+` 菜单「工作流」紧随「目标」；自动化页「自动化 / 工作流」都在场 | accepted |
+| DWG-08-A | 服务端成功响应但不下发 `dynamicWorkflow` key   | 检查 `/` 面板、`+` 菜单和侧栏，再打开定时任务页 | `/` 面板有 `goal`、无 `workflow`；`+` 菜单有「添加目标」、无「工作流」；定时任务页可达，侧栏无工作流入口     | accepted |
+| DWG-08-B | 服务端下发 `dynamicWorkflow.mode = "alwaysOn"` | 同上                              | `/` 面板 `workflow` 紧随 `goal`；`+` 菜单「工作流」紧随「目标」；定时任务页可达，侧栏显示工作流入口 | accepted |
 | DWG-24   | 服务端 `/client/configs` 返回 HTTP 500，用户未选过模式 | 同上；再在新会话发一条普通消息，同会话再发 `/workflow ...` | 三个入口都在场；普通一轮发给模型的请求带工具面（有 `Agent`）但没有十个工作流工具、`Agent`/`Task` 描述无 CreateWorkflow 行；`/workflow` 那一轮首个请求就带上全部十个工作流工具；设置文件里没有 `dynamicWorkflowMode`（来自 Host 对请求失败的 onDemand 裁决） | accepted |
 
 请求失败（DWG-24）与「成功但不下发 key」（DWG-08-A）是两条路径：前者说明不了服务端意图，按需加载（onDemand：入口都在，工作流工具推迟到 `/workflow` 才注册，不像 alwaysOn 每个新会话首轮就占上下文）；后者是服务端关闭，按关闭。
@@ -4101,7 +4102,7 @@ WFS03（accepted）：Snippet 运行→完成/失败；运行摘要计时且代�
 | DWN-03 | 主代理的回合被回放挂住           | run 在回合中结束                         | 不另起并行请求；回合结束后通知恰好送达一次                                                                           | accepted |
 | DWP-01 | run 停在门文件上                 | renderer 重载，再打开门                  | 重载后卡仍 running，无通知行；打开门后自己走到 completed，出现通知行与完成卡                                         | accepted |
 | DWP-02 | run 已完成                       | 完整重启应用（Electron、Host、CLI 全新） | 冷回放后卡、通知行、完成卡数字与侧板阶段和重启前一致                                                                 | accepted |
-| DWP-03 | run 停在 `world.run("sleep")`    | 完整重启应用                             | run 为「已停止 · 进程已退出」且可恢复；不出终态通知行，模型不被唤起（execution-engine 的引擎归属规则）               | accepted |
+| DWP-03 | run 停在 `world.run` 的跨平台 Node 定时器 | 完整重启应用                             | run 为「已停止 · 进程已退出」且可恢复；不出终态通知行，模型不被唤起（execution-engine 的引擎归属规则）               | accepted |
 
 未定义、暂不覆盖：停止主对话的 turn 是否连带停止在跑的 run（文档未写，待产品决策）。
 不覆盖：在窗里改子代理模型或思考档、「不可用」徽标、手机远控与 SSH/WSL/Docker 远端 Host、英文界面与深色主题、`onDemand` 档位。
@@ -4176,7 +4177,7 @@ Guarded 的单次询问、多个子代理同时询问、修订后取新的权限
 | DWW-04 | DWW-03 之后，run 仍停在留白                                                                                                                 | B 的模型调用 AmendWorkflow（带新脚本）                                                                                                                                 | 不弹确认窗，工具错误 `workflow_run_held_elsewhere`；A2 运行行的 run id 不变、仍停在留白，B 没有运行行                                                                                                                                                                                                                                                                                                          | accepted |
 | DWW-05 | DWW-04 之后，A2 重新在前台                                                                                                                  | A2 的模型对同一处留白提交同样的补全                                                                                                                                    | 无确认窗，工具直接成功；run 跑到 completed；完成通知恰好一个请求，带 A2 的历史不带 B 的；通知行翻成「留白已补全」；运行行随即收起                                                                                                                                                                                                                                                                              | accepted |
 | DWW-06 | DWW-05 之后，A2 的 run 已完成                                                                                                               | B 的模型调用 AmendWorkflow，用户在确认窗批准                                                                                                                           | 弹「调整此工作流？」；工具成功并点名被修订的 run；新 run 沿用 run 名，完成通知恰好一个请求，回到 B                                                                                                                                                                                                                                                                                                             | accepted |
-| DWO-01 | mock `/client/configs` 下发 `onDemand`，新会话                                                                                              | 查 `/` 面板、`+` 菜单、自动化页；发一轮散文「请使用工作流」                                                                                                            | 三个入口都在；该轮模型请求带 `Agent` 但没有 10 个工作流工具（`ListModels` 自 2026-11-04 起不受灰度门管，可以在场），`Agent` 描述无 CreateWorkflow 行；请求仍列出 `dynamic-workflows` 技能                                                                                                                                                                                                                      | accepted |
+| DWO-01 | mock `/client/configs` 下发 `onDemand`，新会话                                                                                              | 查 `/` 面板、`+` 菜单、工作流侧栏入口；发一轮散文「请使用工作流」                                                                                                            | 三个入口都在；该轮模型请求带 `Agent` 但没有 10 个工作流工具（`ListModels` 自 2026-11-04 起不受灰度门管，可以在场），`Agent` 描述无 CreateWorkflow 行；请求仍列出 `dynamic-workflows` 技能                                                                                                                                                                                                                      | accepted |
 | DWO-02 | onDemand 会话已有一轮未激活的普通对话                                                                                                       | 发 `/workflow …`，再发普通一轮，`/compact`，再发普通一轮                                                                                                               | 第一轮无工具；`/workflow` 当轮首个请求起带全部工具与描述行；后续普通轮、压缩后一轮都保持                                                                                                                                                                                                                                                                                                                       | accepted |
 | DWO-03 | onDemand 新草稿                                                                                                                             | `/workflow` 作为会话首轮，模型调 Skill 与 CreateWorkflow，确认窗批准，run 跑完                                                                                         | 首个请求带工具；CreateWorkflow 成功；run 卡到已完成；终态通知轮请求仍带全部工具                                                                                                                                                                                                                                                                                                                                | accepted |
 | DWO-04 | DWO-01..03 留下三个会话                                                                                                                     | 完整重启 Electron / Host / CLI，依次重开三个会话各发一轮                                                                                                               | 两个激活过的会话（首轮激活、中途激活）首个请求就带全部工具与描述行；从未激活的会话仍没有                                                                                                                                                                                                                                                                                                                       | accepted |
@@ -4188,42 +4189,44 @@ Guarded 的单次询问、多个子代理同时询问、修订后取新的权限
 
 ## SHARE. 会话分享与继续工作
 
-SHARE-OAUTH01（accepted）：完整 Web 入口承载分享页时，从 `/share/:code` 或 `/cn/share/:code` 选择 Z.ai / BigModel 登录，`code` / `authCode` 回到对应分享 callback 后必须调用认证服务，交换 token 并返回原分享页。覆盖 390/1024px、深浅主题；缺少 state 或结果参数及普通分享路径不得误入回调。独立 `web-share` 的路径式回调规则保持不变；本用例不代表真实第三方 OAuth 或部署网关验收。
+> 桌面会话发布、导入和分享管理用例已退役。独立分享站匿名预览、只读内容和 Agent 通用上下文协议仍属于现行范围。
+
+SHARE-OAUTH01（retired，历史验收记录）：完整 Web 入口承载分享页时，从 `/share/:code` 或 `/cn/share/:code` 选择 Z.ai / BigModel 登录，`code` / `authCode` 回到对应分享 callback 后必须调用认证服务，交换 token 并返回原分享页。覆盖 390/1024px、深浅主题；缺少 state 或结果参数及普通分享路径不得误入回调。独立 `web-share` 的路径式回调规则保持不变；本用例不代表真实第三方 OAuth 或部署网关验收。
 
 Todo139 补充 accepted 用例：SHARE30 在 Root／Recent／公共默认三种接收方状态分别首次导入，工具栏及首条 Submission 的 modelSelection/mode 与普通新任务一致，context_refs 保留且 Root 正文不迁移；SHARE31 无模型／View 延迟时内容可打开，空 snapshot 不阻断初始化，用户先编辑后迟到结果不覆盖；SHARE32 同路径不同 identity、远程回退本地及 reused=true，使用结果的实际目标并保留已有会话，导入不更新 Recent。三项均要求 UI 加草稿／提交 payload 证据；不展开与 queue/goal 的无关叉乘，不开放手机导入入口。
 
 | ID      | 前置状态                                                    | 事件                                                  | 期望结果                                                                                                                                             | Review   |
 | ------- | ----------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| SHARE01 | Desktop local，至少一轮 completed                           | 发布全部/部分轮次                                     | 公开 ID 稳定，prepare→upload→confirm 返回真实链接                                                                                                    | accepted |
-| SHARE02 | 当前最后一轮 running，之前有 completed                      | 打开分享                                              | running 可见但不可选，completed 可发布                                                                                                               | accepted |
-| SHARE03 | SSH/WSL/Docker，产物位于远端                                | 发布                                                  | 本地 JWT/API + 远端 Rows/File；range staging 后上传                                                                                                  | accepted |
-| SHARE04 | 手机 web-remote-replayable attachment                       | 调用发布 RPC                                          | service 层拒绝，不产生 preparation                                                                                                                   | accepted |
-| SHARE05 | 正式 attachment 与 fileChanges 同路径                       | 发布                                                  | 正式事实优先，仅上传一次                                                                                                                             | accepted |
-| SHARE06 | 文件越界、变化、空 chunk 或哈希不符                         | 发布                                                  | prepare 前 fail closed                                                                                                                               | accepted |
-| SHARE07 | confirm 返回 3215                                           | 轮询                                                  | 同 preparation/DTO 串行重试，最多 2 分钟                                                                                                             | accepted |
-| SHARE08 | public_importable 分享                                      | deep link 导入                                        | 当前本地 workspace 创建新 task/session，安装全部产物并写 pending shared_context                                                                      | accepted |
-| SHARE09 | public_readonly 分享                                        | deep link 导入                                        | 403/import_not_allowed，不创建目录                                                                                                                   | accepted |
-| SHARE10 | 导入下载/rename/SQLite 任一步失败                           | import                                                | 只清理本次 marker/staging/importRoot，不删除用户 workspace                                                                                           | accepted |
-| SHARE11 | 导入成功后远端 share 过期                                   | 继续对话                                              | 本地会话和文件独立可用                                                                                                                               | accepted |
+| SHARE01 | Desktop local，至少一轮 completed                           | 发布全部/部分轮次                                     | 公开 ID 稳定，prepare→upload→confirm 返回真实链接                                                                                                    | retired |
+| SHARE02 | 当前最后一轮 running，之前有 completed                      | 打开分享                                              | running 可见但不可选，completed 可发布                                                                                                               | retired |
+| SHARE03 | SSH/WSL/Docker，产物位于远端                                | 发布                                                  | 本地 JWT/API + 远端 Rows/File；range staging 后上传                                                                                                  | retired |
+| SHARE04 | 手机 web-remote-replayable attachment                       | 调用发布 RPC                                          | service 层拒绝，不产生 preparation                                                                                                                   | retired |
+| SHARE05 | 正式 attachment 与 fileChanges 同路径                       | 发布                                                  | 正式事实优先，仅上传一次                                                                                                                             | retired |
+| SHARE06 | 文件越界、变化、空 chunk 或哈希不符                         | 发布                                                  | prepare 前 fail closed                                                                                                                               | retired |
+| SHARE07 | confirm 返回 3215                                           | 轮询                                                  | 同 preparation/DTO 串行重试，最多 2 分钟                                                                                                             | retired |
+| SHARE08 | public_importable 分享                                      | deep link 导入                                        | 当前本地 workspace 创建新 task/session，安装全部产物并写 pending shared_context                                                                      | retired |
+| SHARE09 | public_readonly 分享                                        | deep link 导入                                        | 403/import_not_allowed，不创建目录                                                                                                                   | retired |
+| SHARE10 | 导入下载/rename/SQLite 任一步失败                           | import                                                | 只清理本次 marker/staging/importRoot，不删除用户 workspace                                                                                           | retired |
+| SHARE11 | 导入成功后远端 share 过期                                   | 继续对话                                              | 本地会话和文件独立可用                                                                                                                               | retired |
 | SHARE12 | `/cn/share/:code`，public_readonly                          | 匿名访问落地页                                        | 预览公开 Rows/产物，不触发 OAuth，不显示导入 CTA                                                                                                     | planned  |
-| SHARE13 | `/cn/share/:code`，public_importable                        | 匿名访问落地页                                        | 预览成功，显示仅携带 share code 的 Desktop Deep Link                                                                                                 | planned  |
-| SHARE14 | `/cn/share/:code`，private                                  | 未登录访问                                            | 显示登录入口，不泄漏分享是否存在                                                                                                                     | planned  |
-| SHARE15 | `/cn/share/:code`，private                                  | owner OAuth 成功                                      | 回到原 share 路径，带 JWT 预览并显示继续 CTA                                                                                                         | planned  |
-| SHARE16 | `/cn/share/callback`                                        | 非法 state/nonce                                      | 拒绝回跳和 token 写入，不能开放重定向                                                                                                                | planned  |
+| SHARE13 | 两种公开分享权限 | 匿名访问中英文分享页 | 预览成功，页面不提供退役的 Desktop 导入入口 | planned |
+| SHARE14 | 两种语言的匿名分享预览 | 服务端返回 401 或隐藏为 404 | 显示访问受限或找不到分享，保留错误详情 | planned |
+| SHARE15 | 独立分享站旧 owner OAuth | 第一方账号入口退役 | 历史用例 | retired |
+| SHARE16 | 旧分享回调与管理地址 | 访问中英文地址 | 显示账号功能停用，无 OAuth 或 preview 请求 | planned |
 | SHARE17 | `/cn/share` 与 remote 独立静态部署                          | 分别发布/回滚                                         | `/cn/share/*` 与 `/remote/v4/*` 互不覆盖                                                                                                             | planned  |
-| SHARE21 | 导入完成后的 pending context                                | 点击 Composer Chip                                    | 右侧只打开一个 `/cn/share/:code` Browser Tab，中心显示 handover 空态                                                                                 | planned  |
+| SHARE21 | 导入完成后的 pending context                                | 点击 Composer Chip                                    | 右侧只打开一个 `/cn/share/:code` Browser Tab，中心显示 handover 空态                                                                                 | retired |
 | SHARE22 | 首条 Share 输入遇到 busy                                    | queue/guide                                           | context 进入 reserved，消费时与 user message 原子 attach，删除队列后回到 pending                                                                     | planned  |
-| SHARE23 | 同一 share 在不同 workspace                                 | 重复 Deep Link                                        | 同 workspace 复用 session，不同 workspace 创建独立 session，不覆盖已有 workspace 文件                                                                | planned  |
-| SHARE24 | Desktop 导入进度或终态变化                                  | 导入阶段事件                                          | 同一导入操作只更新一个 Toast；成功/失败原位替换进度提示，不堆叠旧消息                                                                                | accepted |
-| SHARE18 | 已登录；Desktop local/SSH attachment 已完成 V4 handshake    | 发布                                                  | Share 与 conversation RPC 复用同一 trusted Agent scope；raw Agent 零调用；回放隔离账号控制面与分享 API                                               | accepted |
+| SHARE23 | 同一 share 在不同 workspace                                 | 重复 Deep Link                                        | 同 workspace 复用 session，不同 workspace 创建独立 session，不覆盖已有 workspace 文件                                                                | retired |
+| SHARE24 | Desktop 导入进度或终态变化                                  | 导入阶段事件                                          | 同一导入操作只更新一个 Toast；成功/失败原位替换进度提示，不堆叠旧消息                                                                                | retired |
+| SHARE18 | 已登录；Desktop local/SSH attachment 已完成 V4 handshake    | 发布                                                  | Share 与 conversation RPC 复用同一 trusted Agent scope；raw Agent 零调用；回放隔离账号控制面与分享 API                                               | retired |
 | SHARE19 | 同一份 Desktop V4 rows fixture                              | Share 正文渲染                                        | user bubble、assistant Markdown、Reasoning、ToolLayout 和 turn/work 顺序与 Desktop 一致                                                              | accepted |
 | SHARE20 | 长 Markdown / table fixture                                 | Share 页面阅读                                        | 页面纵向可滚动、table 横向独立滚动，Markdown 不因缺少 TooltipProvider 降级为纯文本                                                                   | accepted |
-| SHARE25 | 一轮含 PDF 预览卡片、三个已存在 MP4 卡片和正文 `~/...` 路径 | 打开选择阶段                                          | 只检查并分享 PDF；三个视频显示可跳过 warning；`~/...` 不生成候选；最终只上传 PDF                                                                     | planned  |
-| SHARE26 | 一轮含不存在且没有可见预览卡片的 Markdown 路径              | 打开选择阶段                                          | 文件不进入候选、不告警、不上传；没有独立 artifact row 也不会进入分享                                                                                 | planned  |
-| SHARE27 | Desktop local，Session A 已分享成功，Session B 无分享状态   | 关闭 A 浮窗并切换 A→B，进入 B 分享，再返回 A 打开分享 | B 不串用 A 的结果；A 重开按当前分享规格进入新一轮设置，保留标题/权限、范围恢复全部已完成轮次、清除旧链接与敏感信息确认；B 草稿保持；旧分享链接仍有效 | accepted |
+| SHARE25 | 一轮含 PDF 预览卡片、三个已存在 MP4 卡片和正文 `~/...` 路径 | 打开选择阶段                                          | 只检查并分享 PDF；三个视频显示可跳过 warning；`~/...` 不生成候选；最终只上传 PDF                                                                     | retired |
+| SHARE26 | 一轮含不存在且没有可见预览卡片的 Markdown 路径              | 打开选择阶段                                          | 文件不进入候选、不告警、不上传；没有独立 artifact row 也不会进入分享                                                                                 | retired |
+| SHARE27 | Desktop local，Session A 已分享成功，Session B 无分享状态   | 关闭 A 浮窗并切换 A→B，进入 B 分享，再返回 A 打开分享 | B 不串用 A 的结果；A 重开按当前分享规格进入新一轮设置，保留标题/权限、范围恢复全部已完成轮次、清除旧链接与敏感信息确认；B 草稿保持；旧分享链接仍有效 | retired |
 
-| SHARE28 | 分享确认 Dock 已打开 | 窄面板缩放后恢复宽度 | 权限文案完整、按钮不溢出、正文独立滚动、标题/权限/确认状态保留 | accepted |
-| SHARE29 | 当前 session 分享已打开 | 再次点击顶部分享按钮 | 收起浮窗并保留当前草稿；不影响其它 session；发布中禁用关闭（SHARE34 更新） | accepted |
+| SHARE28 | 分享确认 Dock 已打开 | 窄面板缩放后恢复宽度 | 权限文案完整、按钮不溢出、正文独立滚动、标题/权限/确认状态保留 | retired |
+| SHARE29 | 当前 session 分享已打开 | 再次点击顶部分享按钮 | 收起浮窗并保留当前草稿；不影响其它 session；发布中禁用关闭（SHARE34 更新） | retired |
 
 不与 queue、goal、compact、provider、主题和 locale 做全笛卡尔积；这些维度用分享不进入 realtime
 和 shared_context 唯一注入不变量剪枝。Server Remote、Web 发布和手机发布首期不开放。
@@ -4318,7 +4321,7 @@ VP20 路径展示补充（2026-11-02）：单 workspace 的右键查看文件条
 
 VP20 / RDUX-IDENTITY-01 通用项目详情（2026-11-03）：侧栏与聊天项目菜单的本地单/多 root 项目均显示详情；名称只出现于标题，正文仅有目录且逐项完整展示，零 root 显示「—」。远程详情保留状态、设备、连接和地址，移除重复项目名称字段。维护 `conversation-session-virtual-project.test.ts` 的本地详情验收与 `conversation-session-remote-sidebar-menus.test.ts` 的远程字段断言；覆盖深浅主题、中英文、宽窄布局、移入/移出关闭和原有项目操作。手机沿用 `conversation-session-virtual-project-mobile.test.ts` 验证 shared-host 触摸导航，不把桌面窄屏当作真实手机证据。
 
-VP20 / RDUX-IDENTITY-01 关闭时序补充（2026-11-06，accepted）：侧栏和 composer 快速扫过多行后无迟到浮层；离开后下一帧不再展示详情。保留跨 4px 间隙进入详情、选中文字后离开关闭、键盘聚焦/失焦/Escape、触屏选择；浏览器候选 `project-hover-lifecycle.test.mjs` 覆盖本地/远端、宽窄屏与深浅主题，桌面既有 VP20 增加立即关闭断言。
+VP20 本地项目详情浮层（2026-11-30，pending）：侧栏与 composer 快速扫过多行无迟到浮层，离开后下一帧关闭。覆盖跨 4px 间隙、选中文字后退出、键盘聚焦/失焦/Escape、触屏展开与选择项目。浏览器候选 `project-hover-lifecycle.test.mjs` 使用本机项目夹具，覆盖两个宽度及深浅主题。原 RDUX-IDENTITY-01 远端组合已退役。
 
 E2E 更新到 packages/desktop/test/e2e/conversation-session/projects/conversation-session-virtual-project.test.ts，沿用 case-local replay fixture；新增 UI 检查不请求模型。第 62 轮 `desktop-e2e-20260911042339326-p86585-46199afefdcc6fd0` 桌面主文件 9/9 通过，包含新建/编辑、Host 目录选择、分区折叠、远端执行与冷恢复及 1200/390px 明暗主题布局。相关单测 29 文件 / 129 项通过，含 VP21。第 60 轮其余桌面/引用/Bot 通过，手机 VP13 在 relay TLS 握手失败，新增手机创建/选目录断言尚未执行；保持 pending，不自动晋升。
 
@@ -4350,11 +4353,13 @@ SBV07（2026-10-20，accepted/pending）：按 [未读视图](ui/task-unread-sta
 
 执行范围：VP23/24 的桌面列表路径及 VP25 文件树/取消置顶、VP26 导航/响应式由新文件验证；VP25 真实远端切换高亮和归档退出加入既有 URL Source 用例。VP27 当前仅有组件/端口验证，SSH/WSL 同步及失败复制 GUI 验收仍待补。全部保持 pending，未自动晋升 formal。
 
-VP28（accepted/pending，2026-09-11）：首次升级前在隔离 HOME 写入旧 settings 项目顺序与无 migration ledger 的历史 tasks。真实启动升级后，侧栏项目集合必须与 lastWorkspaceSession 中保留的本地项目相同且顺序一致，历史额外目录不创建项目；历史任务保留原 cwd 与归档/删除状态，未归档未删除任务进入任务区；刷新保留。新增 pending conversation-session-project-upgrade-order.test.ts，不请求模型；重复目录、conversation 排除、Group 不转项目、settings 缺失/空列表及升级后项目和手动排序不被 settings 覆盖由 storage 单测补充。
+VP28（正式，2026-11-30）：`conversation-session/projects/conversation-session-project-upgrade-order.test.ts` 冷启动前写入现行 TaskIndex。验证本地项目顺序、未归类会话的可见性、归档和已删除会话的隐藏，以及刷新后的保留状态。当前导入会话可取消置顶并归档。Windows Electron `desktop-e2e-retirement-review-20261130-project-state-fresh` 两项通过。
 
-VP28 混排补充（2026-10-19，accepted/pending）：3.15 首次升级夹具中 remote 位于第 2 项，真实迁移、离线首屏和刷新均保留本地/remote 混排位置。仅本轮首次转换的入口记录初始位置；已有项目迁移 ledger 不回填。连接解析、Host 身份绑定后原位替换旧排序键，手动拖动和重启不被初始位置覆盖，由存储及 React 回归补充；共享手机目录复用同一字段，不新增连接行为。无模型请求。
+历史记录（VP28，2026-09-11，迁移流程已退役）：首次升级前在隔离 HOME 写入旧 settings 项目顺序与无 migration ledger 的历史 tasks。真实启动升级后，侧栏项目集合必须与 lastWorkspaceSession 中保留的本地项目相同且顺序一致，历史额外目录不创建项目；历史任务保留原 cwd 与归档/删除状态，未归档未删除任务进入任务区；刷新保留。新增 pending conversation-session-project-upgrade-order.test.ts，不请求模型；重复目录、conversation 排除、Group 不转项目、settings 缺失/空列表及升级后项目和手动排序不被 settings 覆盖由 storage 单测补充。
 
-VP28 旧后端补充（2026-10-15，accepted/pending）：升级 fixture 含旧后端置顶行及当前 CLI 的新导入会话；升级/刷新后只显示后者，允许取消置顶与归档，旧行在库内原样保留。project-storage 单测覆盖首次/已有 ledger、普通/置顶/归档、本地/远端 owner。VP13 手机 shared-host 增补已迁移旧行隐藏和正常会话操作。
+历史记录（VP28，2026-10-19，远程混排已退役）：3.15 首次升级夹具中 remote 位于第 2 项，真实迁移、离线首屏和刷新均保留本地/remote 混排位置。仅本轮首次转换的入口记录初始位置；已有项目迁移 ledger 不回填。连接解析、Host 身份绑定后原位替换旧排序键，手动拖动和重启不被初始位置覆盖，由存储及 React 回归补充；共享手机目录复用同一字段，不新增连接行为。无模型请求。
+
+历史记录（VP28，2026-10-15，旧后端迁移已退役）：升级 fixture 含旧后端置顶行及当前 CLI 的新导入会话；升级/刷新后只显示后者，允许取消置顶与归档，旧行在库内原样保留。project-storage 单测覆盖首次/已有 ledger、普通/置顶/归档、本地/远端 owner。VP13 手机 shared-host 增补已迁移旧行隐藏和正常会话操作。
 
 VP29（accepted/pending，2026-09-11）：项目折叠的真实高度/透明度动画、快速反向切换及展开不导航；任务行（项目/置顶/未归类）hover 无文件树按钮，项目行三个入口保留。更新 project-behavior 的 VP24/VP25 与新增动效断言，替代 VP25 旧任务文件树要求；保留归档/置顶与明暗/390px 回归。最终 `desktop-e2e-20260911063454327-p73583-868e8aab51e45e6a` 4/4 通过，逐帧轨迹验证稳定收起 188→0px、展开 0→188px 与两向渐变透明度，快速反向后仍为展开；项目/置顶行无文件树按钮且项目入口可用。该运行报告动效 ID 原为 VP28，整理时更名 VP29 以避免与升级顺序用例重号。相关单测 28 文件 / 101 项通过。保持 pending，不计真实手机链路覆盖。
 
@@ -4425,7 +4430,7 @@ VP31/VP28 验证（2026-09-14）：Electron `desktop-e2e-20260914141137421-p6655
 
 ### VP-ROOT-01 项目主目录失效（2026-09-15 accepted/pending）
 
-VP-ROOT-03（2026-10-28，accepted）：顶部新建与 Cmd/Ctrl+N 继承当前项目；主目录移走时显示本地化失败 toast，保留历史/草稿及项目归属，不重建旧目录、不回退未归类。重复操作仍有反馈，恢复目录后新建成功。扩展 `conversation-session-project-missing-primary-root.test.ts` 的桌面中英文/深浅主题断言与独立候选 `manual-review/pending/conversation-session-new-task-missing-root-mobile.test.ts` 的真实 shared-host 草稿失败/恢复路径；沿用请求有效性校验与调用方错误展示归属。规格见 `docs/project-primary-root-availability.md`。
+VP-ROOT-03（2026-10-28，accepted）：顶部新建与 Cmd/Ctrl+N 继承当前项目；主目录移走时显示本地化失败 toast，保留历史/草稿及项目归属，不重建旧目录、不回退未归类。重复操作仍有反馈，恢复目录后新建成功。扩展 `conversation-session-project-missing-primary-root.test.ts` 的桌面中英文/深浅主题断言；手机远控候选随功能退役；沿用请求有效性校验与调用方错误展示归属。规格见 `docs/project-primary-root-availability.md`。
 
 文件入口修订：主目录失效时，单 root 查看文件按钮、多 root 目录菜单触发器和右键全部文件入口禁用，hover 复用主目录失效提示；目录恢复后恢复入口，附加目录缺失不误禁用。标题展开与真实历史浏览保持可用。
 
@@ -5183,7 +5188,7 @@ SHARE-TOOLS01 补充 accepted：Write/Diff 等工具的图片正文缺少公开�
 
 编号说明：沿用历史 SHARE34 编号。本节记录分享浮窗的 24 项行为，与前文「预检认证错误明确展示」分别追踪；后者保持 pending-review，不随本节 Desktop 用例转正。
 
-SHARE34（accepted）：顶部非模态分享浮窗；现有选择面板临时勾选、确认/取消、空选择禁用；外部点击/Esc 分层退出；草稿保留、发布锁定和会话隔离；成功后关闭重开恢复新一轮设置，全选已完成内容并重新确认，允许再次生成；检查状态内联范围按钮且切换不改变高度，范围和权限箭头对齐。详见 docs/conversation-share-v1.md UI 状态机。
+SHARE34（retired，历史验收记录）：顶部非模态分享浮窗；现有选择面板临时勾选、确认/取消、空选择禁用；外部点击/Esc 分层退出；草稿保留、发布锁定和会话隔离；成功后关闭重开恢复新一轮设置，全选已完成内容并重新确认，允许再次生成；检查状态内联范围按钮且切换不改变高度，范围和权限箭头对齐。详见 docs/conversation-share-v1.md UI 状态机。
 
 SHARE34 选择面板补充：1024×768 且侧栏展开时，两个面板不得遮挡定位与范围操作，窗口放大后恢复并排。固定顶部全选（支持半选）、中间列表滚动与 32px 渐隐、底部已选轮数或超限 warning。容量基于待确认草稿与服务返回行数，检查中/超限/空选禁用确认；取消回滚，全选按 product turn 原子更新。点击列表项切换选择，独立定位按钮仅跳转正文；键盘与复选框操作不重复切换。
 
@@ -5229,7 +5234,7 @@ SHARE34 选择面板补充：1024×768 且侧栏展开时，两个面板不得�
 
 裁剪：颜色/语言/字号档位复跑作为同一行为的视觉证据，不扩大分母；无限轮次数按空/运行/单轮/同轮多query/长列表等价类取代表；formal-proof 当前聚焦 compact/fork/goal/队列，不把分享矩阵伪装为该枚举器证明。公开发布及真实系统剪贴板仍需单独端到端证据。新增候选保持 pending，人工转正和 CI 准入另行处理。
 
-SHARE34 转正（2026-09-23，用户确认）：Desktop spec 已迁入 `packages/desktop/test/e2e/conversation-session/sharing/conversation-session-share-popover.test.ts`。浏览器组件候选继续保留原路径；转正不包含 SHARE18/28 的真实发布/SSH 链路，也不表示 Docker preset 已准入。
+SHARE34 转正（2026-09-23，用户确认）：Desktop spec 已迁入 旧作者侧用例（已退役）。浏览器组件候选继续保留原路径；转正不包含 SHARE18/28 的真实发布/SSH 链路，也不表示 Docker preset 已准入。
 
 SHARE34 / CR-01 回归：编辑选择时从预检问题浮层执行「取消选择此轮」，同一 product turn 的所有 query 仅从 pending 移除；确认后生效，取消恢复 confirmed 并保留披露确认。配置阶段直接移除才重置披露，发布中不得移除。沿用子项 07 的范围事务，不扩大 24 项分母。
 
@@ -5684,13 +5689,13 @@ lane 最近结果的记录与按 sourceServerId 查询、无 lane 返回「无 l
 
 验证：见覆盖矩阵。
 
-## 数据同步：本机配置变更在本机会话中的生效时机（DSYNC-18，2026-10-18，pending）
+## 数据同步：本机配置变更在本机会话中的生效时机（DSYNC-18，2026-10-18）
 
 DSYNC-17 的本机对照。只用本机桌面（经本机 Docker 远端 runner 运行，回放 fixture 按 spec 名加载，不使用容器）。每个分类单独打开一个新建任务页（选好模型，预热会话已建），再按本机真实途径新建：子智能体、MCP、钩子、命令走设置页「本机 · 用户」；技能和 inline 插件没有设置页新建入口，直接写文件；marketplace 插件走插件商店安装。
 
 | ID          | 场景与断言                                                                                                                                                                                                                                                                           | 自动化                                                                                                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| DSYNC-18-01 | 本机 task A 首发（对照：什么都看不到）→ 逐类：打开新建任务页 → 新建该类 → 在该页发送、再到 task A 续发，记录模型请求可见内容与钩子是否执行；子智能体另回到草稿生成的 task 再发一轮；命令另记录设置页保存后 `/` 菜单是否出现；marketplace 插件只测 task A（商店主视图会卸掉会话面板） | `conversation-session/runtime/manual-review/pending/conversation-session-local-config-runtime-usage.test.ts`，Pending |
+| DSYNC-18-01 | 本机 task A 首发（对照：什么都看不到）→ 逐类：打开新建任务页 → 新建该类 → 在该页发送、再到 task A 续发，记录模型请求可见内容与钩子是否执行；子智能体另回到草稿生成的 task 再发一轮；命令另记录设置页保存后 `/` 菜单是否出现；marketplace 插件只测 task A（商店主视图会卸掉会话面板） | `conversation-session/runtime/conversation-session-local-config-runtime-usage.test.ts`，正式 |
 | DSYNC-18-02 | task A 按名字调用 `Skill`；调用新建的子智能体，记录结果                                                                                                                                                                                                                              | 同上                                                                                                                  |
 | DSYNC-18-03 | 新建 task C → 技能、子智能体、MCP、两个插件的 MCP 都可见，钩子执行，命令展开 → 依次调用三个 MCP 工具、`Skill`、`Agent`，结果符合预期                                                                                                                                                 | 同上                                                                                                                  |
 
@@ -5727,7 +5732,7 @@ DSYNC-17 的本机对照。只用本机桌面（经本机 Docker 远端 runner �
 ### 分享 URI 文本回归（2026-10-22）
 
 SHARE-E2E-03：已完成助手正文以 `file:` 或 `data:` 开头时，分享预检允许进入发布。
-复用 `conversation-session-share-publish-import.test.ts` 和 case-local fixture；手机 remote 无分享入口。
+复用 旧作者侧用例（已退役） 和 case-local fixture；手机 remote 无分享入口。
 
 ### 分享服务端拒绝定位与产物聚合上限（2026-11-11）
 
@@ -5735,7 +5740,7 @@ SHARE-E2E-04：服务端拒绝产物上传（3208 `pdf_structure_invalid`）时�
 置灰；「取消选择此轮」后恢复并发布成功。
 SHARE-E2E-05：产物数量上限是当前选中轮次的聚合约束。全选超限时「生成链接」不可用；取消产物所在轮后
 解除阻断，重新勾选后阻断按当前选择重现。
-两例复用 `conversation-session-share-publish-import.test.ts` 和 case-local fixture，规则见
+两例复用 旧作者侧用例（已退役） 和 case-local fixture，规则见
 [分享 V1](conversation-share-v1.md)；手机 remote 无分享入口。
 
 ## 图片预览编辑（IPE01–IPE06）
@@ -5781,10 +5786,10 @@ MRO04-07（2026-10-24，accepted / pending）对应 [挂起保留连接的可靠
 ## 工作区 MCP 手动信任（WMT，2026-10-23）
 
 - WMT-01：直接工作区 MCP 默认不连接；设置逐行信任不启用，用户刷新后连接；撤销不打断旧会话的调用及自动重连，新会话准入拒绝连接。
-- WMT-02：手机 Web 与 Desktop 使用同一目标 Host/workspaceIdentity 和精确声明记录。
+- WMT-02（退役的手机配对场景）：手机 Web 与 Desktop 使用同一目标 Host/workspaceIdentity 和精确声明记录。
 - WMT-03：删除最后一个 `.zcode` MCP 后，`.agents` fallback 可审核和连接；无效邻项不阻断列表，legacy 环境变量仍传给真实 MCP。
 - WMT-04：未信任 MCP 不阻断聊天，权限旁图标有独立未读点，点击弹层后标已读，关闭保留图标；去审核直达当前工作区设置；忽略仅隐藏当前声明，声明改变后在下一条用户输入被消费时再提示，授权/撤销刷新同会话提示。
-- WMT-05：手机通过同一 Host 快照显示图标弹层，触摸打开、关闭与忽略，并跳转审核；无审核详情的未信任设置行也准确说明原因且不可批准。
+- WMT-05（退役的手机配对场景）：手机通过同一 Host 快照显示图标弹层，触摸打开、关闭与忽略，并跳转审核；无审核详情的未信任设置行也准确说明原因且不可批准。
 - 范围：`.zcode/config.json`、现有 `.agents/mcp.json` fallback；插件 MCP 暂不修改。
 - pending 证据与平台范围见 `testing/conversation-session-e2e-coverage-matrix.md` 的 WMT 条目。
 
@@ -6245,7 +6250,7 @@ XSG02 Bash description：独立行、进行中组头与组内子项优先展示�
 
 | Case  | Setup → Action                                                               | Assertions                                                                                                                           | 证据与状态                                                                      |
 | ----- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| APD01 | 归档根含消息、内部历史、owned child、独立 fork、独占附件 → 确认永久删除      | 根/owned child 的记录和可删文件消失；fork、工作区文件、分享不变；Host 无标题/正文索引残留                                            | SQLite + 文件 + UI；accepted / partial，见覆盖矩阵                              |
+| APD01 | 归档根含消息、内部历史、owned child、独立 fork、独占附件 → 确认永久删除      | 根/owned child 的记录和可删文件消失；fork 和工作区文件保留；Host 无标题/正文索引残留                                            | SQLite + 文件 + UI；accepted / partial，见覆盖矩阵                              |
 | APD02 | 另一会话引用目标的部分附件 → 预检并确认                                      | 保留清单列具体附件及原因；目标会话真正删除，其余独占文件删除；引用会话冷启后仍可读附件                                               | 文件 + artifact 读取 + SQLite；accepted / partial，见覆盖矩阵                   |
 | APD03 | 根/子会话运行、待交互或仍可能启动工作 → 预检与执行                           | 逐项显示阻止原因；不自动停止，不写删除标记，不动文件；用户停止后可重新预检                                                           | runtime + 文件 + UI；accepted / partial，见覆盖矩阵                             |
 | APD04 | 多于 50 条、折叠分组、搜索过滤、混合可删/运行/离线 → 打开确认、取消、再确认  | 先显示可取消的检查弹窗；数量含未挂载匹配项；三份清单完整；取消立即停发后续预检、迟到结果不污染新弹窗，零删除写入；只删明确可执行集合 | UI + 协议目标集合 + SQLite；accepted / partial，见覆盖矩阵                      |
@@ -6256,14 +6261,14 @@ XSG02 Bash description：独立行、进行中组头与组内子项优先展示�
 | APD09 | 同路径/同显示标题、不同 Host/identity；远端在线/离线/能力不足                | 保留完整身份；只操作原 source；离线/不支持明确列出；不退化软删除或排队待删                                                           | Controller/RPC + 真实远端存储；accepted / partial，见覆盖矩阵                   |
 | APD10 | 服务端已接受后回包丢失；随后重连；另一手机端有旧缓存                         | 显示结果未知；查询/重试同一操作；同一已删除身份不重建；各端清草稿/缓存                                                               | 网络停点 + desktop continuous/mobile replayable；accepted / partial，见覆盖矩阵 |
 | APD11 | 大量例外、长文件名、0 个可删；中英/明暗/宽窄屏/键盘                          | 异常可见可滚动；确认按钮精确 N；0 禁用；焦点取消；无误提交与横向溢出                                                                 | GUI 截图 + 可访问性；accepted / partial，见覆盖矩阵                             |
-| APD12 | 已软删除历史、项目/普通删除、目录级记忆、分享、备份均存在 → 执行归档永久删除 | 非目标不变；不调用分享接口，不自动清历史、不删目录级数据；保留范围文案准确                                                           | 调用记录 + 对照文件/DB 哈希；accepted / partial，见覆盖矩阵                     |
+| APD12 | 已软删除历史、项目/普通删除、目录级记忆和备份均存在 → 执行归档永久删除 | 非目标不变；不自动清历史或删除目录级数据；保留范围文案准确                                                           | 调用记录 + 对照文件/DB 哈希；accepted / partial，见覆盖矩阵                     |
 
 剪枝：强制删除运行任务、自动删除独立 fork、分享联动、离线新增待删队列、后台附件 GC、全盘擦除。
-扩展既有 ARM02/03 和 TSL39，并补充手机配对与 CLI 持久化回归；普通软删除及 PJM 项目删除不改合同。未新增或晋升 CI 用例。
+扩展既有 ARM02/03 和 TSL39，并补充 CLI 持久化回归（手机配对回归随远控退役）；普通软删除及 PJM 项目删除不改合同。未新增或晋升 CI 用例。
 
 ## 按设备设置记忆（MEM-DEVICE，2026-11-04，pending）
 
-规格：[按设备设置工作区记忆](remote/memory-settings.md)。只增加设备开关入口，不改变 Runtime 生效时机或远端文件查看范围。
+规格：原“按设备设置工作区记忆”规格随远程设备设置下线一并删除；本节仅保留历史用例记录。
 
 | Case          | 场景                                         | 断言                                                                     | 状态     |
 | ------------- | -------------------------------------------- | ------------------------------------------------------------------------ | -------- |

@@ -19,7 +19,6 @@ export function removeCodeCommentPreview(
   const payload: CodeCommentRemovePayload = {
     id: attachment.id,
     workspacePath: attachment.workspacePath,
-    ...(attachment.workspaceIdentity ? { workspaceIdentity: attachment.workspaceIdentity } : {}),
   };
   markCodeCommentRemoved(payload);
   useCodeCommentPreviewStore.getState().removeCommentBySource(payload);

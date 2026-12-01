@@ -6,7 +6,6 @@ import {
   clearAppData,
   getE2EAppDataPaths,
   waitForDefaultWorkspaceReady,
-  waitForWorkspaceApp,
 } from "#e2e/helpers/desktop-app";
 import {
   addMarketplaceSourceThroughAgent,
@@ -43,9 +42,8 @@ describe("WPL-009 Global Plugin Marketplace install E2E", () => {
     const knownMarketplacesPath = pluginStoragePath("known_marketplaces.json");
     const marketplaceCachePath = pluginStoragePath("marketplaces", PLUGIN_LIFECYCLE_MARKETPLACE_ID);
 
-    await waitForDefaultWorkspaceReady();
+    await waitForDefaultWorkspaceReady(45_000);
     // 插件 bridge 由 workspace App 注册，不能在全局未归类草稿等待它出现。
-    await waitForWorkspaceApp(workspace, 45000);
     await startDraftFromProject(workspace);
     await addMarketplaceSourceThroughAgent(fixture.marketplaceRoot);
     await waitUntilPluginOverview(
@@ -107,10 +105,10 @@ describe("WPL-009 Global Plugin Marketplace install E2E", () => {
     expect(workspaceConfig.plugins?.enabledPlugins?.[PLUGIN_LIFECYCLE_ID]).toBeUndefined();
     expect(workspaceConfig.plugins?.options?.[PLUGIN_LIFECYCLE_ID]).toBeUndefined();
 
-    const workspaceProjection = (
-      await getPluginList(workspace, undefined, "workspace")
-    ).plugins.find((plugin) => plugin.id === PLUGIN_LIFECYCLE_ID);
-    const userProjection = (await getPluginList(workspace, undefined, "user")).plugins.find(
+    const workspaceProjection = (await getPluginList(workspace, "workspace")).plugins.find(
+      (plugin) => plugin.id === PLUGIN_LIFECYCLE_ID,
+    );
+    const userProjection = (await getPluginList(workspace, "user")).plugins.find(
       (plugin) => plugin.id === PLUGIN_LIFECYCLE_ID,
     );
     expect(workspaceProjection).toMatchObject({ enabled: true, enabledSource: "user" });

@@ -61,7 +61,6 @@ import {
 import {
   createOfficialMcpTrustedOriginRegistry,
   OFFICIAL_MCP_DEV_TRUSTED_ORIGINS_ENV,
-  ZCODE_WORKSPACE_IDENTITY_ENV,
   resolveRuntimeZCodeEndpointOrigin,
 } from "@zcode/shared";
 import { ZCodeProtocolAgentServer } from "./zcode-protocol/server.js";
@@ -192,7 +191,6 @@ export async function runZCodeProtocolAgent(
     });
     pluginPrewarm = resolveZCodePlugins({
       pluginDiscovery,
-      workspaceIdentity: (options.env ?? process.env)[ZCODE_WORKSPACE_IDENTITY_ENV]?.trim(),
       env: options.env,
       logger,
       workingDirectory: options.cwd,
@@ -267,30 +265,17 @@ export async function runZCodeProtocolAgent(
     // 与下面 trustedOrigins 的 resolveZCodeApiOrigin 必须是同一个表达式，否则两侧判定分叉。
     const resolveZCodeApiOrigin = (): string =>
       resolveRuntimeZCodeEndpointOrigin(options.env ?? process.env);
-    const workspaceIdentity = (options.env ?? process.env)[ZCODE_WORKSPACE_IDENTITY_ENV]?.trim();
     const officialMcpAuth = {
       authHeadersPort: createOfficialMcpAuthHeadersPort({
         resolveContext: () => officialMcpAuthContext,
-        // workspaceKey 必须遵守仓库约定 `workspaceIdentity?.trim() || workspacePath`，
-        // 否则同路径不同 identity 的远端 workspace 在审计上下文里无法区分。
-        // 注意：agent 进程当前没有 identity 来源，因此实际多为 undefined，key 退化为 path；
-        // 详见 official-mcp-auth-port.ts 的"剩余缺口"说明。
-        // 修复原因：本地会话曾按 MCP 工作目录重算 key，受管 worktree 会话得到 worktree 路径，
-        // Host 按 key 路由时找不到所属项目，官方 MCP 授权头请求被拒（docs/git/worktree.md §9.3）。
-        // 会话带有协议入口给出的 key 时直接使用。
-        resolveWorkspace: ({ workspaceIdentity, workspacePath, workspaceKey }) => {
+        // 会话带有协议入口给出的 key 时直接使用；否则按执行路径收敛。
+        resolveWorkspace: ({ workspacePath, workspaceKey }) => {
           const path = workspacePath ?? options.cwd;
           if (!path) return undefined;
-          const identity = workspaceIdentity?.trim();
-          return {
-            ...(identity ? { workspaceIdentity: identity } : {}),
-            workspaceKey: workspaceKey || identity || path,
-            workspacePath: path,
-          };
+          return { workspaceKey: workspaceKey || path, workspacePath: path };
         },
       }),
       resolveZCodeApiOrigin,
-      ...(workspaceIdentity ? { workspaceIdentity } : {}),
       // 信任判定只看一条：目标 origin 等于当前 ZCode API origin（https）。pluginId 不参与。
       // origin 运行时解析（跟随 production/test 与自建环境），不硬编码域名。
       trustedOrigins: createOfficialMcpTrustedOriginRegistry({

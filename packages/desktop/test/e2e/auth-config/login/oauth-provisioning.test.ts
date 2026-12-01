@@ -78,7 +78,8 @@ class Runtime {
   }
 }
 
-describe("OAuth provisioning runtime", () => {
+// 第一方账号功能已下线，本套用例保留历史场景。
+describe.skip("OAuth provisioning runtime", () => {
   let root: string;
   let source: Runtime;
   let target: Runtime;

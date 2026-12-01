@@ -1,5 +1,5 @@
 import { openWorkspaceDraftFromSidebar } from "#e2e/helpers/workspace-agent-warmup";
-import { BUILTIN_PROVIDER_TEMPLATE_IDS, decodeCustomModelValue } from "@zcode/shared";
+import { decodeCustomModelValue } from "@zcode/shared";
 import {
   TID_CHAT_ERROR_BANNER,
   TID_CHAT_MODEL_SELECT_TRIGGER,
@@ -7,10 +7,6 @@ import {
   TID_MODEL_PROVIDER_ADD_PROVIDER_BUTTON,
   TID_MODEL_PROVIDER_TEMPLATE_ITEM,
   TID_MODEL_PROVIDER_NAV_ITEM,
-  TID_LOGIN_API_KEY_SKIP_BUTTON,
-  TID_LOGIN_USE_API_KEY_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
-  TID_SETTINGS_BACK_BUTTON,
   TID_TASK_ITEM,
   TID_V4_COMPOSER_INPUT,
   TID_V4_COMPOSER_SEND,
@@ -46,6 +42,11 @@ import {
   waitForAgentProcessCount,
   waitForResourceManagerReady,
 } from "#e2e/helpers/resource-manager";
+import { addModelThroughCatalog } from "#e2e/helpers/provider-model-metadata-dialog";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 
 const E2E_PROVIDER_API_KEY = "e2e-login-api-key";
 
@@ -58,15 +59,7 @@ describe("Provider/model readiness 只门禁模型执行", () => {
   it("I23/I24: 空配置只启动唯一只读 Agent，保存 API Key provider 后复用并水合草稿模型", async function () {
     this.timeout(120000);
 
-    await waitForTestIdByDom(TID_LOGIN_USE_API_KEY_BUTTON, {
-      timeout: 30000,
-      timeoutMsg: "空 auth/provider 冷启动后没有展示 API Key 配置入口",
-    });
-    await clickTestIdByDom(TID_LOGIN_USE_API_KEY_BUTTON);
-    await clickTestIdByDom(TID_LOGIN_API_KEY_SKIP_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "API Key 登录页没有可用的暂时跳过入口",
-    });
+    // 第一方账号登录页已随账号功能退役；空配置冷启动直接进入工作区并展示缺模型横幅。
     await waitForDefaultWorkspaceReady(30000);
     await waitForModelConfigMissingBanner();
 
@@ -115,10 +108,7 @@ describe("Provider/model readiness 只门禁模型执行", () => {
       TID_MODEL_PROVIDER_API_KEY_INPUT,
     );
     const provider = await waitForSavedApiKeyProvider(providerId);
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "模型供应商设置页没有返回入口",
-    });
+    await leaveModelProviderSettings();
     await waitForDefaultWorkspaceReady(30000);
 
     // Template 模型成员继承自 Registry，不复制进 Personal 的 personalModelIds。
@@ -182,12 +172,27 @@ async function clickModelSettingsFromMissingBanner() {
 }
 
 async function createApiKeyProviderFromTemplate(): Promise<string> {
-  // API Key 已从 Family 连接菜单迁移到 Template；每次创建都必须跟踪新的 Personal 身份。
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+  // API Key 已从 Family 连接菜单迁移到 Template；当前流程是“模板 → 创建弹窗 → 完成”才持久化。
+  await openModelProviderSettings();
   const existingIds = new Set((await readModelProviders()).map((provider) => provider.id));
   await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_PROVIDER_BUTTON);
-  await clickTestIdByDom(
-    testId(TID_MODEL_PROVIDER_TEMPLATE_ITEM, BUILTIN_PROVIDER_TEMPLATE_IDS.bigmodel),
+  await clickTestIdByDom(testId(TID_MODEL_PROVIDER_TEMPLATE_ITEM, "bigmodel-standard-api"));
+  await waitForTestIdByDom("model-provider-dialog", { timeout: 15_000 });
+  await setInputValueByTestIdDom(TID_MODEL_PROVIDER_API_KEY_INPUT, E2E_PROVIDER_API_KEY, {
+    timeout: 15_000,
+    timeoutMsg: "新供应商创建弹窗没有 API Key 输入框",
+  });
+  await browser.execute(
+    (id) => document.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)?.blur(),
+    TID_MODEL_PROVIDER_API_KEY_INPUT,
+  );
+  await clickTestIdByDom("model-provider-dialog-done", {
+    timeout: 20_000,
+    timeoutMsg: "新供应商创建弹窗没有完成按钮",
+  });
+  await browser.waitUntil(
+    () => browser.execute(() => !document.querySelector('[data-testid="model-provider-dialog"]')),
+    { timeout: 20_000, timeoutMsg: "新供应商创建弹窗没有关闭" },
   );
   let providerId = "";
   await browser.waitUntil(
@@ -196,9 +201,11 @@ async function createApiKeyProviderFromTemplate(): Promise<string> {
         (await readModelProviders()).find((provider) => !existingIds.has(provider.id))?.id ?? "";
       return Boolean(providerId);
     },
-    { timeout: 15_000, timeoutMsg: "BigModel Template 没有创建 Personal Provider" },
+    { timeout: 30_000, timeoutMsg: "BigModel Template 没有创建 Personal Provider" },
   );
+  // 回到新供应商详情，加入模板内置模型（当前实例不继承 Template 成员），调用方继续校验。
   await clickTestIdByDom(testId(TID_MODEL_PROVIDER_NAV_ITEM, `custom:${providerId}`));
+  await addModelThroughCatalog("GLM-5.3");
   return providerId;
 }
 

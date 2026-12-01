@@ -1,11 +1,7 @@
 import { readFile } from "node:fs/promises";
 import {
   TID_CHAT_MODEL_SELECT_TRIGGER,
-  TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_PAGE,
-  TID_SETTINGS_SECTION_NAV,
-  TID_TASK_SETTINGS_BUTTON,
-  testId,
+  TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
 } from "@zcode/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
@@ -41,6 +37,10 @@ import {
   waitForV4ConversationState,
   waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
+import {
+  leaveModelProviderSettings,
+  openModelProviderSettings,
+} from "#e2e/helpers/settings-model-provider-boundary";
 
 // Template 的模型成员 ID 与通用 replay Provider 不同，不能借用 UPSTREAM_MODEL。
 const TEMPLATE_MODEL = "deepseek-flash";
@@ -65,10 +65,7 @@ describe("会话区设置页新增模型供应商首发 E2E", () => {
     const providerName = `Upstream E2E Added ${runId}`;
     const provider = await createCustomUpstreamProvider(providerName);
 
-    await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
-      timeout: 15000,
-      timeoutMsg: "设置页返回按钮没有出现",
-    });
+    await leaveModelProviderSettings();
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
 
     await selectUpstreamProviderModelById(TEMPLATE_MODEL, {
@@ -122,8 +119,9 @@ async function createCustomUpstreamProvider(providerName: string) {
   const provider = await createAndConfigureTemplateProvider({ baseURL, providerName });
   expect(provider.id).not.toBe(firstProvider.id);
 
-  // Provider Template 已自带模型成员；只编辑目标实例的模型 Overlay，证明同一
-  // Template 创建的两个 Personal Provider 保持独立身份和独立配置。
+  // Provider Template 只提供连接基线；实例成员由用户保存。目标实例显式加入模板模型，
+  // 才能验证同一 Template 下两个实例的模型 Overlay 相互独立。
+  await addModelFromProviderDetail(TEMPLATE_MODEL);
   await editModelMaxOutputTokens(CATALOG_MAX_OUTPUT_TOKENS, EDITED_MAX_OUTPUT_TOKENS);
   await restoreModelDefaults(EDITED_MAX_OUTPUT_TOKENS, CATALOG_MAX_OUTPUT_TOKENS);
   await editModelMaxOutputTokens(CATALOG_MAX_OUTPUT_TOKENS, EDITED_MAX_OUTPUT_TOKENS);
@@ -183,31 +181,9 @@ async function waitForProviderByName(providerName: string, baseURL: string) {
   return provider;
 }
 
-async function openModelProviderSettings() {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
-    timeout: 15000,
-    timeoutMsg: "没有找到设置入口按钮",
-  });
-  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"), {
-    timeout: 15000,
-    timeoutMsg: "设置页没有出现模型供应商分区入口",
-  });
-}
-
 async function setMaxOutputTokensValue(value: number) {
-  const inputIndex = await browser.execute(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    return Array.from(dialog?.querySelectorAll<HTMLInputElement>("input") ?? []).findIndex(
-      (input) =>
-        /^(最大输出 Token|Max output tokens)$/i.test(input.getAttribute("aria-label") ?? ""),
-    );
-  });
-  if (inputIndex < 0) {
-    throw new Error("模型 metadata 弹窗没有最大输出 Token 输入框");
-  }
-  const inputs = await $$('[role="dialog"] input');
-  const input = inputs[inputIndex];
+  const maxOutputInputs = await $$("[data-model-max-output] input");
+  const input = maxOutputInputs[0];
   if (!input || !(await input.isEnabled())) {
     throw new Error(`最大输出 Token 无法输入: ${input ? "disabled" : "missing-input"}`);
   }
@@ -221,24 +197,23 @@ async function setMaxOutputTokensValue(value: number) {
 }
 
 async function clickModelMetadataSave() {
-  const saveButtonIndex = await browser.execute(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    return Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []).findIndex(
+  const clicked = await browser.execute(() => {
+    const identity = document.querySelector("[data-model-identity-row]");
+    const dialog = identity?.closest<HTMLElement>('[role="dialog"]');
+    const save = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
       (button) => {
         const text = button.innerText.replace(/\s+/g, " ").trim();
         return text === "保存" || text.startsWith("Save");
       },
     );
+    if (!save || save.disabled) return false;
+    save.click();
+    return true;
   });
-  const buttons = await $$('[role="dialog"] button');
-  const saveButton = buttons[saveButtonIndex];
-  if (!saveButton || !(await saveButton.isEnabled())) {
-    throw new Error("模型 metadata 弹窗没有可点击的保存按钮");
-  }
-  await saveButton.click();
+  if (!clicked) throw new Error("模型 metadata 弹窗没有可点击的保存按钮");
   try {
     await browser.waitUntil(
-      () => browser.execute(() => !document.querySelector<HTMLElement>('[role="dialog"]')),
+      () => browser.execute(() => !document.querySelector("[data-model-identity-row]")),
       {
         timeout: 10000,
         timeoutMsg: "模型 metadata 弹窗保存后没有关闭",
@@ -254,14 +229,19 @@ async function clickModelMetadataSave() {
 
 async function readModelMetadataDialogSnapshot() {
   return browser.execute(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    const dialog =
+      document
+        .querySelector("[data-model-identity-row]")
+        ?.closest<HTMLElement>('[role="dialog"]') ?? null;
     const inputs = Array.from(dialog?.querySelectorAll<HTMLInputElement>("input") ?? []);
-    const maxOutputTokensInput = inputs.find((input) =>
-      /^(最大输出 Token|Max output tokens)$/i.test(input.getAttribute("aria-label") ?? ""),
+    const maxOutputTokensInput = dialog?.querySelector<HTMLInputElement>(
+      "[data-model-max-output] input",
     );
     const contextWindowInput = inputs.find((input) => {
-      const label = input.parentElement?.querySelector("label")?.textContent?.trim() ?? "";
-      return /^(上下文窗口|Context window)$/i.test(label);
+      const label = input.id
+        ? dialog?.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)?.textContent?.trim()
+        : "";
+      return /^(上下文窗口|Context window)$/i.test(label ?? "");
     });
     const saveButton = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
       (button) => {
@@ -302,7 +282,10 @@ async function restoreModelDefaults(currentValue: number, inheritedValue: number
   expect((await readModelMetadataDialogSnapshot()).maxOutputTokensValue).toBe(String(currentValue));
   // Todo 141 将恢复操作改名为重置表单；仍验证整份草稿恢复继承值并保存。
   const restored = await browser.execute(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    const dialog =
+      document
+        .querySelector("[data-model-identity-row]")
+        ?.closest<HTMLElement>('[role="dialog"]') ?? null;
     const button = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
       (candidate) => /^(重置表单|Reset form)$/i.test(candidate.innerText.trim()),
     );
@@ -327,21 +310,75 @@ async function restoreModelDefaults(currentValue: number, inheritedValue: number
   await clickModelMetadataSave();
 }
 
-async function openFirstModelMetadataDialog() {
+async function addModelFromProviderDetail(modelId: string) {
+  await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_MODEL_BUTTON, {
+    timeout: 15_000,
+    timeoutMsg: "新增 provider 详情没有出现添加模型按钮",
+  });
   await browser.waitUntil(
-    async () =>
+    () =>
       browser.execute(() =>
-        Boolean(
-          document.querySelector<HTMLButtonElement>(
-            'button[aria-label="编辑模型配置"], button[aria-label="Edit model settings"]',
+        Boolean(document.querySelector('[data-testid="model-catalog-add-dialog"]')),
+      ),
+    { timeout: 10_000, timeoutMsg: "添加模型弹窗没有出现" },
+  );
+  const manualInput = await $(
+    '[data-testid="model-catalog-add-dialog"] input[aria-label="手动输入模型 ID"], [data-testid="model-catalog-add-dialog"] input[aria-label="Enter a model ID"]',
+  );
+  await manualInput.waitForDisplayed({ timeout: 5_000 });
+  await manualInput.setValue(modelId);
+  await browser.waitUntil(async () => (await manualInput.getValue()) === modelId, {
+    timeout: 5_000,
+    timeoutMsg: `模型 ID 没有写入输入框: ${modelId}`,
+  });
+  await browser.execute(() => {
+    document
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="model-catalog-add-dialog"] button[type="submit"]',
+      )
+      ?.click();
+  });
+  await browser.waitUntil(
+    () =>
+      browser.execute(() => !document.querySelector('[data-testid="model-catalog-add-dialog"]')),
+    { timeout: 15_000, timeoutMsg: "添加模型弹窗保存后没有关闭" },
+  );
+}
+
+async function openFirstModelMetadataDialog() {
+  try {
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() =>
+          Boolean(
+            document.querySelector<HTMLButtonElement>(
+              'button[aria-label="编辑模型配置"], button[aria-label="Edit model settings"]',
+            ),
           ),
         ),
-      ),
-    {
-      timeout: 15000,
-      timeoutMsg: "新增 provider 保存后没有出现模型编辑按钮",
-    },
-  );
+      {
+        timeout: 15000,
+        timeoutMsg: "新增 provider 保存后没有出现模型编辑按钮",
+      },
+    );
+  } catch (error) {
+    const ui = await browser.execute(() => {
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+      return {
+        body: document.body.innerText.replace(/\s+/g, " ").slice(0, 300),
+        dialogText: dialog?.innerText.replace(/\s+/g, " ").slice(0, 500) ?? null,
+        dialogTestIds: Array.from(dialog?.querySelectorAll<HTMLElement>("[data-testid]") ?? [])
+          .map((element) => element.dataset.testid)
+          .slice(0, 20),
+        editButtons: document.querySelectorAll("button[aria-label]").length,
+        buttons: Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
+          .map((button) => button.getAttribute("aria-label"))
+          .filter(Boolean)
+          .slice(0, 20),
+      };
+    });
+    throw new Error(`${String(error)}; ui=${JSON.stringify(ui)}`, { cause: error });
+  }
   await browser.execute(() => {
     document
       .querySelector<HTMLButtonElement>(

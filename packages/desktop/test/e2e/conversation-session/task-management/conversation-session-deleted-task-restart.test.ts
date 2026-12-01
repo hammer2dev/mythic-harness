@@ -1,3 +1,4 @@
+import { readFile, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -58,6 +59,9 @@ describe("TSL20：永久删除后冷启动不复活", () => {
 
     await toggleArchivedView();
     await waitForArchivedRow(taskId, true, "Archived 没有显示刚归档的任务");
+    // 对话回复完成时，MCP 仍可能在后台启动。永久删除预检会据此把任务判为运行中，
+    // 且打开的确认框不会自动重查。等同一会话启动结束，再发起真实预检。
+    await waitForMcpStartupCompleted(taskId);
     await deleteArchivedTask(taskId);
     await waitForArchivedRow(taskId, false, "永久删除后 Archived 仍显示任务");
 
@@ -145,6 +149,24 @@ async function toggleArchivedView() {
   for (const toggle of await $$('[data-testid="archive-group-toggle"]')) {
     if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   }
+}
+
+async function waitForMcpStartupCompleted(taskId: string) {
+  const logDir = process.env.ZCODE_LOG_DIR?.trim() || join(homedir(), ".zcode", "cli", "log");
+  await browser.waitUntil(
+    async () => {
+      for (const file of (await readdir(logDir)).filter((name) => name.endsWith(".jsonl"))) {
+        const content = await readFile(join(logDir, file), "utf8");
+        for (const line of content.split("\n").slice(0, -1)) {
+          if (!line.includes('"mcp.startup.completed"') || !line.includes(taskId)) continue;
+          const record = JSON.parse(line) as { event?: string; sessionId?: string };
+          if (record.event === "mcp.startup.completed" && record.sessionId === taskId) return true;
+        }
+      }
+      return false;
+    },
+    { timeout: 30_000, timeoutMsg: `TSL20 待删除任务的 MCP 启动未结束: ${taskId}` },
+  );
 }
 
 async function deleteArchivedTask(taskId: string) {

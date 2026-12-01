@@ -32,8 +32,6 @@ function isBotTaskBroadcastPayload(
     typeof value.workspacePath === "string" &&
     typeof value.taskId === "string" &&
     typeof value.updatedAt === "number" &&
-    (value.workspaceIdentity === undefined ||
-      typeof value.workspaceIdentity === "string") &&
     typeof value.event === "string" &&
     validEvents.has(value.event) &&
     (value.task === undefined ||
@@ -70,12 +68,12 @@ export function resolveBotTaskBroadcastRefresh(
   }
   const targetWorkspaceKey = buildTaskWorkspaceKey(
     message.payload.workspacePath,
-    message.payload.workspaceIdentity,
+    undefined,
   );
   const hasOpenWorkspace = tabs.some(
     (tab) =>
       isWorkspaceTab(tab) &&
-      buildTaskWorkspaceKey(tab.workspacePath, tab.workspaceIdentity) ===
+      buildTaskWorkspaceKey(tab.workspacePath, undefined) ===
         targetWorkspaceKey,
   );
   return hasOpenWorkspace ? message.payload : null;

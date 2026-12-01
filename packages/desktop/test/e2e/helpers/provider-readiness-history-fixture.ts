@@ -109,7 +109,7 @@ function writeHistorySession(
   database.exec("begin immediate");
   try {
     // 修复原因：本地 sessions-index 以 directory 查询并显式要求 workspace_id IS NULL；
-    // 只有远程工作区才把 workspaceIdentity 写进该列，不能拿路径 hash 伪造本地 identity。
+    // 只有远程工作区才把 workspacePath 写进该列，不能拿路径 hash 伪造本地 identity。
     database
       .prepare(
         `insert into session (
@@ -235,7 +235,6 @@ function writeTaskIndex(
       CREATE TABLE IF NOT EXISTS tasks (
         workspace_key TEXT NOT NULL,
         workspace_path TEXT NOT NULL,
-        workspace_identity TEXT,
         task_id TEXT NOT NULL,
         title TEXT NOT NULL DEFAULT '',
         task_status TEXT,
@@ -260,11 +259,11 @@ function writeTaskIndex(
     database
       .prepare(
         `INSERT INTO tasks (
-          workspace_key, workspace_path, workspace_identity, task_id, title, task_status,
+          workspace_key, workspace_path, task_id, title, task_status,
           provider, mode, model, migration_source, forked_from_task_id, cron_automation_id,
           created_at, updated_at, unread_at, pinned, archived, deleted, title_overridden,
           searchable_text, meta_json
-        ) VALUES (?, ?, null, ?, ?, 'completed', ?, 'default', ?, null, null,
+        ) VALUES (?, ?, ?, ?, 'completed', ?, 'default', ?, null, null,
           null, ?, ?, null, 0, 0, 0, 1, ?, ?)`,
       )
       .run(

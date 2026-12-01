@@ -1,4 +1,3 @@
-import { verifySessionCreationIdentityMigration } from "#e2e/helpers/session-creation-identity-migration";
 import { fork } from "node:child_process";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -8,9 +7,22 @@ import { BUILTIN_MODEL_PROVIDER_IDS, resolveWorkspaceKey } from "@zcode/shared";
 import type { CommandAck, CommandEnvelope } from "@zcode/shared/zcode-protocol-v4";
 import { projectStorage } from "../../../../services/src/project-storage/index.js";
 import { createWorkerSelectionIntegration } from "#e2e/helpers/worker-selection-integration";
+import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 
 /** 使用真实 Host/stdio CLI；销毁全部 Worker、重开组织库后才重放原始信封。 */
-export async function verifySessionCreationRetries() {
+export async function verifySessionCreationRetries(
+  model: { providerId: string; modelId: string; reasoningLevel?: string } = {
+    providerId: BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan,
+    modelId: "GLM-5.3-Flash",
+    reasoningLevel: "high",
+  },
+  options: {
+    /** 自定义 provider 必须先写进 Worker 自己的 HOME，Host 启动时才会加载它。 */
+    prepareHome?: (homeDir: string) => Promise<void>;
+  } = {},
+) {
+  const retryHome = join(getE2EAppDataPaths().homeDir, "session-id-retry-host");
+  await options.prepareHome?.(retryHome);
   let host = await createWorkerSelectionIntegration("session-id-retry-host");
   const workspacePath = host.workspacePath;
   const makeCommand = (label: string): CommandEnvelope => ({
@@ -24,9 +36,9 @@ export async function verifySessionCreationRetries() {
       firstInput: {
         text: `E2E_SID_RETRY_${label}`,
         modelSelection: {
-          providerId: BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan,
-          modelId: "GLM-5.3-Flash",
-          options: { reasoningLevel: "high" },
+          providerId: model.providerId,
+          modelId: model.modelId,
+          options: { reasoningLevel: model.reasoningLevel ?? "high" },
         },
       },
     },
@@ -53,18 +65,45 @@ export async function verifySessionCreationRetries() {
     return db.prepare("SELECT * FROM tasks ORDER BY workspace_key,task_id").all();
   };
   const waitComplete = async (id: string) => {
-    await browser.waitUntil(
-      async () => {
-        const snapshot = await host.agent.readSession({ workspacePath, sessionId: id });
-        // 正文完成后标题仍会异步落库；等标题事实完成，再冻结用于重放对比的整行快照。
-        return (
-          snapshot.session.status === "idle" &&
-          JSON.stringify(snapshot.messages).includes("E2E_SID_RETRY_OK") &&
-          cliFacts().sessions.find((row) => row.id === id)?.title_source === "generated"
-        );
-      },
-      { timeout: 60000, timeoutMsg: `重试测试会话未完成 ${id}` },
-    );
+    try {
+      await browser.waitUntil(
+        async () => {
+          const snapshot = await host.agent.readSession({ workspacePath, sessionId: id });
+          // 正文完成后标题仍会异步落库；等标题事实完成，再冻结用于重放对比的整行快照。
+          return (
+            snapshot.session.status === "idle" &&
+            JSON.stringify(snapshot.messages).includes("E2E_SID_RETRY_OK") &&
+            cliFacts().sessions.find((row) => row.id === id)?.title_source === "generated"
+          );
+        },
+        { timeout: 60000, timeoutMsg: `重试测试会话未完成 ${id}` },
+      );
+    } catch (error) {
+      // 三个条件任一不满足都表现为同一条超时；现场带回 status/正文/标题来源便于定位。
+      const snapshot = await host.agent
+        .readSession({ workspacePath, sessionId: id })
+        .catch((snapshotError: unknown) => ({ snapshotError: String(snapshotError) }));
+      const sessionRow = (() => {
+        try {
+          return cliFacts().sessions.find((row) => row.id === id) ?? null;
+        } catch (factsError) {
+          return { factsError: String(factsError) };
+        }
+      })();
+      throw new Error(
+        `${String(error)}; diag=${JSON.stringify({
+          status: (snapshot as { session?: { status?: string } }).session?.status ?? null,
+          hasOkMessage: JSON.stringify(
+            (snapshot as { messages?: unknown }).messages ?? "",
+          ).includes("E2E_SID_RETRY_OK"),
+          snapshotError: (snapshot as { snapshotError?: string }).snapshotError ?? null,
+          title: (sessionRow as { title?: string } | null)?.title ?? null,
+          titleSource: (sessionRow as { title_source?: string } | null)?.title_source ?? null,
+          lastOutcome: (sessionRow as { last_outcome?: string } | null)?.last_outcome ?? null,
+        })}`,
+        { cause: error },
+      );
+    }
   };
   const cliFacts = () => {
     const db = new DatabaseSync(join(host.home, ".zcode/cli/db/db.sqlite"), { readOnly: true });
@@ -121,9 +160,6 @@ export async function verifySessionCreationRetries() {
     } finally {
       migration.close();
     }
-    const identityMigration = await verifySessionCreationIdentityMigration(
-      join(host.home, "identity-migration.sqlite"),
-    );
     const sequential = makeCommand("SEQUENTIAL");
     const id = idOf(await send(sequential));
     assert.match(id, /^sess_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
@@ -180,7 +216,6 @@ export async function verifySessionCreationRetries() {
           [
             "workspace_key",
             "workspace_path",
-            "workspace_identity",
             "task_id",
             "host_id",
             "root_path",
@@ -337,7 +372,6 @@ export async function verifySessionCreationRetries() {
       cliReplayRowsUnchanged: true,
       hostOwnershipUnchanged: true,
       migrationOldTablesUnchanged: true,
-      identityMigration,
     };
   } finally {
     await host.dispose();

@@ -1,8 +1,10 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ServiceChannels } from "@zcode/shared";
 import type { ProjectTree } from "@zcode/services";
 import { clearAppData } from "#e2e/helpers/desktop-app";
+import { resolveE2ERuntimePath } from "#e2e/helpers/e2e-runtime-paths";
+import { selectNativeProjectDirectories } from "#e2e/helpers/project-sidebar";
 import {
   prepareV4ConversationE2E,
   sendV4Prompt,
@@ -21,7 +23,7 @@ async function navigation() {
   return browser.execute(() => {
     const target = window as Window & {
       __zcodeTabStoreE2E?: {
-        getState(): { activeWorkspacePath: string | null; activeWorkspaceIdentity?: string | null };
+        getState(): { activeWorkspacePath: string | null };
       };
       __zcodeSessionStoreE2E?: {
         getState(): {
@@ -39,7 +41,7 @@ async function navigation() {
     const path = tab.activeWorkspacePath!;
     const state = target
       .__zcodeSessionStoreE2E!.getState()
-      .getWorkspaceState(path, tab.activeWorkspaceIdentity ?? undefined);
+      .getWorkspaceState(path, tab.activeWorkspacePath ?? undefined);
     return { path, taskId: state.activeTaskId, projectId: state.draftProjectId ?? null };
   });
 }
@@ -55,9 +57,18 @@ describe("PDN01 deleted project new task", () => {
       await prepareV4ConversationE2E();
       await installHandoffRpcProbe();
       const name = `E2E_DELETED_PROJECT_${entry}`;
+      const root = resolveE2ERuntimePath("deleted-project-new-task", entry);
+      await mkdir(root, { recursive: true });
+      await $('[data-testid="project-section"]').moveTo();
       await $('[data-testid="virtual-project-add"]').click();
       await $('[data-testid="virtual-project-name"]').setValue(name);
+      // 使用当前编辑器支持的有主目录项目，删除后仍验证未归类入口。
+      await selectNativeProjectDirectories([root]);
       await $('[data-testid="virtual-project-save"]').click();
+      const confirmTrust = $('[data-testid="project-folder-trust-confirm"]');
+      await confirmTrust.waitForClickable();
+      await confirmTrust.click();
+      await $('[data-slot="dialog-overlay"]').waitForExist({ reverse: true });
       const project = $(`[data-project-name="${name}"]`);
       await project.waitForDisplayed();
       const projectId = await project.getAttribute("data-project-id");

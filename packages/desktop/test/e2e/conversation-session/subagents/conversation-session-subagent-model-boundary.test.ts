@@ -200,6 +200,10 @@ async function selectV4ModelOnly(provider: string, model: string): Promise<void>
       value,
     { timeout: 30000, timeoutMsg: `没有切换到 ${provider}/${model}` },
   );
+  if ((await trigger.getAttribute("aria-expanded")) === "true") {
+    await browser.keys("Escape");
+  }
+  await $('[data-testid="composer-model-panel"]').waitForExist({ reverse: true });
 }
 
 async function waitForCaptureRequest(marker: string, excludes?: string): Promise<CaptureRecord> {

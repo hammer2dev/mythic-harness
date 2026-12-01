@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Controller source 聚合、路由、订阅与生命周期属于同一个 Host 边界。 */
-import { Emitter, Event } from "@zcode/rpc";
+import { Emitter } from "@zcode/rpc";
 import type { ZCodeTaskMeta } from "@zcode/shared";
 import type {
   ControllerSubscribeParams,
@@ -14,7 +14,6 @@ import {
 } from "@zcode/shared/zcode-protocol-v4";
 import type {
   IWindowControllerService,
-  ProjectDisplayOrderKey,
   IZCodeAgentService,
   IZCodeTaskService,
   WindowHostControllerFrame,
@@ -46,11 +45,13 @@ export interface ResolvedWindowHostControllerSource {
 }
 
 function sourceKey(scope: WindowHostControllerSourceScope): string {
-  return `${scope.kind}\0${scope.kind === "remote" ? (scope.sourceServerId ?? scope.remoteSessionId) : "local"}\0${scope.workspaceIdentity?.trim() || scope.workspacePath}`;
+  return scope.kind === "remote"
+    ? `remote\u0000${scope.sourceServerId ?? scope.attachmentSessionId}\u0000${scope.workspacePath}`
+    : `local\u0000${scope.workspacePath}`;
 }
 
-function taskKey(task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">) {
-  return `${task.workspaceIdentity?.trim() || task.workspacePath}\0${task.taskId}`;
+function taskKey(task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">) {
+  return `${task.workspacePath}\u0000${task.taskId}`;
 }
 
 function normalizeTaskMeta(
@@ -60,9 +61,7 @@ function normalizeTaskMeta(
   return {
     ...meta,
     workspacePath: scope.workspacePath,
-    ...(scope.workspaceIdentity
-      ? { workspaceIdentity: scope.workspaceIdentity }
-      : { workspaceIdentity: undefined }),
+    ...({ }),
   };
 }
 
@@ -80,7 +79,6 @@ function mutationParams(address: WindowHostTaskAddress) {
   return {
     taskId: address.taskId,
     workspacePath: address.workspacePath,
-    ...(address.workspaceIdentity ? { workspaceIdentity: address.workspaceIdentity } : {}),
   };
 }
 
@@ -144,8 +142,6 @@ function liveStatusFromMeta(meta: ZCodeTaskMeta): WindowHostControllerTaskRow["l
  * 对应 source 的 tasks-index 重建投影，断连时只冻结最后一次成功的内存快照。
  */
 export function createWindowHostControllerRuntime(options: {
-  onRunStarted?: (run: import("@zcode/shared/web-remote-relay").MobilePushRun) => void;
-  onNotification?: (event: import("@zcode/shared/web-remote-relay").MobilePushEvent) => void;
   createId: () => string;
   readHostTaskList: IZCodeTaskService["listTaskList"];
   resolveSource: (scope: ZCodeTaskListWorkspaceScope) => ResolvedWindowHostControllerSource | null;
@@ -217,23 +213,6 @@ export function createWindowHostControllerRuntime(options: {
       agentService: resolved.agentService,
       target: {
         workspacePath: resolved.scope.workspacePath,
-        ...(resolved.scope.workspaceIdentity
-          ? { workspaceIdentity: resolved.scope.workspaceIdentity }
-          : {}),
-      },
-      onRunStarted: (run) => {
-        if (
-          sourceSessionObservers.get(key)?.observer === observer &&
-          sourceAvailability.get(key) === "online"
-        )
-          options.onRunStarted?.(run);
-      },
-      onNotification: (event) => {
-        if (
-          sourceSessionObservers.get(key)?.observer === observer &&
-          sourceAvailability.get(key) === "online"
-        )
-          options.onNotification?.(event);
       },
       onSessionsChange: (sessions) => {
         if (sourceSessionObservers.get(key)?.observer !== observer) return;
@@ -252,7 +231,6 @@ export function createWindowHostControllerRuntime(options: {
   ): ResolvedWindowHostControllerSource | null {
     return options.resolveSource({
       workspacePath: scope.workspacePath,
-      ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
     });
   }
 
@@ -265,9 +243,8 @@ export function createWindowHostControllerRuntime(options: {
     tasksRemovedSignals.fire({
       permanentlyDeleted,
       workspacePath: scope.workspacePath,
-      ...(scope.workspaceIdentity ? { workspaceIdentity: scope.workspaceIdentity } : {}),
-      ...(scope.kind === "remote" && scope.remoteSessionId
-        ? { remoteSessionId: scope.remoteSessionId }
+      ...(scope.kind === "remote" && scope.attachmentSessionId
+        ? { attachmentSessionId: scope.attachmentSessionId }
         : {}),
       taskIds,
     });
@@ -309,7 +286,6 @@ export function createWindowHostControllerRuntime(options: {
         }
         return await service.deleteArchivedTasks({
           workspacePath: base.workspacePath,
-          workspaceIdentity: base.workspaceIdentity,
           taskIds: mutation.taskIds,
         });
       }
@@ -380,9 +356,6 @@ export function createWindowHostControllerRuntime(options: {
         key,
         taskService.onDynamicWorkspaceEvent({
           workspacePath: resolved.scope.workspacePath,
-          ...(resolved.scope.workspaceIdentity
-            ? { workspaceIdentity: resolved.scope.workspaceIdentity }
-            : {}),
         })((event) => {
           // Bug 根因：Controller 接管观察后只刷新列表，丢掉了 Host 的明确完成信号。
           // 沿现有 source 监听转发实时事实；旧连接、离线 source 和普通快照都不能制造未读。
@@ -397,16 +370,13 @@ export function createWindowHostControllerRuntime(options: {
                   address: {
                     taskId: event.taskId ?? event.taskMeta.taskId,
                     workspacePath: resolved.scope.workspacePath,
-                    ...(resolved.scope.workspaceIdentity
-                      ? { workspaceIdentity: resolved.scope.workspaceIdentity }
-                      : {}),
                     ...(resolved.scope.kind === "remote"
                       ? {
                           ...(resolved.scope.sourceServerId
                             ? { sourceServerId: resolved.scope.sourceServerId }
                             : {}),
-                          ...(resolved.scope.remoteSessionId
-                            ? { remoteSessionId: resolved.scope.remoteSessionId }
+                          ...(resolved.scope.attachmentSessionId
+                            ? { attachmentSessionId: resolved.scope.attachmentSessionId }
                             : {}),
                         }
                       : {}),
@@ -457,9 +427,6 @@ export function createWindowHostControllerRuntime(options: {
     }
     const request = {
       workspacePath: resolved.scope.workspacePath,
-      ...(resolved.scope.workspaceIdentity
-        ? { workspaceIdentity: resolved.scope.workspaceIdentity }
-        : {}),
     };
     const [active, pinned, archived] = await Promise.all([
       resolved.taskService.listTasks(request),
@@ -506,7 +473,6 @@ export function createWindowHostControllerRuntime(options: {
     try {
       const taskIds = await list({
         workspacePath: resolved.scope.workspacePath,
-        workspaceIdentity: resolved.scope.workspaceIdentity,
       });
       const current = resolveCurrentSource(resolved.scope);
       if (
@@ -518,9 +484,8 @@ export function createWindowHostControllerRuntime(options: {
       if (taskIds.length)
         emit({
           workspacePath: resolved.scope.workspacePath,
-          workspaceIdentity: resolved.scope.workspaceIdentity,
           ...(resolved.scope.kind === "remote"
-            ? { remoteSessionId: resolved.scope.remoteSessionId }
+            ? { attachmentSessionId: resolved.scope.attachmentSessionId }
             : {}),
           taskIds,
           permanentlyDeleted: true,
@@ -647,7 +612,7 @@ export function createWindowHostControllerRuntime(options: {
       const localRows = new Map(
         projection
           .getTasks()
-          .filter((row) => !row.address.sourceServerId && !row.address.remoteSessionId)
+          .filter((row) => !row.address.sourceServerId && !row.address.attachmentSessionId)
           .map((row) => [taskKey(row.meta), row]),
       );
       return {
@@ -688,9 +653,6 @@ export function createWindowHostControllerRuntime(options: {
                 workspaceScopes: [
                   {
                     workspacePath: source.scope.workspacePath,
-                    ...(source.scope.workspaceIdentity
-                      ? { workspaceIdentity: source.scope.workspaceIdentity }
-                      : {}),
                   },
                 ],
                 limit: undefined,
@@ -703,9 +665,8 @@ export function createWindowHostControllerRuntime(options: {
                     (row) =>
                       row.address.taskId === normalized.taskId &&
                       row.address.workspacePath === normalized.workspacePath &&
-                      row.address.workspaceIdentity === normalized.workspaceIdentity &&
-                      row.address.remoteSessionId ===
-                        (source.scope.kind === "remote" ? source.scope.remoteSessionId : undefined),
+                      row.address.attachmentSessionId ===
+                        (source.scope.kind === "remote" ? source.scope.attachmentSessionId : undefined),
                   );
                 return {
                   ...(projected?.meta ?? normalized),
@@ -717,7 +678,7 @@ export function createWindowHostControllerRuntime(options: {
                         ...(source.scope.serverDisplayName
                           ? { serverDisplayName: source.scope.serverDisplayName }
                           : {}),
-                        remoteSessionId: source.scope.remoteSessionId,
+                        attachmentSessionId: source.scope.attachmentSessionId,
                       }
                     : {}),
                   sourceAvailability: "online" as const,
@@ -749,22 +710,18 @@ export function createWindowHostControllerRuntime(options: {
         .getTasks()
         .filter((row) => {
           const scope: WindowHostControllerSourceScope =
-            row.address.sourceServerId || row.address.remoteSessionId
+            row.address.sourceServerId || row.address.attachmentSessionId
               ? {
                   kind: "remote",
                   ...(row.address.sourceServerId
                     ? { sourceServerId: row.address.sourceServerId }
                     : {}),
-                  remoteSessionId: row.address.remoteSessionId,
+                  attachmentSessionId: row.address.attachmentSessionId,
                   workspacePath: row.address.workspacePath,
-                  workspaceIdentity: row.address.workspaceIdentity!,
                 }
               : {
                   kind: "local",
                   workspacePath: row.address.workspacePath,
-                  ...(row.address.workspaceIdentity
-                    ? { workspaceIdentity: row.address.workspaceIdentity }
-                    : {}),
                 };
           return (
             selectedSources.has(sourceKey(scope)) &&
@@ -773,15 +730,15 @@ export function createWindowHostControllerRuntime(options: {
         })
         .map((row) => {
           const resolvedSource = resolvedSources.find((source) => {
-            const addressKey = row.address.workspaceIdentity?.trim() || row.address.workspacePath;
+            const addressKey = row.address.workspacePath;
             const scopeKeyValue =
-              source.scope.workspaceIdentity?.trim() || source.scope.workspacePath;
+              source.scope.workspacePath;
             return (
               addressKey === scopeKeyValue &&
               (source.scope.kind !== "remote" ||
                 (row.address.sourceServerId
                   ? source.scope.sourceServerId === row.address.sourceServerId
-                  : source.scope.remoteSessionId === row.address.remoteSessionId))
+                  : source.scope.attachmentSessionId === row.address.attachmentSessionId))
             );
           });
           return {
@@ -790,8 +747,8 @@ export function createWindowHostControllerRuntime(options: {
             ...(resolvedSource?.scope.kind === "remote" && resolvedSource.scope.serverDisplayName
               ? { serverDisplayName: resolvedSource.scope.serverDisplayName }
               : {}),
-            ...(row.address.remoteSessionId
-              ? { remoteSessionId: row.address.remoteSessionId }
+            ...(row.address.attachmentSessionId
+              ? { attachmentSessionId: row.address.attachmentSessionId }
               : {}),
             sourceAvailability: row.sourceAvailability,
             liveStatus: row.liveStatus,
@@ -806,21 +763,12 @@ export function createWindowHostControllerRuntime(options: {
     return { items: visible, total, hasMore: total > visible.length };
   }
 
-  function createAttachmentService(
-    ownsUnreadSignals = true,
-    attachmentOptions: {
-      /** 只给桌面 attachment 传入；手机 attachment 不能改写桌面侧栏顺序。 */
-      onProjectDisplayOrder?: (order: ProjectDisplayOrderKey[]) => void;
-    } = {},
-  ): IWindowControllerService & { dispose(): void } {
+  function createAttachmentService(): IWindowControllerService & { dispose(): void } {
     const frameEmitter = new Emitter<WindowHostControllerFrame>();
     const unreadEmitter = new Emitter<WindowHostTaskUnreadSignal>();
-    const unreadSubscription = ownsUnreadSignals
-      ? unreadSignals.event((signal) => unreadEmitter.fire(signal))
-      : undefined;
+    const unreadSubscription = unreadSignals.event((signal) => unreadEmitter.fire(signal));
     const tasksRemovedEmitter = new Emitter<WindowHostTasksRemovedSignal>();
-    // Bug 根因：曾与未读信号共用 ownsUnreadSignals，手机 attachment 拿到 Event.None，
-    // 归档后手机端终端等任务 tab 留在其 registry。移除信号只驱动各端清理自己的 registry，幂等，每个 attachment 都要收到。
+    // 每个 attachment 都接收移除信号并清理自己的标签页。
     const tasksRemovedSubscription = tasksRemovedSignals.event((signal) =>
       tasksRemovedEmitter.fire(signal),
     );
@@ -830,7 +778,6 @@ export function createWindowHostControllerRuntime(options: {
       const address = windowHostTaskAddressSchema.parse(input);
       const resolved = options.resolveSource({
         workspacePath: address.workspacePath,
-        workspaceIdentity: address.workspaceIdentity,
       });
       if (
         attachmentDisposed ||
@@ -842,13 +789,12 @@ export function createWindowHostControllerRuntime(options: {
       const scope = resolved.scope;
       if (
         scope.workspacePath !== address.workspacePath ||
-        scope.workspaceIdentity !== address.workspaceIdentity ||
         (scope.kind === "remote"
           ? (address.sourceServerId
               ? address.sourceServerId !== scope.sourceServerId
-              : address.remoteSessionId !== scope.remoteSessionId) ||
-            (address.remoteSessionId != null && address.remoteSessionId !== scope.remoteSessionId)
-          : address.remoteSessionId != null || address.sourceServerId != null)
+              : address.attachmentSessionId !== scope.attachmentSessionId) ||
+            (address.attachmentSessionId != null && address.attachmentSessionId !== scope.attachmentSessionId)
+          : address.attachmentSessionId != null || address.sourceServerId != null)
       )
         throw new Error("session-data.identity-mismatch");
       return resolved;
@@ -936,7 +882,6 @@ export function createWindowHostControllerRuntime(options: {
         const address = windowHostTaskAddressSchema.parse(params.address);
         const resolved = options.resolveSource({
           workspacePath: address.workspacePath,
-          ...(address.workspaceIdentity ? { workspaceIdentity: address.workspaceIdentity } : {}),
         });
         const taskService = resolved?.taskService;
         const assertCurrentSource = (current: ResolvedWindowHostControllerSource | null) => {
@@ -948,21 +893,20 @@ export function createWindowHostControllerRuntime(options: {
             current.sourceAvailability !== "online" ||
             current.taskService !== taskService ||
             current.scope.workspacePath !== address.workspacePath ||
-            current.scope.workspaceIdentity !== address.workspaceIdentity ||
             sourceKey(current.scope) !== sourceKey(resolved.scope) ||
             (current.scope.kind === "remote" &&
               resolved.scope.kind === "remote" &&
-              current.scope.remoteSessionId !== resolved.scope.remoteSessionId)
+              current.scope.attachmentSessionId !== resolved.scope.attachmentSessionId)
           )
             throw new Error("任务读取期间 source 已失效");
           const mismatched =
             current.scope.kind === "remote"
               ? (address.sourceServerId
                   ? address.sourceServerId !== current.scope.sourceServerId
-                  : address.remoteSessionId !== current.scope.remoteSessionId) ||
-                (address.remoteSessionId != null &&
-                  address.remoteSessionId !== current.scope.remoteSessionId)
-              : address.remoteSessionId != null || address.sourceServerId != null;
+                  : address.attachmentSessionId !== current.scope.attachmentSessionId) ||
+                (address.attachmentSessionId != null &&
+                  address.attachmentSessionId !== current.scope.attachmentSessionId)
+              : address.attachmentSessionId != null || address.sourceServerId != null;
           if (mismatched) throw new Error("任务地址与 source 不匹配");
         };
         assertCurrentSource(resolved);
@@ -983,7 +927,6 @@ export function createWindowHostControllerRuntime(options: {
         }
         const resolved = options.resolveSource({
           workspacePath: address.workspacePath,
-          workspaceIdentity: address.workspaceIdentity,
         });
         if (resolved) {
           // 只在整批结束后收敛投影，与 source 的一次事件共享 single-flight；刷新失败不改写已提交结果。
@@ -997,7 +940,6 @@ export function createWindowHostControllerRuntime(options: {
         const deleted = await projection.mutate(address, { kind: "delete-archived" });
         const resolved = options.resolveSource({
           workspacePath: address.workspacePath,
-          workspaceIdentity: address.workspaceIdentity,
         });
         if (resolved) {
           // 删除已经持久成功，列表重查失败不能改报删除失败；后续事件仍会刷新投影。
@@ -1010,7 +952,6 @@ export function createWindowHostControllerRuntime(options: {
       async mutateTask({ address, mutation }) {
         const resolved = options.resolveSource({
           workspacePath: address.workspacePath,
-          ...(address.workspaceIdentity ? { workspaceIdentity: address.workspaceIdentity } : {}),
         });
         // 项目树也包含未打开 tab 的任务；先从唯一 owner 读取行验证，不能依赖 UI 先查另一份列表。
         if (!resolved || resolved.sourceAvailability !== "online")
@@ -1043,10 +984,9 @@ export function createWindowHostControllerRuntime(options: {
               (row) =>
                 row.address.taskId === address.taskId &&
                 row.address.workspacePath === address.workspacePath &&
-                row.address.workspaceIdentity === address.workspaceIdentity &&
                 (address.sourceServerId
                   ? row.address.sourceServerId === address.sourceServerId
-                  : row.address.remoteSessionId === address.remoteSessionId),
+                  : row.address.attachmentSessionId === address.attachmentSessionId),
             );
           if (!known) {
             await refreshSource(resolved, true);
@@ -1075,10 +1015,9 @@ export function createWindowHostControllerRuntime(options: {
               (row) =>
                 row.address.taskId === address.taskId &&
                 row.address.workspacePath === address.workspacePath &&
-                row.address.workspaceIdentity === address.workspaceIdentity &&
                 (address.sourceServerId
                   ? row.address.sourceServerId === address.sourceServerId
-                  : row.address.remoteSessionId === address.remoteSessionId),
+                  : row.address.attachmentSessionId === address.attachmentSessionId),
             )?.meta ?? null
         );
       },
@@ -1107,7 +1046,7 @@ export function createWindowHostControllerRuntime(options: {
         return frameEmitter.event;
       },
       onDynamicTaskUnreadSignal() {
-        return ownsUnreadSignals ? unreadEmitter.event : Event.None;
+        return unreadEmitter.event;
       },
       onDynamicTasksRemovedSignal() {
         return (listener) => {
@@ -1129,13 +1068,9 @@ export function createWindowHostControllerRuntime(options: {
           };
         };
       },
-      async setProjectDisplayOrder({ order }) {
-        if (attachmentDisposed) return;
-        attachmentOptions.onProjectDisplayOrder?.(order);
-      },
       dispose() {
         attachmentDisposed = true;
-        unreadSubscription?.dispose();
+        unreadSubscription.dispose();
         unreadEmitter.dispose();
         tasksRemovedSubscription.dispose();
         tasksRemovedEmitter.dispose();
@@ -1161,59 +1096,26 @@ export function createWindowHostControllerRuntime(options: {
     async resolveTaskAddress(params: {
       taskId: string;
       workspacePath: string;
-      workspaceIdentity?: string;
       attachmentScope?: import("@zcode/shared").WindowHostAttachmentScope;
       allowMissingTask?: boolean;
     }): Promise<WindowHostTaskAddress> {
-      const remoteAttachmentScope =
-        params.attachmentScope?.kind === "remote" ? params.attachmentScope : undefined;
-      if (remoteAttachmentScope) {
-        if (
-          remoteAttachmentScope.workspacePath !== params.workspacePath ||
-          remoteAttachmentScope.workspaceIdentity !== params.workspaceIdentity
-        ) {
-          throw new Error("列表 mutation 与 remote attachment scope 不匹配");
-        }
-      }
       const resolved = options.resolveSource({
         workspacePath: params.workspacePath,
-        ...(params.workspaceIdentity ? { workspaceIdentity: params.workspaceIdentity } : {}),
       });
-      const assertAttachmentSource = (source: ResolvedWindowHostControllerSource | null) => {
-        if (
-          remoteAttachmentScope &&
-          (!source ||
-            source.scope.kind !== "remote" ||
-            source.scope.remoteSessionId !== remoteAttachmentScope.remoteSessionId ||
-            source.scope.workspacePath !== remoteAttachmentScope.workspacePath ||
-            source.scope.workspaceIdentity !== remoteAttachmentScope.workspaceIdentity)
-        ) {
-          throw new Error("列表 mutation 与 remote attachment source 不匹配");
-        }
-      };
-      assertAttachmentSource(resolved);
       if (resolved) {
         // remote attachment 曾直接返回 address，跳过 source refresh；新绑定的
         // workspace 尚未读取 Controller 列表时没有投影行，导致 unread/archive 等首次写入失败。
-        // 这里只物化已按完整 remoteSessionId + identity 验证的 source，继续保持 fail-closed。
+        // 这里只物化已按完整 attachmentSessionId + identity 验证的 source，继续保持 fail-closed。
         await refreshSource(resolved);
-        assertAttachmentSource(resolveCurrentSource(resolved.scope));
       }
       // 侧栏可先按稳定 Source 查询，之后才创建 attachment；投影行没有新 sessionId
       // 不代表任务缺失。先验证当前 attachment，再按同一 Source 匹配，旧地址路径仍精确匹配。
-      const sourceServerId =
-        resolved?.scope.kind === "remote" ? resolved.scope.sourceServerId : undefined;
       const matches = projection
         .getTasks()
         .filter(
           (row) =>
             row.address.taskId === params.taskId &&
-            row.address.workspacePath === params.workspacePath &&
-            row.address.workspaceIdentity === params.workspaceIdentity &&
-            (!remoteAttachmentScope ||
-              (sourceServerId
-                ? row.address.sourceServerId === sourceServerId
-                : row.address.remoteSessionId === remoteAttachmentScope.remoteSessionId)),
+            row.address.workspacePath === params.workspacePath,
         );
       if (matches.length !== 1) {
         if (matches.length === 0 && params.allowMissingTask && resolved) {
@@ -1221,11 +1123,8 @@ export function createWindowHostControllerRuntime(options: {
           return {
             taskId: params.taskId,
             workspacePath: resolved.scope.workspacePath,
-            ...(resolved.scope.workspaceIdentity
-              ? { workspaceIdentity: resolved.scope.workspaceIdentity }
-              : {}),
             ...(resolved.scope.kind === "remote"
-              ? { remoteSessionId: resolved.scope.remoteSessionId }
+              ? { attachmentSessionId: resolved.scope.attachmentSessionId }
               : {}),
           };
         }

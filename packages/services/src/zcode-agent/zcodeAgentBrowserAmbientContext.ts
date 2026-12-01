@@ -14,8 +14,7 @@ export interface BrowserAmbientContextExecutor {
     turnId?: string;
     workspaceKey: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     clientMode: BrowserClientMode;
     sessionContext: "live" | "cached";
   }): Promise<BrowserBackendDescriptor[]>;
@@ -28,8 +27,7 @@ export interface BrowserAmbientContextExecutor {
     turnId?: string;
     workspaceKey: string;
     workspacePath: string;
-    workspaceIdentity?: string;
-    remoteSessionId?: string;
+    attachmentSessionId?: string;
     clientMode: BrowserClientMode;
     sessionContext: "live" | "cached";
     command: BrowserCommand;
@@ -39,8 +37,7 @@ export interface BrowserAmbientContextExecutor {
 interface BrowserAmbientContextTarget {
   sessionId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   clientMode?: BrowserClientMode;
 }
 
@@ -66,14 +63,13 @@ export async function collectBrowserAmbientContext(
   target: BrowserAmbientContextTarget,
 ): Promise<ZCodeBrowserAmbientContext | undefined> {
   if (!executor) return undefined;
-  const workspaceKey = target.workspaceIdentity?.trim() || target.workspacePath;
+  const workspaceKey = target.workspacePath;
   const clientMode = target.clientMode ?? "desktop-continuous";
   const common = {
     sessionId: target.sessionId,
     workspaceKey,
     workspacePath: target.workspacePath,
-    ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
-    ...(target.remoteSessionId ? { remoteSessionId: target.remoteSessionId } : {}),
+        ...(target.attachmentSessionId ? { attachmentSessionId: target.attachmentSessionId } : {}),
     clientMode,
     sessionContext: "live" as const,
   };

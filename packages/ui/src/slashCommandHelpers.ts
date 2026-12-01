@@ -15,7 +15,6 @@ import type { PromptInputSuggestionItem } from "./lib/promptInputTriggers.js";
 export interface SlashCommandPluginProps {
   container?: HTMLElement | null;
   workspacePath: string;
-  workspaceIdentity?: string;
   /** 已有 Session 的 id；null/undefined 表示新建草稿，决定 Skill catalog authority。 */
   sessionId?: string | null;
   disabled?: boolean;

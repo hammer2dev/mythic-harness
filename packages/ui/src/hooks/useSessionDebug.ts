@@ -7,17 +7,15 @@ const EMPTY_DEBUG = { rounds: [], networkEntries: [], cache: null } as const;
 
 export function useSessionDebug({
   workspacePath,
-  workspaceIdentity,
   taskId,
   enabled = true,
 }: {
   workspacePath: string;
-  workspaceIdentity?: string;
   taskId: string | null;
   enabled?: boolean;
 }) {
   const { zcodeAgentService } = useServices();
-  const scopeKey = JSON.stringify([workspaceIdentity?.trim() || workspacePath, taskId]);
+  const scopeKey = JSON.stringify([workspacePath, taskId]);
   const [result, setResult] = useState<{
     key: string;
     service: typeof zcodeAgentService;
@@ -32,7 +30,6 @@ export function useSessionDebug({
       try {
         const data = await zcodeAgentService.readSessionDebug({
           workspacePath,
-          workspaceIdentity,
           sessionId: taskId,
         });
         if (!disposed) setResult({ key: scopeKey, service: zcodeAgentService, data, error: false });
@@ -57,7 +54,7 @@ export function useSessionDebug({
       disposed = true;
       clearTimeout(timer);
     };
-  }, [enabled, scopeKey, taskId, workspaceIdentity, workspacePath, zcodeAgentService]);
+  }, [enabled, scopeKey, taskId, workspacePath, zcodeAgentService]);
   const current = result?.key === scopeKey && result.service === zcodeAgentService ? result : null;
   return { ...(current?.data ?? EMPTY_DEBUG), error: current?.error ?? false };
 }

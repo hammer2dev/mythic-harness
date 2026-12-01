@@ -27,8 +27,8 @@
 当前项目的通道包括：
 
 - `MessagePort`：Renderer 与 Window Host 之间的本地端口。
-- `stdio`：Host 与 `zcode-cli`，以及 `zcode-server` 与其 Agent 子进程之间的标准输入输出。
-- `WebSocket`：连接已存在的 `zcode-server`，或连接手机远控 Relay。
+- `stdio`：Desktop Window Host、独立 Web 服务端各自与其 `zcode-cli` 子进程之间的标准输入输出。
+- `WebSocket`：独立 Web 浏览器连接服务端的 `/ws`。
 - Electron IPC：Renderer 与 Main 之间的平台调用。
 - UtilityProcess `postMessage`：Main 与 Window Host 之间的进程控制消息。
 
@@ -50,8 +50,8 @@
 
 通用的 Service 调用协议，支持 `call`、`response`、`listen` 和事件通知。它主要用于：
 
-- Renderer ↔ Window Host；
-- Window Host ↔ 远程 `zcode-server`。
+- Desktop Renderer ↔ Window Host；
+- 独立 Web 浏览器 ↔ Web 服务端。
 
 ### ZCode Protocol JSON envelope
 
@@ -80,8 +80,10 @@ Main 的控制消息不经过通用 `@zcode/rpc`，而是直接发送带有 `typ
 ```ts
 {
   type: "attach-service-port",
+  requestId: "...",
   attachmentId: "...",
   clientMode: "desktop-continuous",
+  scope: { kind: "local" },
 }
 ```
 
@@ -99,13 +101,13 @@ V4 负责 Agent 会话和对话事实，例如：
 - 命令 ACK：接受、拒绝、过期、重复等；
 - conversation topic：snapshot、delta、`seq`、`revision`；
 - 订阅、断线恢复、resync；
-- `desktop-continuous` 与 `web-remote-replayable` 交付语义。
+- Desktop 的 `desktop-continuous` 与独立 Web 的 `web-remote-replayable` 交付语义。
 
-V4 的最终事实源和命令裁决者是 workspace 对应的 `zcode-cli`，不是 Renderer、Main 或 Relay。
+workspace 对应的 `zcode-cli` 负责裁决 V4 命令和维护权威投影。
 
 ### Service API
 
-Service API 是 Host 对外暴露的能力，例如：
+Desktop Window Host 和独立 Web 服务端对客户端暴露 Service API，例如：
 
 - `fileService.readFile`；
 - `terminalService.create`；
@@ -119,10 +121,8 @@ Service API 可以承载 V4，也可以承载文件、终端、Git 等非 V4 能
 
 Main 与 Host 之间传递的是进程和连接控制，例如：
 
-- 初始化 Host；
-- `ConnectRemoteWorkspace`；
-- `AttachServicePort` / `DetachServicePort`；
-- Renderer reload 后重新绑定 attachment。
+- 初始化本地 Host；
+- Renderer reload 后用 `AttachServicePort` 将新的本地 `MessagePort` 绑定到已有 Host。
 
 这些不是 V4 对话命令。
 
@@ -133,14 +133,11 @@ Main 与 Host 之间传递的是进程和连接控制，例如：
 | Renderer → Host | Service API、V4 命令/查询/订阅 | `@zcode/rpc` | `MessagePort` |
 | Renderer → Main | 平台操作 | Electron IPC channel | Electron IPC |
 | Main → Host | Host 控制消息 | typed `{ type, ... }` | `postMessage` |
-| Host → 本地 CLI | V4、少量 legacy 操作 | ZCode Protocol JSON | stdio NDJSON |
-| Host → `zcode-server` | 远程 Service API，参数可携带 V4 | `@zcode/rpc` | SSH stdio 或 WebSocket |
-| `zcode-server` → 远端 CLI | V4、少量 legacy 操作 | ZCode Protocol JSON | stdio NDJSON |
-| 手机 → Relay → Main | 远控 Service/V4 调用 | relay envelope + `rpc-frame` | WebSocket |
+| Window Host → CLI | V4、少量 legacy 操作 | ZCode Protocol JSON | stdio NDJSON |
+| 独立 Web 浏览器 → Web 服务端 | Service API、V4 命令/查询/订阅 | `@zcode/rpc` | WebSocket `/ws` |
+| Web 服务端 → CLI | V4、少量 legacy 操作 | ZCode Protocol JSON | stdio NDJSON |
 
-手机远控还会通过 shared-host attachment 进入已有 Window Host；Relay 和 Main 只负责鉴权、配对、心跳、frame 透传与 attachment 调度，不持有 conversation/task/stream 业务状态。
-
-## 一条远程 `sendText` 的完整路径
+## 一条 Desktop `sendText` 的完整路径
 
 ```text
 第 3 层：V4 sendText 命令
@@ -152,16 +149,11 @@ Renderer
         │
         ▼
 Window Host
-  第 2 层：远程 @zcode/rpc Service 调用
-  第 1 层：SSH stdio / WebSocket
-        │
-        ▼
-zcode-server
   第 2 层：ZCode Protocol JSON，method = "v4/command"
   第 1 层：子进程 stdio
         │
         ▼
-远端 zcode-cli
+zcode-cli
   CommandInbox 裁决并执行 sendText
 ```
 
@@ -172,9 +164,7 @@ V4 命令 = 具体业务意图，例如 sendText
 V4 调用 = 调用 Service API，把这条命令送到下一跳
 ```
 
-因此，截图中“Host → zcode-server：V4 调用”更准确的说法是：
-
-> **远程 Service RPC，参数中携带 V4 命令或 V4 查询。**
+独立 Web 通过 `/ws` 把 Service RPC 送到 Web 服务端，再由服务端通过 stdio 把 V4 命令或查询送给对应的 CLI。
 
 ## 相关实现入口
 
@@ -183,6 +173,6 @@ V4 调用 = 调用 Service API，把这条命令送到下一跳
 - [`@zcode/rpc` 分层实现](../../packages/rpc/src/index.ts)
 - [V4 command schema](../../packages/shared/src/zcode-protocol-v4/command.ts)
 - [V4 transport schema](../../packages/shared/src/zcode-protocol-v4/transport.ts)
-- [远程 RPC 连接](../../packages/server/src/remote/connect.ts)
-- [zcode-server stdio RPC server](../../packages/server/src/stdio.ts)
+- [Desktop 本地 Host 端口重绑](../../packages/desktop/src/main/desktopWindowLifecycle.ts)
+- [独立 Web WebSocket 服务端](../../packages/server/src/http.ts)
 - [Agent ZCode Protocol client](../../packages/services/src/zcode-agent/zcodeProtocolClient.ts)

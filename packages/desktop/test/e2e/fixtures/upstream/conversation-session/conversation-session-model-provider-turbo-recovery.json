@@ -14,7 +14,7 @@
       },
       "match": {
         "method": "POST",
-        "pathIncludes": "/chat/completions",
+        "pathIncludes": "/messages",
         "bodyIncludes": ["Generate a concise title"]
       },
       "response": {
@@ -23,12 +23,12 @@
         "headers": {
           "content-type": "application/json; charset=utf-8"
         },
-        "body": "{\"id\":\"model-provider-turbo-recovery-title\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"deepseek-v4-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"title\\\":\\\"Turbo recovery\\\"}\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":32,\"completion_tokens\":8,\"total_tokens\":40}}"
+        "body": "{\"id\":\"model-provider-turbo-recovery-title\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"GLM-5-Turbo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"title\\\":\\\"Turbo recovery\\\"}\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":32,\"output_tokens\":8}}"
       }
     },
     {
       "id": "model-provider-turbo-recovery-t02",
-      "description": "I36 重启后首发保持 Turbo + enabled。",
+      "description": "I36 重启后首发复用 API Key Turbo + enabled。",
       "metadata": {
         "kind": "main",
         "timingPolicy": "fast-text",
@@ -38,7 +38,7 @@
       "maxMatches": 1,
       "match": {
         "method": "POST",
-        "pathIncludes": "/chat/completions",
+        "pathIncludes": "/messages",
         "lastUserMessageIncludes": ["E2E_MODEL_PROVIDER_RESTART_T02"],
         "bodyExcludes": ["Generate a concise title"]
       },
@@ -48,7 +48,11 @@
         "headers": {
           "content-type": "text/event-stream; charset=utf-8"
         },
-        "body": "data: {\"id\":\"model-provider-turbo-recovery-t02\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"GLM-5-Turbo\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"upstream-e2e-ok\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"model-provider-turbo-recovery-t02\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"GLM-5-Turbo\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        "text": {
+          "id": "model-provider-turbo-recovery-t02",
+          "model": "GLM-5-Turbo",
+          "text": "upstream-e2e-ok"
+        }
       }
     }
   ]

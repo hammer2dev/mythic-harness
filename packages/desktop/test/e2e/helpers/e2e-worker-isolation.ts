@@ -9,7 +9,8 @@ const MODEL_SWITCH_RESTORE_REPRO_SPEC_MARKER =
   "conversation-session-model-switch-restore-repro.test.ts";
 const BG25_SPEC_MARKER = "conversation-session-subagent-respond-to-coordinator.test.ts";
 const I55_SPEC_MARKER = "conversation-session-thought-level-session-isolation.test.ts";
-const REPLAY_MODEL_STREAM_IDLE_TIMEOUT_MS = 10_000;
+const BG25_MODEL_STREAM_IDLE_TIMEOUT_MS = 30_000;
+const I55_MODEL_STREAM_IDLE_TIMEOUT_MS = 10_000;
 const SSE_STALL_DIAGNOSTIC_SPEC_MARKER = "conversation-session-sse-stall-diagnostic.test.ts";
 const SSE_STALL_DIAGNOSTIC_IDLE_TIMEOUT_MS = 1_000;
 const REPLAY_PROXY_ISOLATED_SPEC_MARKERS = [BG25_SPEC_MARKER, I55_SPEC_MARKER] as const;
@@ -72,16 +73,18 @@ export function applyE2EWorkerReplayProxyEnv(
   restoreEnvValue(env, NO_PROXY_ENV, configuredEnv.noProxy);
 }
 
-export function resolveE2EWorkerModelStreamIdleTimeoutMs(
-  specs: string[],
-): number | undefined {
+export function resolveE2EWorkerModelStreamIdleTimeoutMs(specs: string[]): number | undefined {
   if (workerSpecsContain(specs, SSE_STALL_DIAGNOSTIC_SPEC_MARKER)) {
     // 诊断原因：该 case 必须让 socket 保持打开且不再下发 event，再由真实
     // model-stream idle watchdog 触发恢复；只缩短当前 worker，避免五个 cutoff
     // 各等待生产默认 600s，也不能把测试阈值写进产品配置。
     return SSE_STALL_DIAGNOSTIC_IDLE_TIMEOUT_MS;
   }
-  if (!REPLAY_PROXY_ISOLATED_SPEC_MARKERS.some((marker) => workerSpecsContain(specs, marker))) {
+  if (workerSpecsContain(specs, BG25_SPEC_MARKER)) {
+    // 父响应需等 Guide 入队和子任务到达观测点，不能在六分片下被测试预算提前截断。
+    return BG25_MODEL_STREAM_IDLE_TIMEOUT_MS;
+  }
+  if (!workerSpecsContain(specs, I55_SPEC_MARKER)) {
     return undefined;
   }
 
@@ -89,7 +92,7 @@ export function resolveE2EWorkerModelStreamIdleTimeoutMs(
   // 600s；本地 replay 的某次 parent/child 并发请求偶发停在物理发送前时，case 会先失败，
   // runtime 尚未获得 abort/retry 机会。只缩短已复现 worker 的屏障，让悬挂 attempt
   // 有界释放后重试；不改变其它 E2E，更不会进入生产配置。
-  return REPLAY_MODEL_STREAM_IDLE_TIMEOUT_MS;
+  return I55_MODEL_STREAM_IDLE_TIMEOUT_MS;
 }
 
 export function resolveE2EWebDriverRequestLimits(overrides: {

@@ -58,7 +58,6 @@ export function WorkspaceFileTreeList({
   emptyTitle,
   workspaceTitle,
   workspacePath,
-  workspaceIdentity,
   selectedPath,
   gitStatusByPath,
   ignoredPathSet,
@@ -81,7 +80,6 @@ export function WorkspaceFileTreeList({
   emptyTitle: string;
   workspaceTitle: string;
   workspacePath: string;
-  workspaceIdentity?: string;
   selectedPath: string | null;
   gitStatusByPath: Map<string, WorkspaceFileGitStatus>;
   ignoredPathSet: Set<string>;
@@ -131,12 +129,8 @@ export function WorkspaceFileTreeList({
       contextMenuLabels={contextMenuLabels}
       canOpenLocalFileManager={editorState.canOpenLocalFileManager}
       installedEditors={editorState.installedEditors}
-      isRemoteWorkspaceFileTree={editorState.isRemoteWorkspaceFileTree}
-      remoteTarget={editorState.remoteTarget}
       htmlClickOpensBrowser={editorState.htmlClickOpensBrowser === true}
-      workspaceRemoteSessionId={editorState.workspaceRemoteSessionId}
       workspacePath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
       style={style}
       onSelect={onSelect}
       onToggleDirectory={onToggleDirectory}

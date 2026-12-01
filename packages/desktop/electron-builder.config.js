@@ -149,12 +149,6 @@ const REQUIRED_ASAR_RUNTIME_MODULES = [
   // Bugfix: 飞书 SDK 被 desktop main/host 外置后，安装包运行时必须能从 app.asar 解析到它。
   // 这里显式注入 scoped 包，避免开发态正常、生产包启动时才报 Cannot find module。
   "@larksuiteoapi/node-sdk",
-  // 生产态里 ssh2 虽然被打进 app.asar，但它的依赖链偶发被 electron-builder 漏拷。
-  // 已出现线上报错 Cannot find module 'asn1'（Require stack: ssh2 keyParser）。
-  // 这里把 ssh2 关键依赖链一起注入，避免远程 SSH 连接在已安装应用里因缺包直接失败。
-  "asn1",
-  "bcrypt-pbkdf",
-  "tweetnacl",
   // 26.17.0 的 pnpm collector 仍可能漏掉 deduped 传递依赖。以 updater 入口展开完整闭包，
   // 与现有 afterPack 补齐和最终产物校验共同阻止安装后才暴露 MODULE_NOT_FOUND。
   "electron-updater",
@@ -281,7 +275,6 @@ const PACKAGING_PRUNE_PATTERNS = [
   // - shadcn 是 @zcode/ui 误声明在生产位的组件脚手架 CLI，连带 @ts-morph/ts-morph、
   //   @babel 生态与 caniuse-lite/browserslist/baseline-browser-mapping 数据包；
   // - node-gyp/node-addon-api 是 CUA 原生模块构建工具链；
-  // - cpu-features/nan 是 ssh2 的可选原生加速，缺失时 ssh2 自动降级。
   // @babel/runtime 可能被在包库运行时 require，紧随整目录排除后重新包含。
   "!node_modules/shadcn/**",
   "!node_modules/@ts-morph/**",
@@ -293,7 +286,6 @@ const PACKAGING_PRUNE_PATTERNS = [
   "!node_modules/baseline-browser-mapping/**",
   "!node_modules/node-gyp/**",
   "!node_modules/node-addon-api/**",
-  "!node_modules/cpu-features/**",
   "!node_modules/nan/**",
 ];
 
@@ -984,8 +976,7 @@ export default {
       // 缺失该 key 时 macOS 会静默拒绝 CoreBluetooth 枚举，内置浏览器 Web Bluetooth
       // 的设备选择器列表恒为空（实测 Chrome 有蓝牙隐私权限则正常）。
       NSBluetoothAlwaysUsageDescription: `${desktopProductIdentity.productName} needs Bluetooth access to list nearby devices when a website you open in the embedded browser requests one.`,
-      // 语音输入（docs/chat/composer-voice-input.md）：缺失该 key 时 askForMediaAccess 直接失败。
-      NSMicrophoneUsageDescription: `${desktopProductIdentity.productName} needs microphone access to turn your speech into text when you use voice input.`,
+      NSMicrophoneUsageDescription: `${desktopProductIdentity.productName} needs microphone access when a website or plugin you open requests audio input.`,
     },
     // 预签名脚本走的是原生 codesign，要求完整的 "Developer ID Application: ..." 身份串；
     // 但 electron-builder 的 mac.identity 在 26.x 下会拒绝带此前缀的名字。

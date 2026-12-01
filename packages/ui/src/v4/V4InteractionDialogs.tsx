@@ -58,14 +58,11 @@ import { useV4Conversation } from "@/v4/V4ConversationContext.js";
 export interface V4InteractionDialogsProps {
   sessionId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
-  isWebRemoteControl?: boolean;
+  attachmentSessionId?: string;
   provider?: ZCodeProvider;
   snapshot: ConversationSnapshot | null;
   onCommandSettled?: (commandId: string) => void;
   resolveRecentScope: (sessionId: string) => Promise<ComposerScope>;
-  onPlanInteractionAccepted?: (interactionId: string) => void;
 }
 
 export function getCurrentSessionInteractionSnapshot(
@@ -97,13 +94,10 @@ export function buildV4ElicitationProgressKey(request: ZCodeElicitationRequest):
 export function V4InteractionDialogs({
   sessionId,
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
-  isWebRemoteControl = false,
+  attachmentSessionId,
   provider,
   snapshot,
   onCommandSettled,
-  onPlanInteractionAccepted,
   resolveRecentScope,
 }: V4InteractionDialogsProps) {
   const { sendCommand } = useV4Conversation();
@@ -137,12 +131,12 @@ export function V4InteractionDialogs({
   const notificationEnabled = useZCodeStoreWithDefault((state) => state.notificationEnabled, true);
   const botElicitationProgress = useZCodeSessionStore(
     (state) =>
-      getTaskUiState(getWorkspaceState(state, workspacePath, workspaceIdentity), sessionId)
+      getTaskUiState(getWorkspaceState(state, workspacePath, undefined), sessionId)
         .elicitationRequest,
   );
   const localElicitationDraft = useZCodeSessionStore((state) => {
     if (!pending || pending.payload.kind !== "userInput") return undefined;
-    return getTaskUiState(getWorkspaceState(state, workspacePath, workspaceIdentity), sessionId)
+    return getTaskUiState(getWorkspaceState(state, workspacePath, undefined), sessionId)
       .elicitationFormDraftsByRequestId[pending.interactionId];
   });
   usePendingInteractionTaskNotifications({
@@ -155,8 +149,7 @@ export function V4InteractionDialogs({
     connectWorkspaceHookCommands(sessionId, {
       sessionId,
       workspacePath,
-      workspaceIdentity,
-      remoteSessionId,
+      attachmentSessionId,
       sendCommand,
       onCommandSettled,
     });
@@ -167,8 +160,7 @@ export function V4InteractionDialogs({
     onCommandSettled,
     sendCommand,
     sessionId,
-    workspaceIdentity,
-    remoteSessionId,
+    attachmentSessionId,
     workspacePath,
   ]);
   useEffect(() => {
@@ -225,7 +217,7 @@ export function V4InteractionDialogs({
           const order = captureRecentOrder();
           pendingCommandRegistry.record(
             envelope,
-            { workspace: { workspacePath, workspaceIdentity } },
+            { workspace: { workspacePath} },
             async () => ({
               order,
               mode,
@@ -264,7 +256,6 @@ export function V4InteractionDialogs({
       sendCommand,
       sessionId,
       resolveRecentScope,
-      workspaceIdentity,
       workspacePath,
     ],
   );
@@ -286,18 +277,18 @@ export function V4InteractionDialogs({
     (requestId: string, draft: ElicitationFormDraft) => {
       useZCodeSessionStore
         .getState()
-        .setTaskElicitationFormDraft(workspacePath, sessionId, requestId, draft, workspaceIdentity);
+        .setTaskElicitationFormDraft(workspacePath, sessionId, requestId, draft, undefined);
     },
-    [sessionId, workspaceIdentity, workspacePath],
+    [sessionId, workspacePath],
   );
 
   const removeElicitationDraft = useCallback(
     (requestId: string) => {
       useZCodeSessionStore
         .getState()
-        .removeTaskElicitationFormDraft(workspacePath, sessionId, requestId, workspaceIdentity);
+        .removeTaskElicitationFormDraft(workspacePath, sessionId, requestId, undefined);
     },
-    [sessionId, workspaceIdentity, workspacePath],
+    [sessionId, workspacePath],
   );
 
   useEffect(() => {
@@ -308,7 +299,7 @@ export function V4InteractionDialogs({
         .map((interaction) => interaction.interactionId),
     );
     const taskUiState = getTaskUiState(
-      getWorkspaceState(useZCodeSessionStore.getState(), workspacePath, workspaceIdentity),
+      getWorkspaceState(useZCodeSessionStore.getState(), workspacePath, undefined),
       sessionId,
     );
     for (const requestId of Object.keys(taskUiState.elicitationFormDraftsByRequestId)) {
@@ -318,7 +309,7 @@ export function V4InteractionDialogs({
         removeElicitationDraft(requestId);
       }
     }
-  }, [currentSnapshot, removeElicitationDraft, sessionId, workspaceIdentity, workspacePath]);
+  }, [currentSnapshot, removeElicitationDraft, sessionId, workspacePath]);
 
   const sendSnoozeOnce = useCallback(
     async (interactionId: string, autoResolutionReady: boolean) => {
@@ -385,10 +376,8 @@ export function V4InteractionDialogs({
         permissionMode={currentSnapshot?.config?.mode}
         modeSwitch={pending.payload.modeSwitch}
         workspacePath={workspacePath}
-        {...(workspaceIdentity === undefined ? {} : { workspaceIdentity })}
-        {...(remoteSessionId === undefined ? {} : { remoteSessionId })}
+        {...(attachmentSessionId === undefined ? {} : { attachmentSessionId })}
         {...(workflowSessionModel === undefined ? {} : { workflowSessionModel })}
-        isWebRemoteControl={isWebRemoteControl}
         provider={provider}
         responding={response?.pending}
         committedMode={response?.committedMode}
@@ -471,7 +460,6 @@ export function V4InteractionDialogs({
     botElicitationProgress,
   );
   if (elicitationRequest) {
-    const isExitPlanMode = pending.payload.toolName?.trim().toLowerCase() === "exitplanmode";
     const isAskUserQuestion =
       pending.payload.toolName?.trim().toLowerCase() === "askuserquestion" ||
       pending.autoResolution !== undefined;
@@ -508,11 +496,6 @@ export function V4InteractionDialogs({
           }).then(({ accepted }) => {
             if (!accepted) return;
             removeElicitationDraft(pending.interactionId);
-            if (isExitPlanMode) {
-              // Plan 回执 ACK 与 replayable pending 清场是两条异步路径。
-              // 这里只上报已接受的 Plan interaction，由手机 pane 在仍读到旧权威状态时触发恢复。
-              onPlanInteractionAccepted?.(pending.interactionId);
-            }
           });
         }}
       />

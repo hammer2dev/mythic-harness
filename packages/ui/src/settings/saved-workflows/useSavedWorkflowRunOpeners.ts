@@ -8,7 +8,6 @@ import type {
 /** 一行运行记录归属的项目（项目档恒定，全局档按 `run.cwd` 反查）。 */
 export interface SavedWorkflowRunOpenTarget {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 /**
@@ -51,7 +50,6 @@ export function useSavedWorkflowRunOpeners(options: {
         toolCallId: run.toolCallId,
         workflowName,
         workspacePath: target.workspacePath,
-        ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
       });
     },
     [onOpenWorkflowRun, resolveTarget],
@@ -72,7 +70,6 @@ export function useSavedWorkflowRunOpeners(options: {
         ...(artifact?.title === undefined ? {} : { title: artifact.title }),
         ...(artifact?.contentType === undefined ? {} : { contentType: artifact.contentType }),
         workspacePath: target.workspacePath,
-        ...(target.workspaceIdentity ? { workspaceIdentity: target.workspaceIdentity } : {}),
       });
     },
     [onOpenWorkflowArtifact, resolveTarget],

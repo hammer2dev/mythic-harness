@@ -1,5 +1,7 @@
 # Task Unread State
 
+> 官方手机远控已下线。当前桌面任务未读只使用本地导航与窗口前后台事件，文中的手机查看流程为历史记录。
+
 ## 当前约束
 
 - task 的未读真相源统一为 tasks-index membership `unreadAt`

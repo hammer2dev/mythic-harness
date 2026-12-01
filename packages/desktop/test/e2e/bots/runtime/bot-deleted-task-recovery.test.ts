@@ -51,7 +51,7 @@ describe("BOT-E2E-DT-01 deleted task recovery", () => {
     });
     let deletionReads = 0;
     h.zcodeTaskService.listDeletedTaskIds = async (params: unknown) => {
-      expect(params).toEqual({ workspacePath, workspaceIdentity: undefined });
+      expect(params).toEqual({ workspacePath });
       deletionReads += 1;
       return ["task-deleted"];
     };

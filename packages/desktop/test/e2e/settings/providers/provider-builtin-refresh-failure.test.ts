@@ -7,7 +7,6 @@ import {
   TID_MODEL_PROVIDER_CONNECTION_MODE_TRIGGER,
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
 } from "@zcode/shared/test-ids";
@@ -29,8 +28,13 @@ import {
   selectRegistryProviderModelById,
   selectUpstreamThoughtLevelValue,
 } from "#e2e/helpers/upstream-provider";
+import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 
 describe("Builtin 下载失败时的套餐操作", () => {
+  // 官方账号 Provider 与 Team 切换随第一方账号功能退役；用例依赖已下线的账号控制面。
+  beforeEach(function () {
+    (this as unknown as { skip(): void }).skip();
+  });
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();
@@ -102,7 +106,7 @@ describe("Builtin 下载失败时的套餐操作", () => {
         timeoutMsg: "正式下载器没有请求隔离控制面",
       });
       await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
-      await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "modelProvider"));
+      await openModelProviderSettings();
       await clickTestIdByDom(
         testId(TID_MODEL_PROVIDER_NAV_ITEM, `preset:${ids.bigmodelStartPlan}`),
       );

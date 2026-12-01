@@ -20,6 +20,7 @@ import {
   getV4ConversationState,
   prepareV4ConversationE2E,
   sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4ConversationState,
   waitForV4ComposerText,
@@ -68,8 +69,7 @@ describe("会话区模型切换 Queue E2E", () => {
     const runningMarker = `E2E_MODEL_SWITCH_HELD_RUNNING_${runId}`;
     const heldMarker = `E2E_MODEL_SWITCH_HELD_SEND_NOW_${runId}`;
     const runningPrompt = `E2E_SLOW_STREAM ${runningMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-    await sendV4Prompt(runningPrompt);
-    await waitForV4ComposerText("", "模型切换 held 首轮发送后输入框没有清空");
+    await sendV4PromptAndWaitAccepted(runningPrompt, runningMarker, "模型切换 held 首轮未被接受");
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "模型切换 held 首轮没有进入 streaming",
@@ -121,8 +121,7 @@ describe("会话区模型切换 Queue E2E", () => {
     const runningMarker = `E2E_MODEL_SWITCH_QUEUE_RUNNING_${runId}`;
     const queuedMarker = `E2E_MODEL_SWITCH_QUEUE_AUTO_DRAIN_${runId}`;
     const runningPrompt = `E2E_SLOW_STREAM ${runningMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`;
-    await sendV4Prompt(runningPrompt);
-    await waitForV4ComposerText("", "模型切换 queue 首轮发送后输入框没有清空");
+    await sendV4PromptAndWaitAccepted(runningPrompt, runningMarker, "模型切换 queue 首轮未被接受");
     await waitForV4ConversationState(
       (snapshot) => snapshot.state === "streaming",
       "模型切换 queue 首轮没有进入 streaming",

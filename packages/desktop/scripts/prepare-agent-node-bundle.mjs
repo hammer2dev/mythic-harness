@@ -11,8 +11,7 @@
 //
 // 远端（SSH/WSL/Docker）没有 Electron，由 Source Server archive 自带目标 Node，互不影响。
 
-// 修复原因：bootstrap 清理旧插件 dist 时使用 rmSync，漏导入会在构建前抛出 ReferenceError。
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -116,7 +115,6 @@ const officialPluginPackages = [
     relativePath: "apps/zcode-cli/packages/android-emulator-plugin",
     requiresRuntime: true,
     requiredRuntimePaths: ["dist/mcp/server.js"],
-    runtimeBuildScript: "scripts/build-mcp.mjs",
     stagedPath: "packages/android-emulator-plugin",
   },
   {
@@ -129,7 +127,6 @@ const officialPluginPackages = [
       "skills/docx-viewer/SKILL.md",
       ...officeInvocationPaths,
     ],
-    runtimeBuildScript: "../office-runtime/scripts/build.mjs",
     stagedPath: "packages/documents-plugin",
   },
   {
@@ -149,7 +146,6 @@ const officialPluginPackages = [
       "skills/pdf-viewer/SKILL.md",
       ...officeInvocationPaths,
     ],
-    runtimeBuildScript: "../office-runtime/scripts/build.mjs",
     stagedPath: "packages/pdf-plugin",
   },
   {
@@ -162,7 +158,6 @@ const officialPluginPackages = [
       "skills/pptx-viewer/SKILL.md",
       ...officeInvocationPaths,
     ],
-    runtimeBuildScript: "../office-runtime/scripts/build.mjs",
     stagedPath: "packages/presentations-plugin",
   },
   {
@@ -175,7 +170,6 @@ const officialPluginPackages = [
       "skills/xlsx-viewer/SKILL.md",
       ...officeInvocationPaths,
     ],
-    runtimeBuildScript: "../office-runtime/scripts/build.mjs",
     stagedPath: "packages/spreadsheets-plugin",
   },
   {
@@ -218,7 +212,6 @@ const officialPluginPackages = [
     relativePath: "apps/zcode-cli/packages/browser-use-plugin",
     requiresRuntime: true,
     requiredRuntimePaths: browserUseRequiredRuntimePaths,
-    runtimeBuildScript: "scripts/build.mjs",
     stagedPath: "packages/browser-use-plugin",
   },
   {
@@ -226,7 +219,6 @@ const officialPluginPackages = [
     relativePath: "apps/zcode-cli/packages/ios-simulator-plugin",
     requiresRuntime: true,
     requiredRuntimePaths: ["dist/mcp/server.js"],
-    runtimeBuildScript: "scripts/build-mcp.mjs",
     stagedPath: "packages/ios-simulator-plugin",
   },
   {
@@ -265,7 +257,6 @@ const officialPluginPackages = [
     relativePath: "apps/zcode-cli/packages/zcode-site-plugin",
     requiresRuntime: true,
     requiredRuntimePaths: ["dist/server.mjs", "dist/ui/panel.html"],
-    runtimeBuildScript: "scripts/build.mjs",
     stagedPath: "packages/zcode-site-plugin",
   },
   {
@@ -276,7 +267,6 @@ const officialPluginPackages = [
     relativePath: "apps/zcode-cli/packages/node-repl-host",
     requiresRuntime: true,
     requiredRuntimePaths: ["dist/mcp/server.js"],
-    runtimeBuildScript: "scripts/build.mjs",
     stagedPath: "packages/node-repl-host",
   },
   {
@@ -361,7 +351,6 @@ function shouldCopyOfficialPluginAsset(sourcePath) {
   const name = basename(sourcePath);
   return !excludedOfficialPluginAssetNames.has(name) && !name.endsWith(".pyc");
 }
-const isBootstrapWithRemote = process.env.ZCODE_BOOTSTRAP_WITH_REMOTE === "1";
 
 function buildCliBundle() {
   console.log("[prepare:agent-bundle] building zcode-cli app-server bundle ...");
@@ -381,12 +370,6 @@ function buildOfficialPluginRuntimes() {
   for (const plugin of officialPluginPackages) {
     if (!plugin.requiresRuntime) continue;
     console.log(`[prepare:agent-bundle] building ${plugin.packageName} runtime ...`);
-    if (isBootstrapWithRemote) {
-      buildOfficialPluginRuntimeForBootstrap(plugin);
-      assertOfficialPluginRuntime(plugin);
-      continue;
-    }
-
     runCommand(
       "pnpm",
       ["--dir", resolve(repoRoot, "apps/zcode-cli"), "--filter", plugin.packageName, "build"],
@@ -397,28 +380,6 @@ function buildOfficialPluginRuntimes() {
     );
     assertOfficialPluginRuntime(plugin);
   }
-}
-
-function buildOfficialPluginRuntimeForBootstrap(plugin) {
-  const pluginRoot = resolve(repoRoot, plugin.relativePath);
-  // Bugfix: bootstrap:with-remote 会连续构建 remote assets 和桌面 agent bundle。
-  // 通过 pnpm/filter 进入插件 build 时，tsc shim 在本地低内存环境中容易被 SIGKILL；
-  // 这里仅在 bootstrap 开关下用当前 Node 直接执行等价 tsc + build-mcp，不改变插件自身 build 脚本。
-  // Bug 原因：过去除 browser-use 外只要 dist 文件齐全就复用，源码变化后 bootstrap 仍会
-  // 打包上一代插件 runtime；所有代码型官方插件都必须在本轮重建。
-  rmSync(resolve(pluginRoot, "dist"), { recursive: true, force: true });
-  // 文档插件没有自己的 tsconfig（源码在 office-runtime），直接跑 tsc 会因找不到工程配置失败；
-  // 只有带 tsconfig 的插件才需要这一步。
-  if (existsSync(resolve(pluginRoot, "tsconfig.json"))) {
-    runCommand(process.execPath, ["../../node_modules/typescript/bin/tsc"], {
-      cwd: pluginRoot,
-      env: process.env,
-    });
-  }
-  runCommand(process.execPath, [plugin.runtimeBuildScript], {
-    cwd: pluginRoot,
-    env: process.env,
-  });
 }
 
 function assertOfficialPluginRuntime(plugin) {

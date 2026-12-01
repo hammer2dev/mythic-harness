@@ -83,8 +83,6 @@ export interface AppControlServiceDependencies {
   sourceServerId: string;
   projects: IProjectService;
   discovery?: AppControlDiscoveryPort;
-  /** 只由所属 Source Server 注入 canonical 身份解析，不从路径推测远端身份。 */
-  resolveWorkspaceIdentity?: (workspacePath: string) => Promise<string>;
   tasks: Pick<
     IZCodeTaskService,
     | "getTaskMeta"
@@ -100,7 +98,6 @@ export interface AppControlServiceDependencies {
   navigation?: AppControlNavigationPort;
   reserveFork?: (input: {
     workspacePath: string;
-    workspaceIdentity?: string;
     taskId: string;
     projectId: string | null;
     /** 父任务 ID：子任务与父任务共用 cwd，预留时从父行继承 worktree 位置。 */

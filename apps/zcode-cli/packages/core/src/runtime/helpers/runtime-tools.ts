@@ -80,12 +80,8 @@ function registerRuntimeBuiltInTools(runtime: AgentRuntimeInternal, deps: AgentR
     includeWorkflow: Boolean(deps.workflowPort),
     sessionControlKind: runtime.sessionControlKind,
     includeAutomation: Boolean(deps.automationPort) && runtime.config.taskType !== "subagent_child",
-    // offPeakPort 只在 host 下发 offPeakToolEnabled 时注入（灰度/远程门在 host 端），
-    // 端口存在即代表曝光允许；subagent 子会话与 automation 同规则不暴露。
-    includeOffPeak: Boolean(deps.offPeakPort) && runtime.config.taskType !== "subagent_child",
     // 话题资源只在 App 托管运行时可读；CLI 不知道会话是否为机器人会话，授权在调用时按可信输入校验。
     includeTopicResource: Boolean(deps.topicResourcePort),
-    // 动态工作流灰度门：与 off-peak 相反，
     // 这里不能用端口在场做判据——十个工具的端口在任何 CLI 里都装配齐全，灰度是 Host 的决定。
     // 取值收在 tool-allowlist.ts，与分支刷新那个入口共用同一个推导。
     includeDynamicWorkflow: resolveRuntimeDynamicWorkflowToolsIncluded(runtime),
@@ -216,7 +212,6 @@ function createRuntimeToolExecutor(
       runtime.sessionId,
     ),
     automationPort: deps.automationPort,
-    offPeakPort: deps.offPeakPort,
     topicResourcePort: deps.topicResourcePort,
     pluginDiscoveryPort: deps.pluginDiscoveryPort,
     sessionStore: deps.sessionStore,
@@ -262,9 +257,8 @@ function createRuntimeToolExecutor(
     getWorkingDirectory: () => runtime.workingDirectory,
     setWorkingDirectory: runtime.setWorkingDirectory.bind(runtime),
     getWorkspaceRoot: () => runtime.workspaceRoot,
-    workspaceIdentity: runtime.config.workspaceIdentity?.toString(),
     workspaceKey: runtime.config.workspaceKey,
-    remoteSessionId: runtime.config.remoteSessionId,
+    attachmentSessionId: runtime.config.attachmentSessionId,
     clientMode: runtime.config.clientMode,
     deliveryKind: runtime.config.deliveryKind,
     getMemoryRoot: () =>

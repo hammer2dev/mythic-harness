@@ -22,14 +22,12 @@ export function createPluginsService(_options?: PluginsServiceOptions): IPlugins
   return {
     async getOverview(_params: {
       workspacePath: string;
-      workspaceIdentity?: string;
     }): Promise<PluginsOverviewResult> {
       return createRetiredOverview();
     },
 
     async addMarketplace(_params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       source: string;
     }): Promise<void> {
       throwRetiredPluginManagement();
@@ -37,7 +35,6 @@ export function createPluginsService(_options?: PluginsServiceOptions): IPlugins
 
     async removeMarketplace(_params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       marketplace: string;
     }): Promise<void> {
       throwRetiredPluginManagement();
@@ -45,7 +42,6 @@ export function createPluginsService(_options?: PluginsServiceOptions): IPlugins
 
     async updateMarketplace(_params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       marketplace?: string;
     }): Promise<void> {
       throwRetiredPluginManagement();
@@ -53,7 +49,6 @@ export function createPluginsService(_options?: PluginsServiceOptions): IPlugins
 
     async installPlugin(_params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       pluginName: string;
       marketplace: string;
       scope?: PluginScope;
@@ -63,7 +58,6 @@ export function createPluginsService(_options?: PluginsServiceOptions): IPlugins
 
     async uninstallPlugin(_params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       pluginName: string;
       marketplace: string;
       scope?: PluginScope;
@@ -73,7 +67,6 @@ export function createPluginsService(_options?: PluginsServiceOptions): IPlugins
 
     async setPluginEnabled(_params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       pluginName: string;
       marketplace: string;
       scope?: PluginScope;

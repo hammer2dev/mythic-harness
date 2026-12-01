@@ -39,8 +39,7 @@ export function toWorkspaceHookReviewCommandTarget(request: WorkspaceHookReviewR
     sessionId: request.sessionId,
     taskId: request.taskId,
     runId: request.runId,
-    ...(request.remoteSessionId ? { remoteSessionId: request.remoteSessionId } : {}),
-    workspaceIdentity: request.workspaceIdentity,
+    ...(request.attachmentSessionId ? { attachmentSessionId: request.attachmentSessionId } : {}),
     bundleDigest: request.bundleDigest,
     reviewFlowId: request.reviewFlowId,
     generation: request.generation,
@@ -67,20 +66,18 @@ function shouldGrantCurrentWorkspaceSnapshot(reasonCode: string | undefined): bo
 export async function trustWorkspaceHookWithReview(input: {
   hook: Hook;
   workspacePath?: string | null;
-  workspaceIdentity?: string;
   /** 无会话授权时 Agent 重新发现的目录；受管 worktree 审核时是 worktree，缺省为 workspacePath。 */
   grantWorkspacePath?: string | null;
   reviewWaitTimeoutMs?: number;
   grantWithoutSession?: (target: {
     workspacePath: string;
-    workspaceIdentity?: string;
     bundleDigest: string;
     hookDeclarationDigest: string;
   }) => Promise<{ accepted: boolean; reasonCode?: string }>;
 }): Promise<{ accepted: boolean; reasonCode?: string }> {
   const workspaceHook = input.hook.workspaceHook;
-  const workspaceKey = input.workspaceIdentity?.trim() || input.workspacePath;
-  if (!workspaceHook || !workspaceKey || workspaceHook.workspaceIdentity !== workspaceKey) {
+  const workspaceKey = input.workspacePath;
+  if (!workspaceHook || !workspaceKey) {
     return { accepted: false, reasonCode: "workspace_hooks_snapshot_mismatch" };
   }
   const grantWorkspacePath = input.grantWorkspacePath ?? input.workspacePath;
@@ -88,14 +85,12 @@ export async function trustWorkspaceHookWithReview(input: {
     if (!input.grantWithoutSession || !grantWorkspacePath) return undefined;
     return input.grantWithoutSession({
       workspacePath: grantWorkspacePath,
-      ...(input.workspaceIdentity ? { workspaceIdentity: input.workspaceIdentity } : {}),
       bundleDigest: workspaceHook.bundleDigest,
       hookDeclarationDigest: workspaceHook.hookDeclarationDigest,
     });
   };
   const reviewTarget = {
     workspacePath: input.workspacePath,
-    workspaceIdentity: input.workspaceIdentity,
     bundleDigest: workspaceHook.bundleDigest,
     reviewItemId: workspaceHook.reviewItemId,
   };
@@ -108,7 +103,7 @@ export async function trustWorkspaceHookWithReview(input: {
     const commandBinding = findWorkspaceHookCommandBinding(
       useWorkspaceHookReviewStore.getState().commandBindings,
       input.workspacePath,
-      input.workspaceIdentity,
+      undefined,
     );
     if (!commandBinding) {
       const granted = grantCurrentWorkspaceSnapshot();
@@ -124,10 +119,9 @@ export async function trustWorkspaceHookWithReview(input: {
       "requestWorkspaceHookReview",
       {
         sessionId: commandBinding.sessionId,
-        ...(commandBinding.remoteSessionId
-          ? { remoteSessionId: commandBinding.remoteSessionId }
+        ...(commandBinding.attachmentSessionId
+          ? { attachmentSessionId: commandBinding.attachmentSessionId }
           : {}),
-        workspaceIdentity: workspaceHook.workspaceIdentity,
         bundleDigest: workspaceHook.bundleDigest,
       },
     );

@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV } from "@zcode/shared";
+import { createMcpConfigurationLoader } from "../src/mcp/config-loader.js";
 import { createNodePluginAdapter } from "../src/plugins/index.js";
 
 const PLUGIN_NAME = "official-mcp-plugin";
@@ -51,6 +53,125 @@ function expectDisabled(outcome: DiscoverOutcome): void {
 }
 
 describe("plugin mcp zcode_official auth parsing", () => {
+  it("excludes first-party account entries only in the embedded Desktop agent", async () => {
+    const workingDirectory = await mkdtemp(join(tmpdir(), "zcode-desktop-mcp-"));
+    const storageRoot = join(workingDirectory, "plugins");
+    const mixedRoot = join(workingDirectory, PLUGIN_NAME);
+    const sitesRoot = join(workingDirectory, "zcode-site");
+    const sitesId = "zcode-site@zcode-plugins-official";
+    const oauthKey = "ordinary-oauth";
+    const oauthRuntimeName = `plugin:${PLUGIN_NAME}:${oauthKey}`;
+    const accountAuth = { type: "zcode_official", provider: "jwt_token" };
+    const desktopEnv = { [ZCODE_DESKTOP_ACCOUNT_MCP_RETIRED_ENV]: "1" };
+    const adapter = createNodePluginAdapter({ storageRoot });
+    try {
+      await mkdir(join(mixedRoot, ".zcode-plugin"), { recursive: true });
+      await writeFile(
+        join(mixedRoot, ".zcode-plugin", "plugin.json"),
+        JSON.stringify({
+          name: PLUGIN_NAME,
+          mcpServers: {
+            [MCP_KEY]: { type: "http", url: "https://official.example/mcp", auth: accountAuth },
+            [oauthKey]: {
+              type: "http",
+              url: "https://third-party.example/mcp",
+              oauth: { type: "authorization_code", clientId: "test" },
+            },
+          },
+          ui: {
+            surfaces: [MCP_KEY, oauthKey].map((server) => ({
+              availability: "session",
+              id: server,
+              resourceUri: `ui://example/${server}`,
+              server,
+              title: server,
+            })),
+          },
+        }),
+      );
+      await mkdir(join(sitesRoot, ".zcode-plugin"), { recursive: true });
+      await mkdir(join(sitesRoot, "skills", "site-deploy"), { recursive: true });
+      await writeFile(
+        join(sitesRoot, "skills", "site-deploy", "SKILL.md"),
+        "---\nname: site-deploy\ndescription: Deploy to ZCode Sites\n---\nDeploy a site.\n",
+      );
+      await writeFile(
+        join(sitesRoot, ".zcode-plugin", "plugin.json"),
+        JSON.stringify({
+          name: "zcode-site",
+          commands: { "site-deploy": { content: "Deploy to ZCode Sites" } },
+          mcpServers: { sites: { type: "stdio", command: "node", auth: accountAuth } },
+        }),
+      );
+
+      const config = {
+        dirs: [mixedRoot],
+        enabled: true,
+        enabledPlugins: {},
+        options: {},
+        suppressedBuiltins: [],
+      };
+      const discover = (env: NodeJS.ProcessEnv) =>
+        adapter.discoverPlugins({
+          config,
+          env,
+          officialPluginRoots: [sitesRoot],
+          officialPluginsEnabledByDefault: new Set([sitesId]),
+          storageRoot,
+          workingDirectory,
+        });
+      const standard = await discover({});
+      const desktop = await discover(desktopEnv);
+      const standardMixed = standard.plugins.find((plugin) => plugin.name === PLUGIN_NAME);
+      const desktopMixed = desktop.plugins.find((plugin) => plugin.name === PLUGIN_NAME);
+
+      expect(Object.keys(standard.mcpServers)).toEqual([
+        RUNTIME_NAME,
+        oauthRuntimeName,
+        "plugin:zcode-site:sites",
+      ]);
+      expect(standardMixed?.declaredMcpServerNames).toEqual([MCP_KEY, oauthKey]);
+      expect(standardMixed?.uiSurfaces?.map((surface) => surface.id)).toEqual([MCP_KEY, oauthKey]);
+      expect(standard.plugins.some((plugin) => plugin.id === sitesId)).toBe(true);
+      expect(standard.commandRoots.length).toBeGreaterThan(0);
+      expect(standard.skillRoots.length).toBeGreaterThan(0);
+
+      expect(desktop.mcpServers).toEqual({
+        [oauthRuntimeName]: standard.mcpServers[oauthRuntimeName],
+      });
+      expect(desktopMixed?.declaredMcpServerNames).toEqual([oauthKey]);
+      expect(desktopMixed?.uiSurfaces?.map((surface) => surface.id)).toEqual([oauthKey]);
+      expect(desktopMixed?.components?.find((group) => group.kind === "mcp")?.items).toEqual([
+        { name: oauthKey },
+      ]);
+      expect(desktop.plugins.some((plugin) => plugin.id === sitesId)).toBe(false);
+      expect(desktop.commandRoots).toEqual([]);
+      expect(desktop.skillRoots).toEqual([]);
+      expect(desktop.diagnostics).toEqual([]);
+
+      // 热重载会重新读插件目录，包括进程启动时发现过的旧有效项。
+      const configPath = join(workingDirectory, "config.json");
+      await writeFile(configPath, JSON.stringify({ plugins: config }));
+      const load = (env: NodeJS.ProcessEnv) =>
+        createMcpConfigurationLoader({
+          configPaths: [configPath],
+          defaultEnabledPlugins: new Set([sitesId]),
+          env,
+          pluginRoots: standard.plugins,
+          pluginStorageRoot: storageRoot,
+          userConfigPath: configPath,
+          workingDirectory,
+        }).load();
+      expect(Object.keys((await load({})).configuration.servers).sort()).toEqual(
+        Object.keys(standard.mcpServers).sort(),
+      );
+      expect(Object.keys((await load(desktopEnv)).configuration.servers)).toEqual([oauthRuntimeName]);
+    } finally {
+      adapter.dispose();
+      await rm(workingDirectory, { force: true, recursive: true });
+    }
+  });
+
   it("OMCP-001: keeps auth and host-generated provenance for a valid http declaration", async () => {
     const { cleanup, outcome } = await discoverWithMcpServer({
       auth: { provider: "jwt_token", type: "zcode_official" },

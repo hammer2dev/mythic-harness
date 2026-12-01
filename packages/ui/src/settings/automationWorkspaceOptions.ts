@@ -1,12 +1,10 @@
-import { resolveWorkspaceKey, type RemoteTarget, type WorkspacePurpose } from "@zcode/shared";
+import { resolveWorkspaceKey, type WorkspacePurpose } from "@zcode/shared";
 
 export interface AutomationWorkspaceOption {
   projectId?: string | null;
   hostId?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
-  remoteTarget?: RemoteTarget;
+  attachmentSessionId?: string;
   label: string;
   workspacePurpose?: WorkspacePurpose;
 }
@@ -14,7 +12,7 @@ export interface AutomationWorkspaceOption {
 export function resolveAutomationWorkspaceSelectionKey(
   workspace: Pick<
     AutomationWorkspaceOption,
-    "workspacePath" | "workspaceIdentity" | "projectId" | "hostId"
+    "workspacePath" | "projectId" | "hostId"
   >,
 ): string {
   return workspace.projectId
@@ -38,7 +36,7 @@ export function reconcileAutomationWorkspaceSelectionKey(
   currentWorkspaceKey: string | null,
   preferredWorkspace?: Pick<
     AutomationWorkspaceOption,
-    "workspacePath" | "workspaceIdentity" | "projectId" | "hostId"
+    "workspacePath" | "projectId" | "hostId"
   >,
 ): string | null {
   const current = findAutomationWorkspaceOptionByKey(options, currentWorkspaceKey);

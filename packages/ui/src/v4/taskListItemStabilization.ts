@@ -8,7 +8,7 @@
 import type { ZCodeTaskMeta } from "@zcode/shared";
 
 export function buildTaskListItemIdentityKey(meta: ZCodeTaskMeta): string {
-  return `${meta.workspaceIdentity?.trim() || meta.workspacePath}::${meta.taskId}`;
+  return `${meta.workspacePath}::${meta.taskId}`;
 }
 
 /**

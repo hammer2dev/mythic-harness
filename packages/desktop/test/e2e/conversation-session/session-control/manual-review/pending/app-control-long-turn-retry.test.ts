@@ -49,7 +49,6 @@ interface SessionRef {
   sourceServerId: string;
   workspacePath: string;
   sessionId: string;
-  workspaceIdentity?: string;
   project?: { kind: "app"; sourceServerId: string; projectId: string };
 }
 interface Operation {

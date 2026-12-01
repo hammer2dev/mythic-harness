@@ -15,8 +15,7 @@ export interface WorkflowRunSaveTarget {
   projectId?: string | null;
   hostId?: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
 }
 
 export interface WorkflowRunSaveHost extends WorkflowRunSaveTarget {

@@ -5,8 +5,6 @@ export interface AppSessionControlBindingOptions {
   requestClient: ZCodeProtocolAgentServerContext["requestClient"];
   sessionId: string;
   workspacePath: string;
-  workspaceIdentity?: string;
-  sourceServerId?: string;
 }
 export interface AppSessionControlBinding {
   kind: "app";

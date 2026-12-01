@@ -5,7 +5,6 @@ import type { DatabaseSync } from "node:sqlite";
 import { pauseAutomationsForArchivedTask } from "#src/session/automationRepo.js";
 import {
   generateTraceId,
-  isRemoteWorkspaceIdentity,
   resolveWorkspaceKey,
   ZCODE_AGENT_PROVIDER,
 } from "@zcode/shared";
@@ -25,10 +24,6 @@ import {
   OWNERSHIP_DECIDED,
   readInheritedWorktreePlacement,
 } from "#src/project-storage/legacy-tasks.js";
-import {
-  assertRemoteProjectRoots,
-  assertRemoteTaskDirectories,
-} from "#src/project-storage/remote-policy.js";
 
 const executionDirectoriesSchema = z.array(z.string().min(1)).max(256);
 
@@ -86,14 +81,13 @@ function requireProject(db: DatabaseSync, id: string): VirtualProject {
  * 只允许本地、有项目归属、cwd 在 worktree 根内的组合；其他组合说明调用方装配错误，直接拒绝。
  */
 function resolveWorktreePlacement(input: {
-  task: { workspaceIdentity?: string };
+  task: { };
   projectId: string | null;
   cwd?: string;
   worktreeRoot?: string;
 }): { cwd: string; worktreeRoot: string } | null {
   if (input.cwd === undefined && input.worktreeRoot === undefined) return null;
   if (!input.cwd || !input.worktreeRoot) throw new Error("project.worktree-placement-incomplete");
-  if (input.task.workspaceIdentity?.trim()) throw new Error("project.worktree-local-only");
   if (!input.projectId) throw new Error("project.worktree-requires-project");
   const relativeCwd = relative(input.worktreeRoot, input.cwd);
   if (relativeCwd.startsWith("..") || isAbsolute(relativeCwd))
@@ -134,15 +128,9 @@ function resolveDirectories(
       projectHostId: project.hostId,
     });
   // A saved task keeps its accepted cwd and directories after the project roots are edited.
-  if (!row) assertRemoteTaskDirectories(ownerHostId, project, cwd);
   return {
     workspacePath,
     ...(workspacePath !== cwd ? { cwd } : {}),
-    ...(typeof row?.workspace_identity === "string"
-      ? { workspaceIdentity: row.workspace_identity }
-      : task.workspaceIdentity
-        ? { workspaceIdentity: task.workspaceIdentity }
-        : {}),
     projectId: project?.id ?? null,
     additionalDirectories:
       typeof row?.execution_directories === "string"
@@ -171,12 +159,6 @@ function readTasks(db: DatabaseSync): ProjectTask[] {
         ...(row.root_path && row.root_path !== row.workspace_path
           ? { cwd: String(row.root_path) }
           : {}),
-        workspaceIdentity:
-          row.workspace_identity === row.workspace_key
-            ? String(row.workspace_identity)
-            : isRemoteWorkspaceIdentity(String(row.workspace_key))
-              ? String(row.workspace_key)
-              : undefined,
         title: String(row.title_overridden === 1 ? row.title : (row.cli_title ?? "")),
         titleOverridden: row.title_overridden === 1 || row.cli_title_source === "custom",
         createdAt: Number(row.cli_created_at),
@@ -211,7 +193,7 @@ export class ProjectRepository implements ProjectRepositoryContract {
       // 2026-09-15 裁决：纯按 CLI 最后活动时间归档，不再看 last_outcome 与未读；
       // 只有置顶和 syncer 观察到的运行中会话除外。旧判据把 error / 无结果的老会话永远留在列表里。
       const candidates = this.db
-        .prepare(`SELECT workspace_key,workspace_path,workspace_identity,task_id FROM tasks
+        .prepare(`SELECT workspace_key,workspace_path,task_id FROM tasks
         WHERE archived=0 AND pinned=0 AND deleted=0 AND coalesce(cli_deleted,0)=0
         AND cli_updated_at < ? AND host_id=?`)
         .all(input.cutoff, this.ownerHostId ?? "local");
@@ -225,12 +207,6 @@ export class ProjectRepository implements ProjectRepositoryContract {
         result.push({
           workspacePath: String(row.workspace_path),
           taskId: String(row.task_id),
-          workspaceIdentity:
-            row.workspace_identity === row.workspace_key
-              ? String(row.workspace_identity)
-              : isRemoteWorkspaceIdentity(String(row.workspace_key))
-                ? String(row.workspace_key)
-                : undefined,
         });
       }
       return result;
@@ -250,16 +226,13 @@ export class ProjectRepository implements ProjectRepositoryContract {
         ? {
             deletedTasks: this.db
               .prepare(`
-        SELECT task_id AS taskId,workspace_path AS workspacePath,workspace_identity AS workspaceIdentity,host_id AS hostId
+        SELECT task_id AS taskId,workspace_path AS workspacePath,host_id AS hostId
         FROM tasks WHERE host_id=? AND (deleted=1 OR coalesce(cli_deleted,0)=1)`)
               .all(this.ownerHostId ?? "local")
               .map((row) => ({
                 taskId: String(row.taskId),
                 workspacePath: String(row.workspacePath),
                 hostId: String(row.hostId),
-                ...(typeof row.workspaceIdentity === "string"
-                  ? { workspaceIdentity: row.workspaceIdentity }
-                  : {}),
               })),
           }
         : {}),
@@ -282,7 +255,6 @@ export class ProjectRepository implements ProjectRepositoryContract {
       if (old && old.hostId !== hostId) throw new Error("project.cross-host-move");
       if (input.hostId && input.hostId !== hostId) throw new Error("project.host-immutable");
       const roots = [...new Set(input.roots ?? old?.roots.map((root) => root.rootPath) ?? [])];
-      assertRemoteProjectRoots(this.ownerHostId, roots);
       if (input.reuseExistingRoot) {
         if (hostId !== "local" || old || roots.length !== 1)
           throw new Error("project.invalid-directory-open");
@@ -384,7 +356,7 @@ export class ProjectRepository implements ProjectRepositoryContract {
       .run(Date.now(), Date.now(), id, this.ownerHostId ?? "local");
   }
 
-  hasProjectWorkspace(workspace: { workspacePath: string; workspaceIdentity?: string }): boolean {
+  hasProjectWorkspace(workspace: { workspacePath: string; }): boolean {
     const host = this.ownerHostId ?? "local";
     // 默认任务迁移会清空任务归属，但保留已软删项目的 roots；只有活跃 root 能单独证明归属。
     // 用户删除项目后保留的任务仍由下方 project_id 判定，不能被重新划进共享池。
@@ -466,7 +438,7 @@ export class ProjectRepository implements ProjectRepositoryContract {
       () =>
         this.db
           .prepare(
-            `SELECT c.session_id, t.workspace_path, t.workspace_identity
+            `SELECT c.session_id, t.workspace_path
             FROM session_creation_commands c
             LEFT JOIN tasks t ON t.workspace_key=c.workspace_key AND t.task_id=c.session_id
             WHERE c.client_id=? AND c.command_id=?`,
@@ -477,9 +449,6 @@ export class ProjectRepository implements ProjectRepositoryContract {
               throw new Error("project.creation-task-missing");
             const task = {
               workspacePath: row.workspace_path,
-              ...(typeof row.workspace_identity === "string"
-                ? { workspaceIdentity: row.workspace_identity }
-                : {}),
               taskId: String(row.session_id),
             };
             return {
@@ -531,13 +500,12 @@ export class ProjectRepository implements ProjectRepositoryContract {
       if (!existing) {
         // fork 正文先由 CLI 提交；Host 在 ACK 对 UI 可见之前持久化父任务归属，避免立即打开时空归属。
         this.db
-          .prepare(`INSERT INTO tasks(workspace_key,workspace_path,workspace_identity,task_id,created_at,updated_at,
+          .prepare(`INSERT INTO tasks(workspace_key,workspace_path,task_id,created_at,updated_at,
           host_id,root_path,project_id,handoff_pending,execution_directories,forked_from_task_id,worktree_root)
-          VALUES(?,?,?,?,0,0,?,?,?,?,?,?,?)`)
+          VALUES(?,?,?,0,0,?,?,?,?,?,?,?)`)
           .run(
             resolveWorkspaceKey(input.task),
             input.task.workspacePath,
-            input.task.workspaceIdentity ?? null,
             input.task.taskId,
             String(parent.host_id),
             inherited?.rootPath ?? String(parent.root_path),
@@ -613,12 +581,6 @@ export class ProjectRepository implements ProjectRepositoryContract {
             })
           : null;
       if (!readTask(this.db, task)) {
-        assertRemoteTaskDirectories(
-          this.ownerHostId,
-          input.projectId ? requireProject(this.db, input.projectId) : null,
-          task.workspacePath,
-          input.additionalDirectories,
-        );
         if (input.projectId) {
           const project = requireProject(this.db, input.projectId);
           if (project.deleted && input.additionalDirectories === undefined)
@@ -632,12 +594,11 @@ export class ProjectRepository implements ProjectRepositoryContract {
         }
         // 创建归属必须先于 CLI 首发；空事实不是假会话，列表只读取已有 CLI 事实的行。
         this.db
-          .prepare(`INSERT INTO tasks(workspace_key,workspace_path,workspace_identity,task_id,created_at,updated_at,host_id,root_path,project_id,handoff_pending,execution_directories,worktree_root)
-          VALUES(?,?,?,?,0,0,?,?,?,?,?,?)`)
+          .prepare(`INSERT INTO tasks(workspace_key,workspace_path,task_id,created_at,updated_at,host_id,root_path,project_id,handoff_pending,execution_directories,worktree_root)
+          VALUES(?,?,?,0,0,?,?,?,?,?,?)`)
           .run(
             key,
             task.workspacePath,
-            task.workspaceIdentity ?? null,
             task.taskId,
             host,
             placement?.cwd ?? inherited?.rootPath ?? task.workspacePath,
@@ -696,15 +657,12 @@ export class ProjectRepository implements ProjectRepositoryContract {
     // 删除检查必须把正在创建的任务也算作"使用中"。
     return this.db
       .prepare(
-        "SELECT task_id,workspace_path,workspace_identity,project_id,cli_title,title,archived FROM tasks WHERE host_id=? AND worktree_root=? AND deleted=0 AND coalesce(cli_deleted,0)=0 ORDER BY cli_updated_at DESC,task_id",
+        "SELECT task_id,workspace_path,project_id,cli_title,title,archived FROM tasks WHERE host_id=? AND worktree_root=? AND deleted=0 AND coalesce(cli_deleted,0)=0 ORDER BY cli_updated_at DESC,task_id",
       )
       .all(this.ownerHostId ?? "local", input.worktreeRoot)
       .map((row) => ({
         taskId: String(row.task_id),
         workspacePath: String(row.workspace_path),
-        ...(typeof row.workspace_identity === "string"
-          ? { workspaceIdentity: row.workspace_identity }
-          : {}),
         projectId: typeof row.project_id === "string" ? row.project_id : null,
         title: String(row.cli_title || row.title || ""),
         archived: Number(row.archived) === 1,

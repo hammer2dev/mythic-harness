@@ -488,6 +488,43 @@ describe("Upstream replay server", () => {
     expect((await secondReader.read()).done).toBe(true);
   });
 
+  it("sends fault-stream events before a delayed capture and reports capture failure on stop", async () => {
+    const releaseCapture = Promise.withResolvers<void>();
+    const captureError = new Error("fault-stream capture write failed");
+    let captureStarted = false;
+    const { artifactPath, server } = await startFixtureServer("end", "events", {
+      faultStream: true,
+      artifactWriter: async (path, value) => {
+        const snapshot = value as E2ENetworkCaptureArtifact;
+        if (!captureStarted && snapshot.records.length) {
+          captureStarted = true;
+          await releaseCapture.promise;
+          throw captureError;
+        }
+        await writeFile(path, JSON.stringify(snapshot), "utf-8");
+      },
+    });
+    try {
+      const response = await fetch(`${server.baseUrl}/messages`, {
+        body: JSON.stringify({ messages: [{ role: "user", content: "SSE_CLOSE_MODE_PROBE" }] }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+        signal: AbortSignal.timeout(2000),
+      });
+      expect(response.status).toBe(200);
+      await expect(response.text()).resolves.toBe(SSE_EVENT_TEXT);
+      expect(captureStarted).toBe(true);
+    } finally {
+      releaseCapture.resolve();
+    }
+    activeServers.splice(activeServers.indexOf(server), 1);
+    await expect(server.stop()).rejects.toHaveProperty("cause", captureError);
+    const artifact = JSON.parse(await readFile(artifactPath, "utf-8")) as E2ENetworkCaptureArtifact;
+    expect(artifact.records).toMatchObject([
+      { replay: { fixtureId: "sse-close-mode-end" }, status: "complete", statusCode: 200 },
+    ]);
+  });
+
   it("closes the listener when the initial artifact write fails", async () => {
     const tempDir = await mkdtemp(join(tmpdir(), "zcode-upstream-start-failure-"));
     tempDirs.push(tempDir);
@@ -1107,6 +1144,7 @@ async function startFixtureServer(
   format: "events" | "chunks" | "body" = "events",
   options: {
     artifactWriter?: Parameters<typeof startUpstreamReplayServer>[0]["artifactWriter"];
+    faultStream?: boolean;
   } = {},
 ) {
   const tempDir = await mkdtemp(join(tmpdir(), "zcode-upstream-replay-"));
@@ -1120,6 +1158,7 @@ async function startFixtureServer(
         fixtures: [
           {
             id: `sse-close-mode-${closeMode}`,
+            ...(options.faultStream ? { metadata: { timingPolicy: "fault-stream" } } : {}),
             match: {
               bodyIncludes: ["SSE_CLOSE_MODE_PROBE"],
               method: "POST",

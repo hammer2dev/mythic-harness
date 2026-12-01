@@ -172,7 +172,7 @@ it.each(["desktop-continuous", "web-remote-replayable"] as const)(
     for (const isolation of [
       { sessionId: "other" },
       { workspaceKey: "/other" },
-      { remoteSessionId: "other" },
+      { attachmentSessionId: "other" },
       { windowId: 2 },
       { browserGeneration: 2 },
       {

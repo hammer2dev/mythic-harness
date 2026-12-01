@@ -121,24 +121,22 @@ function WorkflowSavedSourceBadge({ saved }: { saved: WorkflowSavedSource }) {
 export function WorkflowPermissionBlock({
   onSettingsBlockedChange,
   onSettingsChange,
-  remoteSessionId,
+  attachmentSessionId,
   request,
   sessionModel,
   settingsDisabled = false,
-  workspaceIdentity,
   workspacePath,
 }: {
   /** 所选子代理模型不可用：Allow 要等用户换一个。 */
   onSettingsBlockedChange?: (blocked: boolean) => void;
   /** 用户在窗里改了设置：只含改过的字段；全改回去即 undefined。 */
   onSettingsChange?: (content: WorkflowAskSettingsContent | undefined) => void;
-  remoteSessionId?: string;
+  attachmentSessionId?: string;
   request: ZCodePermissionRequest;
   /** 会话当前模型：「会话模型」那一项的名字。 */
   sessionModel?: { providerId: string; modelId: string };
   /** 应答在途：控件与选项一起禁用。 */
   settingsDisabled?: boolean;
-  workspaceIdentity?: string;
   /** 会话模型清单的作用域（PermissionDialog 给）：模型菜单与 provider 名都从它读。 */
   workspacePath?: string;
 }) {
@@ -172,7 +170,7 @@ export function WorkflowPermissionBlock({
   // window」）；缺席（旧 agent）即只画调用设了的字段，纯文本——agent 会丢掉的改动，窗里就不提供。
   const adjustable = readWorkflowAdjustableSettings(request.raw);
   // 模型清单要有作用域才读得到；读不到时模型那一行退成一句话，上界照样可调。
-  const hasModelScope = Boolean(workspacePath?.trim() || workspaceIdentity?.trim());
+  const hasModelScope = Boolean(workspacePath?.trim() || undefined);
   // 规范串只进 tooltip：屏幕上说模型名（必要时加思考强度），拼名规则与模型菜单同一条。
   const subagentModelProviderName = useWorkflowSubagentModelProviderName(workspacePath);
   const describedSubagentModel = useMemo(
@@ -311,8 +309,7 @@ export function WorkflowPermissionBlock({
           input={request.raw}
           scope={{
             workspacePath: workspacePath ?? "",
-            ...(workspaceIdentity === undefined ? {} : { workspaceIdentity }),
-            ...(remoteSessionId === undefined ? {} : { remoteSessionId }),
+            ...(attachmentSessionId === undefined ? {} : { attachmentSessionId }),
             ...(sessionModel === undefined ? {} : { sessionModel }),
           }}
           {...(onSettingsChange === undefined ? {} : { onContentChange: onSettingsChange })}

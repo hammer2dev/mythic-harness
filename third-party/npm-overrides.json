@@ -533,6 +533,12 @@
     "source": "https://raw.githubusercontent.com/rrweb-io/rrweb/%40rrweb%2Futils%402.0.0/LICENSE"
   },
   {
+    "package": "standardwebhooks@1.3.0",
+    "file": "third-party/upstream/5ec8c7b26b64d881a6706617bed25c049f97f2f35de034c756de8546fd6dbe27.txt",
+    "sha256": "5ec8c7b26b64d881a6706617bed25c049f97f2f35de034c756de8546fd6dbe27",
+    "source": "https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/daee8284cfe9d4e435ec16e3e68a8f30084d6aaf/libraries/LICENSE"
+  },
+  {
     "package": "@electron-internal/extract-zip@1.0.5",
     "repo": "electron/extract-zip",
     "refs": [

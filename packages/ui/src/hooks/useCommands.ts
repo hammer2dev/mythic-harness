@@ -15,7 +15,6 @@ interface UseCommandsOptions {
   // 于是 B 的路径会被发往 A 的 remote host。改为必传，由调用方按 target 解析后注入。
   commandsService: ICommandsService;
   workspacePath?: string;
-  workspaceIdentity?: string;
   /** 远端「用户」的 authority；同 home 的两台设备只靠它区分。 */
   cacheAuthorityKey?: string;
   enabled?: boolean;
@@ -25,7 +24,6 @@ export function useCommands(options: UseCommandsOptions) {
   const {
     commandsService,
     workspacePath,
-    workspaceIdentity,
     cacheAuthorityKey,
     enabled = true,
   } = options;
@@ -38,7 +36,6 @@ export function useCommands(options: UseCommandsOptions) {
   const error = useCommandsStore((state) => state.error);
   const operatingCommandId = useCommandsStore((state) => state.operatingCommandId);
   const loadedWorkspacePath = useCommandsStore((state) => state.loadedWorkspacePath);
-  const loadedWorkspaceIdentity = useCommandsStore((state) => state.loadedWorkspaceIdentity);
   const loadedAuthorityKey = useCommandsStore((state) => state.loadedAuthorityKey);
   // commandsStore 是单例，Scope 可在同一页面切 target。投影尚未对齐当前 target 时
   // 不能把上一个 host 的命令交给调用方渲染——那些行的 filePath 属于别的主机，一旦被
@@ -46,8 +43,8 @@ export function useCommands(options: UseCommandsOptions) {
   // 路径相同、都没有 identity，必须再比对 authority。
   const projectionMatchesTarget =
     (loadedAuthorityKey ?? "") === (cacheAuthorityKey?.trim() || "") &&
-    (loadedWorkspaceIdentity?.trim() || loadedWorkspacePath || "") ===
-      (workspaceIdentity?.trim() || workspacePath || "");
+    (loadedWorkspacePath || "") ===
+      (workspacePath || "");
   const initialize = useCommandsStore((state) => state.initialize);
   const refreshStore = useCommandsStore((state) => state.refresh);
   const createStore = useCommandsStore((state) => state.createCommand);
@@ -59,8 +56,8 @@ export function useCommands(options: UseCommandsOptions) {
     if (!enabled) {
       return;
     }
-    void initialize(workspacePath, commandsService, workspaceIdentity, cacheAuthorityKey);
-  }, [enabled, workspacePath, workspaceIdentity, cacheAuthorityKey, commandsService, initialize]);
+    void initialize(workspacePath, commandsService, undefined, cacheAuthorityKey);
+  }, [enabled, workspacePath, cacheAuthorityKey, commandsService, initialize]);
 
   const refresh = useCallback(() => refreshStore(commandsService), [commandsService, refreshStore]);
 

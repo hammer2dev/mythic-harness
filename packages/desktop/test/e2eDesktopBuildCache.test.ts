@@ -10,6 +10,7 @@ import {
   createE2EDesktopBuildFingerprint,
   ensureE2EDesktopBuild,
   isE2EDesktopBuildCacheHit,
+  normalizeE2EDesktopBuildEnv,
   resolveE2EDesktopBuildInputPaths,
   withE2EDesktopBuildLock,
   writeE2EDesktopBuildStampAtomic,
@@ -22,6 +23,18 @@ afterEach(() => {
 });
 
 describe("desktop E2E build cache", () => {
+  it("defaults telemetry capture to loopback and preserves explicit endpoint values", () => {
+    expect(normalizeE2EDesktopBuildEnv({}).ZCODE_TELEMETRY_REPORT_ENDPOINT).toBe(
+      "http://127.0.0.1:1/api/v1/event/report",
+    );
+    for (const endpoint of ["", "http://127.0.0.1:4321/api/v1/event/report"]) {
+      expect(
+        normalizeE2EDesktopBuildEnv({ ZCODE_TELEMETRY_REPORT_ENDPOINT: endpoint })
+          .ZCODE_TELEMETRY_REPORT_ENDPOINT,
+      ).toBe(endpoint);
+    }
+  });
+
   it("invalidates when source or git HEAD changes", () => {
     mkdirSync(resolve(ROOT, "src"), { recursive: true });
     writeFileSync(resolve(ROOT, "src/main.ts"), "export const value = 1;\n");

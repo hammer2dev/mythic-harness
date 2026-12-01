@@ -62,10 +62,7 @@ describe("project removal persists across restart E2E", () => {
     await reloadElectronSessionPreservingBrowserProfile(browser, {
       afterElectronProcessExit: async () => {
         await seedSettings({
-          lastWorkspaceSession: [
-            { kind: "local", workspacePath: DEFAULT_WORKSPACE },
-            { kind: "local", workspacePath: closedWorkspacePath },
-          ],
+          lastActiveWorkspace: { kind: "local", workspacePath: DEFAULT_WORKSPACE },
           lastActiveTabIndex: 0,
         });
       },

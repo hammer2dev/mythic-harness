@@ -8,10 +8,8 @@ import {
   Import,
   Plus,
   Trash2,
-  UploadCloud,
   WandSparkles,
 } from "lucide-react";
-import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { Button } from "@/components/ui/button.js";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog.js";
 import { Switch } from "@/components/ui/switch.js";
@@ -21,7 +19,6 @@ import type {
   SkillDiagnosticCode,
   SkillSummary,
   SkillsCapability,
-  RemoteTarget,
 } from "@zcode/shared";
 import type { IServiceAccessor } from "@zcode/services";
 import { ZCODE_AGENT_PROVIDER } from "@zcode/shared";
@@ -52,13 +49,8 @@ import {
 } from "@/settings/pluginStoreListing.js";
 import { groupSkillsByPlugin } from "@/settings/pluginManagedResourceGroups.js";
 import { SkillsImportDialog } from "@/settings/ExternalAgentImportDialog.js";
-import {
-  formatRemoteSyncTargetLabel,
-  shouldShowRemoteSyncActions,
-  useSettingsDataSyncEntry,
-} from "@/data-sync/index.js";
 import { refreshSharedSkillStoreForWorkspace } from "@/lib/skillStoreRefresh.js";
-import { buildSourceSettingsProjectionKey } from "@/settings/settingsSourceWorkspace.js";
+import { buildSettingsProjectionKey as buildSourceSettingsProjectionKey } from "@/lib/settingsProjectionKey.js";
 import { usePluginManagementStore } from "@/store/pluginManagementStore.js";
 import {
   groupScopedSkillsBySource,
@@ -145,10 +137,6 @@ function SkillPathDetailField({
 
 interface SkillsSectionProps {
   workspacePath?: string | null;
-  workspaceIdentity?: string;
-  remoteSessionId?: string;
-  remoteTarget?: RemoteTarget;
-  isWebRemoteControl?: boolean;
   scopeFilter: "user" | "workspace";
   searchQuery: string;
   onVisibleCountChange?: (count: number) => void;
@@ -157,18 +145,12 @@ interface SkillsSectionProps {
   onOpenPluginStore?: () => void;
   showMarketplaceBreadcrumb?: boolean;
   reportDetailBreadcrumb?: boolean;
-  /** Scope 选中在线远端设备的「用户」时为该设备；同步按钮只在此时显示。 */
-  dataSyncSourceServerId?: string | null;
   unscopedServices?: IServiceAccessor;
   cacheAuthorityKey?: string;
 }
 
 export function SkillsSection({
   workspacePath,
-  workspaceIdentity,
-  remoteSessionId,
-  remoteTarget,
-  isWebRemoteControl = false,
   scopeFilter,
   searchQuery,
   onVisibleCountChange,
@@ -177,7 +159,6 @@ export function SkillsSection({
   onOpenPluginStore,
   showMarketplaceBreadcrumb = false,
   reportDetailBreadcrumb = false,
-  dataSyncSourceServerId,
   unscopedServices,
   cacheAuthorityKey,
 }: SkillsSectionProps) {
@@ -191,19 +172,18 @@ export function SkillsSection({
     [availablePlugins],
   );
   const pluginWorkspacePath = usePluginManagementStore((state) => state.workspacePath);
-  const pluginWorkspaceIdentity = usePluginManagementStore((state) => state.workspaceIdentity);
   const pluginConfigScope = usePluginManagementStore((state) => state.configScope);
   const initializePlugins = usePluginManagementStore((state) => state.initialize);
   // useConfirmDialog 是纯 Zustand selector（不含 useState），放在这里不会影响 SkillsSection
   // 既有的「按 useState 调用次序」单测桩（见下方 selectedSkill 附近的注释）。
   const confirmDialog = useConfirmDialog();
   const activeWorkspacePath = workspacePath ?? null;
-  const activeWorkspaceIdentity = workspaceIdentity;
+  const activeWorkspaceKey = undefined;
   const targetServiceResolution = useWorkspaceServicesResolution(
     activeWorkspacePath,
-    remoteSessionId,
-    activeWorkspaceIdentity,
-    remoteTarget,
+    null,
+    activeWorkspaceKey,
+    null,
     { unscopedServices, forceUnscoped: Boolean(cacheAuthorityKey || unscopedServices) },
   );
   // PluginsSection 已把 Scope target 传入，但 Skills 仍从当前 ServiceProvider
@@ -225,7 +205,6 @@ export function SkillsSection({
   const latestRequestIdRef = useRef(0);
   const activeSkillTargetKey = buildSourceSettingsProjectionKey(
     activeWorkspacePath,
-    activeWorkspaceIdentity,
     cacheAuthorityKey,
   );
   const projectionMatchesTarget =
@@ -235,13 +214,12 @@ export function SkillsSection({
     if (!activeWorkspacePath || !targetServiceResolution.rpcReady) return;
     void initializePlugins({
       workspacePath: activeWorkspacePath,
-      workspaceIdentity: activeWorkspaceIdentity,
       authorityKey: cacheAuthorityKey,
       configScope: scopeFilter,
       pluginService: pluginManagementService,
     });
   }, [
-    activeWorkspaceIdentity,
+    activeWorkspaceKey,
     activeWorkspacePath,
     cacheAuthorityKey,
     initializePlugins,
@@ -251,22 +229,6 @@ export function SkillsSection({
   ]);
 
   const workspaceLabel = getWorkspaceBasename(activeWorkspacePath);
-  const connectedRemoteSyncTarget =
-    targetServiceResolution.rpcReady &&
-    shouldShowRemoteSyncActions({ remoteSessionId, remoteTarget, isWebRemoteControl }) &&
-    activeWorkspacePath
-      ? remoteTarget
-      : null;
-  const remoteSkillSyncTargetLabel = connectedRemoteSyncTarget
-    ? formatRemoteSyncTargetLabel(connectedRemoteSyncTarget, activeWorkspacePath ?? "")
-    : "";
-  const dataSync = useSettingsDataSyncEntry({
-    category: "skills",
-    sourceServerId: dataSyncSourceServerId,
-    onPushFinished: async () => {
-      await Promise.all([refresh(), refreshSharedSkillStoreForCurrentWorkspace()]);
-    },
-  });
 
   const renderScopeLabel = useCallback(
     (skill: SkillSummary): string => {
@@ -319,7 +281,6 @@ export function SkillsSection({
       }
       const requestTargetKey = buildSourceSettingsProjectionKey(
         activeWorkspacePath,
-        activeWorkspaceIdentity,
         cacheAuthorityKey,
       );
       setLoading(showBlockingLoading);
@@ -328,7 +289,6 @@ export function SkillsSection({
       try {
         const result = await skillsService.list({
           workspacePath: activeWorkspacePath,
-          workspaceIdentity: activeWorkspaceIdentity,
           provider: ZCODE_AGENT_PROVIDER,
         });
         if (requestId !== latestRequestIdRef.current) {
@@ -349,7 +309,7 @@ export function SkillsSection({
       }
     },
     [
-      activeWorkspaceIdentity,
+      activeWorkspaceKey,
       activeWorkspacePath,
       cacheAuthorityKey,
       skillsService,
@@ -377,10 +337,9 @@ export function SkillsSection({
   const refreshSharedSkillStoreForCurrentWorkspace = useCallback(async () => {
     await refreshSharedSkillStoreForWorkspace({
       workspacePath: activeWorkspacePath,
-      workspaceIdentity: activeWorkspaceIdentity,
       skillsService,
     });
-  }, [activeWorkspaceIdentity, activeWorkspacePath, skillsService]);
+  }, [activeWorkspaceKey, activeWorkspacePath, skillsService]);
 
   const setEnabled = useCallback(
     async (skillId: string, enabled: boolean) => {
@@ -393,7 +352,6 @@ export function SkillsSection({
       try {
         await skillsService.setEnabled({
           workspacePath: activeWorkspacePath,
-          workspaceIdentity: activeWorkspaceIdentity,
           provider: effectiveProvider,
           scope: targetSkill?.scope,
           skillId,
@@ -401,7 +359,6 @@ export function SkillsSection({
         });
         await invalidateDeferredDraftSessionForSkillChange({
           workspacePath: activeWorkspacePath,
-          workspaceIdentity: activeWorkspaceIdentity,
           reason: "settings-skill-enabled",
         });
         await Promise.all([loadSkills(false), refreshSharedSkillStoreForCurrentWorkspace()]);
@@ -412,7 +369,7 @@ export function SkillsSection({
       }
     },
     [
-      activeWorkspaceIdentity,
+      activeWorkspaceKey,
       activeWorkspacePath,
       loadSkills,
       refreshSharedSkillStoreForCurrentWorkspace,
@@ -443,12 +400,10 @@ export function SkillsSection({
       try {
         await skillsService.deleteSkill({
           workspacePath: activeWorkspacePath,
-          workspaceIdentity: activeWorkspaceIdentity,
           skillId: skill.id,
         });
         await invalidateDeferredDraftSessionForSkillChange({
           workspacePath: activeWorkspacePath,
-          workspaceIdentity: activeWorkspaceIdentity,
           reason: "settings-skill-delete",
         });
         if (selectedSkill?.id === skill.id) {
@@ -460,7 +415,7 @@ export function SkillsSection({
       }
     },
     [
-      activeWorkspaceIdentity,
+      activeWorkspaceKey,
       activeWorkspacePath,
       confirmDialog,
       intl,
@@ -473,8 +428,7 @@ export function SkillsSection({
   const scopedProviderSkills = useMemo(() => {
     const allProviderSkills = filterSkillsForProvider(skills, ZCODE_AGENT_PROVIDER);
     const pluginStoreMatchesTarget =
-      (pluginWorkspaceIdentity?.trim() || pluginWorkspacePath || "") ===
-        (activeWorkspaceIdentity?.trim() || activeWorkspacePath || "") &&
+      (pluginWorkspacePath || "") === (activeWorkspacePath || "") &&
       pluginConfigScope === scopeFilter;
     return selectSkillsForScope(
       allProviderSkills,
@@ -482,10 +436,9 @@ export function SkillsSection({
       scopeFilter,
     );
   }, [
-    activeWorkspaceIdentity,
+    activeWorkspaceKey,
     activeWorkspacePath,
     installedPlugins,
-    pluginWorkspaceIdentity,
     pluginWorkspacePath,
     pluginConfigScope,
     plugins,
@@ -535,7 +488,7 @@ export function SkillsSection({
 
     // v4 迁移删除旧 pendingComposerPrefill 后，这个入口仍手工操作 session
     // store，只剩返回聊天页的导航，skill-creator 文本没有进入新 Composer。统一委托
-    // Root 的新任务入口，让草稿持久化、workspaceIdentity 隔离和 Composer 插入保持单一路径。
+    // Root 的新任务入口，让草稿持久化、workspacePath 隔离和 Composer 插入保持单一路径。
     onCreateTask({
       provider: effectiveProvider,
       initialPrompt: `${markdown} `,
@@ -679,23 +632,6 @@ export function SkillsSection({
       newActionId="settings.skills.create.open"
     />
   );
-  const remoteSyncAction = dataSync.visible ? (
-    <ControlHintTooltip title={intl.formatMessage({ id: "settings.skills.remoteSync.open" })}>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-lg"
-        data-testid="data-sync-entry-skills"
-        disabled={dataSync.disabled}
-        aria-label={intl.formatMessage({
-          id: "settings.skills.remoteSync.open",
-        })}
-        onClick={dataSync.open}
-      >
-        <UploadCloud className="size-3.5" aria-hidden="true" />
-      </Button>
-    </ControlHintTooltip>
-  ) : null;
 
   return (
     <div className="space-y-4">
@@ -719,16 +655,6 @@ export function SkillsSection({
               : () => setSelectedSkill(null)
           }
         />
-      ) : null}
-      {remoteSyncAction ? <div className="flex justify-end">{remoteSyncAction}</div> : null}
-
-      {connectedRemoteSyncTarget ? (
-        <div className="rounded-lg border border-border bg-card px-3 py-2 text-ui-base text-foreground-subtle">
-          {intl.formatMessage(
-            { id: "settings.skills.remoteContext" },
-            { target: remoteSkillSyncTargetLabel },
-          )}
-        </div>
       ) : null}
 
       {targetServiceResolution.rpcReady && diagnostics.length > 0 ? (
@@ -984,19 +910,16 @@ export function SkillsSection({
       <SkillsImportDialog
         open={importDialogOpen && targetServiceResolution.rpcReady}
         workspacePath={activeWorkspacePath}
-        workspaceIdentity={activeWorkspaceIdentity}
         settingsSyncService={targetServiceResolution.services.settingsSyncService}
         onOpenChange={setImportDialogOpen}
         onImported={async () => {
           await invalidateDeferredDraftSessionForSkillChange({
             workspacePath: activeWorkspacePath,
-            workspaceIdentity: activeWorkspaceIdentity,
             reason: "settings-skill-import",
           });
           await refresh();
         }}
       />
-      {dataSync.dialog}
     </div>
   );
 }

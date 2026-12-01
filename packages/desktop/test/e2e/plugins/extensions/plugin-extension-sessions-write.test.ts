@@ -6,29 +6,17 @@
 //   它在输入框状态栏有一个命令：每次点击读一次用例写的步骤文件，按顺序执行 ctx.sessions.* 操作，结果写日志。
 // - 模型用 replay（plugin-extension-sessions-write.json）：创建、发送、换模型（只在请求体是 deepseek-v4-pro 时命中）
 //   与中断（受控流闸门）各一个夹具。
-// - 手机：wdio 的远控夹具起本地 Web 前端与假 relay（web-remote-control-auth-gate-fixture.ts 登记了本 spec）。
-// 运行时证据：Main 日志（fixture 的 E2E_WRITES_*）、Window Host 项目树、审计文件、桌面与手机的 DOM、截图。
+// 运行时证据：Main 日志（fixture 的 E2E_WRITES_*）、Window Host 项目树、审计文件、桌面 DOM、截图。
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { chromium, type Browser, type Page } from "playwright-core";
 import { ServiceChannels } from "@zcode/shared";
 import { EXTENSION_SESSION_CONSENT_REVISION } from "@zcode/shared/extension-host";
 import type { ProjectTask, ProjectTree } from "@zcode/services";
 import {
   TID_EXTENSION_PERMISSIONS,
   TID_EXTENSION_PERMISSIONS_ACTION,
-  TID_SETTINGS_BACK_BUTTON,
-  TID_SETTINGS_PAGE,
-  TID_TASK_ITEM,
-  TID_V4_SESSION_PANE,
-  testId,
 } from "@zcode/shared/test-ids";
-import {
-  DEFAULT_WORKSPACE,
-  clearAppData,
-  clickTestIdByDom,
-  getE2EAppDataPaths,
-} from "#e2e/helpers/desktop-app";
+import { DEFAULT_WORKSPACE, clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { resolveE2EStorageRoot } from "#e2e/helpers/e2e-runtime-paths";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart-runtime";
 import {
@@ -43,8 +31,6 @@ import {
   installHandoffRpcProbe,
   restoreHandoffProbes,
 } from "#e2e/helpers/remote-project-handoff-probe";
-import { openMobilePairingPage, seedMobileFixtureLogin } from "#e2e/helpers/mobile-pairing";
-import { obtainUnreadPairingUrl, showMobileTaskHome } from "#e2e/helpers/web-remote-unread";
 import {
   UPSTREAM_PROVIDER_ID,
   UPSTREAM_SECONDARY_MODEL,
@@ -57,6 +43,7 @@ import {
 } from "#e2e/helpers/v4-conversation";
 import {
   capturePluginManualReview,
+  leavePluginManagementSettings,
   openInstalledPluginSettingsDetail,
   openPluginManagementSettings,
   requirePluginManualReview,
@@ -91,7 +78,6 @@ interface SessionRef {
   sourceServerId: string;
   workspacePath: string;
   sessionId: string;
-  workspaceIdentity?: string;
   project?: { kind: "app"; sourceServerId: string; projectId: string };
 }
 interface Op {
@@ -262,16 +248,32 @@ async function readPermissions(): Promise<PermissionsUi | null> {
   );
 }
 
-/** 从插件详情页回到工作区：详情页的返回先回到插件列表，再返回才离开设置页。 */
+/** 插件管理已是工作区主视图：用商店自己的返回或工作区顶部返回离开。 */
 async function leaveSettings(): Promise<void> {
-  await browser.waitUntil(
-    async () => {
-      if (!(await $(`[data-testid="${TID_SETTINGS_PAGE}"]`).isExisting())) return true;
-      await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, { timeout: 5000 }).catch(() => undefined);
-      return false;
-    },
-    { timeout: 30000, interval: 500, timeoutMsg: "the settings page should close" },
-  );
+  await leavePluginManagementSettings();
+  try {
+    await browser.waitUntil(
+      () =>
+        browser.execute(() => Boolean(document.querySelector('[data-testid="v4-composer-input"]'))),
+      {
+        timeout: 15000,
+        timeoutMsg: "returning from the plugin store did not restore the composer",
+      },
+    );
+  } catch (error) {
+    const debug = await browser.execute(() => ({
+      text: document.body.innerText.replace(/\s+/g, " ").slice(0, 600),
+      composer: Boolean(document.querySelector('[data-testid="v4-composer-input"]')),
+      slot: document.querySelector('[data-testid="extension-composer-status"]') !== null,
+      view: document.querySelector('[data-testid="workspace-primary-navigation"]')
+        ? "primary-navigation"
+        : "unknown",
+    }));
+    throw new Error(
+      `returning from the plugin store did not restore the composer; debug=${JSON.stringify(debug)}`,
+      { cause: error },
+    );
+  }
 }
 
 async function readAudit(): Promise<{ text: string; lines: Array<Record<string, unknown>> }> {
@@ -291,20 +293,12 @@ async function readAudit(): Promise<{ text: string; lines: Array<Record<string, 
 }
 
 describe("PLM-EXT-P3C 扩展经 ctx.sessions.* 写会话", () => {
-  let sessionId = "";
-  let mobile: Browser | undefined;
-  let page: Page | undefined;
-
   after(async () => {
     evidence.screenshots = screenshots;
     await writeFile(
       join(artifacts, "plm-ext-p3c-evidence.json"),
       JSON.stringify(evidence, null, 2),
     ).catch(() => undefined);
-    await page
-      ?.screenshot({ path: join(artifacts, "plm-ext-p3c-mobile-last.png") })
-      .catch(() => {});
-    await mobile?.close();
     await restoreHandoffProbes().catch(() => undefined);
     await clearAppData();
   });
@@ -355,7 +349,7 @@ describe("PLM-EXT-P3C 扩展经 ctx.sessions.* 写会话", () => {
       creation: "created",
       firstInput: "accepted",
     });
-    sessionId = created!.ok!.session!.sessionId;
+    const sessionId = created!.ok!.session!.sessionId;
     expect(created!.ok!.session!.project?.projectId).toBe(project.projectId);
     expect(createdAgain!.ok?.session?.sessionId).toBe(sessionId);
     // 新建后立即订阅：第一个事件必须是 reset，不能是 unavailable。
@@ -608,7 +602,6 @@ describe("PLM-EXT-P3C 扩展经 ctx.sessions.* 写会话", () => {
       {
         taskId: failId,
         workspacePath: failTask.workspacePath,
-        ...(failTask.workspaceIdentity ? { workspaceIdentity: failTask.workspaceIdentity } : {}),
       },
     ]);
     const [sentAfterDelete] = await runStep("send-after-delete", [
@@ -627,57 +620,4 @@ describe("PLM-EXT-P3C 扩展经 ctx.sessions.* 写会话", () => {
     ]);
   });
 
-  it("手机远控显示同样的「来自插件」标识", async function () {
-    this.timeout(300000);
-    requirePluginManualReview();
-    expect(sessionId).toBeTruthy();
-    const endpoint = process.env.ZCODE_WEB_REMOTE_CONTROL_URL;
-    if (!endpoint) throw new Error("the mobile Web fixture is not configured for this spec");
-    const pairingUrl = await obtainUnreadPairingUrl(new URL(endpoint).origin);
-    mobile = await chromium.launch({
-      ...(process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE
-        ? { executablePath: process.env.ZCODE_E2E_MOBILE_BROWSER_EXECUTABLE }
-        : { channel: "chrome" }),
-      headless: true,
-    });
-    const context = await mobile.newContext({
-      viewport: { width: 390, height: 844 },
-      isMobile: true,
-      hasTouch: true,
-      locale: "zh-CN",
-    });
-    await seedMobileFixtureLogin(context);
-    page = await context.newPage();
-    await openMobilePairingPage(page, pairingUrl, {
-      artifactDir: artifacts,
-      caseMarker: "P3C",
-      phase: "pairing",
-      readySelector: '[data-testid="sidebar"], [data-mobile-page="chat"]',
-    });
-    await showMobileTaskHome(page);
-    for (const toggle of await page.getByTestId("virtual-project-toggle").all()) {
-      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-    }
-    await page.getByTestId(testId(TID_TASK_ITEM, sessionId)).first().click();
-    await page
-      .locator(`[data-testid^="${TID_V4_SESSION_PANE}-"][data-session-id="${sessionId}"]`)
-      .waitFor();
-    await page.locator(LABEL_SELECTOR).first().waitFor();
-    const mobileLabels = await page.locator(LABEL_SELECTOR).allTextContents();
-    evidence.mobileLabels = mobileLabels;
-    expect(mobileLabels).toEqual([
-      LABELS["zh-CN"],
-      LABELS["zh-CN"],
-      LABELS["zh-CN"],
-      LABELS["zh-CN"],
-    ]);
-    const layout = await page.evaluate(() => ({
-      width: window.innerWidth,
-      overflow: document.documentElement.scrollWidth > window.innerWidth,
-    }));
-    expect(layout).toEqual({ width: 390, overflow: false });
-    const shot = join(artifacts, "plm-ext-p3c-mobile-labels-zh-CN-light.png");
-    await page.screenshot({ path: shot });
-    screenshots.push(shot);
-  });
 });

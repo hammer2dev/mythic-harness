@@ -7,12 +7,12 @@ const DEFAULT_POLICY: WorkspaceHookPolicy = Object.freeze({
 });
 
 export interface WorkspaceHookPolicyChange {
-  workspaceIdentity?: string;
+  workspacePath?: string;
   policy: WorkspaceHookPolicy;
 }
 
 export interface WorkspaceHookPolicyProvider {
-  getPolicy(workspaceIdentity: string): WorkspaceHookPolicy;
+  getPolicy(workspaceAnchor: string): WorkspaceHookPolicy;
   subscribe(listener: (change: WorkspaceHookPolicyChange) => void): () => void;
 }
 
@@ -25,8 +25,8 @@ export class InMemoryWorkspaceHookPolicyProvider implements WorkspaceHookPolicyP
     this.defaultPolicy = workspaceHookPolicySchema.parse(defaultPolicy);
   }
 
-  getPolicy(workspaceIdentity: string): WorkspaceHookPolicy {
-    return this.policies.get(workspaceIdentity) ?? this.defaultPolicy;
+  getPolicy(workspaceAnchor: string): WorkspaceHookPolicy {
+    return this.policies.get(workspaceAnchor) ?? this.defaultPolicy;
   }
 
   subscribe(listener: (change: WorkspaceHookPolicyChange) => void): () => void {
@@ -34,16 +34,16 @@ export class InMemoryWorkspaceHookPolicyProvider implements WorkspaceHookPolicyP
     return () => this.listeners.delete(listener);
   }
 
-  setWorkspacePolicy(workspaceIdentity: string, policy: WorkspaceHookPolicy): void {
+  setWorkspacePolicy(workspaceAnchor: string, policy: WorkspaceHookPolicy): void {
     const next = workspaceHookPolicySchema.parse(policy);
-    if (samePolicy(this.policies.get(workspaceIdentity), next)) return;
-    this.policies.set(workspaceIdentity, next);
-    this.emit({ workspaceIdentity, policy: next });
+    if (samePolicy(this.policies.get(workspaceAnchor), next)) return;
+    this.policies.set(workspaceAnchor, next);
+    this.emit({ workspacePath: workspaceAnchor, policy: next });
   }
 
-  clearWorkspacePolicy(workspaceIdentity: string): void {
-    if (!this.policies.delete(workspaceIdentity)) return;
-    this.emit({ workspaceIdentity, policy: this.defaultPolicy });
+  clearWorkspacePolicy(workspaceAnchor: string): void {
+    if (!this.policies.delete(workspaceAnchor)) return;
+    this.emit({ workspacePath: workspaceAnchor, policy: this.defaultPolicy });
   }
 
   setDefaultPolicy(policy: WorkspaceHookPolicy): void {

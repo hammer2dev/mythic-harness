@@ -15,7 +15,7 @@ declare global {
 }
 
 /** 只暂挂精确任务的首个未读命令；释放后仍由真实 Host/SQLite 写入并返回原始 marker。 */
-export async function holdProjectUnread(taskId: string, workspaceIdentity: string) {
+export async function holdProjectUnread(taskId: string, workspacePath: string) {
   await browser.execute(
     (channel, taskId, identity) => {
       const original = MessagePort.prototype.postMessage;
@@ -74,7 +74,7 @@ export async function holdProjectUnread(taskId: string, workspaceIdentity: strin
     },
     ServiceChannels.WindowController,
     taskId,
-    workspaceIdentity,
+    workspacePath,
   );
 }
 

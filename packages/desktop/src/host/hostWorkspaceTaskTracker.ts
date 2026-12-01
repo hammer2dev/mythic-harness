@@ -2,7 +2,6 @@ import { resolveWorkspaceKey } from "@zcode/shared";
 
 export interface HostWorkspaceTaskContext {
   workspacePath: string;
-  workspaceIdentity?: string;
 }
 
 export interface HostWorkspaceTaskCountEvent extends HostWorkspaceTaskContext {
