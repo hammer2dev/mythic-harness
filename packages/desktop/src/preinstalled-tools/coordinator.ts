@@ -4,12 +4,12 @@ import type {
   PreinstalledToolConfiguration,
   PreinstalledToolsRelease,
   PreinstalledToolsState,
-} from "@zcode/shared/preinstalled-tools";
+} from "@mythic-harness/shared/preinstalled-tools";
 import {
   resolvePreinstalledToolPaths,
   resolvePreinstalledToolsPaths,
-} from "@zcode/shared/preinstalled-tools/node";
-import type { createServiceLogger, HostApiNetworkTransport } from "@zcode/services/node";
+} from "@mythic-harness/shared/preinstalled-tools/node";
+import type { createServiceLogger, HostApiNetworkTransport } from "@mythic-harness/services/node";
 import { PreinstalledToolOwner } from "@desktop/preinstalled-tools/installation.js";
 import { removePreinstalledEntryFile } from "@desktop/preinstalled-tools/entries.js";
 import { guardedRemoveDirectories } from "@desktop/preinstalled-tools/removal.js";

@@ -9,16 +9,16 @@ export function useSelectionCommentSupport(
   _unused: string | undefined,
   enabled: boolean,
 ): boolean {
-  const { zcodeAgentService } = useServices();
+  const { mythicHarnessAgentService } = useServices();
   const key = `${""}\0${workspacePath}`;
   const [state, setState] = useState<{ key: string; supported: boolean } | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let disposed = false;
-    const query = zcodeAgentService.supportsConversationQuoteComment;
+    const query = mythicHarnessAgentService.supportsConversationQuoteComment;
     if (typeof query !== "function") return;
     query
-      .call(zcodeAgentService, {
+      .call(mythicHarnessAgentService, {
         workspacePath,
       })
       .then(
@@ -33,6 +33,6 @@ export function useSelectionCommentSupport(
     return () => {
       disposed = true;
     };
-  }, [enabled, key, workspacePath, zcodeAgentService]);
+  }, [enabled, key, workspacePath, mythicHarnessAgentService]);
   return enabled && state?.key === key && state.supported;
 }

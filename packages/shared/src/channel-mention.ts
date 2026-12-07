@@ -1,4 +1,4 @@
-import { zcodeProtocolTraceSchema } from "./zcode-protocol/trace.js";
+import { mythicHarnessProtocolTraceSchema } from "./mythic-harness-protocol/trace.js";
 import { z } from "zod";
 
 export const channelMentionSchema = z
@@ -122,7 +122,7 @@ export function resolveChannelReplyParts(
 
 export const channelReplyHostRequestSchema = channelReplyRequestSchema
   .extend({
-    trace: zcodeProtocolTraceSchema.optional(),
+    trace: mythicHarnessProtocolTraceSchema.optional(),
     workspacePath: z.string().min(1),
     attachmentSessionId: z.string().optional(),
   })

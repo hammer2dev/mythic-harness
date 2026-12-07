@@ -18,6 +18,7 @@ import {
   MCP_APPS_SURFACE_ID_PATTERN,
   MCP_APPS_UI_RESOURCE_SCHEME,
 } from "./contract.js";
+import { MCP_APPS_LEGACY_CSP_RELAXATION_META_KEY } from "./legacyExtensions.js";
 
 /**
  * 工具可见性与 UI 呈现解耦。只读 `_meta.ui.visibility`，缺省 `["model", "app"]`；
@@ -104,11 +105,14 @@ export function normalizeMcpAppResourcePermissions(value: unknown): McpAppsResou
 }
 
 /**
- * 资源级 `_meta["zcode/csp"]`：只认 `MCP_APPS_CSP_RELAXATION_FLAGS` 里的布尔键，未知键与非布尔值丢弃；
+ * 资源级 `_meta["mythic-harness/csp"]`：只认 `MCP_APPS_CSP_RELAXATION_FLAGS` 里的布尔键，未知键与非布尔值丢弃；
  * 没有任何为 true 的键返回 null（false 等于不声明）。
  */
 export function normalizeMcpAppCspRelaxations(meta: unknown): McpAppCspRelaxations | null {
-  const root = asRecord(asRecord(meta)?.[MCP_APPS_CSP_RELAXATION_META_KEY]);
+  const metaRecord = asRecord(meta);
+  const root =
+    asRecord(metaRecord?.[MCP_APPS_CSP_RELAXATION_META_KEY]) ??
+    asRecord(metaRecord?.[MCP_APPS_LEGACY_CSP_RELAXATION_META_KEY]);
   if (!root) return null;
   const result: McpAppCspRelaxations = {};
   for (const flag of MCP_APPS_CSP_RELAXATION_FLAGS) {

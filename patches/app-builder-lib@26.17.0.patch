@@ -1,0 +1,14 @@
+diff --git a/out/node-module-collector/pnpmNodeModulesCollector.js b/out/node-module-collector/pnpmNodeModulesCollector.js
+--- a/out/node-module-collector/pnpmNodeModulesCollector.js
++++ b/out/node-module-collector/pnpmNodeModulesCollector.js
+@@ -302,8 +302,9 @@ class PnpmNodeModulesCollector extends nodeModulesCollector_1.NodeModulesCollector {
+             const id = `${key}@${value.version}`;
+             // The pnpm list output can include the same `name@version` thousands of times across a
+-            // deep workspace; without this guard we re-resolve and re-recurse each occurrence.
++            // deep workspace; resolve its directory once. 后续同版节点可能带有前一次没有展开的子树。
+             if (this.collectedDeps.has(id)) {
++                await this.collectDepsRecursively(value);
+                 return;
+             }
+             this.collectedDeps.add(id);
+             const pkg = await this.locateFromDepOrRoot(key, value.path, value.version);

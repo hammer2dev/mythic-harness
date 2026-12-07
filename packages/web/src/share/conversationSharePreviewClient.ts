@@ -9,7 +9,7 @@ import {
   parseConversationSharePathname,
   type ConversationShareErrorKind,
   type ConversationSharePreview,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 
 const SHARE_CODE_PATTERN = /^[A-Za-z0-9._~-]{1,512}$/u;
 
@@ -223,7 +223,7 @@ export class ConversationSharePreviewClient {
       });
       throw new ConversationSharePreviewClientError({
         kind: "unsupported_schema_version",
-        message: "Conversation share requires a newer ZCode version",
+        message: "Conversation share requires a newer Mythic-Harness version",
         status: response.status,
         requestId,
       });

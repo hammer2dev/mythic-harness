@@ -1,8 +1,4 @@
-import {
-  clearAppData,
-  clickTestIdByDom,
-  waitForDefaultWorkspaceReady,
-} from "#e2e/helpers/desktop-app";
+import { clearAppData, clickTestIdByDom } from "#e2e/helpers/desktop-app";
 import {
   PLUGIN_CDN_ZIP_MARKETPLACE_ID,
   PLUGIN_STORE_AUTO_REFRESH_STALE_LAST_UPDATED,
@@ -36,8 +32,8 @@ describe("PLM-LC-019 Desktop plugin store auto refresh on enter (real official C
 
   it("官方市场刷新时间过期时，进入商店页不点刷新也会自动刷新，重进则命中节流", async function () {
     requirePluginManualReview();
-    await waitForDefaultWorkspaceReady();
 
+    // 商店是全局入口。getPluginOverview 会等待设置入口和插件 RPC 就绪。
     // wdio seed 把官方市场 lastUpdated 写成远古时间且 pluginCount>0，必然落在节流窗口外。
     expect(readOfficialLastUpdated(await getPluginOverview())).toBe(
       PLUGIN_STORE_AUTO_REFRESH_STALE_LAST_UPDATED,

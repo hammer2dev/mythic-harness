@@ -3,10 +3,10 @@ import {
   findStaticView,
   type ExtensionViewInput,
   type ResolvedScope,
-} from "@zcode/shared/extension-host";
-import { TID_EXTENSION_VIEW } from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/extension-host";
+import { TID_EXTENSION_VIEW } from "@mythic-harness/shared/test-ids";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import {
   useExtensionSlotsState,
   useExtensionViewsService,
@@ -40,7 +40,7 @@ export function ExtensionViewPane({
   target,
   onOpenExternal,
 }: ExtensionViewPaneProps) {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   const platform = usePlatform();
   const sandbox = platform.pluginSandbox ?? null;
   const service = useExtensionsService();

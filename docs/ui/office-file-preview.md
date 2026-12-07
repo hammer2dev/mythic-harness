@@ -54,14 +54,14 @@ URL 原样交给主 renderer 的 DOM 导航或脚本执行路径。
 - PDF 预览当前强制 `renderAnnotationLayer={false}`，因此链接注解不会进入主 renderer DOM；若未来启用 annotation layer，必须先在 PDF 挂载点接入同一链接净化与受控外链回调，不能仅依赖 pdf.js 默认导航行为。
 - 当前第三方 Office renderer 没有统一的 relationship 拦截接口，因此 DOM 门禁是强制收口；后续若 parser 暴露 Target hook，应复用同一白名单前置拒绝。
 - 未来若 renderer 需要保留文档内链接交互，应放入无 preload、无 Node、禁止导航/弹窗的 sandbox iframe；主 renderer 不得直接承载第三方文档脚本。
-- 外链打开必须走受控回调；不能把不可信 `href` 直接传给 `window.zcode` 或 `shell.openExternal`。
+- 外链打开必须走受控回调；不能把不可信 `href` 直接传给 `window.mythicHarness` 或 `shell.openExternal`。
 
 ### 内置预览的已知注入与外链绕过修复
 
 内置预览保持现有承载与只读行为。本次修复已知入口，不把主窗口声明为文档沙箱：
 
 - PPTX 气泡图 tooltip 的系列名和数值必须按文本转义后再插入 HTML；图例保留原始文本。依赖补丁覆盖应用使用的 browser 入口，预览与 PDF 打印共用该入口。
-- XLSX 的单元格、形状、图片外链必须共用 `onOpenLink` 回调，经 `sanitizeDocumentHref` 校验后调用现有 `onOpenBrowserUrl`。回调拒绝时不回落到 `window.open`。工作表内部定位继续由查看器处理。
+- XLSX 的单元格、形状、图片共用查看器的 `onOpenLink` 回调。绘图的外链关系保留工作簿声明的 URL，内嵌媒体继续按压缩包内路径读取。表格插件把外链交给宿主的 `ui/open-link`，宿主只把 HTTP(S) URL 转入应用内 Browser。Preview Pane 回退路径继续用 `sanitizeDocumentHref` 校验。两个入口都由查看器处理工作表内的链接。
 - Desktop 主窗口的原生 popup 一律拒绝创建；合法 HTTP(S) 请求转发到现有 Browser 打开事件，危险协议不转发。嵌入浏览器和 MCP App guest 保持各自现有策略。
 - 不修改文件读取、监听、保存权限或预览状态 owner；Desktop 和 Web 的 XLSX 复用同一受控回调。
 
@@ -73,11 +73,15 @@ PPTX tooltip            → 动态字段转义 → HTML 只包含静态格式和
 
 | Case  | 场景与断言                                                                                                                          | 状态             |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| OPS01 | 打开包含 HTML 系列名的真实 PPTX 并悬浮气泡；tooltip 显示字面文本，不生成攻击节点，不执行标记脚本；打印路径使用相同修复              | covered：本轮通过，文件保留 pending |
-| OPS02 | 真实 XLSX 的单元格、形状、图片点击危险协议，既不调用原生 `window.open`，也不打开 Browser；合法 HTTP(S) 仍路由，内部工作表跳转仍可用 | failing：Canvas 前置超时，后续断言未执行 |
-| OPS03 | 主窗口直接请求危险协议 popup，主窗口地址与原生窗口数量不变；HTTP(S) 转入 Browser，仍不创建原生窗口                                  | covered：本轮通过，文件保留 pending |
+| OPS01 | 打开包含 HTML 系列名的真实 PPTX 并悬浮气泡；tooltip 显示字面文本，不生成攻击节点，不执行标记脚本；打印路径使用相同修复              | covered：既有回放通过，文件保留 pending |
+| OPS02 | 从文件树打开 XLSX，在界面分别授权 `open_document` 和 `load_document`。在表格插件沙箱里点击单元格、形状和图片，观察宿主拒绝外部测试协议，核对 HTTP(S) 转入 Browser 与表内跳转 | covered：Windows 定向通过，文件保留 pending |
+| OPS03 | 主窗口直接请求危险协议 popup，主窗口地址与原生窗口数量不变；HTTP(S) 转入 Browser，仍不创建原生窗口                                  | covered：Windows 定向通过，文件保留 pending |
 
 候选 E2E：`packages/desktop/test/e2e/ui-shell/panels/manual-review/pending/office-preview-security.test.ts`。
+
+Windows 定向运行 `cd0ywq-r39-office-ops02-ops03-verified` 中，OPS02 和 OPS03 均通过。
+表格插件中的五个单元格、一个形状和一张图片都收到了宿主的拒绝回包。合法 HTTP 链接
+进入应用内 Browser，表内链接切换到 Details 工作表，原生弹窗调用为零。
 
 2026-11-10 转正回放：`packages/desktop/.e2e-artifacts/desktop-e2e-20261110-091822-523`，
 OPS01/03 通过，OPS02 在等待 XLSX Canvas 显示时超时（30 秒）。单元格、形状、图片外链与
@@ -105,7 +109,7 @@ HTTP、HTTPS 和工作表内跳转正常；PPTX browser 入口与打印渲染也
 | 文件读取   | 所有 Office 类型使用同一受限二进制读取和 base64 RPC 返回           | 无                                                                              | 不修改 file service、workspace identity 或 25 MB 上限 |
 | 路由与错误 | `PreviewPaneOfficeContent` 统一懒加载、空白 loading 和本地化错误态 | `.xlsx`、`.docx`、`.doc` 进入独立 renderer chunk                                | `.docx` 可替换实现而不影响 Excel 或旧 `.doc`          |
 | 渲染       | 都是只读 Preview Pane 内容                                         | `.docx` 用 `docx-preview`；`.doc` 用 legacy `react-docx`；Excel 用 `react-xlsx` | `docx-preview` 不支持 OLE `.doc`，必须显式分流        |
-| Excel 多表 | Excel workbook 共用同一个只读 controller                          | ZCode 自定义 sheet 导航只展示可见 workbook tab，不启用库的编辑/导出 toolbar   | 多表切换不能以重新解析文件或开放写入能力为代价        |
+| Excel 多表 | Excel workbook 共用同一个只读 controller                          | Mythic-Harness 自定义 sheet 导航只展示可见 workbook tab，不启用库的编辑/导出 toolbar   | 多表切换不能以重新解析文件或开放写入能力为代价        |
 | DOCX 分页  | 页面必须保留 OOXML section 边界及各自页边距                        | 使用 `docx-preview` 官方默认的 section 分组行为；不额外启用 `lastRenderedPageBreak` | 同尺寸 section 也可能拥有不同页边距，禁止合并        |
 | 响应式     | Word 预览共用 `calculateDocxPreviewFit` 的只缩小不放大规则         | DOCX 测量生成的 HTML wrapper；legacy `.doc` 测量 editor 画布                    | 保持桌面窄侧栏和小屏布局语义                          |
 | 生命周期   | source 切换时清理当前可见内容                                      | DOCX 的 `renderAsync` 无取消 API，使用 detached DOM + active guard              | 旧异步结果不能覆盖最新文件                            |
@@ -157,7 +161,7 @@ HTTP、HTTPS 和工作表内跳转正常；PPTX browser 入口与打印渲染也
 
 | 状态            | 节点 / 边                                                                                                 | 原因                                   | 动作                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
-| confirmed drift | 原图缺少 Office file preview capability / surface / local render owner / binary preview service           | live code 和已有 spec 已存在该产品能力 | 已补充 `.agents/skills/feature-boundary-planner/references/zcode-feature-graph.yaml` |
+| confirmed drift | 原图缺少 Office file preview capability / surface / local render owner / binary preview service           | live code 和已有 spec 已存在该产品能力 | 已补充 `.agents/skills/feature-boundary-planner/references/mythic-harness-feature-graph.yaml` |
 | confirmed delta | Office surface reads through workspace file service，并与 desktop continuous / web remote replayable 隔离 | 本次替换保持既有边界                   | 已写入节点、edge、code seed；YAML 完整性和 seed 文件检查通过                         |
 
 ### Unresolved Questions

@@ -1,5 +1,5 @@
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { useZCodeAgentService } from "@/hooks/useZCodeAgentService.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessAgentService } from "@/hooks/useMythicHarnessAgentService.js";
 import { toast } from "@/components/ui/toast.js";
 /* eslint-disable max-lines -- Composer 草稿 owner 同时收口选择、正文与提交生命周期，保持单一状态边界。 */
 // 当前编辑由 Composer 持有；进入已有 Session 从当前快照恢复权限/Plan，在线只响应新变化。
@@ -8,27 +8,27 @@ import { toast } from "@/components/ui/toast.js";
 // Workspace presentation 水合只提供 mode 与 slash commands；模型候选、能力和首选值
 // 统一来自目标 Host ModelSelectionView。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ZCODE_AGENT_PROVIDER, resolveExecutionState } from "@zcode/shared";
+import { MYTHIC_HARNESS_AGENT_PROVIDER, resolveExecutionState } from "@mythic-harness/shared";
 import type {
   DraftModelMigrationNotice,
   DraftModelMigrationRule,
-  ZCodeConfigOption,
+  MythicHarnessConfigOption,
   ModelSelection,
-  ZCodeProvider,
-  ZCodeSlashCommand,
-} from "@zcode/shared";
-import type { SessionConfigState } from "@zcode/shared/zcode-protocol-v4";
-import type { IModelSelectionService } from "@zcode/services";
-import { completeNewModelSelection } from "@zcode/provider";
+  MythicHarnessProvider,
+  MythicHarnessSlashCommand,
+} from "@mythic-harness/shared";
+import type { SessionConfigState } from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import type { IModelSelectionService } from "@mythic-harness/services";
+import { completeNewModelSelection } from "@mythic-harness/provider";
 import {
   useModelSelectionServiceView,
   type ModelSelectionRead,
 } from "@/hooks/useModelSelectionView.js";
-import { submissionModeSchema } from "@zcode/shared/zcode-protocol-v4";
-import { prepareWorkspaceWithZCodeSessionService } from "@/hooks/useWorkspacePrepare.js";
-import { useZCodeSessionService } from "@/hooks/useZCodeSessionService.js";
+import { submissionModeSchema } from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import { prepareWorkspaceWithMythicHarnessSessionService } from "@/hooks/useWorkspacePrepare.js";
+import { useMythicHarnessSessionService } from "@/hooks/useMythicHarnessSessionService.js";
 import { useSettings } from "@/hooks/useSettingService.js";
-import { parseModelPickerValue } from "@/lib/zcodeSessionProjection.js";
+import { parseModelPickerValue } from "@/lib/mythicHarnessSessionProjection.js";
 import {
   isSameModelSelection,
   replaceComposerRecentModelSelection,
@@ -55,7 +55,7 @@ import {
 import { resolveAppFollowupMode } from "@/v4/composer/followupModeSettings.js";
 import { isComposerEditScopeId } from "@/composer-edit-mode/contract.js";
 import { logger } from "@/logger.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 
 /** 目录水合单飞（per workspaceKey）：draft、已有 session 和严格模式双挂载共享一次 RPC。 */
 const workspaceCatalogHydrationFlights = new Map<string, Promise<void>>();
@@ -81,9 +81,9 @@ export function applyDraftModelSelection(
 }
 
 export function shouldHydrateWorkspaceCatalog(params: {
-  configOptions: readonly ZCodeConfigOption[];
+  configOptions: readonly MythicHarnessConfigOption[];
   sessionId: string | null;
-  slashCommands: readonly ZCodeSlashCommand[];
+  slashCommands: readonly MythicHarnessSlashCommand[];
 }): boolean {
   const hasModePresentation = params.configOptions.some(
     (option) => option.category === "mode" && option.type === "select",
@@ -190,7 +190,7 @@ function hasSameComposerDraftContent(left: V4ComposerDraft, right: V4ComposerDra
 
 export function useDraftConfigControl(params: {
   workspacePath: string;
-  provider?: ZCodeProvider;
+  provider?: MythicHarnessProvider;
   /** 会话切换恢复文字/模型，权限和 Plan 使用当前快照。 */
   sessionId: string | null;
   /** 仅匹配当前 Session 的首份投影可用作初始化；null 表示还没恢复完成。 */
@@ -201,7 +201,7 @@ export function useDraftConfigControl(params: {
   /** composer 编辑态：草稿切到该 Session 的 edit scope，原草稿留在原 scope 不动。 */
   editScopeId?: string | null;
 }): DraftConfigControl {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const {
     workspacePath,
     provider,
@@ -212,8 +212,8 @@ export function useDraftConfigControl(params: {
     editScopeId = null,
   } = params;
   const workspaceKey = workspacePath;
-  const displayProvider = provider ?? ZCODE_AGENT_PROVIDER;
-  const agentService = useZCodeAgentService(workspacePath, null, undefined);
+  const displayProvider = provider ?? MYTHIC_HARNESS_AGENT_PROVIDER;
+  const agentService = useMythicHarnessAgentService(workspacePath, null, undefined);
   useEffect(() => {
     const subscription = agentService.onDynamicPluginStartupDegraded({
       workspacePath,
@@ -226,19 +226,19 @@ export function useDraftConfigControl(params: {
     });
     return () => subscription.dispose();
   }, [agentService, intl, workspacePath, workspaceKey]);
-  const zcodeSessionService = useZCodeSessionService(workspacePath, null, undefined);
+  const mythicHarnessSessionService = useMythicHarnessSessionService(workspacePath, null, undefined);
   const { settings: sharedSettings } = useSettings();
   const appFollowupMode = resolveAppFollowupMode(sharedSettings);
   const scopeId = sessionId === null ? V4_DRAFT_SCOPE_ROOT : (editScopeId ?? sessionId);
   const clientNamespace = useComposerClientNamespace();
-  const draftProjectId = useZCodeSessionStore(
+  const draftProjectId = useMythicHarnessSessionStore(
     (state) => state.workspaces[workspaceKey]?.draftProjectId,
   );
   const rootScope = useMemo(
     () => resolveComposerScope(draftProjectId, undefined, clientNamespace),
     [draftProjectId, clientNamespace],
   );
-  const draftFocusVersion = useZCodeSessionStore((state) =>
+  const draftFocusVersion = useMythicHarnessSessionStore((state) =>
     sessionId === null ? (state.workspaces[workspaceKey]?.draftFocusVersion ?? 0) : 0,
   );
   // New Task 可以复用同一个 pane；无文字时必须重新取 Recent，不能只清磁盘留旧内存。
@@ -248,7 +248,7 @@ export function useDraftConfigControl(params: {
     draftFocusVersion,
     sessionId === null ? composerScopeKey(rootScope) : null,
   ]);
-  const navigationInitialization = useZCodeSessionStore((state) => {
+  const navigationInitialization = useMythicHarnessSessionStore((state) => {
     const workspace = state.workspaces[workspaceKey];
     return workspace?.activeTaskId === sessionId &&
       workspace?.composerInitialization?.taskId === sessionId
@@ -440,11 +440,11 @@ export function useDraftConfigControl(params: {
   draftConfigRef.current = draftConfig;
   const createDraftPersistence = useCallback(
     (targetScopeId = stateRef.current.promotedSessionId ?? scopeId) => {
-      const workspace = useZCodeSessionStore
+      const workspace = useMythicHarnessSessionStore
         .getState()
         .getWorkspaceState(workspacePath, undefined);
       return (value: V4ComposerDraft) => {
-        const current = useZCodeSessionStore
+        const current = useMythicHarnessSessionStore
           .getState()
           .getWorkspaceState(workspacePath, undefined);
         // Bug 根因：自动保存不再触发父级 render 后，旧闭包可能把已关闭的分组归属写回来。
@@ -513,7 +513,7 @@ export function useDraftConfigControl(params: {
   }, []);
   useEffect(() => {
     if (navigationInitialization)
-      useZCodeSessionStore
+      useMythicHarnessSessionStore
         .getState()
         .consumeComposerInitialization(workspacePath, navigationInitialization, undefined);
   }, [scopeKey, navigationInitialization, workspacePath]);
@@ -523,7 +523,7 @@ export function useDraftConfigControl(params: {
       stateRef.current.scopeKey === scopeKey &&
       stateRef.current.incarnation === incarnation &&
       (sessionId !== null ||
-        (useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+        (useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
           .draftFocusVersion ?? 0) === draftFocusVersion),
     [scopeKey, incarnation, sessionId, workspacePath, draftFocusVersion],
   );
@@ -1062,7 +1062,7 @@ export function useDraftConfigControl(params: {
   // 目录已 ready（reload/广播/上次水合写过）则跳过；否则读取最小 workspace presentation。
   useEffect(() => {
     const isDraft = sessionId === null;
-    const store = useZCodeSessionStore.getState();
+    const store = useMythicHarnessSessionStore.getState();
     const workspaceState = store.getWorkspaceState(workspacePath, undefined);
     if (!agentStartupAllowed) {
       // V4 目录水合曾在无模型时直接进入 RPC，虽然 Host 不会启动 CLI，
@@ -1098,10 +1098,10 @@ export function useDraftConfigControl(params: {
     }
 
     store.setConfigOptionsStatus(workspacePath, "loading", undefined);
-    const flight = prepareWorkspaceWithZCodeSessionService({
+    const flight = prepareWorkspaceWithMythicHarnessSessionService({
       workspacePath,
       provider: displayProvider,
-      zcodeSessionService,
+      mythicHarnessSessionService,
     })
       .then((prepareResult) => {
         const baseOptions = prepareResult.configOptions ?? [];
@@ -1115,7 +1115,7 @@ export function useDraftConfigControl(params: {
           ),
           workspaceKey,
         });
-        const latest = useZCodeSessionStore.getState();
+        const latest = useMythicHarnessSessionStore.getState();
         latest.setConfigOptions(workspacePath, baseOptions, undefined);
         latest.setConfigOptionsStatus(workspacePath, "ready", undefined);
         latest.setSlashCommands(
@@ -1125,7 +1125,7 @@ export function useDraftConfigControl(params: {
         );
       })
       .catch((error) => {
-        useZCodeSessionStore
+        useMythicHarnessSessionStore
           .getState()
           .setConfigOptionsStatus(workspacePath, "error", undefined);
         logger.warn(`[v4-workspace-catalog] workspace 目录水合失败: ${String(error)}`);
@@ -1140,7 +1140,7 @@ export function useDraftConfigControl(params: {
     sessionId,
     workspaceKey,
     workspacePath,
-    zcodeSessionService,
+    mythicHarnessSessionService,
   ]);
 
   const handleDraftSelectModel = useCallback(

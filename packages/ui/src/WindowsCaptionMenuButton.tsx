@@ -1,8 +1,8 @@
-import { DesktopCommandIds } from "@zcode/shared";
-import type { UpdateStatePayload } from "@zcode/shared";
+import { DesktopCommandIds } from "@mythic-harness/shared";
+import type { UpdateStatePayload } from "@mythic-harness/shared";
 import { useCallback, useEffect, useState } from "react";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { runExportLogsAction } from "@/lib/exportLogsAction.js";
 import { useShortcutCommandLabel } from "@/shortcuts/useShortcutBindings.js";
 import { logger } from "@/logger.js";
@@ -54,7 +54,7 @@ export function WindowsCaptionMenuButton({
   useWindowsCaptionSpacing?: boolean;
 }) {
   const platform = usePlatform();
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const newTaskShortcutLabel = useShortcutCommandLabel("newTask");
   const openWorkspaceShortcutLabel = useShortcutCommandLabel("openWorkspace");
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
@@ -78,13 +78,13 @@ export function WindowsCaptionMenuButton({
   }, [platform]);
 
   const syncStdioTapDevState = useCallback(async () => {
-    if (!platform.getZCodeStdioTapDevState) {
+    if (!platform.getMythicHarnessStdioTapDevState) {
       setStdioTapDevState({ enabled: false, visible: false });
       return;
     }
 
     try {
-      const state = await platform.getZCodeStdioTapDevState();
+      const state = await platform.getMythicHarnessStdioTapDevState();
       setStdioTapDevState({ enabled: state.enabled, visible: state.visible });
     } catch (error) {
       logger.warn("[WindowsCaptionMenuButton] 同步 stdio tap 状态失败", { error });
@@ -129,7 +129,7 @@ export function WindowsCaptionMenuButton({
 
   const handleToggleStdioTapDevProxy = () => {
     void (async () => {
-      await platform.executeDesktopCommand(DesktopCommandIds.ToggleZCodeStdioTapDevProxy);
+      await platform.executeDesktopCommand(DesktopCommandIds.ToggleMythicHarnessStdioTapDevProxy);
       await syncStdioTapDevState();
     })();
   };
@@ -241,7 +241,7 @@ export function WindowsCaptionMenuButton({
               checked={stdioTapDevState.enabled}
               onCheckedChange={handleToggleStdioTapDevProxy}
             >
-              {intl.formatMessage({ id: "titleBar.menu.help.toggleZCodeStdioTap" })}
+              {intl.formatMessage({ id: "titleBar.menu.help.toggleMythicHarnessStdioTap" })}
             </DropdownMenuCheckboxItem>
             <DropdownMenuItem
               onSelect={() => handleExecuteDesktopCommand(DesktopCommandIds.ToggleDevTools)}

@@ -1,11 +1,10 @@
 import { readFile, mkdir, rename } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { homedir } from "node:os";
+import { dirname, isAbsolute } from "node:path";
 import type {
   AppSettings,
   ProviderFamilyDomain,
   ProviderFamilyConnectionSelectionSettings,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import {
   appSettingsPatchSchema,
   appSettingsSchema,
@@ -15,13 +14,14 @@ import {
   toPersistedSettingsLocaleFields,
   USER_INSTRUCTIONS_MAX_BYTES,
   USER_INSTRUCTIONS_TOO_LARGE_ERROR_CODE,
-} from "@zcode/shared";
-import { atomicWritePrivateTextFile } from "@zcode/shared/node";
+} from "@mythic-harness/shared";
+import { atomicWritePrivateTextFile } from "@mythic-harness/shared/node";
 import type { ISettingService, WorkspaceSettingsProjection } from "./setting.js";
 import { normalizeSettingsPatch } from "#src/setting/normalizeSettingsPatch.js";
 import {
   copyDataDirectory,
   getAgentUserInstructionsFilePath,
+  getBootstrapSettingsFilePath,
   getDataBaseDir,
   validateDataBaseDirTarget,
 } from "../paths.js";
@@ -44,22 +44,12 @@ const SETTINGS_PARSE_RETRY_COUNT = 3;
 const log = (...args: unknown[]) =>
   console.log(formatLogPrefix("settingService", process.pid), ...args);
 const debugLog = (...args: unknown[]) => {
-  // NODE_ENV 来自用户 shell 时会误导服务层 debug 开关；统一使用 ZCODE_RUNTIME_ENV。
+  // NODE_ENV 来自用户 shell 时会误导服务层 debug 开关；统一使用 MYTHIC_HARNESS_RUNTIME_ENV。
   if (!isEffectiveDevelopmentNodeEnv()) {
     return;
   }
   console.debug(formatLogPrefix("settingService", process.pid), ...args);
 };
-
-function resolveUserHomeDir() {
-  // 独立桌面 Dev 实例已设置自己的 home，设置服务却仍写真实 HOME，
-  // 导致启动迁移和外观操作污染其他实例。与 Electron 的显式 home 覆盖保持一致。
-  const envHome =
-    process.env.ZCODE_DESKTOP_HOME_DIR?.trim() ||
-    process.env.HOME?.trim() ||
-    process.env.USERPROFILE?.trim();
-  return envHome && envHome.length > 0 ? envHome : homedir();
-}
 
 function defaultSettings(): AppSettings {
   return appSettingsSchema.parse({});
@@ -252,7 +242,7 @@ export function createSettingServiceWithMigrations(dependencies: SettingServiceD
 } {
   // 原因：每次 IO 动态读 HOME 会让旧异步投影写进后来实例的目录。
   // 在实例创建时取值，既支持测试/Host 注入，也让读取、文件锁与替换始终同源。
-  const settingsFile = join(resolveUserHomeDir(), ".zcode", "v2", "setting.json");
+  const settingsFile = getBootstrapSettingsFilePath();
   // 个性化指令文件与 settingsFile 同理：实例创建时取值，读取与写入始终同源。
   const userInstructionsFile = getAgentUserInstructionsFilePath();
   // 修复原因（评审 CR-01）：atomicWriteText 只保证单次替换完整，不保证多次保存的提交顺序；
@@ -405,12 +395,14 @@ export function createSettingServiceWithMigrations(dependencies: SettingServiceD
       await enqueueSettingsWrite(runUpdate);
     },
 
-    async updateDataBaseDir(newDir: string | undefined): Promise<void> {
+    async updateDataBaseDir(newDir: string): Promise<void> {
       const currentBaseDir = getDataBaseDir();
-      const targetBaseDir = newDir?.trim() || homedir();
+      const targetBaseDir = newDir.trim();
+      if (!isAbsolute(targetBaseDir))
+        throw new Error("Data base directory must be an absolute path");
       const validation = validateDataBaseDirTarget(targetBaseDir);
       if (!validation.ok) {
-        // Windows 安装目录由安装器/自动更新管理，把 .zcode/v2 放进去可能在升级时被覆盖。
+        // Windows 安装目录由安装器/自动更新管理，把 .mythic-harness/v2 放进去可能在升级时被覆盖。
         // 迁移前在 service 层拦截，避免 UI 入口变化或 RPC 调用绕过前端判断。
         const error = new Error(`${validation.code}: ${validation.forbiddenDir}`);
         (error as Error & { code: string }).code = validation.code;
@@ -419,15 +411,16 @@ export function createSettingServiceWithMigrations(dependencies: SettingServiceD
 
       if (currentBaseDir !== targetBaseDir) {
         log("copying data directory from", currentBaseDir, "to", targetBaseDir);
-        await copyDataDirectory(currentBaseDir, targetBaseDir);
-        // 修复原因（ZCT-2120723935487688704）：3.18.0 起凭据密钥存于系统库并按凭据文件路径分条目，
-        // 只复制 credentials.json 时新根没有对应条目，重启后掉登录且无法重新登录。
-        // 必须在保存新路径之前登记；失败则直接抛出，路径保持不变。
-        await dependencies.shareCredentialKeyWithDataRoot?.(targetBaseDir);
+        await copyDataDirectory(currentBaseDir, targetBaseDir, async () => {
+          // 系统密钥按凭据文件路径登记。登记和路径保存都完成后，才保留目标文件。
+          await dependencies.shareCredentialKeyWithDataRoot?.(targetBaseDir);
+          await this.update({ dataBaseDir: targetBaseDir });
+        });
         log("data directory copy done");
+        return;
       }
 
-      await this.update({ dataBaseDir: newDir });
+      await this.update({ dataBaseDir: targetBaseDir });
     },
 
     async getUserInstructions(): Promise<{ content: string; filePath: string }> {
@@ -460,7 +453,7 @@ export function createSettingServiceWithMigrations(dependencies: SettingServiceD
       }
       await enqueueUserInstructionsWrite(async () => {
         // 修复原因（评审 CR-01 回归）：acquireFileLock 以不带 recursive 的 mkdir(lockFile)
-        // 创建锁文件，父目录 ~/.zcode 不存在时会 ENOENT 抛出——建目录必须发生在取锁之前，
+        // 创建锁文件，父目录 ~/.mythic-harness 不存在时会 ENOENT 抛出——建目录必须发生在取锁之前，
         // 否则首次保存（目录尚不存在）永远失败。
         maybeThrowInjectedFsFault({ operation: "mkdir", path: dirname(userInstructionsFile) });
         await mkdir(dirname(userInstructionsFile), { recursive: true });

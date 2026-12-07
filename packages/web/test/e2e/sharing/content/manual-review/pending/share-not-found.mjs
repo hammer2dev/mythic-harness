@@ -22,8 +22,7 @@ try {
         name: chinese ? "回到首页" : "Back to home",
         exact: true,
       });
-      assert.equal(await home.getAttribute("href"), "https://zcode.z.ai");
-      assert.equal(await home.getAttribute("target"), null);
+      assert.equal(await home.count(), 0);
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         true,

@@ -1,1 +1,1 @@
-export type { IPlatformService } from "@zcode/shared";
+export type { IPlatformService } from "@mythic-harness/shared";

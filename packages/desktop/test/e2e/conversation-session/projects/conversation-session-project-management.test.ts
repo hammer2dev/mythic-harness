@@ -5,7 +5,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clickTestIdByDom,
   pinE2ELocale,
@@ -50,8 +50,8 @@ describe("设置项目管理下线", () => {
             .__testActions;
           if (!actions) throw new Error("缺少主题测试入口");
           actions.setTheme(value);
-          localStorage.setItem("zcode-settings-last-section", "projects");
-          sessionStorage.setItem("zcode-settings-section-intent", "projects");
+          localStorage.setItem("mythic-harness-settings-last-section", "projects");
+          sessionStorage.setItem("mythic-harness-settings-section-intent", "projects");
         }, theme);
 
         await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON);
@@ -80,7 +80,7 @@ describe("设置项目管理下线", () => {
           ),
         );
         await browser.saveScreenshot(
-          join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `project-settings-${locale}-${theme}.png`),
+          join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `project-settings-${locale}-${theme}.png`),
         );
         await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON);
         await settings().waitForDisplayed({ reverse: true });

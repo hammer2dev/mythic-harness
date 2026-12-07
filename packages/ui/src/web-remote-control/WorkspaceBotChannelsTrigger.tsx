@@ -9,11 +9,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { BotChannelSection } from "./BotChannelSection.js";
+import type { WorkspaceBotChannelsTriggerComponent } from "./contract.js";
 
-export function WorkspaceBotChannelsTrigger() {
-  const { intl } = useZCodeIntl();
+export const WorkspaceBotChannelsTrigger: WorkspaceBotChannelsTriggerComponent = () => {
+  const { intl } = useMythicHarnessIntl();
   const title = intl.formatMessage({ id: "bots.title" });
 
   return (
@@ -53,4 +54,4 @@ export function WorkspaceBotChannelsTrigger() {
       </DialogContent>
     </Dialog>
   );
-}
+};

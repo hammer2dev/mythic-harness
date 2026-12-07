@@ -1,7 +1,7 @@
-export const WORKBENCH_SESSION_DRAG_MIME = "application/x-zcode-session";
+export const WORKBENCH_SESSION_DRAG_MIME = "application/x-mythic-harness-session";
 
 export interface WorkbenchSessionDragPayload {
-  readonly kind: "zcode/session";
+  readonly kind: "mythic-harness/session";
   readonly workspacePath: string;
   readonly attachmentSessionId?: string;
   readonly sessionId: string;
@@ -48,14 +48,14 @@ export function parseWorkbenchSessionDragPayload(
     const parsed = JSON.parse(raw);
     if (
       !isRecord(parsed) ||
-      parsed.kind !== "zcode/session" ||
+      parsed.kind !== "mythic-harness/session" ||
       typeof parsed.workspacePath !== "string" ||
       typeof parsed.sessionId !== "string"
     ) {
       return null;
     }
     return {
-      kind: "zcode/session",
+      kind: "mythic-harness/session",
       workspacePath: parsed.workspacePath,
       attachmentSessionId:
         typeof parsed.attachmentSessionId === "string" ? parsed.attachmentSessionId : undefined,

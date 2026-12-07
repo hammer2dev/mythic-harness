@@ -2,6 +2,7 @@ import type { SettingsSectionId } from "@/lib/settingsNavigation.js";
 
 export interface SettingsSearchAvailability {
   desktop: boolean;
+  desktopUpdate: boolean;
   macDesktop: boolean;
   windowsHost: boolean;
   tray: boolean;
@@ -76,13 +77,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "settings.receivePreviewUpdates",
     section: "general",
     description: "settings.receivePreviewUpdatesDescription",
-    visibility: "desktop",
+    visibility: "desktopUpdate",
   },
   {
     id: "settings.autoDownloadAndInstallUpdates",
     section: "general",
     description: "settings.autoDownloadAndInstallUpdatesDescription",
-    visibility: "desktop",
+    visibility: "desktopUpdate",
   },
   {
     id: "settings.notification",
@@ -152,9 +153,9 @@ export const SETTINGS_SEARCH_ITEMS = [
     visibility: "all",
   },
   {
-    id: "settings.zcodeInteractionBehavior",
+    id: "settings.mythicHarnessInteractionBehavior",
     section: "agentBehavior",
-    description: "settings.zcodeInteractionBehaviorDescription",
+    description: "settings.mythicHarnessInteractionBehaviorDescription",
     visibility: "all",
   },
   {

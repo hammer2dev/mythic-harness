@@ -21,7 +21,7 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from "react";
-import { TID_APP_HEADER } from "@zcode/shared/test-ids";
+import { TID_APP_HEADER } from "@mythic-harness/shared/test-ids";
 // 保活：workspace tab 真正关闭时，按 workspaceKey 回收 side pane terminal 的常驻 PTY/xterm。
 // 对称下侧 Terminal.tsx 的 openWorkspaceKeys 回收。
 import { sidePaneTerminalSessionRegistry } from "@/terminal/sidePaneTerminalSessionRegistry.js";
@@ -68,7 +68,7 @@ import {
   useManagedWorktreeSettlements,
   useWorktreeSupport,
 } from "@/managed-worktrees/index.js";
-import type { ManagedWorktreeCreationSettlement } from "@zcode/shared";
+import type { ManagedWorktreeCreationSettlement } from "@mythic-harness/shared";
 import { ScopedErrorBoundary } from "@/ErrorBoundary.js";
 
 import { AUTOMATIONS_TOAST_ANCHOR_ID, AutomationsSection } from "@/settings/AutomationsSection.js";
@@ -114,7 +114,7 @@ import {
   getGitDirtyFileCount,
   resolveGitBranchTriggerLabel,
 } from "@/git-branch-switcher/display.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { getPathLeaf, toFileUrl } from "@/lib/path.js";
 import { buildFileLinkLineFocus } from "@/lib/codeViewer.js";
@@ -141,11 +141,11 @@ import type { EnvironmentWorkspaceSection, WorkspaceShellLayoutProps } from "@/a
 import { isWorkspaceTab } from "@/store/tabStore.js";
 import { isSameWorkspaceTab } from "@/store/tabWorkspaceKey.js";
 import { useTabStore, useTabStoreApi } from "@/store/TabStoreProvider.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 import type {
   ComposerMentionPrefill,
-  ZCodeSessionStoreState,
-} from "@/store/zcodeSessionStoreTypes.js";
+  MythicHarnessSessionStoreState,
+} from "@/store/mythicHarnessSessionStoreTypes.js";
 
 const WORKSPACE_NARROW_VIEWPORT_QUERY = "(max-width: 767px)";
 const LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY =
@@ -171,7 +171,7 @@ type WorkspaceSidebarResizeSession = {
 // Bug 原因：头部 JSX 的内联回调共享 Shell render 环境，旧头部会串起历次文件链接回调。
 // 在独立作用域创建操作，只保留原 store action 与工作区身份，不改变工作树选择语义。
 function createDraftWorktreeCallbacks(
-  setDraftWorktree: ZCodeSessionStoreState["setDraftWorktree"],
+  setDraftWorktree: MythicHarnessSessionStoreState["setDraftWorktree"],
   workspacePath: string,
   _unused: string | undefined,
 ) {
@@ -246,7 +246,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   isDesktop,
   isMacDesktop,
   isWindowsDesktop,
-  workspaceShellZCodeState,
+  workspaceShellMythicHarnessState,
   isMacFullscreen,
   desktopWindowChromeState,
   macWindowControlsLeftPaddingPx,
@@ -357,7 +357,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   setGitSelectedSourceId,
   taskFindDialogProps,
 }: WorkspaceShellLayoutProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const isOfficeMode = useIsOfficeMode();
   const baseServices = useBaseWorkspaceServices();
   const tabStoreApi = useTabStoreApi();
@@ -391,7 +391,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
           return;
         // 切工作区不会触发原工作区的 startDraft；在导航提交时取消请求，避免返回后误开新草稿。
         if (!previous.activeWorkspacePath) return;
-        const store = useZCodeSessionStore.getState();
+        const store = useMythicHarnessSessionStore.getState();
         const identity = previous.activeWorkspaceKey ?? undefined;
         const request = store.getWorkspaceState(
           previous.activeWorkspacePath,
@@ -453,7 +453,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   usePaneSessionPersistence({
     workspaceKey,
     activeSessionId: activeTaskId,
-    draftFocusVersion: workspaceShellZCodeState.draftFocusVersion,
+    draftFocusVersion: workspaceShellMythicHarnessState.draftFocusVersion,
     restoreOnStartup: Boolean(isDesktop && restorePaneSession),
     selectSession: (sessionId) => handleSelectTask(workspaceAbsPath, sessionId, undefined),
     lookupSession: isDesktop ? lookupPaneSession : undefined,
@@ -471,7 +471,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
     const animations = new Map<HTMLElement, Animation>();
     const setVisible = (element: HTMLElement, visible: boolean) => {
       if (element.hasAttribute("data-scrollbar-active") === visible) return;
-      const current = getComputedStyle(element).getPropertyValue("--zcode-scrollbar-thumb");
+      const current = getComputedStyle(element).getPropertyValue("--mythic-harness-scrollbar-thumb");
       animations.get(element)?.cancel();
       element.toggleAttribute("data-scrollbar-active", visible);
       const target = visible
@@ -479,7 +479,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
         : "transparent";
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const animation = element.animate(
-          [{ "--zcode-scrollbar-thumb": current }, { "--zcode-scrollbar-thumb": target }],
+          [{ "--mythic-harness-scrollbar-thumb": current }, { "--mythic-harness-scrollbar-thumb": target }],
           { duration: 200, easing: "ease" },
         );
         animations.set(element, animation);
@@ -1118,7 +1118,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   const handleOpenDraftPluginUi = useCallback(
     (request: DraftPluginUiOpenRequest) => {
       if (!isDesktop || workspaceReadOnlyReason || workspaceAttachmentSessionId) return;
-      const store = useZCodeSessionStore.getState();
+      const store = useMythicHarnessSessionStore.getState();
       const draft = store.getWorkspaceState(workspaceAbsPath, undefined);
       useWorkbenchGroupStore.getState().deactivateActiveGroup();
       usePaneLayoutStore.getState().resetToPrimaryPane();
@@ -1366,8 +1366,8 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
     (
       targetWorkspacePath: string,
       targetWorkspaceKey?: string,
-      targetWorkspacePurpose?: import("@zcode/shared").WorkspacePurpose,
-      createSource?: import("@zcode/shared").SessionCreateSource,
+      targetWorkspacePurpose?: import("@mythic-harness/shared").WorkspacePurpose,
+      createSource?: import("@mythic-harness/shared").SessionCreateSource,
     ) => {
       showChatMainView();
       handleStartDraftInWorkspace(
@@ -1417,7 +1417,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   ]);
   const handleSelectComposerPlugin = useCallback(
     (mention: ComposerMentionPrefill) => {
-      useZCodeSessionStore
+      useMythicHarnessSessionStore
         .getState()
         .requestComposerTextInsert(
           workspaceAbsPath,
@@ -1440,7 +1440,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   );
   // 草稿头部保留项目菜单与 Git 分支；项目目录由共享 Provider 提供。
   // Shell 只连接既有导航回调，pane 不持有另一份项目列表或 cwd 归属推断。
-  const draftProjectId = useZCodeSessionStore(
+  const draftProjectId = useMythicHarnessSessionStore(
     (state) => state.getWorkspaceState(workspaceAbsPath, undefined).draftProjectId ?? null,
   );
   // worktree 复选框只对本地桌面的 Git 项目草稿开放（docs/git/worktree.md §3.1）。
@@ -1451,16 +1451,16 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
     gitState.summary.isRepository &&
     Boolean(draftProjectId);
   const worktreeSupport = useWorktreeSupport(workspaceAbsPath, undefined, worktreeEligible);
-  const draftWorktree = useZCodeSessionStore(
+  const draftWorktree = useMythicHarnessSessionStore(
     (state) => state.getWorkspaceState(workspaceAbsPath, undefined).draftWorktree ?? null,
   );
-  const setDraftWorktree = useZCodeSessionStore((state) => state.setDraftWorktree);
+  const setDraftWorktree = useMythicHarnessSessionStore((state) => state.setDraftWorktree);
   const draftWorktreeCallbacks = useMemo(
     () => createDraftWorktreeCallbacks(setDraftWorktree, workspaceAbsPath, undefined),
     [setDraftWorktree, workspaceAbsPath],
   );
-  const viewWorktreeCreation = useZCodeSessionStore((state) => state.viewWorktreeCreation);
-  const viewedCreationId = useZCodeSessionStore(
+  const viewWorktreeCreation = useMythicHarnessSessionStore((state) => state.viewWorktreeCreation);
+  const viewedCreationId = useMythicHarnessSessionStore(
     (state) =>
       state.getWorkspaceState(workspaceAbsPath, undefined).draftWorktreeCreationId ?? null,
   );
@@ -1468,8 +1468,8 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   // 结束事件先于记录列表推送到达（§3.3），此时列表里仍有这条记录；用 ref 在回调中读取最新列表。
   const worktreeCreationsRef = useRef(worktreeCreations);
   worktreeCreationsRef.current = worktreeCreations;
-  const beginWorktreeHandoff = useZCodeSessionStore((state) => state.beginWorktreeHandoff);
-  const worktreeHandoff = useZCodeSessionStore(
+  const beginWorktreeHandoff = useMythicHarnessSessionStore((state) => state.beginWorktreeHandoff);
+  const worktreeHandoff = useMythicHarnessSessionStore(
     (state) => state.getWorkspaceState(workspaceAbsPath, undefined).worktreeHandoff ?? null,
   );
   const viewedCreation =
@@ -1482,7 +1482,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   // 创建结束：会话已启动则打开它；放弃则把首条消息放回新草稿（§3.5）。只处理当前展示的记录。
   const handleWorktreeSettlement = useCallback(
     (settlement: ManagedWorktreeCreationSettlement) => {
-      const state = useZCodeSessionStore
+      const state = useMythicHarnessSessionStore
         .getState()
         .getWorkspaceState(settlement.workspacePath, undefined);
       if (state.draftWorktreeCreationId !== settlement.creationId) return;
@@ -2166,7 +2166,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                             providerWorkspaceConfigPath={providerConfigFile.path}
                             providerWorkspaceConfigExists={providerConfigFile.exists}
                             providerWorkspaceConfigLoading={providerConfigFile.loading}
-                            workspaceHeaderState={workspaceShellZCodeState}
+                            workspaceHeaderState={workspaceShellMythicHarnessState}
                             gitSummary={gitState.summary}
                             gitDirtyFileCount={gitDirtyFileCount}
                             isMacDesktop={isMacDesktop}
@@ -2461,7 +2461,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   );
   return (
     <DesktopWindowFrame
-      title={`ZCode / ${getPathLeaf(workspaceAbsPath)}`}
+      title={`Mythic-Harness / ${getPathLeaf(workspaceAbsPath)}`}
       showHeader
       isDesktop={isDesktop}
       isMacDesktop={isMacDesktop}

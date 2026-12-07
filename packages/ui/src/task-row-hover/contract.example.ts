@@ -1,11 +1,11 @@
 /**
  * task-row-hover 标准调用示例：agent 靠模仿写代码，这里放的就是该模仿的那份。
  */
-import type { ZCodeTaskMeta } from "@zcode/shared";
+import type { MythicHarnessTaskMeta } from "@mythic-harness/shared";
 import type { TaskRowIdentityHoverCardProps } from "./contract.js";
 
 export function exampleTaskRowHoverProps(
-  task: ZCodeTaskMeta,
+  task: MythicHarnessTaskMeta,
   rowElement: TaskRowIdentityHoverCardProps["children"],
 ): TaskRowIdentityHoverCardProps {
   return {

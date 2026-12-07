@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createUuid } from "@zcode/shared";
+import { createUuid } from "@mythic-harness/shared";
 import {
   persistSidebarPurposeSectionPreferences,
   readSidebarPurposeSectionPreferences,

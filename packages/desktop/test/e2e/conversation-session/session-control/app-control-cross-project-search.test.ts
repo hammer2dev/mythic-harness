@@ -1,12 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ServiceChannels } from "@zcode/shared";
-import type { ProjectTask, ProjectTree } from "@zcode/services";
+import { ServiceChannels } from "@mythic-harness/shared";
+import type { ProjectTask, ProjectTree } from "@mythic-harness/services";
 import {
   TID_TASK_ARCHIVE,
   TID_TASK_ITEM,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import {
   buildReadonlyToolPrompt,
@@ -38,7 +38,7 @@ import {
 
 const CASE = "E2E_SCT07";
 const TITLE = "2000字小说创作";
-const artifacts = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+const artifacts = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
 const tools: AppControlToolEvidence = {};
 const evidence: Record<string, unknown> = { tools };
 type SessionRef = {

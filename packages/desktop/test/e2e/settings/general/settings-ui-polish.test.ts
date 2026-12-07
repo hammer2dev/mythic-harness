@@ -1,8 +1,8 @@
 import { mkdir } from "node:fs/promises";
-import { ModelConfig, ModelOptionSpecsConfig } from "@zcode/provider";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
+import { ModelConfig, ModelOptionSpecsConfig } from "@mythic-harness/provider";
+import { NodePersonalProviderConfigRepository } from "@mythic-harness/provider-node";
 import { join } from "node:path";
-import { encodeCustomModelValue } from "@zcode/shared";
+import { encodeCustomModelValue } from "@mythic-harness/shared";
 import {
   TID_CHAT_MODEL_SELECT_ITEM,
   TID_CHAT_MODEL_SELECT_GROUP,
@@ -23,7 +23,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   getE2EAppDataPaths,
@@ -259,7 +259,7 @@ describe("设置页 UI polish E2E", () => {
         }),
       ).toBeGreaterThan(0);
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "settings-narrow-dark.png"),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "settings-narrow-dark.png"),
       );
       await assertEdges();
       await expect(maximize).toHaveAttribute("data-maximized", "false");
@@ -268,7 +268,7 @@ describe("设置页 UI polish E2E", () => {
       await setPresentation({ locale: "zh-CN", theme: "light" });
       await assertEdges();
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "settings-maximized-light.png"),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "settings-maximized-light.png"),
       );
     } finally {
       if ((await maximize.getAttribute("data-maximized")) === "true") {
@@ -416,9 +416,13 @@ describe("设置页 UI polish E2E", () => {
     const before = await rows().length;
     await clickTestIdByDom(TID_MODEL_PROVIDER_ADD_PROVIDER_BUTTON);
     await picker.waitForDisplayed();
-    const cards = await picker
-      .$$("button[data-testid]")
-      .map((card) => card.getAttribute("data-testid"));
+    const cards = await browser.execute(
+      (selector) =>
+        Array.from(document.querySelectorAll(`${selector} button[data-testid]`), (card) =>
+          card.getAttribute("data-testid"),
+        ),
+      sel(TID_MODEL_PROVIDER_TEMPLATE_PICKER),
+    );
     expect(cards).toEqual(
       [
         "custom",
@@ -590,7 +594,8 @@ describe("设置页 UI polish E2E", () => {
     try {
       await browser.waitUntil(
         async () =>
-          (await repository.read()).providers.get(REORDER_MODELS_PROVIDER_ID)
+          (await repository.read()).providers
+            .get(REORDER_MODELS_PROVIDER_ID)
             ?.modelOrder?.join("/") === expectedOrder.join("/"),
         { timeoutMsg: "Personal Config did not persist the reordered models" },
       );
@@ -698,7 +703,11 @@ describe("设置页 UI polish E2E", () => {
     // Todo141 将输入能力和推理配置移到默认收起的高级区；先验证折叠，再由真实点击展开。
     const advanced = $('[data-model-advanced-trigger="true"]');
     await expect(advanced).toHaveAttribute("aria-expanded", "false");
-    expect(await $('[data-model-max-output="true"] input').isDisplayed()).toBe(true);
+    // 弹窗的入场动画尚未结束时，节点已经挂载，但还不能按可见状态读取。
+    await $('[data-model-max-output="true"] input').waitForDisplayed({
+      timeout: 15000,
+      timeoutMsg: "模型编辑弹窗打开后，最大输出输入框没有显示",
+    });
     expect(await $('[data-model-reasoning-level-editor="true"]').isDisplayed()).toBe(false);
     await advanced.click();
     await expect(advanced).toHaveAttribute("aria-expanded", "true");

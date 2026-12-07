@@ -6,8 +6,8 @@ import {
   type LocalTtftFacts,
   type LocalTtftRecord,
   type LocalTtftOutputKind,
-} from "@zcode/shared";
-import type { ConversationRow } from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/shared";
+import type { ConversationRow } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 export interface LocalTtftPending {
   context: LocalTtftContext;
   workspace: string;
@@ -49,7 +49,8 @@ export function buildLocalTtftRecord(
   calibration?: LocalTtftCalibration,
 ): LocalTtftRecord {
   pending.clockInvalid ||= Math.abs(wall - pending.wallStart - (current - pending.start)) > 100;
-  const end = kind === "checkpoint" && pending.firstAt !== undefined ? pending.firstAt : current;
+  const end =
+    kind === "first_output" || kind === "checkpoint" ? (pending.firstAt ?? current) : current;
   const facts = pending.facts;
   const aligned =
     calibration &&

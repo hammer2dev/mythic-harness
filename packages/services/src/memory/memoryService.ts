@@ -1,4 +1,4 @@
-import type { Memory, MemoryConfig } from "@zcode/shared";
+import type { Memory, MemoryConfig } from "@mythic-harness/shared";
 import {
   type IMemoryService,
   type ProjectMemoryFileSummary,
@@ -13,9 +13,9 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { readProjectMemoryFileFromStableHandle } from "#src/memory/projectMemoryStableRead.js";
-import { getZCodeDataRootDir } from "#src/paths.js";
+import { readUserCliStorageDir } from "#src/paths.js";
 
 const PROJECT_MEMORY_INDEX_FILE_NAME = "MEMORY.md";
 const PROJECT_MEMORY_DIRECTORY_NAME = "memory";
@@ -28,10 +28,6 @@ function isNotFoundError(error: unknown): boolean {
     "code" in error &&
     error.code === "ENOENT"
   );
-}
-
-function getProjectMemoriesRoot(): string {
-  return join(getZCodeDataRootDir(), "cli", "memories", "projects");
 }
 
 function isValidPathSegment(value: string): boolean {
@@ -79,7 +75,17 @@ async function requirePlainDirectory(path: string): Promise<void> {
 }
 
 async function requireProjectMemoriesRoot(): Promise<string> {
-  const projectsRoot = getProjectMemoriesRoot();
+  // 更换桌面数据根后，CLI 仍按用户级配置写入项目记忆。设置页使用同一配置读取。
+  const home = homedir();
+  const storageDir =
+    process.env.MYTHIC_HARNESS_STORAGE_DIR ||
+    (await readUserCliStorageDir(home)) ||
+    "~/.mythic-harness";
+  const storageRoot = storageDir.startsWith("~/")
+    ? join(home, storageDir.slice(2))
+    : resolve(storageDir);
+  const cliRoot = basename(storageRoot) === "cli" ? storageRoot : join(storageRoot, "cli");
+  const projectsRoot = join(cliRoot, "memories", "projects");
   // 只校验 workspace 子目录时，projectsRoot symlink 会让 list/read 跟随到本地数据目录外。
   await requirePlainDirectory(projectsRoot);
   return projectsRoot;
@@ -362,7 +368,7 @@ export function createMemoryService(): IMemoryService {
       fileName: params.fileName,
       filePath,
       validatePath: async () => {
-        await requireProjectMemoriesRoot();
+        await requirePlainDirectory(projectsRoot);
         await requirePlainDirectory(workspaceRoot);
         await requirePlainDirectory(memoryRoot);
         await requireExactProjectMemoryFile(memoryRoot, params.fileName);

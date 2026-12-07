@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   PATCH_MARKER,
   patchNsisInstallUtilSource,
-  patchNsisInstallSectionFile,
   patchNsisInstallSectionSource,
-  restoreNsisInstallSectionFileSync,
+  stageNsisTemplates,
 } from "../scripts/patch-nsis-install-section.mjs";
 
 function createInstallSectionFixture(eol = "\r\n") {
@@ -37,24 +36,26 @@ function createInstallSectionFixture(eol = "\r\n") {
 }
 
 describe("NSIS installSection template patch", () => {
-  it("当前真实模板可接入阶段，文件级重复调用幂等且可恢复原字节", async () => {
+  it("在独立构建目录补齐真实模板的阶段，保留依赖模板原字节", async () => {
     const require = createRequire(import.meta.url);
-    const source = await readFile(
-      join(
-        dirname(require.resolve("app-builder-lib/package.json")),
-        "templates/nsis/installSection.nsh",
-      ),
-      "utf8",
+    const templates = join(
+      dirname(require.resolve("app-builder-lib/package.json")),
+      "templates",
+      "nsis",
     );
-    const root = await mkdtemp(join(tmpdir(), "zcode-nsis-template-"));
-    const path = join(root, "installSection.nsh");
+    const section = "installSection.nsh";
+    const util = join("include", "installUtil.nsh");
+    const source = await readFile(join(templates, section), "utf8");
+    const utilSource = await readFile(join(templates, util), "utf8");
+    const root = await mkdtemp(join(tmpdir(), "mythic-harness-nsis-template-"));
+    const buildTemplates = join(root, "nsis");
     try {
-      // 只修改隔离副本，不污染开发依赖；真实模板锚点变更不能被手写 fixture 掩盖。
-      await writeFile(path, source);
-      const first = await patchNsisInstallSectionFile(path);
-      expect(first.changed).toBe(true);
-      expect(first.originalSource).toBe(source);
-      const patched = await readFile(path, "utf8");
+      await stageNsisTemplates(templates, buildTemplates);
+      const patched = await readFile(join(buildTemplates, section), "utf8");
+      expect(patched).not.toBe(source);
+      expect(await readFile(join(buildTemplates, util), "utf8")).toContain(
+        "!insertmacro customOldUninstallPrepare",
+      );
       const sequence = [
         "!insertmacro customInstallSectionStarted",
         "!insertmacro customInstallCleanupStarted",
@@ -71,12 +72,8 @@ describe("NSIS installSection template patch", () => {
       expect(
         sequence.every((index, offset) => index >= 0 && (!offset || index > sequence[offset - 1]!)),
       ).toBe(true);
-      expect(await patchNsisInstallSectionFile(path)).toEqual({
-        changed: false,
-        originalSource: null,
-      });
-      restoreNsisInstallSectionFileSync({ filePath: path, originalSource: first.originalSource });
-      expect(await readFile(path, "utf8")).toBe(source);
+      expect(await readFile(join(templates, section), "utf8")).toBe(source);
+      expect(await readFile(join(templates, util), "utf8")).toBe(utilSource);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -116,8 +113,10 @@ describe("NSIS old uninstaller cleanup protection", () => {
     expect(patched.indexOf("!insertmacro customOldUninstallPrepare")).toBeLessThan(
       patched.indexOf("UninstallLoop:"),
     );
-    expect(patched).toContain("!ifmacrodef customOldUninstallPrepare\n  !insertmacro customOldUninstallPrepare\n!endif");
-    expect(patched).not.toContain("ZCodeStopPreviousInstallProcesses");
+    expect(patched).toContain(
+      "!ifmacrodef customOldUninstallPrepare\n  !insertmacro customOldUninstallPrepare\n!endif",
+    );
+    expect(patched).not.toContain("MythicHarnessStopPreviousInstallProcesses");
     expect(patched.indexOf("!insertmacro customOldUninstallRetryFailed")).toBeGreaterThan(
       patched.indexOf("UninstallLoop:"),
     );

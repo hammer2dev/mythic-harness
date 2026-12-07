@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@zcode/rpc";
-import { ServiceChannels } from "@zcode/shared";
-import { TID_TASK_ITEM, testId } from "@zcode/shared/test-ids";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@mythic-harness/rpc";
+import { ServiceChannels } from "@mythic-harness/shared";
+import { TID_TASK_ITEM, testId } from "@mythic-harness/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import {
   buildReadonlyToolPrompt,
@@ -26,7 +26,7 @@ import {
 } from "#e2e/helpers/v4-conversation";
 
 const CASE = "E2E_SCT03";
-const artifacts = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+const artifacts = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
 const tools: AppControlToolEvidence = {};
 interface NavigationHistorySnapshot {
   entries: Array<{
@@ -47,9 +47,9 @@ async function captureNavigationHistory(phase: string) {
   const history = await browser.execute(() => {
     const bridge = (
       window as Window & {
-        __zcodeSessionStoreE2E?: { getState(): { taskNavHistory: NavigationHistorySnapshot } };
+        __mythicHarnessSessionStoreE2E?: { getState(): { taskNavHistory: NavigationHistorySnapshot } };
       }
-    ).__zcodeSessionStoreE2E;
+    ).__mythicHarnessSessionStoreE2E;
     if (!bridge) throw new Error("SCT03 session store E2E bridge is unavailable");
     return bridge.getState().taskNavHistory;
   });
@@ -169,7 +169,7 @@ async function holdTaskMeta(taskId: string) {
       };
       window.__sct03TaskMetaProbe = probe;
     },
-    ServiceChannels.ZCodeTask,
+    ServiceChannels.MythicHarnessTask,
     taskId,
   );
 }
@@ -186,7 +186,7 @@ async function waitForRealTaskMeta(taskId: string, phase: string) {
   const reader = new BufferReader(VSBuffer.wrap(Uint8Array.from(request)));
   const header = deserialize(reader) as [number, number, string, string];
   const args = deserialize(reader);
-  expect(header).toEqual([100, expect.any(Number), ServiceChannels.ZCodeTask, "getTaskMeta"]);
+  expect(header).toEqual([100, expect.any(Number), ServiceChannels.MythicHarnessTask, "getTaskMeta"]);
   expect(args).toEqual([expect.objectContaining({ workspacePath: DEFAULT_WORKSPACE, taskId })]);
   const probeId = -9400 - header[1];
   const wireRequest = new BufferWriter();

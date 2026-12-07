@@ -1,13 +1,13 @@
 /* oxlint-disable eslint(max-lines) -- WorkbenchLeafPane 集中承载 pane focus、per-pane provider 与恢复守卫；拆散会让 focus/session 绑定链路跨文件跳转。 */
 // 分屏叶子 pane：Focus 层外壳 + per-pane 数据面接线 + 恢复守卫。宿主 = V4WorkspaceChatArea。
 import { memo, useCallback, useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
-import { TID_V4_PANE_SHELL, testId } from "@zcode/shared/test-ids";
+import { TID_V4_PANE_SHELL, testId } from "@mythic-harness/shared/test-ids";
 import type {
   GitChangeSourceId,
   GitRepositorySummary,
-  ZCodeProvider,
-  ZCodeTaskChangeSummary,
-} from "@zcode/shared";
+  MythicHarnessProvider,
+  MythicHarnessTaskChangeSummary,
+} from "@mythic-harness/shared";
 import { cn } from "@/components/lib/utils.js";
 import { useServices } from "@/hooks/useServices.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
@@ -141,7 +141,7 @@ function PaneRestoredGuard({
   onMissing,
 }: PaneRestoredGuardProps) {
   const services = useServices();
-  const agentService = services.zcodeAgentService;
+  const agentService = services.mythicHarnessAgentService;
   const { workspacePath, attachmentSessionId } = scope;
 
   useEffect(() => {
@@ -201,7 +201,7 @@ export interface WorkbenchShellBinding {
   /** Shell 当前真正激活的 task；split pane 接管 active task 时不等于 primary sessionId。 */
   activeSessionId?: string | null;
   activeSelectionSideChatSessionId?: string | null;
-  provider?: ZCodeProvider;
+  provider?: MythicHarnessProvider;
   onSessionCreated?: (sessionId: string, origin?: "draft-promotion") => void;
   onSessionDeleted?: () => void;
   draftComposerHeader?: ReactNode;
@@ -210,7 +210,7 @@ export interface WorkbenchShellBinding {
   gitDirtyFileCount?: number;
   gitWorktreeReviewSourceId?: GitChangeSourceId | null;
   gitWorktreeChangeSummary?: { added: number; removed: number } | null;
-  activeTaskChangeSummary?: ZCodeTaskChangeSummary | null;
+  activeTaskChangeSummary?: MythicHarnessTaskChangeSummary | null;
   onRefreshGit?: () => void;
   onOpenGitReview?: (sourceId?: GitChangeSourceId) => void;
   onOpenBrowserUrl?: (url: string) => void;

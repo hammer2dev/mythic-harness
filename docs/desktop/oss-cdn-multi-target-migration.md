@@ -1,8 +1,10 @@
 # OSS/CDN 多目标迁移
 
+本文记录原 ZCode 3.1.2 到 3.1.3 的发布迁移。当前 Mythic-Harness 构建只在提供 `CDN_DOMAIN` 时生成发布根，未显式提供 `OSS_PATH_PREFIX` 时使用 `mythic-harness/electron/releases`。
+
 ## 背景
 
-当前仓库版本已经是 `3.1.2`，因此 CDN/OSS 迁移桥接版从 `3.1.3` 开始。已安装的旧版本会固定读取包内 `app-update.yml` 写入的 generic stable feed，所以旧 CDN 的 stable feed 不能在桥接版前下线。
+当时的已安装版本是 `3.1.2`，迁移桥接版从 `3.1.3` 开始。旧版本固定读取包内 `app-update.yml` 写入的 generic stable feed，所以当时需要让旧 CDN 的 stable feed 继续服务，直到桥接版上线。
 
 ## CI 变量模型
 
@@ -59,7 +61,7 @@ OSS_CONFIG_FILE=/etc/ossutil/new
 
 ```text
 oss://<bucket>/<pathPrefix>/<version>/
-  ZCode-...
+  Mythic-Harness-...
   latest.yml
   manifest-*.json
 

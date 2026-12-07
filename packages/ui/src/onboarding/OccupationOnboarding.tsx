@@ -8,13 +8,13 @@ import { useOnboardingRecordService } from "@/hooks/useOnboardingRecordService.j
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useEffectiveShortcutBindings } from "@/shortcuts/useShortcutBindings.js";
 import { matchesShortcutBinding } from "@/shortcuts/bindings.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { Button } from "@/components/ui/button.js";
 import { Checkbox } from "@/components/ui/checkbox.js";
-import { useZCodeStore } from "@/store/StoreProvider.js";
+import { useMythicHarnessStore } from "@/store/StoreProvider.js";
 import { logger } from "@/logger.js";
 import { DesktopWindowControls } from "@/DesktopWindowControls.js";
-import type { OnboardingRecordEntry } from "@zcode/shared";
+import type { OnboardingRecordEntry } from "@mythic-harness/shared";
 
 /** 追加本地引导记录（userId 由 host 补全）；channel 缺失挂起时 5 秒超时按写失败处理。 */
 async function appendOnboardingRecord(
@@ -47,12 +47,12 @@ export function OccupationOnboarding({
   const platform = usePlatform();
   const onboardingRecord = useOnboardingRecordService();
   const shortcutBindings = useEffectiveShortcutBindings();
-  const requested = useZCodeStore((state) => state.newUserOnboardingOpen);
-  const setRequested = useZCodeStore((state) => state.setNewUserOnboardingOpen);
-  const userId = useZCodeStore((state) => state.user?.id) ?? null;
-  const { intl } = useZCodeIntl();
+  const requested = useMythicHarnessStore((state) => state.newUserOnboardingOpen);
+  const setRequested = useMythicHarnessStore((state) => state.setNewUserOnboardingOpen);
+  const userId = useMythicHarnessStore((state) => state.user?.id) ?? null;
+  const { intl } = useMythicHarnessIntl();
   const t = (key: string) => intl.formatMessage({ id: `occupationOnboarding.${key}` });
-  const requestOnboardingDialog = useZCodeStore((state) => state.requestOnboardingDialog);
+  const requestOnboardingDialog = useMythicHarnessStore((state) => state.requestOnboardingDialog);
   const [migration, setMigration] = useState(false);
   const [memory, setMemory] = useState(false);
   const [suggestions, setSuggestions] = useState(false);

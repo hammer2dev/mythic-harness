@@ -5,12 +5,12 @@ import { setTimeout as pause } from "node:timers/promises";
 import {
   createOfficialMcpTrustedOriginRegistry,
   DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS,
-} from "@zcode/shared";
-import { createZCodeAgentService, getDataBaseDir, setDataBaseDir } from "@zcode/services/node";
+} from "@mythic-harness/shared";
+import { createMythicHarnessAgentService, getDataBaseDir, setDataBaseDir } from "@mythic-harness/services/node";
 import {
   getTasksIndexDatabasePath,
   prepareTasksIndexStorage,
-} from "@zcode/services/storage-startup";
+} from "@mythic-harness/services/storage-startup";
 import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
   OFFICIAL_AUTH_ROUTING_SERVER,
@@ -24,7 +24,7 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
   const home = await mkdtemp(join(paths.homeDir, "mcp-auth-runtime-"));
   const previous = getDataBaseDir();
   const evidenceFile = join(home, "auth-probe-responses.ndjson");
-  const cliRoot = join(home, ".zcode", "cli");
+  const cliRoot = join(home, ".mythic-harness", "cli");
   const workspaceA = join(home, "project-a");
   const workspaceB = join(home, "project-b");
   // 只复用 worker 已预热的官方插件缓存，CLI 会按当前 HOME 重写运行时 manifest。
@@ -51,13 +51,13 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
     );
     setDataBaseDir(home);
     await prepareTasksIndexStorage(getTasksIndexDatabasePath(), () => {});
-    const service = createZCodeAgentService({
+    const service = createMythicHarnessAgentService({
       mcpStatusIdleTimeoutMs: 1_000,
       commandResolver: ({ workspacePath }) => ({
         command: process.execPath,
         args: [
           resolve("test/e2e/fixtures/mcp/official-auth-routing-proxy.mjs"),
-          resolve("../../apps/zcode-cli/packages/cli/dist/zcode.cjs"),
+          resolve("../../apps/mythic-harness-cli/packages/cli/dist/mythic-harness.cjs"),
           evidenceFile,
           workspacePath.endsWith("plugin-workspace") ? "probe" : "passthrough",
           workspaceA,
@@ -66,13 +66,13 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
         env: {
           HOME: home,
           USERPROFILE: home,
-          ZCODE_DATA_BASE_DIR: home,
-          ZCODE_OFFICIAL_MCP_DEV_TRUSTED_ORIGINS: origin,
+          MYTHIC_HARNESS_DATA_BASE_DIR: home,
+          MYTHIC_HARNESS_OFFICIAL_MCP_DEV_TRUSTED_ORIGINS: origin,
         },
       }),
       officialMcpTrustedOrigins: createOfficialMcpTrustedOriginRegistry({
         devTrustedOriginsRaw: origin,
-        resolveZCodeApiOrigin: () => "https://example.com",
+        resolveMythicHarnessApiOrigin: () => "https://example.com",
       }),
       officialMcpAuthHeadersResolver: {
         async resolveHeaders(request) {

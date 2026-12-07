@@ -6,7 +6,7 @@ MCP stdio servers are external processes owned by the CLI adapter. Many configur
 
 ## Requirements
 
-- `apps/zcode-cli/packages/adapters/src/mcp` owns stdio MCP process cleanup.
+- `apps/mythic-harness-cli/packages/adapters/src/mcp` owns stdio MCP process cleanup.
 - Every stdio MCP close path must explicitly terminate the process tree for the SDK transport pid before or alongside `client.close()` / `transport.close()`.
 - The cleanup path must be idempotent. Reconnect, disconnect, adapter close, connect timeout, and connect failure can all race with an already closed transport.
 - Windows cleanup must use `taskkill /PID <pid> /T /F` so wrappers and descendants are removed together.
@@ -17,6 +17,8 @@ MCP stdio servers are external processes owned by the CLI adapter. Many configur
 ## Close Ordering
 
 For stdio transports, the adapter captures the transport pid before invoking SDK close, then runs the managed process cleanup. This preserves the pid even if SDK close clears its internal process handle. After that, the adapter still calls `client.close()` and `transport.close()` for protocol and stream cleanup.
+
+When a connection is still negotiating, the SDK starts a separate probe process in the same working directory. Closing the transport cancels the probe. The adapter then waits for the SDK's original `connect()` promise to finish reaping that process before app shutdown or server disconnect completes.
 
 ## Non Goals
 

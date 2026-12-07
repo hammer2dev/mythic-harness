@@ -1,7 +1,7 @@
 import { memo } from "react";
-import { TID_V4_GOAL_BANNER } from "@zcode/shared/test-ids";
-import type { GoalState } from "@zcode/shared/zcode-protocol-v4";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { TID_V4_GOAL_BANNER } from "@mythic-harness/shared/test-ids";
+import type { GoalState } from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 export interface ConversationGoalBannerProps {
   goal: GoalState;
@@ -12,7 +12,7 @@ export interface ConversationGoalBannerProps {
  * memo：goal 不变时不随 SessionPane 其他状态重渲染。
  */
 function ConversationGoalBannerImpl({ goal }: ConversationGoalBannerProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   return (
     <div
       data-testid={TID_V4_GOAL_BANNER}

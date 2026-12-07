@@ -1,6 +1,6 @@
 import { Check, ChevronDown, CircleUserRound, Folder, Folders, Monitor, Search } from "lucide-react";
 import { Fragment, useState } from "react";
-import { testId } from "@zcode/shared/test-ids";
+import { testId } from "@mythic-harness/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
 import {
   DropdownMenu,
@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.js";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { getContainingDirectoryPath, getPathLeaf } from "@/lib/path.js";
 import {
   useSettingsScopeDevice,
@@ -70,7 +70,7 @@ function DeviceScopeMenu({
   workspaceTabs = [],
   onScopeKeyChange,
 }: PluginScopeMenuProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const { device: contextDevice, userAvailable } = useSettingsScopeDevice();
   const menuGroups: readonly SettingsScopeGroup[] = groups ?? [
     {
@@ -213,7 +213,7 @@ function ScopeProjectList({
   projects: readonly SettingsScopeOption[];
   workspaceOptionTestIdPrefix?: string;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [query, setQuery] = useState("");
   const labelCounts = new Map<string, number>();
   for (const option of projects) {
@@ -305,7 +305,7 @@ function FlatScopeMenu({
   workspaceOptions = [],
   onScopeKeyChange,
 }: PluginScopeMenuProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const selectedWorkspace = workspaceOptions.find(
     (workspace) => workspace.key === selectedScopeKey,
   );

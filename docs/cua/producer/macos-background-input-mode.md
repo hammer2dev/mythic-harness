@@ -18,7 +18,7 @@ open panel）证实：`Cmd+Shift+G` 一字不落地被忽略，而侧栏 cell �
 
 ## 目标
 
-zcode-cua 在 macOS 上默认不得改变用户当前的系统前台应用、key window、窗口层级或
+mythic-harness-cua 在 macOS 上默认不得改变用户当前的系统前台应用、key window、窗口层级或
 物理鼠标位置。动作必须显式绑定到一个 live 逻辑应用、presentation window 和实际
 surface；证据不足时失败关闭。仅当逻辑应用已经是前台，且 WindowServer 证明普通 OS
 hit-test 与截图 surface 完全一致时，允许用 `kCGHIDEventTap` 把事件交给 AppKit 当前

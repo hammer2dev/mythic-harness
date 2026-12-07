@@ -1,5 +1,5 @@
-import type { BotConfig, BotProvider, BotReplyGranularity } from "@zcode/shared";
-import { getSupportedBotReplyGranularities } from "@zcode/shared";
+import type { BotConfig, BotProvider, BotReplyGranularity } from "@mythic-harness/shared";
+import { getSupportedBotReplyGranularities } from "@mythic-harness/shared";
 
 export type BotProviderEntryId = BotProvider | "dingding";
 

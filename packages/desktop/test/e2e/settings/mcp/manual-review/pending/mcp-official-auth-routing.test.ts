@@ -6,7 +6,7 @@ describe("独立 CLI MCP 鉴权隔离（候选）", () => {
   it("OMCP-SETTINGS-02/03: 真实控制面进程切换、重建与反向授权隔离", async function () {
     this.timeout(180_000);
     const artifactDir =
-      process.env.ZCODE_E2E_ARTIFACT_DIR ??
+      process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ??
       join(getE2EAppDataPaths().homeDir, "official-mcp-artifacts");
     await runOfficialMcpRoutingRuntime(artifactDir);
   });

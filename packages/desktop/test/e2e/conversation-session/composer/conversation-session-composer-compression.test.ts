@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
-import { ZCODE_CUA_OFFICIAL_PLUGIN_ID } from "@zcode/shared";
+import { NodePersonalProviderConfigRepository } from "@mythic-harness/provider-node";
+import { MYTHIC_HARNESS_CUA_OFFICIAL_PLUGIN_ID } from "@mythic-harness/shared";
 import {
   TID_TASK_SETTINGS_BUTTON,
   TID_CHAT_MODEL_SELECT_TRIGGER,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
   getE2EAppDataPaths,
+  pinE2ELocale,
   setCurrentElectronRendererContentSize,
   restoreElectronRendererContentSize,
 } from "#e2e/helpers/desktop-app";
@@ -26,7 +27,7 @@ import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboa
 
 const CASE_NAME = "conversation-session-composer-compression";
 const evidence = join(
-  process.env.ZCODE_E2E_ARTIFACT_DIR ?? join(process.cwd(), ".e2e-artifacts"),
+  process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? join(process.cwd(), ".e2e-artifacts"),
   CASE_NAME,
 );
 
@@ -183,11 +184,9 @@ describe("Composer 五档压缩", () => {
           JSON.stringify({
             ...settings,
             computerUseComposerEntryHidden: false,
-            locale: "zh-CN",
-            localePreference: "zh-CN",
           }),
         );
-        const configFile = join(paths.homeDir, ".zcode", "cli", "config.json");
+        const configFile = join(paths.homeDir, ".mythic-harness", "cli", "config.json");
         const config = JSON.parse(
           await readFile(configFile, "utf8").catch((error: NodeJS.ErrnoException) => {
             if (error.code === "ENOENT") return "{}";
@@ -204,7 +203,7 @@ describe("Composer 五档压缩", () => {
               enabled: true,
               enabledPlugins: {
                 ...config.plugins?.enabledPlugins,
-                [ZCODE_CUA_OFFICIAL_PLUGIN_ID]: true,
+                [MYTHIC_HARNESS_CUA_OFFICIAL_PLUGIN_ID]: true,
               },
             },
           }),
@@ -226,6 +225,7 @@ describe("Composer 五档压缩", () => {
         }
       },
     });
+    await pinE2ELocale("zh-CN");
     await switchV4Model(UPSTREAM_PROVIDER_ID, UPSTREAM_SECONDARY_MODEL, "max");
     // 修复原因：CUA 入口要等 renderer 插件 store 初始化（plugin-management.listPlugins，
     // 冷启动实测 7s+，与官方插件 seed 同一条 agent 串行链）后才知道插件已启用。

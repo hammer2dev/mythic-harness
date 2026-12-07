@@ -1,4 +1,4 @@
-import type { IZCodeTaskService } from "@zcode/services";
+import type { IMythicHarnessTaskService } from "@mythic-harness/services";
 import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 import { logger } from "@/logger.js";
 
@@ -10,7 +10,7 @@ export interface ArchivedTaskDeletionTarget {
 export interface ArchivedTaskDeletionWorkspace {
   workspacePath: string;
   label: string;
-  service?: Pick<IZCodeTaskService, "listArchivedTasks" | "deleteArchivedTasks">;
+  service?: Pick<IMythicHarnessTaskService, "listArchivedTasks" | "deleteArchivedTasks">;
 }
 
 export async function collectArchivedTaskDeletion(workspaces: ArchivedTaskDeletionWorkspace[]) {
@@ -62,7 +62,7 @@ export async function deleteArchivedTaskSelection(
   await Promise.all(
     selection.groups.map(async ({ workspace, targets }) => {
       if (!targets?.length) return;
-      let result: Awaited<ReturnType<IZCodeTaskService["deleteArchivedTasks"]>>;
+      let result: Awaited<ReturnType<IMythicHarnessTaskService["deleteArchivedTasks"]>>;
       try {
         result = await workspace.service!.deleteArchivedTasks({
           workspacePath: workspace.workspacePath,

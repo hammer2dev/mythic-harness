@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在 Windows 本机 Computer Use turn 首次开始真实桌面工具后，显示不抢焦点、鼠标穿透且不会进入截图的顶部“ZCode 正在操作电脑”提示，并在 turn/Host/runtime 终态可靠隐藏。
+**Goal:** 在 Windows 本机 Computer Use turn 首次开始真实桌面工具后，显示不抢焦点、鼠标穿透且不会进入截图的顶部“Mythic-Harness 正在操作电脑”提示，并在 turn/Host/runtime 终态可靠隐藏。
 
-**Architecture:** `ZCodeAgentService` 在协议校验、seq 归一化和 live 去重之后把事件交给纯状态机 `CuaOperationTurnTracker`；仅 desktop-local Windows Host 把状态跃迁通过严格 Host→Main 消息上报。Desktop Main 按 `UtilityProcess source + workspaceKey + sessionId + turnId` 聚合活跃键，并以独立透明 `BrowserWindow` 投影 UI；状态不进入 Renderer、task snapshot、broadcast 或 mobile replayable 链路。
+**Architecture:** `MythicHarnessAgentService` 在协议校验、seq 归一化和 live 去重之后把事件交给纯状态机 `CuaOperationTurnTracker`；仅 desktop-local Windows Host 把状态跃迁通过严格 Host→Main 消息上报。Desktop Main 按 `UtilityProcess source + workspaceKey + sessionId + turnId` 聚合活跃键，并以独立透明 `BrowserWindow` 投影 UI；状态不进入 Renderer、task snapshot、broadcast 或 mobile replayable 链路。
 
 **Tech Stack:** TypeScript 6、Zod、Vitest 4、Electron 41 `BrowserWindow`/`screen`、Services `createServiceLogger`、现有 Host `utilityProcess` postMessage。
 
@@ -17,17 +17,17 @@
 - `wait`、`request_access` 不激活；`stop_computer_control` 立即清理当前 session。
 - 单工具 result/error 不隐藏；`turn.completed`、`turn.failed`、`session.closed`、runtime/workspace dispose、Host exit、app quit 才收口。
 - 浮层必须 `focusable: false`、`skipTaskbar: true`、`setIgnoreMouseEvents(true)`、`setContentProtection(true)`。
-- 不修改 `zcode-cua` broker/native wire protocol，不新增依赖。
+- 不修改 `mythic-harness-cua` broker/native wire protocol，不新增依赖。
 - 新增/修改行为先观察失败测试，再写最小实现；最终执行 `pnpm typecheck` 与 `pnpm lint`。
 
 ---
 
 ## File Structure
 
-- Create `packages/services/src/zcode-agent/cuaOperationTurnTracker.ts`: 纯 turn/session/workspace 状态机和 reporter 类型。
+- Create `packages/services/src/mythic-harness-agent/cuaOperationTurnTracker.ts`: 纯 turn/session/workspace 状态机和 reporter 类型。
 - Create `packages/services/test/cuaOperationTurnTracker.test.ts`: tracker 的 canonical tool、幂等、终态和隔离测试。
-- Modify `packages/services/src/zcode-agent/zcodeAgentService.ts`: 在 live 去重后接入 tracker，并在 runtime/dispose 边界清理。
-- Modify `packages/services/test/zcodeAgentService.test.ts`: 真实 notification→去重→reporter 集成测试。
+- Modify `packages/services/src/mythic-harness-agent/mythicHarnessAgentService.ts`: 在 live 去重后接入 tracker，并在 runtime/dispose 边界清理。
+- Modify `packages/services/test/mythicHarnessAgentService.test.ts`: 真实 notification→去重→reporter 集成测试。
 - Modify `packages/services/src/node.ts`: 暴露 reporter 注入点，并只允许 `desktop-local` authority 接入。
 - Modify `packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts`: authority gate 测试。
 - Modify `packages/shared/src/channels.ts`: 新增 Host response type 常量。
@@ -135,16 +135,16 @@ Expected: PASS.
 
 **Files:**
 
-- Create: `packages/services/src/zcode-agent/cuaOperationTurnTracker.ts`
+- Create: `packages/services/src/mythic-harness-agent/cuaOperationTurnTracker.ts`
 - Create: `packages/services/test/cuaOperationTurnTracker.test.ts`
-- Modify: `packages/services/src/zcode-agent/zcodeAgentService.ts`
-- Modify: `packages/services/test/zcodeAgentService.test.ts`
+- Modify: `packages/services/src/mythic-harness-agent/mythicHarnessAgentService.ts`
+- Modify: `packages/services/test/mythicHarnessAgentService.test.ts`
 - Modify: `packages/services/src/node.ts`
 - Modify: `packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts`
 
 **Interfaces:**
 
-- Consumes: `ZCodeSessionEvent`, `ZCodeAgentWorkspaceTarget`, `resolveWorkspaceKey`
+- Consumes: `MythicHarnessSessionEvent`, `MythicHarnessAgentWorkspaceTarget`, `resolveWorkspaceKey`
 - Produces: `CuaOperationState`, `CuaOperationStateReporter`, `CuaOperationTurnTracker`
 - Produces: `createCuaOperationTurnTracker({ reporter })`
 - Produces: `shouldEnableCuaOperationStateReporter({ serviceAuthorityMode, hasReporter })`
@@ -191,7 +191,7 @@ export interface CuaOperationStateReporter {
 }
 
 export interface CuaOperationTurnTracker {
-  accept(workspace: ZCodeAgentWorkspaceTarget, event: ZCodeSessionEvent): void;
+  accept(workspace: MythicHarnessAgentWorkspaceTarget, event: MythicHarnessSessionEvent): void;
   clearWorkspaceKey(workspaceKey: string): void;
   clearAll(): void;
 }
@@ -236,17 +236,17 @@ expect(
 ).toBe(false);
 ```
 
-In `zcodeAgentService.test.ts`, inject a reporter into the service fixture, deliver protocol notifications, and assert the reporter receives active then inactive only after live dedup. If the fixture cost makes this test process-isolated, keep it in the existing `zcodeAgentService.test.ts` project rather than mocking the tracker.
+In `mythicHarnessAgentService.test.ts`, inject a reporter into the service fixture, deliver protocol notifications, and assert the reporter receives active then inactive only after live dedup. If the fixture cost makes this test process-isolated, keep it in the existing `mythicHarnessAgentService.test.ts` project rather than mocking the tracker.
 
 - [ ] **Step 6: Run integration RED**
 
-Run: `pnpm exec vitest run packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts packages/services/test/zcodeAgentService.test.ts`
+Run: `pnpm exec vitest run packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts packages/services/test/mythicHarnessAgentService.test.ts`
 
 Expected: FAIL because authority gate/options/wiring do not exist.
 
 - [ ] **Step 7: Wire tracker after validation and live dedup**
 
-Extend `CreateZCodeAgentServiceOptions` and `createLocalServices` options with `cuaOperationStateReporter?: CuaOperationStateReporter`. Create the tracker only when the node authority helper returns true, pass it into `createZCodeAgentService`, and call it immediately after `shouldDeliverLiveSessionEvent` succeeds:
+Extend `CreateMythicHarnessAgentServiceOptions` and `createLocalServices` options with `cuaOperationStateReporter?: CuaOperationStateReporter`. Create the tracker only when the node authority helper returns true, pass it into `createMythicHarnessAgentService`, and call it immediately after `shouldDeliverLiveSessionEvent` succeeds:
 
 ```ts
 cuaOperationTurnTracker?.accept(workspace, normalizedEvent);
@@ -260,7 +260,7 @@ Clear by `workspaceKey` from `processManager.onRuntimeRestarted` and `disposeWor
 
 - [ ] **Step 8: Run integration GREEN**
 
-Run: `pnpm exec vitest run packages/services/test/cuaOperationTurnTracker.test.ts packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts packages/services/test/zcodeAgentService.test.ts`
+Run: `pnpm exec vitest run packages/services/test/cuaOperationTurnTracker.test.ts packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts packages/services/test/mythicHarnessAgentService.test.ts`
 
 Expected: PASS.
 
@@ -459,7 +459,7 @@ validated live session event
 Run:
 
 ```powershell
-pnpm exec vitest run packages/shared/test/validation.test.ts packages/services/test/cuaOperationTurnTracker.test.ts packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts packages/services/test/zcodeAgentService.test.ts packages/desktop/test/desktopHostProcess.test.ts packages/desktop/test/windowsCuaOperationIndicator.test.ts apps/dev-docs/test/capabilityMapOfficeComputerUse.test.ts
+pnpm exec vitest run packages/shared/test/validation.test.ts packages/services/test/cuaOperationTurnTracker.test.ts packages/services/test/cuaPermissionBrokerProductAgentEnv.test.ts packages/services/test/mythicHarnessAgentService.test.ts packages/desktop/test/desktopHostProcess.test.ts packages/desktop/test/windowsCuaOperationIndicator.test.ts apps/dev-docs/test/capabilityMapOfficeComputerUse.test.ts
 ```
 
 Expected: PASS with zero failed tests and no unhandled errors.

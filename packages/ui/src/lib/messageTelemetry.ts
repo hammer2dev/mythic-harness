@@ -1,1 +1,1 @@
-export * from "@zcode/shared/conversation-telemetry/messageTelemetry";
+export * from "@mythic-harness/shared/conversation-telemetry/messageTelemetry";

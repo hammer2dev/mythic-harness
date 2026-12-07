@@ -3,7 +3,7 @@ import type {
   TurnHeaderRow,
   UserInputRow,
   WorkflowLaunchMeta,
-} from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
 
 /**
  * 中枢直接启动轮在转写里的规则。

@@ -34,7 +34,7 @@
 
 ```text
 [图标] 工作区 / worktree 标签
-       ~/.zcode/worktrees/787b/z-code
+       ~/.mythic-harness/worktrees/787b/mythic-harness
 ──────────────────────────────────────
 最近活动 1 分钟前
 分支 main / 游离 HEAD

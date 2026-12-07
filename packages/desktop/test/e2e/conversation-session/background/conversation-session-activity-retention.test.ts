@@ -1,4 +1,4 @@
-import { BufferReader, BufferWriter, VSBuffer, deserialize, serialize } from "@zcode/rpc";
+import { BufferReader, BufferWriter, VSBuffer, deserialize, serialize } from "@mythic-harness/rpc";
 import { join } from "node:path";
 import { selectTaskById } from "#e2e/helpers/conversation-session";
 import { clearAppData, pinE2ELocale } from "#e2e/helpers/desktop-app";
@@ -89,7 +89,7 @@ describe("Activity retention desktop candidate", () => {
       await $(ended).waitForDisplayed({ timeout: 60000 });
       expect(await $(ended).getText()).toBe(frozenText);
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `activity-${state}.png`),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `activity-${state}.png`),
       );
       await browser.keys("Escape");
       if (state === "DONE") {
@@ -121,9 +121,12 @@ describe("Activity retention desktop candidate", () => {
           };
         });
         await sendV4Prompt("E2E_ACTIVITY_SEND_REJECTED");
-        const bytes = await browser.execute(() => window.__activitySendFault?.bytes);
-        expect(bytes).toBeDefined();
-        const header = deserialize(new BufferReader(VSBuffer.wrap(Uint8Array.from(bytes!)))) as [
+        await browser.waitUntil(() => browser.execute(() => Boolean(window.__activitySendFault)), {
+          timeout: 15000,
+          timeoutMsg: "发送命令没有到达传输故障注入点",
+        });
+        const bytes = await browser.execute(() => window.__activitySendFault!.bytes);
+        const header = deserialize(new BufferReader(VSBuffer.wrap(Uint8Array.from(bytes)))) as [
           number,
           number,
         ];

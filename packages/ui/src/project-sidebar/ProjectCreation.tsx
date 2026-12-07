@@ -1,7 +1,7 @@
 import { captureV4ComposerDraftHandoff } from "@/v4/composer/composerDraftWorkspaceTransfer.js";
 import { useComposerClientNamespace } from "@/hooks/useServices.js";
 import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 import { useEffect, useRef, useState } from "react";
 import { logger } from "@/logger.js";
 import type {
@@ -33,7 +33,7 @@ export function ProjectCreation({
   const currentScope = useRef({ workspaceKey, activeTabId });
   currentScope.current = { workspaceKey, activeTabId };
   const [originDraft] = useState(() => {
-    const { activeTaskId, draftFocusVersion, draftProjectId } = useZCodeSessionStore
+    const { activeTaskId, draftFocusVersion, draftProjectId } = useMythicHarnessSessionStore
       .getState()
       .getWorkspaceState(workspacePath, undefined);
     return { workspaceKey, activeTaskId, draftFocusVersion, draftProjectId };
@@ -48,7 +48,7 @@ export function ProjectCreation({
   const saved = async (project: VirtualProject) => {
     if (!active.current) return;
     await onSaved();
-    const draft = useZCodeSessionStore
+    const draft = useMythicHarnessSessionStore
       .getState()
       .getWorkspaceState(workspacePath, undefined);
     // 创建原来只刷新列表，草稿仍绑定旧项目；复用项目选择入口，并拒绝保存期间已失效的草稿。

@@ -5,7 +5,7 @@ import type {
   BotOutboundMessage,
   BotStructuredElicitationResponse,
   SelectionPrompt,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import type { BotProviderAdapter } from "./types.js";
 
 interface WebhookProviderDeps {
@@ -186,7 +186,7 @@ export function createWebhookBotProvider(
           method: "POST",
           headers: {
             "content-type": "application/json",
-            [bot.webhookAuthHeaderName || "x-zcode-bot-secret"]: secret ?? "",
+            [bot.webhookAuthHeaderName || "x-mythic-harness-bot-secret"]: secret ?? "",
           },
           body: JSON.stringify({
             type: "zcode.bot.test",
@@ -219,7 +219,7 @@ export function createWebhookBotProvider(
         "content-type": "application/json",
       };
       if (secret) {
-        headers[bot.webhookAuthHeaderName || "x-zcode-bot-secret"] = secret;
+        headers[bot.webhookAuthHeaderName || "x-mythic-harness-bot-secret"] = secret;
       }
       const response = await postWebhookWithRetry(bot.webhookUrl, {
         method: "POST",

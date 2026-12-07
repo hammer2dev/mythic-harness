@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.js";
 import { usePluginCreator } from "@/conversation-workspace-target/usePluginCreator.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 export function PluginAddMenu({
   onCreateTask,
@@ -24,7 +24,7 @@ export function PluginAddMenu({
   variant?: "default" | "secondary";
   size?: "default" | "lg";
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const creator = usePluginCreator(onCreateTask);
   return (
     <DropdownMenu>

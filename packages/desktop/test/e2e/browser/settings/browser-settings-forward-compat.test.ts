@@ -5,7 +5,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -21,7 +21,7 @@ import { reloadElectronSessionPreservingBrowserProfile } from "#e2e/helpers/e2e-
 // 旧版本读到「不认识的键」与当前版本读到「更新版本才有的键」走同一个 schema 行为（zod 默认 strip），
 // 所以这里写入一个只有「未来版本」才有的键来代表旧版本视角，同时确认已知键（含本键）原样生效。
 
-const FUTURE_ONLY_KEY = "zcodeE2EFutureOnlySettingFromNewerBuild";
+const FUTURE_ONLY_KEY = "mythicHarnessE2EFutureOnlySettingFromNewerBuild";
 const certificateSelector =
   '[role="switch"][aria-label="忽略证书校验"], [role="switch"][aria-label="Ignore certificate errors"]';
 const htmlClickSelector =
@@ -37,18 +37,21 @@ describe("BU-E2E-025：设置里有本版本不认识的键时照常读取、忽
     await prepareConversationE2E({ skipProvider: true });
 
     const settingsFile = join(getE2EAppDataPaths().appDataDir, "setting.json");
-    const current = JSON.parse(await readFile(settingsFile, "utf8")) as Record<string, unknown>;
-    // 两个非默认值做探针：设置一旦因未知键整份校验失败，就会回到默认 false。
-    await writeFile(
-      settingsFile,
-      JSON.stringify({
-        ...current,
-        embeddedBrowserAllowInsecureCertificates: true,
-        fileTreeHtmlClickOpensBrowser: true,
-        [FUTURE_ONLY_KEY]: { enabled: true, level: 3 },
-      }),
-    );
-    await reloadElectronSessionPreservingBrowserProfile(browser);
+    await reloadElectronSessionPreservingBrowserProfile(browser, {
+      afterElectronProcessExit: async () => {
+        // 等旧进程退出再写入，避免它保存设置时覆盖测试输入。
+        const current = JSON.parse(await readFile(settingsFile, "utf8")) as Record<string, unknown>;
+        await writeFile(
+          settingsFile,
+          JSON.stringify({
+            ...current,
+            embeddedBrowserAllowInsecureCertificates: true,
+            fileTreeHtmlClickOpensBrowser: true,
+            [FUTURE_ONLY_KEY]: { enabled: true, level: 3 },
+          }),
+        );
+      },
+    });
     await prepareConversationE2E({ skipProvider: true });
 
     await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 15_000 });

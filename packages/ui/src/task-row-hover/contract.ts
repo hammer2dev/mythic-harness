@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import type { ZCodeTaskMeta } from "@zcode/shared";
+import type { MythicHarnessTaskMeta } from "@mythic-harness/shared";
 
 /**
  * 会话行悬浮卡片的输入契约。
@@ -9,7 +9,7 @@ import type { ZCodeTaskMeta } from "@zcode/shared";
  */
 export interface TaskRowIdentityHoverCardProps {
   /** 会话行对应的任务事实；worktree 标签、路径、最近活动都从它派生。 */
-  task: ZCodeTaskMeta;
+  task: MythicHarnessTaskMeta;
   /** 会话行当前显示的工作区名；worktree 任务在卡片里会被 `<仓库名> · <bucket>` 覆盖。 */
   workspaceLabel: string;
   /** 触发器必须是一个元素，Radix HoverCardTrigger 会合并到该元素上。 */

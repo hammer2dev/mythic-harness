@@ -19,7 +19,7 @@
       "id": "upstream-background-guide-steer-agent-tool-call",
       "kind": "main",
       "source": "synthetic",
-      "timingPolicy": "controlled-tool-use",
+      "timingPolicy": "controlled-stream",
       "syntheticReason": "延迟 Agent tool_use 响应，稳定覆盖 background Agent 创建过程中发送 guide 的窗口。"
     },
     {

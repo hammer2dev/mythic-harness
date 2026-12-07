@@ -4,12 +4,12 @@ import {
 } from "#src/oauth/repo/oauthCredentialRepo.js";
 import {
   ApiError,
-  resolveOptionalZCodeAuthorization,
+  resolveOptionalMythicHarnessAuthorization,
   readValidatedRequestVerificationConfig,
   requestVerificationClaimHeaders,
   isRequestVerificationMessage,
   type RequestVerificationClientConfig,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 /* eslint-disable max-lines -- Coding Plan provider 需要集中维护 BigModel 支付宝与 Z.ai Stripe/PayPal 接口映射，拆分会让共享鉴权和响应解包更难追踪。 */
 import type {
   ApiClient,
@@ -65,25 +65,25 @@ import type {
   ManualClaimPlanClaimRequest,
   ManualClaimPlanClaimResult,
   ManualClaimPlanPreviewSnapshot,
-  ZCodeModelContextBudgetStrategy,
+  MythicHarnessModelContextBudgetStrategy,
   DynamicWorkflowClientConfig,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import {
   BUILTIN_MODEL_PROVIDER_IDS,
   REQUEST_VERIFICATION_REQUIRED,
   CODING_PLAN_SYSTEM_BUSY,
-  buildRuntimeZCodeApiUrl,
+  buildRuntimeMythicHarnessApiUrl,
   isZaiCodingPlanProviderId,
   resolveBigModelApiOrigin,
   resolveZaiBusinessBaseUrl,
-  ZCODE_VERSION,
-  DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,
+  MYTHIC_HARNESS_VERSION,
+  DEFAULT_MYTHIC_HARNESS_MODEL_CONTEXT_BUDGET_STRATEGY,
   createDynamicWorkflowClientConfig,
   normalizeDynamicWorkflowMode,
   resolveDynamicWorkflowClientConfig,
   DYNAMIC_WORKFLOW_MODE_ON_FETCH_FAILURE,
-  ZCODE_DYNAMIC_WORKFLOW_MODE_ENV,
-} from "@zcode/shared";
+  MYTHIC_HARNESS_DYNAMIC_WORKFLOW_MODE_ENV,
+} from "@mythic-harness/shared";
 import type { ICredentialService } from "../credential/credential.js";
 import { readApiJson } from "../providers/api/apiJson.js";
 import { createServiceLogger } from "../logger/serviceLogger.js";
@@ -95,11 +95,11 @@ import {
 
 const BIGMODEL_CODING_PLAN_API_PREFIX = "/api/biz";
 const ZAI_CODING_PLAN_PAY_API_PREFIX = "/api/pay";
-const ZCODE_CLIENT_CONFIG_API_PREFIX = "/api/v1/client/configs";
+const MYTHIC_HARNESS_CLIENT_CONFIG_API_PREFIX = "/api/v1/client/configs";
 const REQUEST_TIMEOUT_MS = 15_000;
 const CLIENT_CONFIG_CACHE_TTL_MS = 60 * 60 * 1000;
 const CODING_PLAN_ZAI_OVERSEAS_PAYMENT_REQUIRED = "coding_plan_zai_overseas_payment_required";
-const ZCODE_JWT_TOKEN_KEY = "zcodejwttoken";
+const MYTHIC_HARNESS_JWT_TOKEN_KEY = "mythicHarnessJwtToken";
 const log = createServiceLogger("codingPlanSubscription");
 
 // 合并时曾丢失秒到毫秒的边界转换，导致客户端用本机时间误判待生效权益。
@@ -154,7 +154,7 @@ interface ManualClaimPlanClaimPayload {
   };
 }
 
-interface ZCodeClientConfigEnvelope {
+interface MythicHarnessClientConfigEnvelope {
   code?: number;
   msg?: string;
   success?: boolean;
@@ -214,9 +214,9 @@ export class BigModelCodingPlanSubscriptionProvider {
   private readonly loadOAuthAccountMaterial: BigModelCodingPlanSubscriptionProviderOptions["loadOAuthAccountMaterial"];
   protected readonly credentialService: Pick<ICredentialService, "load">;
   private clientConfigKey = "";
-  private clientConfigSnapshot: ZCodeClientConfigEnvelope | null = null;
+  private clientConfigSnapshot: MythicHarnessClientConfigEnvelope | null = null;
   private clientConfigSnapshotExpiresAt = 0;
-  private clientConfigRequest: Promise<ZCodeClientConfigEnvelope> | null = null;
+  private clientConfigRequest: Promise<MythicHarnessClientConfigEnvelope> | null = null;
 
   constructor(options: BigModelCodingPlanSubscriptionProviderOptions) {
     this.apiClient = options.apiClient;
@@ -269,9 +269,9 @@ export class BigModelCodingPlanSubscriptionProvider {
   }
 
   async getManualClaimPlanPreviews(): Promise<ManualClaimPlanPreviewSnapshot> {
-    const token = (await this.credentialService.load(ZCODE_JWT_TOKEN_KEY))?.trim();
-    const url = new URL(buildRuntimeZCodeApiUrl(process.env, "/api/v1/zcode-plan/billing/preview"));
-    url.searchParams.set("app_version", ZCODE_VERSION);
+    const token = (await this.credentialService.load(MYTHIC_HARNESS_JWT_TOKEN_KEY))?.trim();
+    const url = new URL(buildRuntimeMythicHarnessApiUrl(process.env, "/api/v1/zcode-plan/billing/preview"));
+    url.searchParams.set("app_version", MYTHIC_HARNESS_VERSION);
     url.searchParams.set("platform", resolveClientPlatformKey());
     const payload = await readCodingPlanApiJson<RemoteEnvelope<ManualClaimPlanPreviewPayload>>(
       this.apiClient,
@@ -282,7 +282,7 @@ export class BigModelCodingPlanSubscriptionProvider {
         timeoutMs: REQUEST_TIMEOUT_MS,
       },
     );
-    // 新 ZCode billing 接口沿用平台 envelope（code=0 成功），不能复用
+    // 新 MythicHarness billing 接口沿用平台 envelope（code=0 成功），不能复用
     // BigModel 支付接口的 code=200 解包器，否则合法 preview 会被误判失败。
     if (payload.code !== undefined && payload.code !== 0) {
       throw new Error(payload.msg?.trim() || "manual_claim_preview_failed");
@@ -329,7 +329,7 @@ export class BigModelCodingPlanSubscriptionProvider {
   }
 
   async claimManualPlan(request: ManualClaimPlanClaimRequest): Promise<ManualClaimPlanClaimResult> {
-    const token = (await this.credentialService.load(ZCODE_JWT_TOKEN_KEY))?.trim();
+    const token = (await this.credentialService.load(MYTHIC_HARNESS_JWT_TOKEN_KEY))?.trim();
     if (!token) {
       return { success: false, code: 401, message: "" };
     }
@@ -337,14 +337,14 @@ export class BigModelCodingPlanSubscriptionProvider {
       Omit<RemoteEnvelope<ManualClaimPlanClaimPayload>, "code"> & { code?: number | string }
     >(
       this.apiClient,
-      new URL(buildRuntimeZCodeApiUrl(process.env, "/api/v1/zcode-plan/billing/claim")),
+      new URL(buildRuntimeMythicHarnessApiUrl(process.env, "/api/v1/zcode-plan/billing/claim")),
       {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
           ...requestVerificationClaimHeaders(request),
-          "X-ZCode-App-Version": ZCODE_VERSION,
+          "X-ZCode-App-Version": MYTHIC_HARNESS_VERSION,
           "X-Platform": resolveClientPlatformKey(),
         },
         body: JSON.stringify({ plan_id: request.planId }),
@@ -404,7 +404,7 @@ export class BigModelCodingPlanSubscriptionProvider {
   /**
    * 动态工作流灰度快照：与闲时任务同走
    * client/configs，零新增请求。三条边界：
-   *   1. 本地覆盖（ZCODE_DYNAMIC_WORKFLOW_MODE）在任何网络动作之前裁决，命中即返回——
+   *   1. 本地覆盖（MYTHIC_HARNESS_DYNAMIC_WORKFLOW_MODE）在任何网络动作之前裁决，命中即返回——
    *      preview 构建和开发者手测因此不受 1h 快照与首次 Host 竞态影响；
    *   2. forceRefresh 立即刷新配置，清掉快照后重拉（灰度翻转最长 1h 不可见）；
    *   3. 请求失败按需加载：返回 default（onDemand）并 warn，绝不把异常抛给调用方——
@@ -414,7 +414,7 @@ export class BigModelCodingPlanSubscriptionProvider {
     forceRefresh?: boolean;
   }): Promise<DynamicWorkflowClientConfig> {
     // 覆盖合法即短路：判据（normalize）与快照构造（resolve）都留在 shared，这里不复述取值域。
-    if (normalizeDynamicWorkflowMode(process.env[ZCODE_DYNAMIC_WORKFLOW_MODE_ENV])) {
+    if (normalizeDynamicWorkflowMode(process.env[MYTHIC_HARNESS_DYNAMIC_WORKFLOW_MODE_ENV])) {
       return resolveDynamicWorkflowClientConfig({ remote: undefined, env: process.env });
     }
     if (options?.forceRefresh) {
@@ -438,9 +438,9 @@ export class BigModelCodingPlanSubscriptionProvider {
     }
   }
 
-  async getModelContextBudgetStrategy(): Promise<ZCodeModelContextBudgetStrategy> {
+  async getModelContextBudgetStrategy(): Promise<MythicHarnessModelContextBudgetStrategy> {
     // 3.12.2：预算统一为 preflight-v1；保留兼容方法，但不能再为每次建会话等待远端配置。
-    return DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY;
+    return DEFAULT_MYTHIC_HARNESS_MODEL_CONTEXT_BUDGET_STRATEGY;
   }
 
   async getBillingDiscount(): Promise<CodingPlanBillingDiscountConfig | undefined> {
@@ -472,7 +472,7 @@ export class BigModelCodingPlanSubscriptionProvider {
         imRef: request.imRef ?? null,
         ticket: request.ticket ?? null,
         randstr: request.randstr ?? null,
-        // Coding Plan 试算接口默认按 Maas 渠道处理，不显式标记会丢失 zcode 来源归因。
+        // Coding Plan 试算接口默认按 Maas 渠道处理，不显式标记会丢失 mythic-harness 来源归因。
         salesChannel: request.salesChannel ?? "zcode",
       },
     );
@@ -636,7 +636,7 @@ export class BigModelCodingPlanSubscriptionProvider {
     const account = await this.loadOAuthAccountMaterial(family);
     if (
       !account?.accessToken ||
-      (family === "bigmodel" && account.accessToken === account.zcodeJwtToken)
+      (family === "bigmodel" && account.accessToken === account.mythicHarnessJwtToken)
     )
       throw new Error(`${family}_oauth_required`);
     const assertCurrent = async () => {
@@ -809,12 +809,12 @@ export class BigModelCodingPlanSubscriptionProvider {
     return unwrapEnvelope(payload, endpoint.providerId);
   }
 
-  private async getClientConfigs(): Promise<ZCodeClientConfigEnvelope> {
-    const authorization = await resolveOptionalZCodeAuthorization(() =>
-      this.credentialService.load(ZCODE_JWT_TOKEN_KEY),
+  private async getClientConfigs(): Promise<MythicHarnessClientConfigEnvelope> {
+    const authorization = await resolveOptionalMythicHarnessAuthorization(() =>
+      this.credentialService.load(MYTHIC_HARNESS_JWT_TOKEN_KEY),
     );
     const url = resolveCodingPlanClientConfigUrl(process.env);
-    url.searchParams.set("app_version", ZCODE_VERSION);
+    url.searchParams.set("app_version", MYTHIC_HARNESS_VERSION);
     url.searchParams.set("platform", resolveClientPlatformKey());
     const key = JSON.stringify([url.toString(), authorization]);
     // 登录、换号、退出或切换 endpoint 后不能沿用上一上下文的套餐配置。
@@ -829,7 +829,7 @@ export class BigModelCodingPlanSubscriptionProvider {
     }
     if (this.clientConfigRequest) return this.clientConfigRequest;
 
-    const request = readCodingPlanApiJson<ZCodeClientConfigEnvelope>(this.apiClient, url, {
+    const request = readCodingPlanApiJson<MythicHarnessClientConfigEnvelope>(this.apiClient, url, {
       method: "GET",
       redirect: "error",
       timeoutMs: REQUEST_TIMEOUT_MS,
@@ -877,12 +877,12 @@ export class BigModelCodingPlanSubscriptionProvider {
     if (!token) {
       throw new Error("bigmodel_oauth_required");
     }
-    const zcodeJwtToken = account?.zcodeJwtToken;
-    if (zcodeJwtToken && token === zcodeJwtToken) {
-      // 旧版 BigModel OAuth callback 曾把 zcode JWT 同时写进
+    const mythicHarnessJwtToken = account?.mythicHarnessJwtToken;
+    if (mythicHarnessJwtToken && token === mythicHarnessJwtToken) {
+      // 旧版 BigModel OAuth callback 曾把 mythic-harness JWT 同时写进
       // oauth:bigmodel:access_token，付费套餐预览会拿它去打 bigmodel.cn 并报令牌过期。
       // 这里在服务边界拦截旧污染状态，避免继续向 BigModel 业务接口发送错误凭据。
-      log.warn(undefined, "BigModel access token is stale zcode JWT; login required");
+      log.warn(undefined, "BigModel access token is stale mythic-harness JWT; login required");
       throw new Error("bigmodel_oauth_required");
     }
     return token;
@@ -1006,7 +1006,7 @@ export class BigModelCodingPlanSubscriptionProvider {
           createTeamPlanProjectApiKeyPrewarmStatusFromEnsureResult(result),
         );
       } catch (error) {
-        // 多团队套餐每个项目都需要独立 zcode-team-api-key。
+        // 多团队套餐每个项目都需要独立 mythic-harness-team-api-key。
         // 单个团队项目创建失败不能阻断 pricing 返回，否则会让其他团队入口一起不可见。
         log.warn(undefined, "Team Plan project api key prewarm failed", {
           family: this.codingPlanProviderId(),
@@ -1035,7 +1035,7 @@ export class BigModelCodingPlanSubscriptionProvider {
 }
 
 export function resolveCodingPlanClientConfigUrl(env: NodeJS.ProcessEnv): URL {
-  return new URL(buildRuntimeZCodeApiUrl(env, ZCODE_CLIENT_CONFIG_API_PREFIX));
+  return new URL(buildRuntimeMythicHarnessApiUrl(env, MYTHIC_HARNESS_CLIENT_CONFIG_API_PREFIX));
 }
 
 function resolveFallbackEnterpriseTeamPlanProduct(
@@ -1337,27 +1337,27 @@ function normalizeStaticProductProviderIds<T>(
 }
 
 function unwrapClientConfigProducts(
-  payload: ZCodeClientConfigEnvelope,
+  payload: MythicHarnessClientConfigEnvelope,
 ): CodingPlanStaticProductsConfig {
   if (payload.code !== undefined && payload.code !== 0) {
-    throw new Error(payload.msg?.trim() || "ZCode client config request failed");
+    throw new Error(payload.msg?.trim() || "Mythic-Harness client config request failed");
   }
   const products = payload.data?.configs?.codingPlanStaticProducts;
   if (!products || typeof products !== "object") {
-    throw new Error("ZCode client config missing Coding Plan products");
+    throw new Error("Mythic-Harness client config missing Coding Plan products");
   }
   return normalizeStaticProductProviderIds(products);
 }
 
 function unwrapClientConfigTeamProducts(
-  payload: ZCodeClientConfigEnvelope,
+  payload: MythicHarnessClientConfigEnvelope,
 ): CodingPlanStaticTeamProductsConfig {
   if (payload.code !== undefined && payload.code !== 0) {
-    throw new Error(payload.msg?.trim() || "ZCode client config request failed");
+    throw new Error(payload.msg?.trim() || "Mythic-Harness client config request failed");
   }
   const products: unknown = payload.data?.configs?.codingPlanStaticTeamProducts;
   if (!products || typeof products !== "object") {
-    throw new Error("ZCode client config missing Coding Plan team products");
+    throw new Error("Mythic-Harness client config missing Coding Plan team products");
   }
   for (const providerProducts of Object.values(products)) {
     if (
@@ -1366,7 +1366,7 @@ function unwrapClientConfigTeamProducts(
     ) {
       // 远端配置没有运行时类型保障；无效静态目录必须整体降级为读取失败，
       // 让 UI 继续使用实时 pricing 恢复团队订阅身份，不能在合并阶段抛错。
-      throw new Error("ZCode client config has invalid Coding Plan team products");
+      throw new Error("Mythic-Harness client config has invalid Coding Plan team products");
     }
   }
   return normalizeStaticProductProviderIds(products as CodingPlanStaticTeamProductsConfig);
@@ -1414,10 +1414,10 @@ function isValidCardCopyConfigItem(value: unknown): boolean {
 }
 
 function unwrapClientConfigBillingDiscount(
-  payload: ZCodeClientConfigEnvelope,
+  payload: MythicHarnessClientConfigEnvelope,
 ): CodingPlanBillingDiscountConfig | undefined {
   if (payload.code !== undefined && payload.code !== 0) {
-    throw new Error(payload.msg?.trim() || "ZCode client config request failed");
+    throw new Error(payload.msg?.trim() || "Mythic-Harness client config request failed");
   }
   const configs = payload.data?.configs;
   if (!configs || !("codingPlanBillingDiscount" in configs)) {
@@ -1427,10 +1427,10 @@ function unwrapClientConfigBillingDiscount(
 }
 
 function unwrapClientConfigStartPlanPreview(
-  payload: ZCodeClientConfigEnvelope,
+  payload: MythicHarnessClientConfigEnvelope,
 ): StartPlanPreviewConfig | null {
   if (payload.code !== undefined && payload.code !== 0) {
-    throw new Error(payload.msg?.trim() || "ZCode client config request failed");
+    throw new Error(payload.msg?.trim() || "Mythic-Harness client config request failed");
   }
   const preview = payload.data?.configs?.startPlanPreview;
   if (!preview) {
@@ -1441,7 +1441,7 @@ function unwrapClientConfigStartPlanPreview(
     typeof preview.name !== "string" ||
     !Array.isArray(preview.entitlements)
   ) {
-    throw new Error("ZCode client config invalid Start Plan preview");
+    throw new Error("Mythic-Harness client config invalid Start Plan preview");
   }
   return {
     planId: preview.planId,
@@ -1451,10 +1451,10 @@ function unwrapClientConfigStartPlanPreview(
 }
 
 function unwrapClientConfigForceUpdate(
-  payload: ZCodeClientConfigEnvelope,
+  payload: MythicHarnessClientConfigEnvelope,
 ): ForceUpdateConfig | null {
   if (payload.code !== undefined && payload.code !== 0) {
-    throw new Error(payload.msg?.trim() || "ZCode client config request failed");
+    throw new Error(payload.msg?.trim() || "Mythic-Harness client config request failed");
   }
 
   const forceUpdate = payload.data?.configs?.forceUpdate;

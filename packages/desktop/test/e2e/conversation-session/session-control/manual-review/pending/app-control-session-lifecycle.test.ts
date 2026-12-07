@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ServiceChannels } from "@zcode/shared";
-import type { ProjectTask, ProjectTree } from "@zcode/services";
-import { TID_TASK_ITEM, testId } from "@zcode/shared/test-ids";
+import { ServiceChannels } from "@mythic-harness/shared";
+import type { ProjectTask, ProjectTree } from "@mythic-harness/services";
+import { TID_TASK_ITEM, testId } from "@mythic-harness/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import {
   buildReadonlyToolPrompt,
@@ -36,7 +36,7 @@ import {
 const CASE = "E2E_SCT04";
 const CALLER_TITLE = "SCT04 调用会话";
 const TITLE = "SCT04 生命周期分叉";
-const artifacts = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+const artifacts = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
 const tools: AppControlToolEvidence = {};
 const assertions: Record<string, unknown> = {};
 const evidence = { tools, assertions };
@@ -151,7 +151,7 @@ describe(`${CASE}: App session lifecycle through actual tools`, () => {
 
     const projects = await action<{
       projects: Array<{ project: NonNullable<SessionRef["project"]> }>;
-    }>("projects", "Call ListProjects with query=ZCodeProject.");
+    }>("projects", "Call ListProjects with query=MythicHarnessProject.");
     expect(projects.projects).toHaveLength(1);
     const created = await action<Creation>(
       "create",

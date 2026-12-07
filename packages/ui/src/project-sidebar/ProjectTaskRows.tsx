@@ -6,8 +6,8 @@ import { useProjectTaskActions } from "@/project-sidebar/useProjectTaskActions.j
 import { TaskGroupTaskMenu } from "@/project-sidebar/TaskGroupTaskMenu.js";
 import { ProjectTaskListContext } from "@/project-sidebar/ProjectTaskListContext.js";
 import { compareProjectTaskRows } from "@/project-sidebar/view.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { timelineDateHeadings } from "@/project-sidebar/timelineDates.js";
 
 const EMPTY: ProjectTask[] = [];
@@ -30,7 +30,7 @@ export const ProjectTaskRow = memo(function Row({
   const { attachmentSessionId, rename, pin, archive, unread } = useProjectTaskActions(task, refresh);
   const workspaceKey = task.workspacePath;
   // 原因：每行订阅完整 activeTaskId 会让同工作区所有行随选择更新；只订阅自身选中态。
-  const isActive = useZCodeSessionStore(
+  const isActive = useMythicHarnessSessionStore(
     (state) => state.workspaces[workspaceKey]?.activeTaskId === task.taskId,
   );
   const rows = useMemo(() => [task], [task]);
@@ -96,7 +96,7 @@ export function ProjectTaskRows({
   onSelect: ProjectSidebarProps["onSelectTask"];
   refresh(): Promise<void>;
 }) {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   const chronological = kind === "timeline" || kind === "unread";
   const pageSize = chronological ? 20 : 5;
   const [limit, setLimit] = useState(pageSize);

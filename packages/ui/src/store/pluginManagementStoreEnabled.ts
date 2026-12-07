@@ -1,5 +1,5 @@
-import type { IPluginManagementService } from "@zcode/services";
-import type { ZCodePluginScope } from "@zcode/shared";
+import type { IPluginManagementService } from "@mythic-harness/services";
+import type { MythicHarnessPluginScope } from "@mythic-harness/shared";
 import { logger } from "@/logger.js";
 import {
   buildWorkspaceKey,
@@ -18,7 +18,7 @@ const requestsByStore = new WeakMap<() => PluginManagementState, Map<string, num
 function buildToggleRequestKey(input: {
   workspacePath: string;
   authorityKey: string | null;
-  configScope: ZCodePluginScope | null;
+  configScope: MythicHarnessPluginScope | null;
   pluginId: string;
 }): string {
   const workspaceKey = buildWorkspaceKey(
@@ -35,7 +35,7 @@ export async function setPluginEnabledOptimistically(
   pluginId: string,
   enabled: boolean,
   pluginService: IPluginManagementService,
-  scope: ZCodePluginScope = "user",
+  scope: MythicHarnessPluginScope = "user",
 ): Promise<boolean> {
   const { workspacePath, authorityKey, configScope } = get();
   if (!workspacePath) return false;

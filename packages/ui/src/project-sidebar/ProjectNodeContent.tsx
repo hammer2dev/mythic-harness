@@ -33,7 +33,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.js";
 import { ProjectTaskRows } from "@/project-sidebar/ProjectTaskRows.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { ManagedWorktreeCreatingRows } from "@/managed-worktrees/index.js";
 
 // 修复原因：memo 内容的内联默认对象/数组会在每次渲染时新建引用，触发引用稳定性门禁。
@@ -84,7 +84,7 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
     canOpen: boolean;
     isOpen: boolean;
   }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [creatingSection, setCreatingSection] = useState(false);
   const createSection = useSidebarSectionsStore((state) => state.createSection);
   const msg = (id: string) => intl.formatMessage({ id: `project.${id}` });

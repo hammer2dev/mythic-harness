@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { IPlatformService, TaskNotificationPayload } from "@zcode/shared";
-import type { ConversationSnapshot, SessionSummary } from "@zcode/shared/zcode-protocol-v4";
+import type { IPlatformService, TaskNotificationPayload } from "@mythic-harness/shared";
+import type { ConversationSnapshot, SessionSummary } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import { useServices } from "@/hooks/useServices.js";
 import type { IntlInstance } from "@/i18n/index.js";
 import { logger } from "@/logger.js";
@@ -91,7 +91,7 @@ export function useWorkspaceTerminalTaskNotifications({
   platform,
   formatMessage,
 }: WorkspaceTerminalTaskNotificationsParams): void {
-  const { zcodeAgentService } = useServices();
+  const { mythicHarnessAgentService } = useServices();
   const endpointKey = trimOptional(rawEndpointKey);
   const workspaceKey = workspacePath;
   const signature = useMemo(
@@ -129,7 +129,7 @@ export function useWorkspaceTerminalTaskNotifications({
       workspacePath,
       ...(endpointKey ? { endpointKey } : {}),
     };
-    const store = acquireSessionsIndex(registryScope, zcodeAgentService);
+    const store = acquireSessionsIndex(registryScope, mythicHarnessAgentService);
     const syncState = () => {
       setIndexState({
         signature,
@@ -152,7 +152,7 @@ export function useWorkspaceTerminalTaskNotifications({
     signature,
     workspaceKey,
     workspacePath,
-    zcodeAgentService,
+    mythicHarnessAgentService,
   ]);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import type { Locale, UserInfo } from "@zcode/shared";
+import type { Locale, UserInfo } from "@mythic-harness/shared";
 import type { LucideIcon } from "lucide-react";
 import type {
   CreateTaskRequest,
@@ -6,7 +6,7 @@ import type {
 import type { Theme } from "@/useTheme.js";
 export {
   isArchivedTaskDeletionBatchUnsupported,
-} from "@zcode/services";
+} from "@mythic-harness/services";
 export interface ProjectDevice {
   id: string;
   label: string;
@@ -23,11 +23,11 @@ export interface ProjectRowAction {
   destructive?: boolean;
 }
 export {
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 export type {
   WindowHostTaskAddress,
   WindowHostControllerTaskActivity,
-} from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
 export type {
   TaskGroup,
   TaskGroupColor,
@@ -42,17 +42,17 @@ export type {
   SaveProjectInput,
   IProjectService,
   IWindowControllerService,
-  IZCodeTaskService,
+  IMythicHarnessTaskService,
   WindowHostControllerMutation,
   WindowHostControllerFrame,
   WindowHostTaskUnreadSignal,
   IManagedWorktreeService,
   ManagedWorktreeGroup,
-} from "@zcode/services";
+} from "@mythic-harness/services";
 export type {
   ManagedWorktreeEntry,
   ManagedWorktreeTaskRef as ManagedWorktreeTask,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 export interface ProjectAvailability {
   entryId?: string;
   upgradeEntryId?: string;
@@ -71,7 +71,7 @@ export interface SidebarFileTreeOpenRequest {
   id: number;
   target: SidebarFileTreeTarget;
 }
-export type { AppNavigationTarget, AppNavigationHandler } from "@zcode/shared";
+export type { AppNavigationTarget, AppNavigationHandler } from "@mythic-harness/shared";
 
 export type ProjectTaskNavigationResult =
   | { status: "opened" }

@@ -3,10 +3,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import os from "node:os";
 import {
-  formatZCodeAgentProcessName,
+  formatMythicHarnessAgentProcessName,
   type HostResourceUsageProcess,
-  type ZCodeProcessChildProcess,
-} from "@zcode/shared";
+  type MythicHarnessProcessChildProcess,
+} from "@mythic-harness/shared";
 
 /**
  * 资源管理器 Host 侧采样。
@@ -19,7 +19,8 @@ import {
  */
 
 const POSIX_TABLE_TIMEOUT_MS = 3_000;
-const WINDOWS_TABLE_TIMEOUT_MS = 5_000;
+// A cold CIM query can exceed 5 seconds. The main process still returns cached rows on its own deadline.
+const WINDOWS_TABLE_TIMEOUT_MS = 15_000;
 const TABLE_MAX_BUFFER_BYTES = 16 * 1024 * 1024;
 /** Linux /proc 的 utime/stime 固定按 USER_HZ=100 输出，与内核 HZ 无关。 */
 const LINUX_CLOCK_TICKS_PER_SECOND = 100;
@@ -200,7 +201,9 @@ export function createProcessResourceTableReader(
           "-NoProfile",
           "-NonInteractive",
           "-Command",
-          "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2} {3} {4}' -f $_.ProcessId, $_.ParentProcessId, $_.WorkingSetSize, ($_.KernelModeTime + $_.UserModeTime), $_.Name }",
+          "Get-CimInstance -ClassName Win32_Process " +
+            "-Property ProcessId,ParentProcessId,WorkingSetSize,KernelModeTime,UserModeTime,Name " +
+            "| ForEach-Object { '{0} {1} {2} {3} {4}' -f $_.ProcessId, $_.ParentProcessId, $_.WorkingSetSize, ($_.KernelModeTime + $_.UserModeTime), $_.Name }",
         ],
         {
           timeout: WINDOWS_TABLE_TIMEOUT_MS,
@@ -334,7 +337,7 @@ export interface HostResourceUsageAgent {
   provider: string;
   workspacePath: string;
   /** CLI `process/childProcesses` 的回报；请求失败时为空数组，非根后代按任务进程归类 */
-  children: readonly ZCodeProcessChildProcess[];
+  children: readonly MythicHarnessProcessChildProcess[];
 }
 
 export interface AttributeHostProcessTreeOptions {
@@ -347,7 +350,7 @@ export interface AttributeHostProcessTreeOptions {
 
 type Owner =
   | { kind: "agent"; agent: HostResourceUsageAgent }
-  | { kind: "mcp"; child: ZCodeProcessChildProcess }
+  | { kind: "mcp"; child: MythicHarnessProcessChildProcess }
   | { kind: "builtin"; pluginName: string };
 
 function commandDisplayName(command: string): string {
@@ -377,7 +380,7 @@ function ownerToRow(
     return {
       pid: sample.pid,
       name: isOwnerRoot
-        ? formatZCodeAgentProcessName(owner.agent.provider, owner.agent.workspacePath)
+        ? formatMythicHarnessAgentProcessName(owner.agent.provider, owner.agent.workspacePath)
         : commandDisplayName(sample.command),
       // Agent 本身是基础开销；其非插件后代随用户任务变化，单独归入任务进程。
       category: isOwnerRoot ? "base" : "task",

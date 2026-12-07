@@ -1,6 +1,6 @@
 /** 响应式断言用 renderer viewport；不受桌面最小窗口或宿主屏幕可用高度限制。 */
 export async function setRendererViewport(width: number, height: number) {
-  await sendViewportCommand("Emulation.setDeviceMetricsOverride", {
+  await sendRendererEmulationCommand("Emulation.setDeviceMetricsOverride", {
     width,
     height,
     deviceScaleFactor: 1,
@@ -14,10 +14,20 @@ export async function setRendererViewport(width: number, height: number) {
 }
 
 export async function clearRendererViewport() {
-  await sendViewportCommand("Emulation.clearDeviceMetricsOverride", {});
+  await sendRendererEmulationCommand("Emulation.clearDeviceMetricsOverride", {});
 }
 
-async function sendViewportCommand(method: string, params: Record<string, unknown>) {
+export async function enableRendererMotion() {
+  await sendRendererEmulationCommand("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+  });
+  await browser.waitUntil(
+    () => browser.execute(() => matchMedia("(prefers-reduced-motion: no-preference)").matches),
+    { timeout: 5000, timeoutMsg: "测试窗口的动效偏好未生效" },
+  );
+}
+
+async function sendRendererEmulationCommand(method: string, params: Record<string, unknown>) {
   const url = await browser.getUrl();
   const sent = await browser.electron.execute(
     async (electron, targetUrl, command, args) => {
@@ -35,5 +45,5 @@ async function sendViewportCommand(method: string, params: Record<string, unknow
     method,
     params,
   );
-  if (!sent) throw new Error(`没有找到 viewport 所属窗口: ${url}`);
+  if (!sent) throw new Error(`没有找到 renderer 仿真目标窗口: ${url}`);
 }

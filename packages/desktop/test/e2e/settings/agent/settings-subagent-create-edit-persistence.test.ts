@@ -5,7 +5,7 @@ import {
   openModelProviderSettings,
 } from "#e2e/helpers/settings-model-provider-boundary";
 import { join } from "node:path";
-import { decodeCustomModelValue, encodeCustomModelValue } from "@zcode/shared";
+import { decodeCustomModelValue, encodeCustomModelValue } from "@mythic-harness/shared";
 import {
   TID_CHAT_MODEL_SELECT_GROUP,
   TID_CHAT_MODEL_SELECT_ITEM,
@@ -20,7 +20,7 @@ import {
   TID_SUBAGENT_ROW,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -99,7 +99,7 @@ const REMOVED_DOCUMENT_JUDGE_AGENT_NAMES = [
   "presentations:visual-judge",
   "spreadsheets:visual-judge",
 ];
-const WORKSPACE_AGENT_ROOT = join(DEFAULT_WORKSPACE, ".zcode", "agents");
+const WORKSPACE_AGENT_ROOT = join(DEFAULT_WORKSPACE, ".mythic-harness", "agents");
 const SUBAGENT_FORM_SELECTOR = `form:has(input[type="text"]):has(${sel(
   TID_CHAT_MODEL_SELECT_TRIGGER,
 )})`;

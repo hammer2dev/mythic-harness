@@ -37,10 +37,10 @@ function installV4SnapshotBrowser(options: {
     querySelectorAll: () => ({ length: 0 }),
   });
   vi.stubGlobal("window", {
-    __zcodeSessionStoreE2E: {
+    __mythicHarnessSessionStoreE2E: {
       getState: () => ({ workspaces: options.workspaces }),
     },
-    __zcodeTabStoreE2E: {
+    __mythicHarnessTabStoreE2E: {
       getState: () => ({
         activeWorkspacePath: options.activeWorkspacePath ?? null,
       }),
@@ -51,7 +51,7 @@ function installV4SnapshotBrowser(options: {
 function installTaskStoreBrowser(workspace: Record<string, unknown>) {
   vi.stubGlobal("window", {
     localStorage: {},
-    __zcodeSessionStoreE2E: {
+    __mythicHarnessSessionStoreE2E: {
       getState: () => ({ workspaces: { workspace } }),
     },
   });

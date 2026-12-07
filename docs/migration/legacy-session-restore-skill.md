@@ -2,11 +2,11 @@
 
 ## 背景
 
-旧版 ZCode session 记录已备份到 `~/.zcode-bak/v2/sessions`，当前新版 ZCode 已改用 `~/.zcode/cli/db/db.sqlite` 作为真实 session/message/part 存储，并用 `~/.zcode/v2/tasks-index.sqlite` 作为 app 侧任务列表索引。恢复历史任务时，用户需要先选择旧 agent，再选择要恢复的 workspace，最后选择具体对话。
+旧版 ZCode 的会话快照位于 `~/.zcode/v2/sessions`，也可以从用户指定的备份目录恢复。Mythic-Harness 使用 `~/.mythic-harness/cli/db/db.sqlite` 保存会话和消息，用 `~/.mythic-harness/v2/tasks-index.sqlite` 保存桌面任务索引。恢复时依次选定旧 agent、工作区和对话。
 
 ## 目标
 
-- 新增 workspace skill `restore-legacy-sessions`，用于指导 Agent 做旧 session 恢复前的选择和验证。
+- 通过[官方插件的恢复技能](../../apps/mythic-harness-cli/packages/restore-legacy-sessions-plugin/skills/restore-legacy-sessions/SKILL.md)选择并验证待恢复的会话。
 - 提供只读扫描脚本，按 agent、workspace、conversation 三层列出候选。
 - 每个候选显示旧 snapshot 状态、新 CLI DB 状态、task-index 状态，避免重复导入。
 - skill 默认只做 dry-run/规划；真正写库前必须先确认目标范围和回滚备份。
@@ -19,10 +19,10 @@
 
 ## 数据映射
 
-- 旧源：`~/.zcode-bak/v2/sessions/{workspaceHash}/{legacyTaskId}.json`
+- 默认旧源为 `~/.zcode/v2/sessions/{workspaceHash}/{legacyTaskId}.json`。
 - 新 session 首选旧快照中的稳定 session id；缺失时回退到旧 task id。
 - 旧 snapshot ID：`meta.taskId`
-- workspace 隔离键：`workspaceIdentity?.trim() || workspacePath`
+- 工作区隔离使用快照的 `workspacePath`。
 - CLI DB 命中：`session.id = restoredTaskId`
 - task-index 命中：`tasks.task_id = restoredTaskId and tasks.workspace_path = workspacePath`
 - 恢复后的运行时 provider 统一写入 `glm`。旧 snapshot 里的 `meta.provider` 只表示历史来源，不写入 task-index `provider` 或 CLI message `providerID`。
@@ -32,21 +32,22 @@
 
 ## Skill 工作流
 
-默认只扫描备份源 `~/.zcode-bak/v2/sessions`，目的地仍是当前 `~/.zcode/cli/db/db.sqlite` 与 `~/.zcode/v2/tasks-index.sqlite`。需要检查原目录时，必须显式传入 `--legacy-dir ~/.zcode/v2/sessions`。
+从插件恢复技能所在目录运行以下命令。扫描默认读取 `~/.zcode/v2/sessions`，可通过 `--legacy-dir` 指定备份目录。使用自定义数据库位置时，给扫描和恢复脚本传入相同的 `--task-index` 和 `--cli-db`。
 
 1. 扫描 agent：
-   `node .agents/skills/restore-legacy-sessions/scripts/scan-legacy-sessions.mjs agents`
+   `node scripts/scan-legacy-sessions.mjs agents`
 2. 用户选择 agent 后扫描 workspace：
-   `node .agents/skills/restore-legacy-sessions/scripts/scan-legacy-sessions.mjs workspaces --agent glm`
+   `node scripts/scan-legacy-sessions.mjs workspaces --agent glm`
 3. 用户选择 workspace 后扫描对话：
-   `node .agents/skills/restore-legacy-sessions/scripts/scan-legacy-sessions.mjs conversations --agent glm --workspace /path/to/workspace`
-4. 对选中的 conversation 做 dry-run 分类：
+   `node scripts/scan-legacy-sessions.mjs conversations --agent glm --workspace /path/to/workspace`
+4. 查看扫描结果中的恢复状态：
    - `ready`：CLI DB 和 task-index 都已存在。
    - `needs-cli-db`：task-index 已有，但 CLI DB 缺 session，需要从旧 snapshot 重建真实 session。
    - `needs-task-index`：CLI DB 已有，但 task-index 缺索引，需要补索引。
    - `needs-full-import`：两边都缺，需要完整导入。
-5. 确认要恢复单个对话后执行恢复脚本：
-   `node .agents/skills/restore-legacy-sessions/scripts/restore-conversation.mjs --snapshot ~/.zcode-bak/v2/sessions/<workspaceHash>/<legacyTaskId>.json`
+5. 预览选定会话的目标库：
+   `node scripts/restore-conversation.mjs --snapshot /path/to/snapshot.json --dry-run`
+6. 确认目标库及范围后，移除 `--dry-run` 再执行同一个命令。
 
 ## 安全约束
 

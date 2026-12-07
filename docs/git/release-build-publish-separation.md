@@ -1,10 +1,12 @@
 # Release 构建与发布元数据分离
 
+本文记录原 GitLab 发布流程。当前工作区未包含 GitLab 入口与分片。 [桌面打包入口](../desktop-ci-cd.md)
+
 ## 目的
 
-安装包、签名、公证、blockmap 和 Electron Builder 生成的 `latest.yml` 在构建阶段完成。发布日志由 infra 通过 API 直接编辑共享目录中的更新清单；z-code CI 的人工确认只决定是否继续上传/发布，不再读取仓库 changelog 或改写更新清单。
+安装包、签名、公证、blockmap 和 Electron Builder 生成的 `latest.yml` 在构建阶段完成。发布日志由 infra 通过 API 直接编辑共享目录中的更新清单；mythic-harness CI 的人工确认只决定是否继续上传/发布，不再读取仓库 changelog 或改写更新清单。
 
-## 当前 CI 时序
+## 原 GitLab 发布时序
 
 ```text
 pnpm release（默认 release-it）

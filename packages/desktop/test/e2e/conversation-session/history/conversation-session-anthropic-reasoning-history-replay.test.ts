@@ -20,11 +20,9 @@ import {
 import {
   prepareV4ConversationE2E,
   selectV4TaskById,
-  sendV4Prompt,
   sendV4PromptAndWaitAccepted,
   startNewV4Draft,
   waitForV4AssistantMessageContaining,
-  waitForV4ComposerText,
   waitForV4ConversationState,
   waitForV4Pane,
   waitForV4TimelineContaining,
@@ -356,9 +354,8 @@ function expectStrippedRetryHistory(record: E2ENetworkCaptureRecord) {
 }
 
 async function sendAndWaitForReply(prompt: string, reply: string) {
-  await sendV4Prompt(prompt);
-  await waitForV4ComposerText("", `${prompt} 发送后输入框没有清空`);
-  await waitForV4TimelineContaining(prompt, 30_000);
+  // 无项目草稿首次发送要先准备本地 workspace。等待接受回执和用户消息再判断回复。
+  await sendV4PromptAndWaitAccepted(prompt, prompt, `${prompt} 未被接受`);
   await waitForV4AssistantMessageContaining(reply, 60_000);
   await waitForIdle(`${prompt} 完成后没有回到 idle`);
 }

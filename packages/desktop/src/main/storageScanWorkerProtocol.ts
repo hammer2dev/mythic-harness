@@ -1,5 +1,5 @@
-import type { StorageRootSpec } from "@zcode/services";
-import type { StorageScanProgress } from "@zcode/services/node";
+import type { StorageRootSpec } from "@mythic-harness/services";
+import type { StorageScanProgress } from "@mythic-harness/services/node";
 
 export interface StorageScanWorkerData {
   roots: StorageRootSpec[];

@@ -1,4 +1,4 @@
-import type { IServiceAccessor } from "@zcode/services";
+import type { IServiceAccessor } from "@mythic-harness/services";
 
 /**
  * 手机 Web 远控 bridge 的会话服务注册表。

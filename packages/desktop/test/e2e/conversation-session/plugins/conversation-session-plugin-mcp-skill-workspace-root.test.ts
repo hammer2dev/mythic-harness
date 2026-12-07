@@ -15,6 +15,7 @@ import {
 import {
   assertWorkspacePluginRuntime,
   assertWorkspacePluginUnavailable,
+  markOfficialMarketplaceCacheFresh,
   readWorkspacePluginConfig,
 } from "#e2e/helpers/workspace-plugin-runtime";
 
@@ -49,6 +50,7 @@ describe("WPL-014 Workspace Plugin root E2E", () => {
     expect(await workspacePluginTrustState()).toBe("pending");
     await assertWorkspacePluginUnavailable("E2E_PLUGIN_MCP_PING_WORKSPACE_ROOT");
 
+    await markOfficialMarketplaceCacheFresh();
     await openPluginManagementSettings();
     await selectPluginSettingsScope("workspace");
     await waitForPluginControl("plugin-settings-trust-pending", { pluginId: WORKSPACE_PLUGIN_ID });

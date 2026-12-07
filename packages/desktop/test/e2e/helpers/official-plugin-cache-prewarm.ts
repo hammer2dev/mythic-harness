@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const OFFICIAL_PLUGIN_CACHE_SEGMENTS = [
-  ".zcode",
+  ".mythic-harness",
   "cli",
   "plugins",
   "cache",
@@ -41,8 +41,8 @@ async function seedOfficialPluginCache(input: {
         ...process.env,
         HOME: input.homeDir,
         USERPROFILE: input.homeDir,
-        ZCODE_DATA_BASE_DIR: input.homeDir,
-        ZCODE_DESKTOP_HOME_DIR: input.homeDir,
+        MYTHIC_HARNESS_DATA_BASE_DIR: input.homeDir,
+        MYTHIC_HARNESS_DESKTOP_HOME_DIR: input.homeDir,
         ...(input.electronExecutable ? { ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: "" } : {}),
       },
       timeout: SEED_TIMEOUT_MS,

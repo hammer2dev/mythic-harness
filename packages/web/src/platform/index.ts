@@ -1,5 +1,5 @@
-import { resolveLocaleFromLanguageTag, toZhOrEnLocale } from "@zcode/shared";
-import { playTaskNotificationSound } from "@zcode/ui";
+import { resolveLocaleFromLanguageTag, toZhOrEnLocale } from "@mythic-harness/shared";
+import { playTaskNotificationSound } from "@mythic-harness/ui";
 import { resolveWebCommunityUrl, resolveWebHelpConfig } from "#src/communityUrl.js";
 import type { IPlatformService } from "#src/platform/contract.js";
 import { saveBrowserFile } from "#src/platform/saveBrowserFile.js";
@@ -29,13 +29,6 @@ export function createWebPlatform(): IPlatformService {
         success: false,
         error: "MCP native directory management requires a desktop attachment",
       }),
-    migrateLegacyCommonMcp: () =>
-      Promise.resolve({
-        servers: {},
-        totalCount: 0,
-        importedCount: 0,
-        skippedCount: 0,
-      }),
     openExternal: (url) => {
       window.open(url, "_blank", "noopener,noreferrer");
     },
@@ -47,7 +40,7 @@ export function createWebPlatform(): IPlatformService {
       window.open(feedbackUrl, "_blank", "noopener,noreferrer");
     },
     openCommunity: async () => {
-      // openCommunity() 不带参数；ZCodeIntlProvider 会把当前界面语言同步到 <html lang>，
+      // openCommunity() 不带参数；MythicHarnessIntlProvider 会把当前界面语言同步到 <html lang>，
       // 这里按界面语言解析，再收敛成中/英（社群链接只配了中英）。以前要求 lang 精确等于 "en-US"，
       // Web+Server 的 index.html 是 lang="en"，英/日/俄/韩都会被当成中文。
       const locale = toZhOrEnLocale(resolveLocaleFromLanguageTag(document.documentElement.lang));

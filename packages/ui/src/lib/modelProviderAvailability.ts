@@ -1,4 +1,4 @@
-import type { ModelSelectionView } from "@zcode/services";
+import type { ModelSelectionView } from "@mythic-harness/services";
 
 export interface ProviderAvailabilityState {
   readonly source: "registry";

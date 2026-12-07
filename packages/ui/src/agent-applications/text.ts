@@ -1,7 +1,7 @@
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 export function useAgentAppText() {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   return (key: string, values?: Record<string, string | number>) =>
     intl.formatMessage({ id: `agentApplications.${key}` }, values);
 }

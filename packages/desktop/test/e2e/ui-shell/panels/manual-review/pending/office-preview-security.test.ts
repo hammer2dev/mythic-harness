@@ -8,13 +8,15 @@ import {
   TID_V4_COMPOSER_INPUT,
   TID_WORKSPACE_FILE_TREE_ROW,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
   waitForDefaultWorkspaceReady,
 } from "#e2e/helpers/desktop-app";
+import { evaluateInViewPage } from "#e2e/helpers/extension-host-views";
 import { openProjectFileTree } from "#e2e/helpers/project-sidebar";
+import { approveV4Permission, waitForV4PermissionDialog } from "#e2e/helpers/v4-conversation";
 
 const ROOT = join(DEFAULT_WORKSPACE, "E2E_OFFICE_SECURITY");
 const FIXTURES = fileURLToPath(
@@ -48,7 +50,7 @@ describe("内置 Office 预览安全边界", () => {
     if (this.currentTest?.state !== "failed") return;
     await browser.saveScreenshot(
       join(
-        process.env.ZCODE_E2E_ARTIFACT_DIR ?? ROOT,
+        process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? ROOT,
         `${this.currentTest.title.slice(0, 5)}-failure.png`,
       ),
     );
@@ -67,7 +69,7 @@ describe("内置 Office 预览安全边界", () => {
   it("OPS01：PPTX 气泡 tooltip 把 HTML 系列名显示为文本", async () => {
     await clickFile(join(ROOT, "tooltip.pptx"));
     const chart = $(
-      '[data-zcode-pptx-render-surface="true"].pointer-events-auto [_echarts_instance_]',
+      '[data-mythic-harness-pptx-render-surface="true"].pointer-events-auto [_echarts_instance_]',
     );
     await chart.waitForDisplayed({ timeout: 30000 });
     // 夹具只有一个蓝色气泡；从真实 Canvas 像素定位，避免 fit 缩放后固定坐标漏掉气泡。
@@ -76,7 +78,7 @@ describe("内置 Office 预览安全边界", () => {
       async () => {
         bubble = await browser.execute(() => {
           const canvas = document.querySelector<HTMLCanvasElement>(
-            '[data-zcode-pptx-render-surface="true"].pointer-events-auto [_echarts_instance_] canvas',
+            '[data-mythic-harness-pptx-render-surface="true"].pointer-events-auto [_echarts_instance_] canvas',
           );
           if (!canvas) return null;
           const pixels = canvas
@@ -131,7 +133,7 @@ describe("内置 Office 预览安全边界", () => {
     ).toEqual({ injected: false, executed: 0 });
     // 仅替代系统路径选择；真实执行打印和文件写入，覆盖同一渲染器的导出入口。
     const exportedPath = join(
-      process.env.ZCODE_E2E_ARTIFACT_DIR ?? ROOT,
+      process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? ROOT,
       "office-preview-export.pdf",
     );
     const saveDialog = await browser.electron.mock("dialog", "showSaveDialog");
@@ -160,73 +162,91 @@ describe("内置 Office 预览安全边界", () => {
     ).toBe(0);
   }).timeout(60000);
 
-  it("OPS02：XLSX Canvas、形状、图片外链经过统一校验", async () => {
+  it("OPS02：表格插件处理 XLSX 单元格、形状、图片和工作表链接", async () => {
     await clickFile(join(ROOT, "links.xlsx"));
-    await $('[data-office-preview-kind="excel"] canvas').waitForDisplayed({ timeout: 30000 });
+    for (const tool of ["open_document", "load_document"]) {
+      await waitForV4PermissionDialog(25000);
+      const name = `mcp__plugin_spreadsheets_spreadsheets__${tool}`;
+      await browser.waitUntil(
+        () => browser.execute((toolName) => document.body.innerText.includes(toolName), name),
+        { timeout: 5000, timeoutMsg: `未显示表格插件的 ${tool} 授权` },
+      );
+      expect(await approveV4Permission()).toBe(true);
+    }
+    const sandboxId = await waitForWorkbookSandbox();
     const fileTab = await $('[data-side-pane-tab-id][data-state="active"]').getAttribute(
       "data-side-pane-tab-id",
     );
-    await browser.execute(() => {
-      const state = window as Window & {
-        __officeNativeOpens?: string[];
-        __officeOriginalOpen?: typeof window.open;
-      };
-      state.__officeNativeOpens = [];
-      state.__officeOriginalOpen = window.open;
-      // 仅记录是否绕过宿主回调；危险请求不真的打开窗口。
-      window.open = (url) => {
-        state.__officeNativeOpens!.push(String(url));
-        return null;
-      };
-    });
+    expect(fileTab).toContain("spreadsheets");
+    const windowIds = await readNativeWindowIds();
+    await installWorkbookLinkProbe(sandboxId);
     try {
-      for (let row = 0; row < 5; row++) await clickCell(row);
-      await $('[title="OPS_UNSAFE_SHAPE"]').click();
-      const image = $('[data-office-preview-kind="excel"] img');
-      await image.waitForExist();
-      const location = await image.getLocation();
-      const size = await image.getSize();
-      await clickPoint(location.x + size.width / 2, location.y + size.height / 2);
-      expect(
-        await browser.execute(
-          () => (window as Window & { __officeNativeOpens?: string[] }).__officeNativeOpens,
-        ),
-      ).toEqual([]);
-      expect(await $(`[data-testid="${TID_BROWSER_ADDRESS_INPUT}"]`).isExisting()).toBe(false);
-      await clickCell(6);
-      await waitForBrowserUrl("127.0.0.1:9/office-preview");
-      expect(
-        await browser.execute(
-          () => (window as Window & { __officeNativeOpens?: string[] }).__officeNativeOpens,
-        ),
-      ).toEqual([]);
-      await $(`[data-side-pane-tab-id="${fileTab}"]`).click();
-      await $('[title="OPS_UNSAFE_SHAPE"]').waitForDisplayed();
-      await clickCell(7);
+      await clickWorkbookItem(sandboxId, 7);
       await browser.waitUntil(
         async () =>
-          (await $(
-            '[data-office-preview-kind="excel"] [role="tab"][aria-selected="true"]',
-          ).getText()) === "Details",
+          Boolean(
+            await evaluateInViewPage<boolean>(
+              sandboxId,
+              `Boolean(document.querySelector('.sheet-tabs [role="tab"][title="Details"][aria-selected="true"]'))`,
+            ),
+          ),
+        { timeout: 8000, timeoutMsg: "表内链接没有切换到 Details 工作表" },
+      );
+      await clickWorkbookItem(sandboxId, '.sheet-tabs [role="tab"][title="Links"]');
+      expect(await waitForWorkbookSandbox()).toBe(sandboxId);
+
+      const rejected: string[] = [];
+      // 选区工具栏会覆盖相邻行，分开点击夹具中的单元格。
+      const blockedLinks = [
+        [0, "javascript:"],
+        [2, "file:"],
+        [4, "javascript:"],
+        [1, "data:"],
+        [3, "mythic-harness:"],
+        ['[title="OPS_UNSAFE_SHAPE"]', "javascript:"],
+        ['.xlsx-grid img[alt="OPS_UNSAFE_IMAGE"]', "javascript:"],
+      ] as const;
+      for (const [target, protocol] of blockedLinks) {
+        rejected.push(protocol);
+        await clickWorkbookItem(sandboxId, target);
+        await browser.waitUntil(
+          async () => {
+            const observed = await readWorkbookLinkProbe(sandboxId);
+            return Boolean(
+              observed && (observed.rejected.length >= rejected.length || observed.popupAttempts),
+            );
+          },
+          { timeout: 5000, timeoutMsg: `宿主没有收到并拒绝链接 ${target} (${protocol})` },
+        );
+        expect(await readWorkbookLinkProbe(sandboxId)).toEqual({ rejected, popupAttempts: 0 });
+      }
+      expect(await $(`[data-testid="${TID_BROWSER_ADDRESS_INPUT}"]`).isExisting()).toBe(false);
+      await clickWorkbookItem(sandboxId, 6);
+      await waitForBrowserUrl("127.0.0.1:9/office-preview");
+      expect(await readNativeWindowIds()).toEqual(windowIds);
+      expect(await readWorkbookLinkProbe(sandboxId)).toEqual({ rejected, popupAttempts: 0 });
+      console.info(
+        "[OPS02] workbook link assertions completed",
+        JSON.stringify({
+          rejected,
+          browser: "127.0.0.1:9/office-preview",
+          selectedSheet: "Details",
+          popupAttempts: 0,
+        }),
       );
     } finally {
-      await browser.execute(() => {
-        const state = window as Window & { __officeOriginalOpen?: typeof window.open };
-        if (state.__officeOriginalOpen) window.open = state.__officeOriginalOpen;
-      });
+      await evaluateInViewPage(sandboxId, "window.__ops02WorkbookLinkProbe?.restore()");
     }
-  }).timeout(60000);
+  }).timeout(120000);
 
   it("OPS03：主窗口拒绝危险 popup，合法外链不创建原生窗口", async () => {
     const initialUrl = await browser.getUrl();
-    const initialWindows = await browser.electron.execute((electron) =>
-      electron.BrowserWindow.getAllWindows().map((win) => win.id),
-    );
+    const initialWindows = await readNativeWindowIds();
     for (const url of [
       "javascript:window.__officePreviewXss=1",
       "data:text/html,blocked",
       "file:///office-preview-blocked",
-      "zcode://office-preview-blocked",
+      "mythic-harness://office-preview-blocked",
     ]) {
       await browser.execute((target) => {
         window.open(target, "_blank");
@@ -239,20 +259,12 @@ describe("内置 Office 预览安全边界", () => {
         ),
     );
     expect(await browser.getUrl()).toBe(initialUrl);
-    expect(
-      await browser.electron.execute((electron) =>
-        electron.BrowserWindow.getAllWindows().map((win) => win.id),
-      ),
-    ).toEqual(initialWindows);
+    expect(await readNativeWindowIds()).toEqual(initialWindows);
     await browser.execute(() => {
       window.open("http://127.0.0.1:9/office-popup", "_blank");
     });
     await waitForBrowserUrl("127.0.0.1:9/office-popup");
-    expect(
-      await browser.electron.execute((electron) =>
-        electron.BrowserWindow.getAllWindows().map((win) => win.id),
-      ),
-    ).toEqual(initialWindows);
+    expect(await readNativeWindowIds()).toEqual(initialWindows);
     expect(
       await browser.execute(
         () => (window as Window & { __officePreviewXss?: number }).__officePreviewXss ?? 0,
@@ -260,6 +272,12 @@ describe("内置 Office 预览安全边界", () => {
     ).toBe(0);
   }).timeout(30000);
 });
+
+function readNativeWindowIds() {
+  return browser.electron.execute((electron) =>
+    electron.BrowserWindow.getAllWindows().map((win) => win.id),
+  );
+}
 
 async function waitForBrowserUrl(url: string) {
   await browser.waitUntil(
@@ -290,21 +308,121 @@ async function clickFile(path: string) {
   );
 }
 
-async function clickCell(row: number) {
-  const point = await browser.execute((index) => {
-    const canvas = document.querySelector<HTMLCanvasElement>(
-      '[data-office-preview-kind="excel"] canvas',
-    )!;
-    // Canvas 有向视口外扩展的预绘制区域，点击坐标必须相对实际滚动视口。
-    let viewport = canvas.parentElement;
+function readWorkbookWebview(sandboxId?: string) {
+  return browser.execute((requestedId) => {
+    for (const view of document.querySelectorAll('webview[data-testid="plugin-ui-webview"]')) {
+      const id = view.getAttribute("src")?.match(/\/instance\/([^/]+)\//u)?.[1];
+      const rect = view.getBoundingClientRect();
+      if (
+        id &&
+        (!requestedId || id === requestedId) &&
+        rect.width > 0 &&
+        rect.height > 0 &&
+        getComputedStyle(view).visibility === "visible"
+      ) {
+        return { id, x: rect.x, y: rect.y };
+      }
+    }
+    return null;
+  }, sandboxId ?? null);
+}
+
+async function waitForWorkbookSandbox(): Promise<string> {
+  let sandboxId = "";
+  await browser.waitUntil(
+    async () => {
+      const view = await readWorkbookWebview();
+      if (!view) return false;
+      sandboxId = view.id;
+      return Boolean(
+        await evaluateInViewPage<boolean>(
+          sandboxId,
+          `Boolean(document.querySelector('.xlsx-root .sheet-tabs [title="Links"][aria-selected="true"]')
+          && document.querySelector('.xlsx-root .sheet-tabs [title="Details"]'))`,
+        ),
+      );
+    },
+    { timeout: 30000, timeoutMsg: "表格插件沙箱没有载入 Links 和 Details 工作表" },
+  );
+  return sandboxId;
+}
+
+type WorkbookLinkObservation = { rejected: string[]; popupAttempts: number };
+
+async function installWorkbookLinkProbe(sandboxId: string) {
+  expect(
+    await evaluateInViewPage<boolean>(
+      sandboxId,
+      `(() => {
+    const nativeOpen = window.open;
+    const observation = {
+      rejected: [],
+      popupAttempts: 0,
+      restore() {
+        window.open = nativeOpen;
+        window.removeEventListener("message", onReply);
+        delete window.__ops02WorkbookLinkProbe;
+      },
+    };
+    const prefix = "only http(s) links can be opened (";
+    const onReply = (event) => {
+      const error = event.data?.error;
+      if (
+        event.source === window.parent &&
+        event.data?.jsonrpc === "2.0" &&
+        error?.code === -32602 &&
+        typeof error.message === "string" &&
+        error.message.startsWith(prefix) &&
+        error.message.endsWith(")")
+      ) {
+        observation.rejected.push(error.message.slice(prefix.length, -1));
+      }
+    };
+    window.addEventListener("message", onReply);
+    window.open = () => {
+      observation.popupAttempts++;
+      return null;
+    };
+    window.__ops02WorkbookLinkProbe = observation;
+    return true;
+  })()`,
+    ),
+  ).toBe(true);
+}
+
+function readWorkbookLinkProbe(sandboxId: string) {
+  return evaluateInViewPage<WorkbookLinkObservation>(
+    sandboxId,
+    `(() => {
+    const { rejected, popupAttempts } = window.__ops02WorkbookLinkProbe;
+    return { rejected, popupAttempts };
+  })()`,
+  );
+}
+
+async function clickWorkbookItem(sandboxId: string, target: string | number) {
+  const position = await evaluateInViewPage<{ x: number; y: number }>(
+    sandboxId,
+    `(() => {
+    const target = ${JSON.stringify(target)};
+    if (typeof target === "string") {
+      const box = document.querySelector(target)?.getBoundingClientRect();
+      return box?.width && box.height ?
+        { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+    }
+    let viewport = document.querySelector(".xlsx-grid canvas")?.parentElement;
     while (viewport && !["auto", "scroll"].includes(getComputedStyle(viewport).overflowY)) {
       viewport = viewport.parentElement;
     }
-    const rect = viewport!.getBoundingClientRect();
-    // 夹具固定行高 30pt（40px）加 1px 网格线，列头为 24px。
-    return { x: rect.left + 85, y: rect.top + 24 + index * 41 + 20 };
-  }, row);
-  await clickPoint(point.x, point.y);
+    const rect = viewport?.getBoundingClientRect();
+    if (!rect) return null;
+    // 夹具行高 30pt（40px），另有 1px 网格线。列头高度为 24px。
+    return { x: rect.left + 85, y: rect.top + 24 + target * 41 + 20 };
+  })()`,
+  );
+  const view = await readWorkbookWebview(sandboxId);
+  if (!position || !view) throw new Error(`表格插件中找不到可点击的链接 ${target}`);
+  await clickPoint(view.x + position.x, view.y + position.y);
 }
 
 async function clickPoint(x: number, y: number) {

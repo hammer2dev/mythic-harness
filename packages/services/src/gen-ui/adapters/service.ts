@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
-import { GEN_UI_OUTPUT_DIRECTORY } from "@zcode/shared/node";
+import { GEN_UI_OUTPUT_DIRECTORY } from "@mythic-harness/shared/node";
 import {
   GEN_UI_STATIC_DOMAINS,
   buildGenUiScopeKey,
   genUiStateTargetSchema,
-} from "@zcode/shared/gen-ui";
-import type { PluginSandboxHandle, PluginSandboxRegisterInput } from "@zcode/shared/mcp-apps";
+} from "@mythic-harness/shared/gen-ui";
+import type { PluginSandboxHandle, PluginSandboxRegisterInput } from "@mythic-harness/shared/mcp-apps";
 import type { IGenUiService } from "../contract.js";
 import { getAppConfigDir } from "../../paths.js";
 import { assertGenUiFragment, readGenUiDocument } from "./files.js";
@@ -57,7 +57,7 @@ export function createGenUiService(
         workspacePath: input.workspacePath,
         sessionId: input.sessionId,
         scopeId: input.instanceKey,
-        html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--__ZCODE_GEN_UI_STYLES__--><script type="application/json" id="zcode-gen-ui-initial-state">${initial}</script><script src="__ZCODE_GEN_UI_RUNTIME__"></script></head><body>${input.html}<!--__ZCODE_GEN_UI_INNER_KIT__--></body></html>`,
+        html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--__MYTHIC_HARNESS_GEN_UI_STYLES__--><script type="application/json" id="mythic-harness-gen-ui-initial-state">${initial}</script><script src="__MYTHIC_HARNESS_GEN_UI_RUNTIME__"></script></head><body>${input.html}<!--__MYTHIC_HARNESS_GEN_UI_INNER_KIT__--></body></html>`,
         csp: {
           connectDomains: [],
           resourceDomains: GEN_UI_STATIC_DOMAINS.map((host) => `https://${host}`),

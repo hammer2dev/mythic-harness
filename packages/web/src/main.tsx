@@ -3,19 +3,19 @@ import "core-js/stable/array/to-sorted";
 import "core-js/stable/array/to-reversed";
 import "core-js/stable/object/group-by";
 import { createRoot } from "react-dom/client";
-import { connectViaWebSocket } from "@zcode/client";
+import { connectViaWebSocket } from "@mythic-harness/client";
 import {
   resolveLocaleFromLanguageTag,
   toZhOrEnLocale,
   type ServerRemoteInfo,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import {
   AppErrorBoundary,
   generateMobileDeviceFingerprint,
   Root,
   setStreamClientId,
-  ZCodeIntlProvider,
-} from "@zcode/ui";
+  MythicHarnessIntlProvider,
+} from "@mythic-harness/ui";
 import { createWebPlatform } from "#src/platform/index.js";
 import { isConversationSharePath } from "./share/conversationShareRoute.js";
 import "./styles.css";
@@ -49,7 +49,7 @@ function isRetiredMobileRemoteControlRoute(): boolean {
   const rawPath = VITE_WEB_REMOTE_CONTROL_ROUTE_PATH?.trim() || BASE_URL.trim() || "/";
   let configuredPath: string;
   try {
-    configuredPath = new URL(rawPath, "https://zcode.invalid").pathname;
+    configuredPath = new URL(rawPath, "https://mythic-harness.invalid").pathname;
   } catch {
     configuredPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
   }
@@ -78,7 +78,7 @@ async function bootstrapWebApp() {
         : share
           ? "Conversation sharing is unavailable"
           : "Mobile remote control is unavailable";
-    document.title = `ZCode · ${title}`;
+    document.title = `Mythic-Harness · ${title}`;
     root.render(
       <main className="grid min-h-screen place-items-center bg-background p-6 text-foreground">
         <h1 className="text-ui-lg font-medium">{title}</h1>
@@ -93,11 +93,11 @@ async function bootstrapWebApp() {
       onClose: () => {},
     });
     const platform = createWebPlatform();
-    document.title = "ZCode - Web + Server";
+    document.title = "Mythic-Harness - Web + Server";
 
     root.render(
       <AppErrorBoundary>
-        <ZCodeIntlProvider
+        <MythicHarnessIntlProvider
           settingService={services.settingService}
           broadcastService={services.broadcastService}
         >
@@ -108,11 +108,11 @@ async function bootstrapWebApp() {
             preferDirectoryBrowser
             supportsEmbeddedBrowser={false}
           />
-        </ZCodeIntlProvider>
+        </MythicHarnessIntlProvider>
       </AppErrorBoundary>,
     );
   } catch (error) {
-    const title = locale === "zh-CN" ? "无法连接到 ZCode 服务" : "Could not connect to ZCode";
+    const title = locale === "zh-CN" ? "无法连接到 Mythic-Harness 服务" : "Could not connect to Mythic-Harness";
     document.documentElement.lang = locale;
     document.title = title;
     console.error("[web] Server connection failed", error);

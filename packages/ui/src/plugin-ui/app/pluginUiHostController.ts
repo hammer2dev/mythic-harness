@@ -6,13 +6,14 @@ import type {
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { constrainPluginUiDisplayModes } from "@/plugin-ui/domain/buildPluginUiHostContext.js";
 import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
-import type { PluginSandboxHandle, PluginSandboxTransportPort } from "@zcode/shared/mcp-apps";
+import type { PluginSandboxHandle, PluginSandboxTransportPort } from "@mythic-harness/shared/mcp-apps";
 import {
   MCP_APPS_HANDSHAKE_TIMEOUT_MS,
   MCP_APPS_HOST_NAME,
+  MCP_APPS_LEGACY_WIDGET_STATE_CONTEXT_KEY,
   MCP_APPS_WIDGET_STATE_CONTEXT_KEY,
   buildPluginSandboxScopeId,
-} from "@zcode/shared/mcp-apps";
+} from "@mythic-harness/shared/mcp-apps";
 import { createPluginUiAppTools } from "./pluginUiAppTools.js";
 import {
   installPluginUiHostAppHandlers,
@@ -162,7 +163,12 @@ export function createPluginUiHostController(
     const contextAtCreate: McpUiHostContext =
       widgetState === undefined
         ? hostContext
-        : { ...hostContext, [MCP_APPS_WIDGET_STATE_CONTEXT_KEY]: widgetState };
+        : {
+            ...hostContext,
+            [MCP_APPS_WIDGET_STATE_CONTEXT_KEY]: widgetState,
+            // 旧版 UI 插件读取改名前的 hostContext 键。
+            [MCP_APPS_LEGACY_WIDGET_STATE_CONTEXT_KEY]: widgetState,
+          };
     const active = createAppBridge(
       { name: MCP_APPS_HOST_NAME, version: deps.hostVersion },
       deps.getHostCapabilities(),

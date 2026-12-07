@@ -1,15 +1,18 @@
 import { FolderOpen, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { isDataBaseDirForbiddenWindowsInstallDirError } from "@zcode/shared";
+import {
+  isDataBaseDirForbiddenWindowsInstallDirError,
+  isDataBaseDirTargetHasAppDataError,
+} from "@mythic-harness/shared";
 import {
   TID_SETTINGS_DATA_BASE_DIR_BROWSE,
   TID_SETTINGS_DATA_BASE_DIR_INPUT,
   TID_SETTINGS_DATA_BASE_DIR_SAVE,
   TID_SETTINGS_DATA_BASE_DIR_STATUS,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 export function DataBaseDirControl({
   dataBaseDir,
@@ -22,7 +25,7 @@ export function DataBaseDirControl({
   onDataBaseDirChange: (dir: string) => Promise<void>;
   onSelectDataBaseDir: () => Promise<string | null>;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const effectiveDir = dataBaseDir || defaultHomeDir;
   const [localDataBaseDir, setLocalDataBaseDir] = useState(effectiveDir);
   const [isPickingDataBaseDir, setIsPickingDataBaseDir] = useState(false);
@@ -30,10 +33,9 @@ export function DataBaseDirControl({
   const [errorMessageId, setErrorMessageId] = useState("settings.dataBaseDirCopyFailed");
 
   useEffect(() => {
-    if (saveState !== "saved") {
-      setLocalDataBaseDir(effectiveDir);
-    }
-  }, [effectiveDir, saveState]);
+    // 保存失败后再次选目录时，状态会回到 idle。此时应保留刚选中的草稿。
+    setLocalDataBaseDir(effectiveDir);
+  }, [effectiveDir]);
 
   const isDirty = localDataBaseDir.trim() !== effectiveDir;
   const isSaving = saveState === "saving";
@@ -50,30 +52,29 @@ export function DataBaseDirControl({
       // 这里改成只接受系统目录弹窗返回的真实文件夹路径，先更新草稿值，再由“保存”统一触发迁移，
       // 避免把“浏览目录”和“执行数据迁移”这两个风险不同的动作混在一起。
       setLocalDataBaseDir(selectedDir);
-      if (saveState !== "idle") {
-        setSaveState("idle");
-      }
+      setSaveState("idle");
     } finally {
       setIsPickingDataBaseDir(false);
     }
-  }, [onSelectDataBaseDir, saveState]);
+  }, [onSelectDataBaseDir]);
 
   const handleSave = useCallback(async () => {
-    const trimmed = localDataBaseDir.trim();
-    const newValue = trimmed === defaultHomeDir ? "" : trimmed;
     setSaveState("saving");
     try {
-      await onDataBaseDirChange(newValue);
+      // 系统 home 也是用户明确选择的目录。Host 的环境变量可能绑定当前自选根，无法从空值推断目标。
+      await onDataBaseDirChange(localDataBaseDir.trim());
       setSaveState("saved");
     } catch (error) {
       setErrorMessageId(
         isDataBaseDirForbiddenWindowsInstallDirError(error)
           ? "settings.dataBaseDirForbiddenInstallDir"
-          : "settings.dataBaseDirCopyFailed",
+          : isDataBaseDirTargetHasAppDataError(error)
+            ? "settings.dataBaseDirTargetHasAppData"
+            : "settings.dataBaseDirCopyFailed",
       );
       setSaveState("error");
     }
-  }, [defaultHomeDir, localDataBaseDir, onDataBaseDirChange]);
+  }, [localDataBaseDir, onDataBaseDirChange]);
 
   return (
     <div className="flex w-[320px] min-w-0 flex-col gap-2">
@@ -134,6 +135,7 @@ export function DataBaseDirControl({
         <p
           data-testid={TID_SETTINGS_DATA_BASE_DIR_STATUS}
           data-state="error"
+          data-error-id={errorMessageId}
           className="text-ui-base text-destructive"
         >
           {intl.formatMessage({ id: errorMessageId })}

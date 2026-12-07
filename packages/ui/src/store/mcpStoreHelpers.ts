@@ -3,16 +3,15 @@ import type {
   McpServerConfig,
   McpSource,
   NativeMcpServerRecord,
-  ZCodeMcpServer,
-} from "@zcode/shared";
+  MythicHarnessMcpServer,
+} from "@mythic-harness/shared";
 
-export const MCP_CONFIG_KEY = "zcode-mcp-config";
-export const MCP_ENABLED_STATES_KEY = "zcode-mcp-enabled-states";
-export const MCP_DELETED_PRELOAD_KEY = "zcode-mcp-deleted-preload";
-
+export const MCP_CONFIG_KEY = "mythic-harness-mcp-config";
+export const MCP_ENABLED_STATES_KEY = "mythic-harness-mcp-enabled-states";
+export const MCP_DELETED_PRELOAD_KEY = "mythic-harness-mcp-deleted-preload";
 export const DEFAULT_MCP_CONFIG: McpConfig = {
   mcp: { mcpServers: {} },
-  zcodeagentmcp: { mcpServers: {}, projects: {} },
+  "mythic-harness-agent-mcp": { mcpServers: {}, projects: {} },
   claudeclimcp: { mcpServers: {}, projects: {} },
   geminiclimcp: { mcpServers: {}, projects: {} },
   codexclimcp: { mcpServers: {}, projects: {} },
@@ -46,7 +45,9 @@ export function loadPersistedConfig(): McpConfig {
 
 export function readLegacyCommonMcpServers(): Record<string, McpServerConfig> {
   const saved = safeReadJson<Record<string, unknown>>(MCP_CONFIG_KEY, {});
-  const legacyServers = (saved.mcp as { mcpServers?: Record<string, McpServerConfig> } | undefined)?.mcpServers;
+  const legacyServers = (
+    saved?.mcp as { mcpServers?: Record<string, McpServerConfig> } | undefined
+  )?.mcpServers;
   return legacyServers && typeof legacyServers === "object" ? legacyServers : {};
 }
 
@@ -88,7 +89,7 @@ function toIdKey(value: string): string {
 }
 
 export function makeServerId(source: McpSource, name: string, projectPath?: string, directorySource?: NonNullable<NativeMcpServerRecord["location"]>["source"]): string {
-  const sourceKey = source === "zcodeagentmcp" && directorySource && directorySource !== "zcode"
+  const sourceKey = source === "mythic-harness-agent-mcp" && directorySource && directorySource !== "mythic-harness"
     ? `${source}-${directorySource}`
     : source;
   return `${sourceKey}-${toIdKey(toScopeKey(projectPath))}-${toIdKey(name)}`;
@@ -99,8 +100,8 @@ export function buildServerList(
   nativeServers: NativeMcpServerRecord[],
   enabledStates: Record<string, boolean>,
   deletedPreload: Set<string>,
-  existingServers: ZCodeMcpServer[],
-): ZCodeMcpServer[] {
+  existingServers: MythicHarnessMcpServer[],
+): MythicHarnessMcpServer[] {
   const existingById = new Map(existingServers.map((s) => [s.id, s]));
 
   function makeServer(
@@ -108,12 +109,12 @@ export function buildServerList(
     name: string,
     serverConfig: McpServerConfig,
     source: McpSource,
-    scope: ZCodeMcpServer["scope"],
+    scope: MythicHarnessMcpServer["scope"],
     enabledBySource?: boolean,
     projectPath?: string,
-    file?: ZCodeMcpServer["file"],
-    location?: ZCodeMcpServer["location"],
-  ): ZCodeMcpServer {
+    file?: MythicHarnessMcpServer["file"],
+    location?: MythicHarnessMcpServer["location"],
+  ): MythicHarnessMcpServer {
     const prev = existingById.get(serverId);
     const configChanged = prev ? !isSameMcpServerConfig(prev.config, serverConfig) : true;
     return {
@@ -136,7 +137,7 @@ export function buildServerList(
     };
   }
 
-  const servers: ZCodeMcpServer[] = [];
+  const servers: MythicHarnessMcpServer[] = [];
 
   for (const server of nativeServers) {
     const serverId = makeServerId(server.source, server.name, server.projectPath, server.location?.source);
@@ -164,7 +165,7 @@ function isSameMcpServerConfig(left: McpServerConfig, right: McpServerConfig): b
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-export function getServerPriority(server: ZCodeMcpServer): number {
+export function getServerPriority(server: MythicHarnessMcpServer): number {
   if (server.scope === "workspace") return 2;
   if (server.scope === "user") return 1;
   return 0;

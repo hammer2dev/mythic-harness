@@ -4,7 +4,7 @@
 
 ## 进程归属
 
-- App 通过子进程 stdio 与 Agent 通信，协议为 `@zcode/protocol`。
+- App 通过子进程 stdio 与 Agent 通信，协议为 `@mythic-harness/protocol`。
 - Main 负责窗口、原生对话框、子进程启动、广播和日志中转。业务 owner 持有 session/task、stream、queue 和 snapshot 状态。
 - 每个 BrowserWindow 有且只有一个 window-scoped Local Host，通过 MessagePort 直连 renderer。同一窗口的多个本地 workspace tab 共用该 Host，服务按 workspaceKey 隔离；不要把 workspace service scope 变成独立 Host 进程。
 - Local Host 通过 `createLocalServices({ parentPort })` 承载 file/system/terminal/setting/credential/broadcast。ProcessManager 统一选择 Agent。本地无项目工作区共用 chat CLI，项目按本地目录隔离。活跃归属固定到进程退出。[共享 CLI](../shared-task-cli.md)
@@ -55,6 +55,6 @@ Renderer：未提交草稿 + pending optimistic overlay
 ## 运行时证据
 
 - RPC 通道使用 [LoggingChannelServer / LoggingChannelClient](../../packages/rpc/src/logging-middleware.ts) 记录频道、命令和耗时；优先利用已有日志定位调用链。
-- Agent session 轨迹在 `~/.zcode/cli/rollout` 或 `~/.zcode/cli/debug`，CLI 日志在 `~/.zcode/cli/log`。
+- Agent session 轨迹在 `~/.mythic-harness/cli/rollout` 或 `~/.mythic-harness/cli/debug`，CLI 日志在 `~/.mythic-harness/cli/log`。
 - 界面复现优先使用 agent-browser；失败时可直接 CDP 调试，开发默认端口为 9229，连接前核实实际监听端口。
 - 验证覆盖实际受影响的桌面或独立 Web 入口，记录 owner、事件顺序、工作区和投递方式。

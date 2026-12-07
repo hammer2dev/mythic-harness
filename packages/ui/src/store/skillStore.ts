@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import {
-  normalizeAgentProviderToZCodeAgent,
-  ZCODE_AGENT_PROVIDER,
-  type ZCodeProvider,
+  normalizeAgentProviderToMythicHarnessAgent,
+  MYTHIC_HARNESS_AGENT_PROVIDER,
+  type MythicHarnessProvider,
   type SkillSummary,
   type SkillsCapability,
-} from "@zcode/shared";
-import type { ISkillsService } from "@zcode/services";
+} from "@mythic-harness/shared";
+import type { ISkillsService } from "@mythic-harness/services";
 import { shouldExposeE2EStoreBridge } from "@/lib/e2eStoreBridge.js";
 import { logger } from "@/logger.js";
 import { getServiceAuthorityId } from "@/store/serviceAuthorityKey.js";
@@ -14,22 +14,22 @@ import { getServiceAuthorityId } from "@/store/serviceAuthorityKey.js";
 interface SkillStoreState {
   workspacePath: string | null;
   loadedWorkspacePath: string | null;
-  provider: ZCodeProvider;
-  loadedProvider: ZCodeProvider | null;
+  provider: MythicHarnessProvider;
+  loadedProvider: MythicHarnessProvider | null;
   skills: SkillSummary[];
   capability: SkillsCapability | null;
   loading: boolean;
   error: string | null;
   initialize: (
     workspacePath: string,
-    providerOrSkillsService: ZCodeProvider | ISkillsService,
+    providerOrSkillsService: MythicHarnessProvider | ISkillsService,
     maybeSkillsService?: ISkillsService,
     _unused?: string,
   ) => Promise<void>;
   refresh: (skillsService: ISkillsService, _unused?: string) => Promise<void>;
   setEnabled: (
     skillId: string,
-    providerOrEnabled: ZCodeProvider | boolean,
+    providerOrEnabled: MythicHarnessProvider | boolean,
     scopeOrSkillsService: SkillSummary["scope"] | ISkillsService,
     enabledOrSkillsService?: boolean | ISkillsService,
     maybeSkillsService?: ISkillsService,
@@ -42,7 +42,7 @@ let activeSkillProjectionKey: string | null = null;
 let loadedSkillServiceAuthorityId: number | null = null;
 function getSkillLoadKey(
   workspacePath: string,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   skillsService: ISkillsService,
   _unused?: string,
 ): string {
@@ -51,7 +51,7 @@ function getSkillLoadKey(
 
 function loadSkillsOnce(
   workspacePath: string,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   skillsService: ISkillsService,
   _unused?: string,
   options: { bypassCache?: boolean } = {},
@@ -78,7 +78,7 @@ function loadSkillsOnce(
 export const useSkillStore = create<SkillStoreState>((set, get) => ({
   workspacePath: null,
   loadedWorkspacePath: null,
-  provider: ZCODE_AGENT_PROVIDER,
+  provider: MYTHIC_HARNESS_AGENT_PROVIDER,
   loadedProvider: null,
   skills: [],
   capability: null,
@@ -86,14 +86,14 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
   error: null,
   async initialize(
     workspacePath: string,
-    providerOrSkillsService: ZCodeProvider | ISkillsService,
+    providerOrSkillsService: MythicHarnessProvider | ISkillsService,
     maybeSkillsService?: ISkillsService,
     _unused?: string,
   ) {
     const currentState = get();
     const hasProvider = typeof providerOrSkillsService === "string";
-    const provider = normalizeAgentProviderToZCodeAgent(
-      hasProvider ? providerOrSkillsService : ZCODE_AGENT_PROVIDER,
+    const provider = normalizeAgentProviderToMythicHarnessAgent(
+      hasProvider ? providerOrSkillsService : MYTHIC_HARNESS_AGENT_PROVIDER,
     );
     const skillsService = hasProvider ? maybeSkillsService : providerOrSkillsService;
     if (!skillsService) {
@@ -164,7 +164,7 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
     if (!workspacePath) {
       return;
     }
-    const provider = normalizeAgentProviderToZCodeAgent(get().provider);
+    const provider = normalizeAgentProviderToMythicHarnessAgent(get().provider);
     const serviceAuthorityId = getServiceAuthorityId(skillsService);
     const projectionKey = `${serviceAuthorityId}::${workspacePath || workspacePath}::${provider}`;
     activeSkillProjectionKey = projectionKey;
@@ -219,7 +219,7 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
   },
   async setEnabled(
     skillId: string,
-    providerOrEnabled: ZCodeProvider | boolean,
+    providerOrEnabled: MythicHarnessProvider | boolean,
     scopeOrSkillsService: SkillSummary["scope"] | ISkillsService,
     enabledOrSkillsService?: boolean | ISkillsService,
     maybeSkillsService?: ISkillsService,
@@ -230,7 +230,7 @@ export const useSkillStore = create<SkillStoreState>((set, get) => ({
       return;
     }
     const legacyCall = typeof providerOrEnabled === "boolean";
-    const provider = normalizeAgentProviderToZCodeAgent(
+    const provider = normalizeAgentProviderToMythicHarnessAgent(
       legacyCall ? get().provider : providerOrEnabled,
     );
     const scope = legacyCall ? undefined : (scopeOrSkillsService as SkillSummary["scope"]);
@@ -268,6 +268,6 @@ declare global {
 }
 
 if (shouldExposeE2EStoreBridge()) {
-  // E2E 诊断入口必须由 WDIO 显式打开，不能复用 ZCODE_ENV=test，避免产品测试环境暴露可变全局 store。
+  // E2E 诊断入口必须由 WDIO 显式打开，不能复用 MYTHIC_HARNESS_ENV=test，避免产品测试环境暴露可变全局 store。
   window.__skillStoreE2E = useSkillStore;
 }

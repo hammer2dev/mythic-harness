@@ -16,15 +16,19 @@ import {
   genUiTweakMessageSchema,
   genUiTweakResultSchema,
   genUiTweakAnnotationSchema,
-} from "@zcode/shared/gen-ui";
+} from "@mythic-harness/shared/gen-ui";
 import { installGenUiTweakRuntime } from "./genUiTweakRuntime.js";
 
+const reportGenUiError = (error: unknown) => {
+  window.dispatchEvent(new CustomEvent("mythic-harness:error", { detail: String(error) }));
+};
+
 const initial = JSON.parse(
-  document.getElementById("zcode-gen-ui-initial-state")?.textContent ?? "null",
+  document.getElementById("mythic-harness-gen-ui-initial-state")?.textContent ?? "null",
 ) as unknown;
 let state: GenUiWidgetState | null =
   initial === null ? null : genUiWidgetStateSchema.parse(initial);
-const app = new App({ name: "zcode-gen-ui", version: "1" }, {}, { autoResize: false });
+const app = new App({ name: "mythic-harness-gen-ui", version: "1" }, {}, { autoResize: false });
 
 function observeContentSize() {
   const body = document.body;
@@ -64,9 +68,7 @@ function observeContentSize() {
       return;
     void app
       .sendSizeChanged({ width: next.width, height: Math.ceil(next.height) })
-      .catch((error) =>
-        window.dispatchEvent(new CustomEvent("zcode:error", { detail: String(error) })),
-      );
+      .catch(reportGenUiError);
   };
   const schedule = () => {
     frame ??= requestAnimationFrame(report);
@@ -123,20 +125,17 @@ const update = (context: Record<string, unknown>) => {
   const controls = genUiStyleVariablesSchema.parse(context[GEN_UI_STYLE_CONTEXT_KEY] ?? {});
   for (const [name, value] of Object.entries({ ...variables, ...controls }))
     if (name.startsWith("--")) document.documentElement.style.setProperty(name, value);
-  window.dispatchEvent(
-    new CustomEvent(GEN_UI_GLOBALS_EVENT, {
-      detail: {
-        globals: {
-          widgetState: structuredClone(state),
-          theme: document.documentElement.dataset.theme,
-          visualizationAnnotation:
-            context[GEN_UI_TWEAK_CONTEXT_KEY] === undefined
-              ? null
-              : genUiTweakAnnotationSchema.parse(context[GEN_UI_TWEAK_CONTEXT_KEY]),
-        },
-      },
-    }),
-  );
+  const detail = {
+    globals: {
+      widgetState: structuredClone(state),
+      theme: document.documentElement.dataset.theme,
+      visualizationAnnotation:
+        context[GEN_UI_TWEAK_CONTEXT_KEY] === undefined
+          ? null
+          : genUiTweakAnnotationSchema.parse(context[GEN_UI_TWEAK_CONTEXT_KEY]),
+    },
+  };
+  window.dispatchEvent(new CustomEvent(GEN_UI_GLOBALS_EVENT, { detail }));
 };
 app.onhostcontextchanged = update;
 const ready = app.connect(new PostMessageTransport(window.parent, window.parent)).then(() => {
@@ -145,9 +144,7 @@ const ready = app.connect(new PostMessageTransport(window.parent, window.parent)
     document.addEventListener("DOMContentLoaded", observeContentSize, { once: true });
   else observeContentSize();
 });
-void ready.catch((error) =>
-  window.dispatchEvent(new CustomEvent("zcode:error", { detail: String(error) })),
-);
+void ready.catch(reportGenUiError);
 let saves = Promise.resolve();
 const api = Object.freeze({
   get widgetState() {
@@ -178,7 +175,11 @@ const api = Object.freeze({
     if (result.isError) throw new Error("External link was denied");
   },
 });
-Object.defineProperty(window, "zcode", { value: api, writable: false, configurable: false });
+Object.defineProperty(window, "mythicHarness", {
+  value: api,
+  writable: false,
+  configurable: false,
+});
 const openAnchor = (event: MouseEvent) => {
   if (event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return;
   const anchor = event.composedPath().find((node) => node instanceof HTMLAnchorElement);
@@ -188,11 +189,7 @@ const openAnchor = (event: MouseEvent) => {
   // 原生导航会被沙箱阻止；外链经宿主打开，下载和合成点击不借用剩余手势。
   event.preventDefault();
   if (!event.isTrusted || anchor.hasAttribute("download")) return;
-  void api
-    .openExternal({ href })
-    .catch((error) =>
-      window.dispatchEvent(new CustomEvent("zcode:error", { detail: String(error) })),
-    );
+  void api.openExternal({ href }).catch(reportGenUiError);
 };
 window.addEventListener("click", openAnchor);
 window.addEventListener("auxclick", openAnchor);

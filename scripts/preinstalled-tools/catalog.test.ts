@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import {
+  PREINSTALLED_TOOL_ARCHIVE_IDENTITY_FILE,
   preinstalledToolsCatalogSchema,
   resolvePreinstalledToolsCatalog,
-} from "@zcode/shared/preinstalled-tools";
+} from "@mythic-harness/shared/preinstalled-tools";
 
 const resource = {
   toolId: "qpdf",
@@ -44,11 +45,26 @@ describe("published built-in resource catalog", () => {
       "libreoffice",
     ]);
     expect(catalog.flatMap((entry) => entry.resources)).toHaveLength(15);
+    expect(PREINSTALLED_TOOL_ARCHIVE_IDENTITY_FILE).toBe("zcode-tool-resource.json");
     for (const entry of catalog)
       for (const resource of entry.resources) {
         expect(resource.archive.path).toBe(
           `${entry.toolId}/${resource.resourceId}/${resource.resourceId}.tar.gz`,
         );
+        expect(resource.requiredFiles).toContain("zcode-tool-resource.json");
+        if (entry.toolId === "python") {
+          expect(resource.requiredFiles).toContain("zcode/constraints.txt");
+          expect(resource.rewrite).toContainEqual(
+            expect.objectContaining({ placeholder: "/__zcode_python_install__" }),
+          );
+          const python = resource.entries.find(({ name }) => name === "mythic-harness-python");
+          expect(python?.env).toContainEqual(
+            expect.objectContaining({
+              name: "PIP_CONSTRAINT",
+              value: "${INSTALL_DIR_URL}/zcode/constraints.txt",
+            }),
+          );
+        }
       }
     for (const [platform, arch] of [
       ["darwin", "arm64"],
@@ -59,7 +75,7 @@ describe("published built-in resource catalog", () => {
         catalog,
         platform!,
         arch!,
-        ["https://cdn.example.com/zcode/preinstalled-tools"],
+        ["https://cdn.example.com/mythic-harness/preinstalled-tools"],
       );
       expect(downloadBaseUrlsError).toBeUndefined();
       expect(tools.every((item) => item.manifest !== null)).toBe(true);
@@ -206,13 +222,13 @@ describe("download address assembly", () => {
       tools: [configuration],
       downloadBaseUrlsError,
     } = resolvePreinstalledToolsCatalog(catalog, "darwin", "arm64", [
-      "https://cn.example.com/zcode/preinstalled-tools/",
+      "https://cn.example.com/mythic-harness/preinstalled-tools/",
       "http://127.0.0.1:8080",
-      "https://cn.example.com/zcode/preinstalled-tools",
+      "https://cn.example.com/mythic-harness/preinstalled-tools",
     ]);
     expect(downloadBaseUrlsError).toBeUndefined();
     expect(configuration?.manifest?.downloadUrls).toEqual([
-      "https://cn.example.com/zcode/preinstalled-tools/qpdf/v1%2Bb/a%20b.tar.gz",
+      "https://cn.example.com/mythic-harness/preinstalled-tools/qpdf/v1%2Bb/a%20b.tar.gz",
       "http://127.0.0.1:8080/qpdf/v1%2Bb/a%20b.tar.gz",
     ]);
     expect(
@@ -226,7 +242,7 @@ describe("download address assembly", () => {
       [],
       ["file:///tmp/tools"],
       ["not-a-url"],
-      ["cdn.example.com/zcode/preinstalled-tools"],
+      ["cdn.example.com/mythic-harness/preinstalled-tools"],
       ["https://cn.example.com", "ftp://x.example.com"],
     ]) {
       const { tools, downloadBaseUrlsError } = resolvePreinstalledToolsCatalog(

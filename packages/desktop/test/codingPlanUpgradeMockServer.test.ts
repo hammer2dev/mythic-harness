@@ -127,7 +127,7 @@ describe("Coding Plan upgrade E2E mock server", () => {
 
     expect(pendingBalance.code).toBe(0);
     expect(pendingBalance.data.plans).toEqual([
-      expect.objectContaining({ plan_id: "zcode-v3-start-plan", status: "active" }),
+      expect.objectContaining({ plan_id: "mythic-harness-v3-start-plan", status: "active" }),
       expect.objectContaining({
         plan_id: "weekend-plan-e2e",
         status: "active",

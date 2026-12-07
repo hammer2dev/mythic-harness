@@ -6,8 +6,8 @@ import {
   type PersonalProviderConfigRepository,
   type ProviderConfigLayerSnapshot,
   type ProviderConfigLayerUpdate,
-} from "@zcode/provider";
-import { atomicWritePrivateTextFile, withFileLock } from "@zcode/shared/node";
+} from "@mythic-harness/provider";
+import { atomicWritePrivateTextFile, withFileLock } from "@mythic-harness/shared/node";
 import {
   decodeProviderConfigFile,
   encodeProviderConfigFile,

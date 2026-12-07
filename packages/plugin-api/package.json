@@ -1,12 +1,12 @@
 {
-  "name": "@zcode-dev/plugin-api",
+  "name": "@mythic-harness/plugin-api",
   "version": "1.4.0",
-  "description": "Type definitions for ZCode plugin extensions.",
+  "description": "Type definitions for Mythic-Harness plugin extensions.",
   "keywords": [
     "extension",
     "plugin",
     "types",
-    "zcode"
+    "mythic-harness"
   ],
   "license": "Apache-2.0",
   "files": [

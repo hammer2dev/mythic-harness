@@ -1,6 +1,6 @@
-import { Emitter, type Event } from "@zcode/rpc";
-import type { ContextComposition } from "@zcode/shared/zcode-protocol-v4";
-import type { IZCodeAgentService } from "#src/zcode-agent/zcodeAgent.js";
+import { Emitter, type Event } from "@mythic-harness/rpc";
+import type { ContextComposition } from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import type { IMythicHarnessAgentService } from "#src/mythic-harness-agent/mythicHarnessAgent.js";
 import type { ServiceLogger } from "#src/logger/serviceLogger.js";
 import {
   createWorkspaceSubscriptions,
@@ -22,7 +22,7 @@ export interface ContextPump {
 }
 
 export function createContextPump(deps: {
-  agent: Pick<IZCodeAgentService, "getContextComposition" | "onDynamicContextCompositionChanged">;
+  agent: Pick<IMythicHarnessAgentService, "getContextComposition" | "onDynamicContextCompositionChanged">;
   workbench: WorkbenchState;
   logger: Pick<ServiceLogger, "debug" | "info">;
 }): ContextPump {

@@ -8,7 +8,7 @@ import {
   SquareTerminal,
   Trash2,
 } from "lucide-react";
-import type { AgentApplicationView } from "@zcode/shared/agent-applications";
+import type { AgentApplicationView } from "@mythic-harness/shared/agent-applications";
 import { Button } from "@/components/ui/button.js";
 import {
   DropdownMenu,

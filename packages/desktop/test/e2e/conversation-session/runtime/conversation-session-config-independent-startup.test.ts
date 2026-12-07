@@ -5,7 +5,7 @@ import {
   TID_V4_SESSION_PANE,
   TID_V4_COMPOSER_INPUT,
   TID_V4_COMPOSER_SEND,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
@@ -104,7 +104,7 @@ describe("配置等待与普通聊天隔离", () => {
         expect(request.status).toBe("complete");
       }
     } finally {
-      const root = join(getE2EAppDataPaths().homeDir, "ZCodeProject", ".zcode-e2e", CASE_NAME);
+      const root = join(getE2EAppDataPaths().homeDir, "MythicHarnessProject", ".mythic-harness-e2e", CASE_NAME);
       await mkdir(root, { recursive: true });
       await writeFile(join(root, "timing.json"), JSON.stringify(evidence, null, 2));
       console.log("SCB_TIMING", JSON.stringify(evidence));
@@ -117,7 +117,7 @@ async function configStatus(): Promise<{
   configRequests: number;
   configResponses: number;
 }> {
-  const origin = process.env.ZCODE_TEST_BASE_URL;
+  const origin = process.env.MYTHIC_HARNESS_TEST_BASE_URL;
   if (!origin) throw new Error("缺少 case-local 配置网关");
   return await (await fetch(new URL("/__scb/status", origin))).json();
 }

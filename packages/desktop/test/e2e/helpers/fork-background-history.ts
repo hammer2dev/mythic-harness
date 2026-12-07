@@ -2,13 +2,14 @@ import { homedir } from "node:os";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@zcode/rpc";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@mythic-harness/rpc";
+import { DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart";
+import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
 import {
   clickFirstV4Fork,
   getV4PaneSnapshot,
   selectV4TaskById,
-  startNewV4Draft,
   waitForV4Fork,
   waitForV4Pane,
   waitForV4TimelineContaining,
@@ -32,7 +33,7 @@ export async function assertForkAfterBackgroundNotification(finalText: string) {
   expect(parentId).not.toBe("draft");
   const before = readHistory(parentId);
   await writeFile(
-    join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "fork-background-source.json"),
+    join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "fork-background-source.json"),
     JSON.stringify(before, null, 2),
   );
   // live anchor 的 productTurnId 由首次 fork resolver 惰性补齐；不能要求首 fork 前已存在。
@@ -47,7 +48,8 @@ export async function assertForkAfterBackgroundNotification(finalText: string) {
   assertInTurnNotification(readHistory(grandchildId));
   expect(readHistory(parentId)).toEqual(stableParent);
 
-  await startNewV4Draft();
+  // 重启要验证当前项目的历史，先新建属于该项目的草稿。
+  await startDraftFromProject(DEFAULT_WORKSPACE);
   await restartIntoWorkspacePreservingProfile();
   await selectV4TaskById(childId);
   await waitForV4TimelineContaining(finalText);
@@ -80,7 +82,7 @@ type StoredMessage = {
 };
 function readHistory(sessionId: string): StoredMessage[] {
   // Node 内置 SQLite 只有同步 API；隔离测试库仅作短只读查询，立即关闭句柄。
-  const db = new DatabaseSync(join(homedir(), ".zcode", "cli", "db", "db.sqlite"), {
+  const db = new DatabaseSync(join(homedir(), ".mythic-harness", "cli", "db", "db.sqlite"), {
     readOnly: true,
   });
   try {
@@ -177,7 +179,7 @@ async function assertVisibleForkFailure(kind: "ack" | "transport") {
     expect((await getV4PaneSnapshot()).sessionId).toBe(parentId);
     expect(await browser.execute(() => window.__forkHistoryFault!.calls)).toBe(1);
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `fork-failure-${kind}.png`),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `fork-failure-${kind}.png`),
     );
   } finally {
     await browser.execute(() => window.__forkHistoryFault?.restore());

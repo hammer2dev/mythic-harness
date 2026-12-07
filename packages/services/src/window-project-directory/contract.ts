@@ -1,5 +1,5 @@
-import type { Event } from "@zcode/rpc";
-import { ServiceChannels } from "@zcode/shared";
+import type { Event } from "@mythic-harness/rpc";
+import { ServiceChannels } from "@mythic-harness/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
 import type { IProjectService } from "#src/project/contract.js";
 

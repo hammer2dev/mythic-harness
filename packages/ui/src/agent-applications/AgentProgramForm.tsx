@@ -3,7 +3,7 @@ import { FolderOpen } from "lucide-react";
 import type {
   AgentApplicationProgramInput,
   AgentApplicationView,
-} from "@zcode/shared/agent-applications";
+} from "@mythic-harness/shared/agent-applications";
 import { Button } from "@/components/ui/button.js";
 import {
   DialogDescription,

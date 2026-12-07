@@ -6,14 +6,14 @@ import type {
   CreateFeedbackTicketInput,
   FeedbackDeviceInfo,
   FeedbackTicketDetail,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import {
-  buildRuntimeZCodeApiUrl,
-  ZCODE_BUILD_TIME,
-  ZCODE_COMMIT,
-  ZCODE_VERSION,
-} from "@zcode/shared";
-import { Emitter } from "@zcode/rpc";
+  buildRuntimeMythicHarnessApiUrl,
+  MYTHIC_HARNESS_BUILD_TIME,
+  MYTHIC_HARNESS_COMMIT,
+  MYTHIC_HARNESS_VERSION,
+} from "@mythic-harness/shared";
+import { Emitter } from "@mythic-harness/rpc";
 import { arch, platform, release, type as osType } from "node:os";
 
 import type { LocalCredentialService } from "../credential/credentialService.js";
@@ -27,7 +27,7 @@ import {
 import { cleanupLogArchive, prepareCompactLogArchive } from "./compactLogArchive.js";
 import { getFeedbackAttachmentDir } from "../paths.js";
 
-const ZCODE_JWT_TOKEN_KEY = "zcodejwttoken";
+const MYTHIC_HARNESS_JWT_TOKEN_KEY = "mythicHarnessJwtToken";
 const FEEDBACK_ACCESS_TOKEN_KEY = "zcodefeedbackaccesstoken";
 
 export interface CreateFeedbackServiceOptions {
@@ -61,16 +61,16 @@ function anonymousRequestAuth(accessToken: string): FeedbackRequestAuth {
 function resolveApiBaseUrl(explicit?: string): string {
   return (
     explicit?.trim() ||
-    process.env.ZCODE_FEEDBACK_API_BASE?.trim() ||
-    buildRuntimeZCodeApiUrl(process.env, "/api/v1")
+    process.env.MYTHIC_HARNESS_FEEDBACK_API_BASE?.trim() ||
+    buildRuntimeMythicHarnessApiUrl(process.env, "/api/v1")
   );
 }
 
 function buildDeviceSnapshot(): FeedbackDeviceInfo {
   return {
-    appVersion: ZCODE_VERSION,
-    buildCommitId: ZCODE_COMMIT,
-    buildTime: ZCODE_BUILD_TIME,
+    appVersion: MYTHIC_HARNESS_VERSION,
+    buildCommitId: MYTHIC_HARNESS_COMMIT,
+    buildTime: MYTHIC_HARNESS_BUILD_TIME,
     nodeVersion: process.version,
     osType: osType(),
     osPlatform: platform(),
@@ -97,7 +97,7 @@ export function createFeedbackService(options: CreateFeedbackServiceOptions): IF
   // 已登录只带 JWT，未登录只带 access token。两者都没有时调用方不能发请求：
   // 服务端会把不带凭证的请求按通参里的 X-Device-Mid 当成旧版身份。
   async function loadRequestAuth(): Promise<FeedbackRequestAuth | undefined> {
-    const jwtToken = await loadCredential(ZCODE_JWT_TOKEN_KEY);
+    const jwtToken = await loadCredential(MYTHIC_HARNESS_JWT_TOKEN_KEY);
     if (jwtToken) {
       return userRequestAuth(jwtToken);
     }
@@ -149,7 +149,7 @@ export function createFeedbackService(options: CreateFeedbackServiceOptions): IF
     input: CreateFeedbackTicketInput,
     signal: AbortSignal,
   ): Promise<FeedbackTicketDetail> {
-    const jwtToken = await loadCredential(ZCODE_JWT_TOKEN_KEY);
+    const jwtToken = await loadCredential(MYTHIC_HARNESS_JWT_TOKEN_KEY);
     if (jwtToken) {
       return httpClient.create(input, userRequestAuth(jwtToken).headers, { signal });
     }

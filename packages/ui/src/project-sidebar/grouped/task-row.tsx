@@ -1,17 +1,17 @@
-import { TID_TASK_ITEM, TID_TASK_ROW_WORKTREE_ICON, testId } from "@zcode/shared/test-ids";
-import type { ProjectTask as ZCodeTaskMeta } from "@/project-sidebar/contract.js";
+import { TID_TASK_ITEM, TID_TASK_ROW_WORKTREE_ICON, testId } from "@mythic-harness/shared/test-ids";
+import type { ProjectTask as MythicHarnessTaskMeta } from "@/project-sidebar/contract.js";
 import { memo, useState } from "react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { UniqueIdentifier } from "@dnd-kit/core";
-import { isCronTask } from "@zcode/shared";
+import { isCronTask } from "@mythic-harness/shared";
 import { ArrowUpToLine, Clock, GitBranch, ListTree, LoaderCircle, X } from "lucide-react";
 import { formatWorktreeLabel } from "@/managed-worktrees/index.js";
 import { cn } from "@/components/lib/utils.js";
 import { Badge } from "@/components/ui/badge.js";
 import { toast } from "@/components/ui/toast.js";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import {
   deriveTaskLeadingIndicator,
   formatTaskRelativeTime,
@@ -62,27 +62,27 @@ function GroupedTaskRowComponent({
   dragOverlay,
   tooltipsDisabled,
 }: {
-  task: ZCodeTaskMeta;
+  task: MythicHarnessTaskMeta;
   currentGroupId?: string;
   groups: TaskGroupMenuItem[];
   attachmentSessionId?: string;
   isActive: boolean;
   workspaceLabel: string;
   onSelectTask: (workspacePath: string, taskId: string, _unused?: string) => void;
-  onCloseTask: (task: ZCodeTaskMeta) => void;
-  onOpenFileTree?: (task: ZCodeTaskMeta) => void;
-  onMoveTaskToGroup: (task: ZCodeTaskMeta, groupId: string | null) => void;
-  onMoveTaskToTop: (task: ZCodeTaskMeta) => void;
-  onTogglePinTask: (task: ZCodeTaskMeta) => void;
-  onStartRenameTask: (task: ZCodeTaskMeta) => void;
-  onArchiveTask: (task: ZCodeTaskMeta) => void;
-  onMarkTaskAsUnread: (task: ZCodeTaskMeta) => void;
+  onCloseTask: (task: MythicHarnessTaskMeta) => void;
+  onOpenFileTree?: (task: MythicHarnessTaskMeta) => void;
+  onMoveTaskToGroup: (task: MythicHarnessTaskMeta, groupId: string | null) => void;
+  onMoveTaskToTop: (task: MythicHarnessTaskMeta) => void;
+  onTogglePinTask: (task: MythicHarnessTaskMeta) => void;
+  onStartRenameTask: (task: MythicHarnessTaskMeta) => void;
+  onArchiveTask: (task: MythicHarnessTaskMeta) => void;
+  onMarkTaskAsUnread: (task: MythicHarnessTaskMeta) => void;
   dragId?: UniqueIdentifier;
   dragging?: boolean;
   dragOverlay?: boolean;
   tooltipsDisabled?: boolean;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const workspaceActionsDisabled = useOptionalTabStore((state) =>
     isWorkspaceReadOnly(state, task.workspacePath, undefined),
   );

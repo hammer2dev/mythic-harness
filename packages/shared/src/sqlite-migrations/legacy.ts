@@ -70,6 +70,12 @@ export const SESSION_DATABASE_IDENTITY_MIGRATION: SqliteSchemaMigration = {
   `,
 };
 
+export const SESSION_DATABASE_IDENTITY_RENAME_MIGRATION: SqliteSchemaMigration = {
+  id: "0028_mythic_harness_database_identity",
+  appVersion: "0.18.0",
+  sql: "ALTER TABLE zcode_database_identity RENAME TO mythic_harness_database_identity;",
+};
+
 /** Source 可能先于 Agent 启动；只接管独立附加表，不代跑 Agent 的历史业务转换。 */
 export function runSessionDatabaseIdentityMigration(db: DatabaseSync): void {
   // 修复原因：已有 alias 的解析也执行此入口，重复抢写锁会被 Agent 写入阻塞。
@@ -78,7 +84,8 @@ export function runSessionDatabaseIdentityMigration(db: DatabaseSync): void {
     db
       .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migration'")
       .get() &&
-    isMigrationApplied(db, SESSION_DATABASE_IDENTITY_MIGRATION)
+    isMigrationApplied(db, SESSION_DATABASE_IDENTITY_MIGRATION) &&
+    isMigrationApplied(db, SESSION_DATABASE_IDENTITY_RENAME_MIGRATION)
   ) {
     return;
   }
@@ -86,6 +93,7 @@ export function runSessionDatabaseIdentityMigration(db: DatabaseSync): void {
   try {
     ensureSqliteSchemaMigrationTable(db);
     applySqliteSchemaMigration(db, SESSION_DATABASE_IDENTITY_MIGRATION);
+    applySqliteSchemaMigration(db, SESSION_DATABASE_IDENTITY_RENAME_MIGRATION);
     db.exec("COMMIT");
   } catch (error) {
     if (db.isTransaction) db.exec("ROLLBACK");

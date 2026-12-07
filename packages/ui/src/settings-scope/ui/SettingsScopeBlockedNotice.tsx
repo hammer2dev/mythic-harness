@@ -1,5 +1,5 @@
 import { LoaderCircle, WifiOff } from "lucide-react";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import type { SettingsScopeState } from "@/settings-scope/contract.js";
 
 export type SettingsScopeBlock = "offline" | "connecting";
@@ -22,7 +22,7 @@ export function resolveSettingsScopeBlock(
 }
 
 export function SettingsScopeBlockedNotice({ state }: { state: SettingsScopeBlock }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const name = intl.formatMessage({ id: "settings.scope.localDevice" });
   const Icon = state === "offline" ? WifiOff : LoaderCircle;
   return (

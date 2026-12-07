@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Folder, FolderGit2, GitBranch } from "lucide-react";
-import type { GitRepositorySummary, ZCodeTaskMeta } from "@zcode/shared";
+import type { GitRepositorySummary, MythicHarnessTaskMeta } from "@mythic-harness/shared";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card.js";
 import { cn } from "@/components/lib/utils.js";
 import { resolveGitBranchTriggerLabel } from "@/git-branch-switcher/display.js";
 import {
   useBaseWorkspaceServices,
 } from "@/hooks/useWorkspaceServices.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { getTaskChangeSummary } from "@/lib/taskChangeSummary.js";
 import { formatWorktreeLabel } from "@/managed-worktrees/index.js";
 import type { TaskRowIdentityHoverCardProps } from "@/task-row-hover/contract.js";
@@ -124,7 +124,7 @@ function TaskRowIdentityDetails({
   task,
   workspaceLabel,
 }: {
-  task: ZCodeTaskMeta;
+  task: MythicHarnessTaskMeta;
   workspaceLabel: string;
 }) {
   const services = useBaseWorkspaceServices();
@@ -146,12 +146,12 @@ function TaskRowIdentityDetailsBody({
   pathNode,
   branchLabel,
 }: {
-  task: ZCodeTaskMeta;
+  task: MythicHarnessTaskMeta;
   workspaceLabel: string;
   pathNode: ReactNode;
   branchLabel: string | null;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const changeSummary = getTaskChangeSummary(task);
   const changeParts = changeSummary ? formatChangeParts(changeSummary) : CHANGE_PARTS_EMPTY;
   return (
@@ -229,10 +229,10 @@ function RawWorkspaceContextPath({ path }: { path: string }) {
 }
 
 function useGitBranchLabel(
-  task: ZCodeTaskMeta,
+  task: MythicHarnessTaskMeta,
   services: WorkspaceServiceAccessor,
 ): string | null {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [summary, setSummary] = useState<GitRepositorySummary | null>(null);
   const gitWorkspacePath = task.cwd ?? task.workspacePath;
   useEffect(() => {
@@ -260,7 +260,7 @@ function useGitBranchLabel(
   });
 }
 
-function TaskRowIdentityIcon({ task }: { task: ZCodeTaskMeta }) {
+function TaskRowIdentityIcon({ task }: { task: MythicHarnessTaskMeta }) {
   if (task.worktreeRoot) {
     return <FolderGit2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />;
   }

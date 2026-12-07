@@ -1,4 +1,4 @@
-import type { ArmsCustomEventPayload } from "@zcode/shared";
+import type { ArmsCustomEventPayload } from "@mythic-harness/shared";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   prepareV4ConversationE2E,
@@ -70,9 +70,9 @@ async function clearSessionOpenArmsEvents(): Promise<void> {
   await browser.execute(() => {
     (
       window as Window & {
-        __zcodeArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
+        __mythicHarnessArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
       }
-    ).__zcodeArmsCustomEventsE2E = [];
+    ).__mythicHarnessArmsCustomEventsE2E = [];
   });
 }
 
@@ -82,9 +82,9 @@ async function readSessionOpenArmsEvents(sessionId: string): Promise<ArmsCustomE
       const events =
         (
           window as Window & {
-            __zcodeArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
+            __mythicHarnessArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
           }
-        ).__zcodeArmsCustomEventsE2E ?? [];
+        ).__mythicHarnessArmsCustomEventsE2E ?? [];
       return events
         .filter(
           (event) =>

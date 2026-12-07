@@ -4,7 +4,7 @@ import { readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { HELPER_APP_NAME } from "@zcode/zcode-cua/broker/helperConstants";
+import { HELPER_APP_NAME } from "@mythic-harness/cua/broker/helperConstants";
 import { runCommand, runCommandAndReadStdout } from "../../scripts/spawn-command.mjs";
 import { loadBuiltinProviderConfig } from "../../scripts/builtin-provider-config.mjs";
 import { noticesFileName, stageElectronNotices } from "../../scripts/third-party-notices.mjs";
@@ -45,22 +45,18 @@ import {
   parseAsarListWithPackState,
 } from "./scripts/desktop-native-package-policy.mjs";
 import { replaceAppAsarFromStaging } from "./scripts/app-asar-repack.mjs";
-import {
-  patchNsisInstallSectionFile,
-  patchNsisInstallUtilFile,
-  restoreNsisInstallSectionFileSync,
-} from "./scripts/patch-nsis-install-section.mjs";
+import { stageNsisTemplates } from "./scripts/patch-nsis-install-section.mjs";
 
 const buildMetadata = getBuildMetadata();
 const targetPlatform = getTargetPlatform();
 // 修复原因：Windows Chrome 导入入口已暂时隐藏，默认安装包不应继续携带、签名或校验原生 helper。
 // 代码和完整供应链保留在显式 opt-in 后，便于未来恢复而不影响当前发布流程。
 const shouldPackageWindowsBrowserImportHelper =
-  targetPlatform.os === "win32" && process.env.ZCODE_ENABLE_WINDOWS_BROWSER_IMPORT === "1";
+  targetPlatform.os === "win32" && process.env.MYTHIC_HARNESS_ENABLE_WINDOWS_BROWSER_IMPORT === "1";
 const builtinProviderConfig = await loadBuiltinProviderConfig();
 const desktopProductIdentity = resolveDesktopProductIdentity({
   ...process.env,
-  ZCODE_ENV: builtinProviderConfig.environment,
+  MYTHIC_HARNESS_ENV: builtinProviderConfig.environment,
 });
 const nativeSearchReleasePlan = resolveNativeSearchReleasePlan({
   platform: targetPlatform.os,
@@ -70,14 +66,15 @@ const rawMacSigningIdentity = process.env.APPLE_SIGNING_IDENTITY || process.env.
 const macSigningIdentity =
   rawMacSigningIdentity?.replace(/^Developer ID Application:\s*/, "") ?? null;
 const shouldEnableMacSigning =
-  process.env.ZCODE_ENABLE_MAC_SIGN === "1" && Boolean(macSigningIdentity);
+  process.env.MYTHIC_HARNESS_ENABLE_MAC_SIGN === "1" && Boolean(macSigningIdentity);
 const workspaceRoot = resolve(import.meta.dirname, "../..");
 const desktopPackageRoot = import.meta.dirname;
 // Computer Use Helper（macOS .app、Windows runtime）只随真实 producer 打包；开源占位包下跳过随包资源与校验。
 const shouldPackageComputerUseHelper = isRealComputerUseProducerInstalled({ desktopPackageRoot });
-const HELPER_FILENAME = "zcode-browser-import-helper.exe";
+const HELPER_FILENAME = "mythic-harness-browser-import-helper.exe";
 // 预装工具的 Windows 入口 shim 会被复制到用户的预装 bin 目录，由 Agent 直接运行，必须与 App 同一签名。
-const PREINSTALLED_ENTRY_SHIM = "preinstalled-entry-shim/zcode-preinstalled-entry-shim.exe";
+const PREINSTALLED_ENTRY_SHIM =
+  "preinstalled-entry-shim/mythic-harness-preinstalled-entry-shim.exe";
 const BROWSER_IMPORT_HELPER = `browser-import/${HELPER_FILENAME}`;
 const runtimeModuleLookupRoots = [
   desktopPackageRoot,
@@ -85,7 +82,7 @@ const runtimeModuleLookupRoots = [
   resolve(desktopPackageRoot, "node_modules", ".pnpm", "node_modules"),
   resolve(workspaceRoot, "node_modules", ".pnpm", "node_modules"),
 ];
-const desktopDistDir = process.env.ZCODE_DESKTOP_DIST_DIR || "dist";
+const desktopDistDir = process.env.MYTHIC_HARNESS_DESKTOP_DIST_DIR || "dist";
 const bundledCuaHelperSource = resolve(
   desktopPackageRoot,
   "bundled-cua-helper",
@@ -97,9 +94,7 @@ const DEFAULT_ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/";
 // Linux CI（pnpm hoisted）往往解析不到该二进制，`asar list` 未运行即 exit 1。
 // 显式依赖 @electron/asar 并用 Node 直接执行 CLI，避免跨平台找不齐 shim。
 const requireFromConfig = createRequire(import.meta.url);
-let nsisInstallSectionPatched = false;
-let nsisInstallSectionOriginalSource = null;
-let nsisInstallSectionPath = null;
+let windowsNsisTemplateStage = null;
 const desktopElectronVersion = requireFromConfig("./package.json").devDependencies.electron;
 const asarCliPath = resolve(
   dirname(requireFromConfig.resolve("@electron/asar/package.json")),
@@ -125,7 +120,7 @@ const REQUIRED_ASAR_RUNTIME_MODULES = [
   // 线上已出现安装包启动即报 Cannot find module '@babel/runtime/helpers/interopRequireDefault'，
   // 这里显式把 @babel/runtime 作为闭包根注入，确保 ARMS 主进程埋点链路在生产包内可解析。
   "@babel/runtime",
-  // Bugfix: @zcode/services 的代理连通性探测会动态 require("undici") 取 ProxyAgent。
+  // Bugfix: @mythic-harness/services 的代理连通性探测会动态 require("undici") 取 ProxyAgent。
   // tsup 虽然把 services 代码并进了主/host 产物，但不会把这个运行时 require 的包内联进去，
   // electron-builder 产物又可能漏掉 hoisted 的 undici，最终 mac 安装包启动即报 Cannot find module "undici"。
   // 这里把 undici 和其他兜底依赖一样强制注入 app.asar，避免用户在已安装应用里主进程直接崩溃。
@@ -172,7 +167,7 @@ const PACMAN_RUNTIME_DEPENDENCIES = [
   "xdg-utils",
 ];
 
-const WINDOWS_INSTALL_MANIFEST_NAME = ".zcode-install-manifest";
+const WINDOWS_INSTALL_MANIFEST_NAME = ".mythic-harness-install-manifest";
 
 async function writeWindowsInstallManifest(context) {
   if (context.electronPlatformName !== "win32") return;
@@ -198,7 +193,7 @@ async function writeWindowsInstallManifest(context) {
 
 function resolveElectronDownloadMirror(env = process.env) {
   const existingMirror =
-    env.ZCODE_ELECTRON_RUNTIME_MIRROR ||
+    env.MYTHIC_HARNESS_ELECTRON_RUNTIME_MIRROR ||
     env.NPM_CONFIG_ELECTRON_MIRROR ||
     env.npm_config_electron_mirror ||
     env.npm_package_config_electron_mirror ||
@@ -220,7 +215,7 @@ function assertPackagedMacElectronLocales(context) {
   if (missing.length > 0) {
     // 语言包名对不上时 electron-builder 会静默删光所有 lproj，3.16.2 就因此丢了视频菜单文案。
     throw new Error(
-      `Packaged ZCode is missing Electron locales: ${missing.map((l) => `${l}.lproj`).join(", ")} in ${resourcesDir}`,
+      `Packaged Mythic-Harness is missing Electron locales: ${missing.map((l) => `${l}.lproj`).join(", ")} in ${resourcesDir}`,
     );
   }
 }
@@ -236,11 +231,11 @@ function assertPackagedCuaHelper(context) {
     HELPER_APP_NAME,
   );
   if (!existsSync(appPath)) {
-    throw new Error(`Packaged ZCode is missing bundled Computer Use Helper: ${appPath}`);
+    throw new Error(`Packaged Mythic-Harness is missing bundled Computer Use Helper: ${appPath}`);
   }
 }
 const shouldEnableWindowsVsign =
-  process.platform === "win32" && process.env.ZCODE_ENABLE_WINDOWS_SIGN === "1";
+  process.platform === "win32" && process.env.MYTHIC_HARNESS_ENABLE_WINDOWS_SIGN === "1";
 const commandStdoutMaxBuffer = 64 * 1024 * 1024;
 // 产物后缀只标记后端环境（_TEST）；身份靠 productName 区分，生产后端的 Preview 包没有后缀。
 const desktopArtifactEnvSuffix = resolveDesktopArtifactSuffix(process.env);
@@ -249,11 +244,11 @@ const desktopArtifactEnvSuffix = resolveDesktopArtifactSuffix(process.env);
 // 避免“产物存在”被误认为已经走完和生产版相同的签名链路。
 if (
   desktopProductIdentity.flavor === "preview" &&
-  process.env.ZCODE_ENABLE_MAC_SIGN === "1" &&
+  process.env.MYTHIC_HARNESS_ENABLE_MAC_SIGN === "1" &&
   !macSigningIdentity
 ) {
   throw new Error(
-    "ZCode Preview macOS packaging requires APPLE_SIGNING_IDENTITY or CSC_NAME when ZCODE_ENABLE_MAC_SIGN=1",
+    "Mythic-Harness Preview macOS packaging requires APPLE_SIGNING_IDENTITY or CSC_NAME when MYTHIC_HARNESS_ENABLE_MAC_SIGN=1",
   );
 }
 
@@ -272,7 +267,7 @@ const PACKAGING_PRUNE_PATTERNS = [
   "!**/SECURITY*",
   // 26.17 的 pnpm 收集器按 lockfile 全平台图收包，会把纯构建期依赖带进 app.asar
   // （2026-10-26 与 26.8.1 产物 asar 逐包对账 +24MB 未压缩）。以下均已核实零运行时引用：
-  // - shadcn 是 @zcode/ui 误声明在生产位的组件脚手架 CLI，连带 @ts-morph/ts-morph、
+  // - shadcn 是 @mythic-harness/ui 误声明在生产位的组件脚手架 CLI，连带 @ts-morph/ts-morph、
   //   @babel 生态与 caniuse-lite/browserslist/baseline-browser-mapping 数据包；
   // - node-gyp/node-addon-api 是 CUA 原生模块构建工具链；
   // @babel/runtime 可能被在包库运行时 require，紧随整目录排除后重新包含。
@@ -334,7 +329,7 @@ async function runTimedAsync(label, fn) {
 
 function resolveAppAsarPath(context) {
   if (context.electronPlatformName === "darwin") {
-    const appName = `${context.packager?.appInfo?.productFilename ?? "ZCode"}.app`;
+    const appName = `${context.packager?.appInfo?.productFilename ?? "Mythic-Harness"}.app`;
     return resolve(context.appOutDir, appName, "Contents", "Resources", "app.asar");
   }
 
@@ -343,7 +338,7 @@ function resolveAppAsarPath(context) {
 
 function resolvePackagedResourcesDir(context) {
   if (context.electronPlatformName === "darwin") {
-    const appName = `${context.packager?.appInfo?.productFilename ?? "ZCode"}.app`;
+    const appName = `${context.packager?.appInfo?.productFilename ?? "Mythic-Harness"}.app`;
     return resolve(context.appOutDir, appName, "Contents", "Resources");
   }
 
@@ -414,7 +409,7 @@ async function injectHoistedRuntimeModulesIntoAsar(context) {
   // CI 会把 TMPDIR 指到项目内 .tmp，GitLab get_sources/clean 可能在脚本启动前清掉该目录。
   // afterPack 里重写 app.asar 同样依赖 mkdtempSync，必须自己兜底创建父目录，避免后续签名阶段只看到 .app 消失。
   mkdirSync(tmpdir(), { recursive: true });
-  const stagingDir = mkdtempSync(resolve(tmpdir(), "zcode-app-asar-"));
+  const stagingDir = mkdtempSync(resolve(tmpdir(), "mythic-harness-app-asar-"));
   try {
     runTimedSync("afterPack:asar-extract", () =>
       runAsarCommand(["extract", appAsarPath, stagingDir]),
@@ -481,7 +476,7 @@ async function stripPackagedSourcemapReferences(context) {
       }),
     pruneStagingDirectory:
       targetPlatform.key === "win32-x64" &&
-      process.env.ZCODE_PRUNE_PACKAGED_PLATFORM_DEPENDENCIES === "1"
+      process.env.MYTHIC_HARNESS_PRUNE_PACKAGED_PLATFORM_DEPENDENCIES === "1"
         ? (stagingDir) => pruneIncompatiblePlatformPackages(stagingDir, targetPlatform)
         : null,
   });
@@ -521,11 +516,11 @@ function assertPackagedCuaSharp(context) {
       }),
     ],
     [
-      "packages/zcode-cua-plugin",
+      "packages/mythic-harness-cua-plugin",
       verifyStagedSharp({
         resourcesDir: resolvePackagedResourcesDir(context),
         targetPlatform,
-        pluginRelativePath: "packages/zcode-cua-plugin",
+        pluginRelativePath: "packages/mythic-harness-cua-plugin",
       }),
     ],
   ].flatMap(([pluginPath, pluginProblems]) =>
@@ -558,8 +553,8 @@ function assertSignedWindowsHelper(context, relativeHelperPath) {
     `${context.packager.appInfo.productFilename}.exe`,
   );
   const script = [
-    "$helper=Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $zcodeArg0;",
-    "$app=Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $zcodeArg1;",
+    "$helper=Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $mythicHarnessArg0;",
+    "$app=Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $mythicHarnessArg1;",
     "if($helper.Status -ne 'Valid' -or $app.Status -ne 'Valid'){",
     "[Console]::Error.WriteLine(('Authenticode status invalid: helper={0} ({1}); app={2} ({3})' -f $helper.Status,$helper.StatusMessage,$app.Status,$app.StatusMessage));",
     "exit 23};",
@@ -597,18 +592,37 @@ function signWindowsHelper(context, relativeHelperPath) {
 
 // CR-01 修复原因：普通 NSIS 构建只提供 APP_64/APP_ARM64（压缩包路径），没有 APP_DIR_*；
 // installer.nsh 无法自行推导 helper 来源。afterPack 先于 makensis 执行，在这里把实际
-// appOutDir 下的 helper 写成按架构命名的生成 define 文件，NSIS 编译时按架构 include。
+// appOutDir 下的 helper 写入本次构建的 NSIS include 目录，编译时按架构读取定义。
 export function installerProcessHelperDefineLine(appOutDir) {
   const helperPath = join(
     appOutDir,
     "resources",
     "tools",
     "runtime-host",
-    "zcode-installer-process-helper.exe",
+    "mythic-harness-installer-process-helper.exe",
   );
   // NSIS 的 File 指令只认反斜杠绝对路径；引号字符串中 $ 与 " 需转义，属防御性处理。
   const escaped = helperPath.replaceAll("$", "$$").replaceAll('"', '$\\"');
-  return `!define ZCODE_INSTALLER_PROCESS_HELPER "${escaped}"\n`;
+  return `!define MYTHIC_HARNESS_INSTALLER_PROCESS_HELPER "${escaped}"\n`;
+}
+
+async function stageWindowsNsisTemplates(build) {
+  const nsisUtil = requireFromConfig("app-builder-lib/out/targets/nsis/nsisUtil.js");
+  const upstreamTemplatesDir = nsisUtil.nsisTemplatesDir;
+  const buildTemplatesDir = await build.tempDirManager.getTempDir({
+    prefix: "mythic-harness-nsis",
+  });
+  await runTimedAsync("beforePack:stageWindowsNsisTemplates", () =>
+    stageNsisTemplates(upstreamTemplatesDir, buildTemplatesDir),
+  );
+  // 26.17.0 通过此导出读取默认脚本、include 和 makensis 工作目录。
+  // 使用本次构建的副本，打包中断时共享依赖仍保留原模板。
+  nsisUtil.nsisTemplatesDir = buildTemplatesDir;
+  build.disposeOnBuildFinish(async () => {
+    nsisUtil.nsisTemplatesDir = upstreamTemplatesDir;
+    windowsNsisTemplateStage = null;
+  });
+  return buildTemplatesDir;
 }
 
 async function writeInstallerProcessHelperDefine(context, archName) {
@@ -617,14 +631,14 @@ async function writeInstallerProcessHelperDefine(context, archName) {
     "resources",
     "tools",
     "runtime-host",
-    "zcode-installer-process-helper.exe",
+    "mythic-harness-installer-process-helper.exe",
   );
   if (!existsSync(helperPath)) {
     throw new Error(`Installer process helper missing after pack: ${helperPath}`);
   }
-  mkdirSync(join(desktopPackageRoot, "build", "generated"), { recursive: true });
+  const templatesDir = await windowsNsisTemplateStage;
   await writeFile(
-    join(desktopPackageRoot, "build", "generated", `zcode-process-helper-${archName}.nsh`),
+    join(templatesDir, "include", `mythic-harness-process-helper-${archName}.nsh`),
     installerProcessHelperDefineLine(context.appOutDir),
     "utf8",
   );
@@ -637,10 +651,10 @@ export default {
   // CI 环境下若这些字段缺失会在产物阶段直接失败。这里统一在构建配置补齐，避免依赖外部注入。
   extraMetadata: {
     version: buildMetadata.appVersion,
-    zcodeProductFlavor: desktopProductIdentity.flavor,
-    homepage: "https://zcode.z.ai",
+    mythicHarnessProductFlavor: desktopProductIdentity.flavor,
+    homepage: "https://github.com/hammer2dev/mythic-harness",
     author: {
-      name: "ZCode",
+      name: "Mythic-Harness",
       email: "dev@zcode.z.ai",
     },
   },
@@ -676,7 +690,7 @@ export default {
     // 默认也会原样进入安装包。这里统一在主包层做一次裁剪，只移除非运行时文件，LICENSE 继续保留。
     ...PACKAGING_PRUNE_PATTERNS,
     ...createDesktopNativePackagePrunePatterns(targetPlatform.key),
-    "!node_modules/@zcode/**",
+    "!node_modules/@mythic-harness/**",
     "!node_modules/react/**",
     "!node_modules/react-dom/**",
   ],
@@ -690,41 +704,13 @@ export default {
     runTimedSync("beforePack:restoreTargetNodePtyPrebuild", () =>
       restoreTargetNodePtyPrebuild({ desktopPackageRoot, targetPlatform }),
     );
-    if (context.electronPlatformName !== "win32" || nsisInstallSectionPatched) {
+    if (context.electronPlatformName !== "win32") {
       return;
     }
 
-    nsisInstallSectionPath = resolve(
-      dirname(requireFromConfig.resolve("app-builder-lib/package.json")),
-      "templates",
-      "nsis",
-      "installSection.nsh",
-    );
-    const patchResult = await runTimedAsync("beforePack:patchNsisInstallSection", () =>
-      patchNsisInstallSectionFile(nsisInstallSectionPath),
-    );
-    nsisInstallSectionOriginalSource = patchResult.originalSource;
-    if (patchResult.changed) {
-      // electron-builder 在当前进程内随后才会编译 NSIS；等整个构建进程退出后恢复 node_modules
-      // 中的上游模板，避免把一次打包的定制内容永久留在开发依赖里。
-      process.once("exit", () => {
-        restoreNsisInstallSectionFileSync({
-          filePath: nsisInstallSectionPath,
-          originalSource: nsisInstallSectionOriginalSource,
-        });
-      });
-    }
-    const installUtilPath = resolve(dirname(nsisInstallSectionPath), "include", "installUtil.nsh");
-    const utilPatch = await patchNsisInstallUtilFile(installUtilPath);
-    if (utilPatch.changed) {
-      process.once("exit", () => {
-        restoreNsisInstallSectionFileSync({
-          filePath: installUtilPath,
-          originalSource: utilPatch.originalSource,
-        });
-      });
-    }
-    nsisInstallSectionPatched = true;
+    // electron-builder 同时启动多个架构的 pack，每个架构都等待同一份构建副本。
+    windowsNsisTemplateStage ??= stageWindowsNsisTemplates(context.packager.info);
+    await windowsNsisTemplateStage;
   },
   afterExtract: async (context) => {
     // 修复：macOS 重命名阶段会删除归档顶层许可证，必须在 afterExtract 保留目标平台原文。
@@ -775,18 +761,18 @@ export default {
           electronVersion: desktopElectronVersion,
         }),
       );
+    }
+    if (context.electronPlatformName === "win32") {
       await runTimedAsync("afterPack:writeWindowsInstallManifest", () =>
         writeWindowsInstallManifest(context),
       );
-    }
-    if (context.electronPlatformName === "win32") {
       // 普通打包没有 APP_DIR_* 宏；makensis 前落盘按架构的 helper define（见函数注释）。
       await writeInstallerProcessHelperDefine(
         context,
         actualWindowsTarget?.arch ?? targetPlatform.arch,
       );
-      signWindowsHelper(context, "tools/runtime-host/zcode-runtime-host.exe");
-      signWindowsHelper(context, "tools/runtime-host/zcode-installer-process-helper.exe");
+      signWindowsHelper(context, "tools/runtime-host/mythic-harness-runtime-host.exe");
+      signWindowsHelper(context, "tools/runtime-host/mythic-harness-installer-process-helper.exe");
     }
     if (shouldPackageWindowsBrowserImportHelper) {
       runTimedSync("afterPack:signWindowsBrowserImportHelper", () =>
@@ -806,8 +792,11 @@ export default {
   },
   afterSign: async (context) => {
     if (context.electronPlatformName === "win32") {
-      assertSignedWindowsHelper(context, "tools/runtime-host/zcode-runtime-host.exe");
-      assertSignedWindowsHelper(context, "tools/runtime-host/zcode-installer-process-helper.exe");
+      assertSignedWindowsHelper(context, "tools/runtime-host/mythic-harness-runtime-host.exe");
+      assertSignedWindowsHelper(
+        context,
+        "tools/runtime-host/mythic-harness-installer-process-helper.exe",
+      );
       runTimedSync("afterSign:assertSignedPreinstalledEntryShim", () =>
         assertSignedWindowsHelper(context, PREINSTALLED_ENTRY_SHIM),
       );
@@ -830,12 +819,12 @@ export default {
     ...(targetPlatform.os === "win32"
       ? [
           {
-            from: `bundled-tools/${targetPlatform.key}/runtime-host/zcode-runtime-host.exe`,
-            to: "tools/runtime-host/zcode-runtime-host.exe",
+            from: `bundled-tools/${targetPlatform.key}/runtime-host/mythic-harness-runtime-host.exe`,
+            to: "tools/runtime-host/mythic-harness-runtime-host.exe",
           },
           {
-            from: `bundled-tools/${targetPlatform.key}/runtime-host/zcode-installer-process-helper.exe`,
-            to: "tools/runtime-host/zcode-installer-process-helper.exe",
+            from: `bundled-tools/${targetPlatform.key}/runtime-host/mythic-harness-installer-process-helper.exe`,
+            to: "tools/runtime-host/mythic-harness-installer-process-helper.exe",
           },
         ]
       : []),
@@ -854,8 +843,8 @@ export default {
             // CUA 权限浮窗的吸附数据源（CGWindowListCopyWindowInfo，不需要任何 TCC 权限）。
             // 主进程按 process.resourcesPath 解析；缺失时 watcher fail-open，浮窗仍可用
             // 只是不吸附，所以这里不做存在性断言。
-            from: "resources/macos-window-bounds/zcode-window-bounds",
-            to: "macos-window-bounds/zcode-window-bounds",
+            from: "resources/macos-window-bounds/mythic-harness-window-bounds",
+            to: "macos-window-bounds/mythic-harness-window-bounds",
           },
         ]
       : []),
@@ -866,10 +855,10 @@ export default {
       to: "config/default.json",
     },
     {
-      // Provider Registry 的 ZCode Built-in Config 是静态 Provider/Model 事实的唯一内置来源。
+      // Provider Registry 的 MythicHarness Built-in Config 是静态 Provider/Model 事实的唯一内置来源。
       // 显式随包发布，避免正式 Host 回退到旧 Catalog/Preset hardcode。
       from: builtinProviderConfig.sourcePath,
-      to: "config/provider/zcode-builtin.json",
+      to: "config/provider/mythic-harness-builtin.json",
     },
     {
       // 应用图标：打包后放入 resources 目录，主进程通过 process.resourcesPath 加载
@@ -904,7 +893,7 @@ export default {
       ? [
           {
             // 预装工具入口 shim；Main 按 process.resourcesPath 解析后交给预装进程。
-            from: `bundled-tools/${targetPlatform.key}/preinstalled-entry-shim/zcode-preinstalled-entry-shim.exe`,
+            from: `bundled-tools/${targetPlatform.key}/preinstalled-entry-shim/mythic-harness-preinstalled-entry-shim.exe`,
             to: PREINSTALLED_ENTRY_SHIM,
           },
         ]
@@ -927,8 +916,8 @@ export default {
       : []),
     {
       // agent 运行时资产，打包到 resources/glm。
-      // 桌面端内置的是 agent 的 JS bundle（glm/zcode.cjs，由 prepare:agent-bundle 生成），
-      // Host 进程用 app 自带的 Electron Node runtime（ELECTRON_RUN_AS_NODE）执行 `zcode.cjs app-server --stdio`，
+      // 桌面端内置的是 agent 的 JS bundle（glm/mythic-harness.cjs，由 prepare:agent-bundle 生成），
+      // Host 进程用 app 自带的 Electron Node runtime（ELECTRON_RUN_AS_NODE）执行 `mythic-harness.cjs app-server --stdio`，
       // 不再随包内置独立 Node 二进制。远端 SSH/WSL 仍走原生二进制（无 Electron）。
       from: `bundled-agents/${targetPlatform.key}/glm`,
       to: "glm",
@@ -958,9 +947,9 @@ export default {
   protocols: [
     {
       // 协议处理器的展示名之前使用小写 scheme，打包产物里的协议描述无法体现产品名。
-      // 展示名跟随安装包身份；scheme 仍保持 zcode，因此两个应用中最后注册者会成为默认 handler。
+      // 展示名跟随安装包身份；scheme 仍保持 mythic-harness，因此两个应用中最后注册者会成为默认 handler。
       name: desktopProductIdentity.productName,
-      schemes: ["zcode"],
+      schemes: ["mythic-harness"],
     },
   ],
   mac: {
@@ -981,7 +970,7 @@ export default {
     // 预签名脚本走的是原生 codesign，要求完整的 "Developer ID Application: ..." 身份串；
     // 但 electron-builder 的 mac.identity 在 26.x 下会拒绝带此前缀的名字。
     // 这里仅对 electron-builder 侧做前缀归一化，避免本地预签名和最终 .app 签名互相打架。
-    // z-code 之前只有本地未签名打包配置，CI 即使注入了证书变量，
+    // mythic-harness 之前只有本地未签名打包配置，CI 即使注入了证书变量，
     // electron-builder 也不会自动切到 hardened runtime / entitlement 这套发布参数。
     // 这里显式收拢到环境开关，保证本地开发不被签名配置绑死，CI 发布时再按需打开。
     identity: shouldEnableMacSigning ? macSigningIdentity : null,
@@ -1025,13 +1014,13 @@ export default {
   linux: {
     target: ["AppImage", "deb", "rpm", "pacman"],
     artifactName: buildDesktopArtifactName("linux"),
-    // desktop 包名是 scoped package（@zcode/desktop），electron-builder 默认会把
-    // Linux executable/Icon 推成 @zcodedesktop。部分桌面环境无法按这个 icon name 命中
-    // hicolor 图标，最终回退成系统齿轮。这里固定成稳定的小写名称，让 Icon=zcode
-    // 与 /usr/share/icons/hicolor/*/apps/zcode.png 保持一致。
+    // desktop 包名是 scoped package（@mythic-harness/desktop），electron-builder 默认会把
+    // Linux executable/Icon 推成 @mythicHarnessdesktop。部分桌面环境无法按这个 icon name 命中
+    // hicolor 图标，最终回退成系统齿轮。这里固定成稳定的小写名称，让 Icon=mythic-harness
+    // 与 /usr/share/icons/hicolor/*/apps/mythic-harness.png 保持一致。
     executableName: desktopProductIdentity.linuxExecutableName,
     category: "Development",
-    maintainer: "ZCode <dev@zcode.z.ai>",
+    maintainer: "Mythic-Harness <dev@zcode.z.ai>",
   },
   deb: {
     // 生产版与 Preview 必须是两个 dpkg package；只改可执行名仍会让安装器把另一版本当成升级替换。

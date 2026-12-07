@@ -1,18 +1,19 @@
 import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { ElectronMock } from "@wdio/electron-types";
 import {
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_DATA_BASE_DIR_BROWSE,
   TID_SETTINGS_DATA_BASE_DIR_INPUT,
   TID_SETTINGS_DATA_BASE_DIR_SAVE,
   TID_SETTINGS_DATA_BASE_DIR_STATUS,
+  TID_SETTINGS_MEMORY_FILE,
+  TID_SETTINGS_MEMORY_SWITCH,
   TID_SETTINGS_PAGE,
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -37,21 +38,28 @@ const AFTER_REPLY = "CDD01_AFTER_MIGRATION_DONE";
 const APP_CANARY_NAME = "e2e-cdd01-app-canary.txt";
 const APP_CANARY_CONTENT = "CDD01_APP_DATA_CANARY\n";
 const PROJECT_CANARY_CONTENT = "CDD01_PROJECT_DATA_CANARY\n";
+const MEMORY_CANARY_NAME = "cdd01-memory-canary.md";
 const paths = getE2EAppDataPaths();
 const customDataBaseDir = join(paths.homeDir, "cdd01-custom-data-root");
-const customAppDataDir = join(customDataBaseDir, ".zcode", "v2");
+const customAppDataDir = join(customDataBaseDir, ".mythic-harness", "v2");
 const oldTasksIndex = join(paths.appDataDir, "tasks-index.sqlite");
 const customTasksIndex = join(customAppDataDir, "tasks-index.sqlite");
 const bootstrapSettingsFile = join(paths.appDataDir, "setting.json");
-const cliDatabase = join(paths.homeDir, ".zcode", "cli", "db", "db.sqlite");
-const customCliRoot = join(customDataBaseDir, ".zcode", "cli");
-const projectCanary = join(paths.workspace, ".zcode", "e2e-cdd01-project-canary.txt");
+const cliRoot = join(paths.homeDir, ".mythic-harness", "cli");
+const cliDatabase = join(cliRoot, "db", "db.sqlite");
+const customCliRoot = join(customDataBaseDir, ".mythic-harness", "cli");
+const projectCanary = join(paths.workspace, ".mythic-harness", "e2e-cdd01-project-canary.txt");
+const memoryCanary = join(
+  cliRoot,
+  "memories",
+  "projects",
+  "cdd01-0123456789abcdef",
+  "memory",
+  MEMORY_CANARY_NAME,
+);
 
 describe("CDD01：修改数据存储路径后原任务仍可继续", () => {
-  let showOpenDialogMock: ElectronMock | null = null;
-
   after(async () => {
-    await browser.electron.restoreAllMocks();
     await clearAppData();
     // 定制目录和 canary 均在隔离 HOME 下，由 runner 等 Host 退出后统一清理。
   });
@@ -69,28 +77,36 @@ describe("CDD01：修改数据存储路径后原任务仍可继续", () => {
     await writeFile(join(paths.appDataDir, APP_CANARY_NAME), APP_CANARY_CONTENT, "utf8");
     await mkdir(dirname(projectCanary), { recursive: true });
     await writeFile(projectCanary, PROJECT_CANARY_CONTENT, "utf8");
+    await mkdir(dirname(memoryCanary), { recursive: true });
+    await writeFile(memoryCanary, "CDD01_CLI_MEMORY_CANARY\n", "utf8");
     expect(await pathExists(cliDatabase)).toBe(true);
-
-    showOpenDialogMock = await browser.electron.mock("dialog", "showOpenDialog");
-    await showOpenDialogMock.mockResolvedValueOnce({
-      canceled: false,
-      filePaths: [customDataBaseDir],
-    });
 
     await openGeneralSettings();
     expect(await readDataBaseDirInput()).toBe(paths.homeDir);
-    await clickTestIdByDom(TID_SETTINGS_DATA_BASE_DIR_BROWSE, {
-      timeout: 15_000,
-      timeoutMsg: "CDD01 数据目录选择按钮不可点击",
-    });
-    await browser.waitUntil(async () => (await readDataBaseDirInput()) === customDataBaseDir, {
-      timeout: 15_000,
-      timeoutMsg: "CDD01 系统目录选择结果没有写入只读路径框",
-    });
-    await clickTestIdByDom(TID_SETTINGS_DATA_BASE_DIR_SAVE, {
-      timeout: 15_000,
-      timeoutMsg: "CDD01 数据目录保存按钮不可点击",
-    });
+
+    // CDD04：目标库已有自己的数据。拒绝复制也避免源 WAL/SHM 与目标主文件混用。
+    const occupiedBase = join(paths.homeDir, "cdd04-occupied-data-root");
+    const occupiedAppData = join(occupiedBase, ".mythic-harness", "v2");
+    await mkdir(occupiedAppData, { recursive: true });
+    const occupiedTaskIndex = join(occupiedAppData, "tasks-index.sqlite");
+    const occupiedDb = new DatabaseSync(occupiedTaskIndex);
+    try {
+      occupiedDb.exec("CREATE TABLE tasks (title TEXT); INSERT INTO tasks VALUES ('CDD04 target')");
+    } finally {
+      occupiedDb.close();
+    }
+    const occupiedContents = await readFile(occupiedTaskIndex);
+    const bootstrapBefore = await readBootstrapDataBaseDir();
+    await selectAndSaveDataBaseDir(occupiedBase);
+    await waitForOccupiedDataBaseDirRejection();
+    expect(await readBootstrapDataBaseDir()).toBe(bootstrapBefore);
+    expect(await readFile(occupiedTaskIndex)).toEqual(occupiedContents);
+    expect(await readdir(occupiedAppData)).toEqual(["tasks-index.sqlite"]);
+    expect(await readFile(join(paths.appDataDir, APP_CANARY_NAME), "utf8")).toBe(
+      APP_CANARY_CONTENT,
+    );
+
+    await selectAndSaveDataBaseDir(customDataBaseDir);
     await waitForDataBaseDirSaved();
 
     expect(await readBootstrapDataBaseDir()).toBe(customDataBaseDir);
@@ -141,6 +157,30 @@ describe("CDD01：修改数据存储路径后原任务仍可继续", () => {
     expect(await pathExists(cliDatabase)).toBe(true);
     expect(await pathExists(customCliRoot)).toBe(false);
     expect(await readFile(projectCanary, "utf8")).toBe(PROJECT_CANARY_CONTENT);
+
+    // 选回系统 home 是明确的目标，此处仍有源 App 数据，不能被转换为空路径并绕过检查。
+    await openGeneralSettings();
+    await selectAndSaveDataBaseDir(paths.homeDir);
+    await waitForOccupiedDataBaseDirRejection();
+    expect(await readBootstrapDataBaseDir()).toBe(customDataBaseDir);
+
+    // App 已在新根运行，设置页仍应列出原 CLI 根的磁盘记忆文件。
+    await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "memory"), {
+      timeout: 15_000,
+      timeoutMsg: "CDD01 设置页没有 Memory 分区入口",
+    });
+    const memorySwitch = $(`[data-testid="${TID_SETTINGS_MEMORY_SWITCH}"]`);
+    await memorySwitch.waitForDisplayed({ timeout: 15_000 });
+    if ((await memorySwitch.getAttribute("aria-checked")) !== "true") {
+      await clickTestIdByDom(TID_SETTINGS_MEMORY_SWITCH, {
+        timeout: 15_000,
+        timeoutMsg: "CDD01 无法开启项目记忆",
+      });
+    }
+    await $(`[data-testid="${testId(TID_SETTINGS_MEMORY_FILE, MEMORY_CANARY_NAME)}"]`).waitForDisplayed({
+      timeout: 15_000,
+      timeoutMsg: "CDD01 设置页没有读到原 CLI 目录里的项目记忆",
+    });
   });
 });
 
@@ -192,6 +232,29 @@ async function closeSettings(expectedSessionId: string): Promise<void> {
   );
 }
 
+async function selectAndSaveDataBaseDir(target: string): Promise<void> {
+  // 一次性替代当前 Electron 进程的系统弹窗，重启后重新安装，保留真实目录选择 IPC。
+  await browser.electron.execute((electron, directory) => {
+    const original = electron.dialog.showOpenDialog;
+    electron.dialog.showOpenDialog = async () => {
+      electron.dialog.showOpenDialog = original;
+      return { canceled: false, filePaths: [directory] };
+    };
+  }, target);
+  await clickTestIdByDom(TID_SETTINGS_DATA_BASE_DIR_BROWSE, {
+    timeout: 15_000,
+    timeoutMsg: "数据目录选择按钮不可点击",
+  });
+  await browser.waitUntil(async () => (await readDataBaseDirInput()) === target, {
+    timeout: 15_000,
+    timeoutMsg: "系统目录选择结果没有写入只读路径框",
+  });
+  await clickTestIdByDom(TID_SETTINGS_DATA_BASE_DIR_SAVE, {
+    timeout: 15_000,
+    timeoutMsg: "数据目录保存按钮不可点击",
+  });
+}
+
 function readDataBaseDirInput(): Promise<string | null> {
   return browser.execute((inputTestId) => {
     const input = document.querySelector<HTMLInputElement>(`[data-testid="${inputTestId}"]`);
@@ -213,8 +276,28 @@ async function waitForDataBaseDirSaved(): Promise<void> {
   );
 }
 
+async function waitForOccupiedDataBaseDirRejection(): Promise<void> {
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        (statusTestId) =>
+          document.querySelector<HTMLElement>(`[data-testid="${statusTestId}"]`)?.dataset
+            .errorId === "settings.dataBaseDirTargetHasAppData",
+        TID_SETTINGS_DATA_BASE_DIR_STATUS,
+      ),
+    { timeout: 15_000, timeoutMsg: "CDD04 目标有数据时没有按预期拒绝保存" },
+  );
+}
+
 async function readBootstrapDataBaseDir(): Promise<string | null> {
-  const settings = JSON.parse(await readFile(bootstrapSettingsFile, "utf8")) as {
+  const raw = await readFile(bootstrapSettingsFile, "utf8").catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    },
+  );
+  if (raw === null) return null;
+  const settings = JSON.parse(raw) as {
     dataBaseDir?: unknown;
   };
   return typeof settings.dataBaseDir === "string" ? settings.dataBaseDir : null;

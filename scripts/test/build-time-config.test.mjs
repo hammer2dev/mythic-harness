@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 
 import { createBuildTimeConfigDefines, resolveBuildTimeConfig } from "../build-time-config.mjs";
 
-const dir = await mkdtemp(join(tmpdir(), "zcode-build-time-config-"));
+const dir = await mkdtemp(join(tmpdir(), "mythic-harness-build-time-config-"));
 after(() => rm(dir, { recursive: true, force: true }));
 
 async function writeDefaults(name, content) {
@@ -24,30 +24,30 @@ test("没有私有默认配置也没有环境变量时三项能力都关闭", as
   });
 });
 
-test("私有默认配置启用三项能力", async () => {
+test("私有默认配置可启用遥测，开发期间保持桌面更新关闭", async () => {
   const defaultsPath = await writeDefaults("defaults.json", {
-    ZCODE_ARMS_RUM_ENDPOINT: " https://rum.example.com/x ",
-    ZCODE_TELEMETRY_REPORT_ENDPOINT: "https://report.example.com/event",
-    ZCODE_AUTO_UPDATE: "1",
+    MYTHIC_HARNESS_ARMS_RUM_ENDPOINT: " https://rum.example.com/x ",
+    MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT: "https://report.example.com/event",
+    MYTHIC_HARNESS_AUTO_UPDATE: "1",
   });
   assert.deepEqual(await resolveBuildTimeConfig({}, { defaultsPath }), {
     armsRumEndpoint: "https://rum.example.com/x",
     telemetryReportEndpoint: "https://report.example.com/event",
-    autoUpdateEnabled: true,
+    autoUpdateEnabled: false,
   });
 });
 
-test("环境变量优先于私有默认配置，显式空字符串关闭单项能力", async () => {
+test("遥测环境变量覆盖私有配置，启用更新的环境变量无法解除暂停", async () => {
   const defaultsPath = await writeDefaults("override.json", {
-    ZCODE_ARMS_RUM_ENDPOINT: "https://rum.example.com/x",
-    ZCODE_TELEMETRY_REPORT_ENDPOINT: "https://report.example.com/event",
-    ZCODE_AUTO_UPDATE: "true",
+    MYTHIC_HARNESS_ARMS_RUM_ENDPOINT: "https://rum.example.com/x",
+    MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT: "https://report.example.com/event",
+    MYTHIC_HARNESS_AUTO_UPDATE: "true",
   });
   const config = await resolveBuildTimeConfig(
     {
-      ZCODE_ARMS_RUM_ENDPOINT: "",
-      ZCODE_TELEMETRY_REPORT_ENDPOINT: "https://other.example.com/event",
-      ZCODE_AUTO_UPDATE: "0",
+      MYTHIC_HARNESS_ARMS_RUM_ENDPOINT: "",
+      MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT: "https://other.example.com/event",
+      MYTHIC_HARNESS_AUTO_UPDATE: "yes",
     },
     { defaultsPath },
   );
@@ -71,9 +71,9 @@ test("define 以 JSON 字面量注入", () => {
       autoUpdateEnabled: true,
     }),
     {
-      __ZCODE_ARMS_RUM_ENDPOINT__: '"https://rum.example.com/x"',
-      __ZCODE_TELEMETRY_REPORT_ENDPOINT__: '""',
-      __ZCODE_AUTO_UPDATE_ENABLED__: "true",
+      __MYTHIC_HARNESS_ARMS_RUM_ENDPOINT__: '"https://rum.example.com/x"',
+      __MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT__: '""',
+      __MYTHIC_HARNESS_AUTO_UPDATE_ENABLED__: "true",
     },
   );
 });

@@ -14,17 +14,15 @@ import type {
   SettingsDirectorySource,
   NativeMcpServerRecord,
   SaveCliMcpToUserDirectoryRequest,
-} from "@zcode/shared";
-import { readJsonObjectFileForUpdate, updateJsonObjectFile } from "@zcode/services/node";
+} from "@mythic-harness/shared";
+import { readJsonObjectFileForUpdate, updateJsonObjectFile } from "@mythic-harness/services/node";
 import type { McpConfigKeyName } from "./types.js";
 import { isRecord } from "./utils.js";
-import { migrateLegacyCommonMcp } from "./legacy.js";
 import { logger } from "../logger.js";
 
 // 重新导出类型和函数
 export type { McpConfigKeyName, OpenCodeMcpServerConfig, McpSourceDescriptor } from "./types.js";
 export { MCP_SOURCE_DESCRIPTORS, getSourceDescriptor } from "./types.js";
-export { migrateLegacyCommonMcp } from "./legacy.js";
 
 interface DirectoryMcpDescriptor {
   source: CliMcpSource;
@@ -36,11 +34,11 @@ interface DirectoryMcpDescriptor {
   configKeyName: McpConfigKeyName;
 }
 
-const ZCODE_MCP_DESCRIPTOR: DirectoryMcpDescriptor = {
-  source: "zcodeagentmcp",
-  directorySource: "zcode",
-  userConfigDirSegments: [".zcode", "cli"],
-  workspaceConfigDirSegments: [".zcode"],
+const MYTHIC_HARNESS_MCP_DESCRIPTOR: DirectoryMcpDescriptor = {
+  source: "mythic-harness-agent-mcp",
+  directorySource: "mythic-harness",
+  userConfigDirSegments: [".mythic-harness", "cli"],
+  workspaceConfigDirSegments: [".mythic-harness"],
   fileName: "config.json",
   format: "json",
   configKeyName: "mcp.servers",
@@ -52,7 +50,7 @@ const ENABLED_KEY = "enabled";
 const LEGACY_ENABLE_KEY = "enable";
 
 const AGENTS_MCP_DESCRIPTOR: DirectoryMcpDescriptor = {
-  source: "zcodeagentmcp",
+  source: "mythic-harness-agent-mcp",
   directorySource: "agents",
   userConfigDirSegments: [".agents"],
   workspaceConfigDirSegments: [".agents"],
@@ -67,7 +65,7 @@ function resolveUserHomeDir(): string {
 }
 
 const DIRECTORY_MCP_DESCRIPTORS: readonly DirectoryMcpDescriptor[] = [
-  ZCODE_MCP_DESCRIPTOR,
+  MYTHIC_HARNESS_MCP_DESCRIPTOR,
   AGENTS_MCP_DESCRIPTOR,
 ];
 
@@ -88,7 +86,7 @@ function buildDirectoryConfigPath(
 }
 
 function getUserCliConfigPath(): string {
-  return buildDirectoryConfigPath(ZCODE_MCP_DESCRIPTOR, "user");
+  return buildDirectoryConfigPath(MYTHIC_HARNESS_MCP_DESCRIPTOR, "user");
 }
 
 function buildDirectoryMcpLocation(
@@ -346,26 +344,26 @@ async function readDirectoryServersFromPreferredSources(
   scope: Exclude<McpScope, "common">,
   workspacePath?: string,
 ): Promise<NativeMcpServerRecord[]> {
-  const zcodeServers = await readDirectoryServersFromFile(
-    ZCODE_MCP_DESCRIPTOR,
+  const mythicHarnessServers = await readDirectoryServersFromFile(
+    MYTHIC_HARNESS_MCP_DESCRIPTOR,
     scope,
     workspacePath,
   );
-  // `.zcode` 是强优先级来源；只要读到 MCP server，同 scope 的 `.agents` 就不再参与。
-  if (zcodeServers.length > 0) {
-    return zcodeServers;
+  // `.mythic-harness` 是强优先级来源；只要读到 MCP server，同 scope 的 `.agents` 就不再参与。
+  if (mythicHarnessServers.length > 0) {
+    return mythicHarnessServers;
   }
   return readDirectoryServersFromFile(AGENTS_MCP_DESCRIPTOR, scope, workspacePath);
 }
 
-/** 写前重读 `.zcode` 的 server map，只改 update 涉及的 server，其他字段原样保留。 */
-async function updateZCodeServersInFile(
+/** 写前重读 `.mythic-harness` 的 server map，只改 update 涉及的 server，其他字段原样保留。 */
+async function updateMythicHarnessServersInFile(
   scope: Exclude<McpScope, "common">,
   workspacePath: string | undefined,
   update: (servers: Record<string, Record<string, unknown>>) => void,
 ): Promise<void> {
-  const filePath = buildDirectoryConfigPath(ZCODE_MCP_DESCRIPTOR, scope, workspacePath);
-  const key = ZCODE_MCP_DESCRIPTOR.configKeyName;
+  const filePath = buildDirectoryConfigPath(MYTHIC_HARNESS_MCP_DESCRIPTOR, scope, workspacePath);
+  const key = MYTHIC_HARNESS_MCP_DESCRIPTOR.configKeyName;
   await updateJsonObjectFile(filePath, (current) => {
     const servers = { ...migrateLegacyEnableFlag(readServerMapFromJson(current, key)).servers };
     update(servers);
@@ -378,7 +376,7 @@ export async function loadCliMcpFromUserDirectory(
 ): Promise<LoadCliMcpFromUserDirectoryResult> {
   const servers: NativeMcpServerRecord[] = [];
 
-  // 去掉其他 provider 后，ZCode Agent 只按目录约定读取；先 workspace，再 user。
+  // 去掉其他 provider 后，MythicHarness Agent 只按目录约定读取；先 workspace，再 user。
   if (request?.workspacePath) {
     servers.push(
       ...(await readDirectoryServersFromPreferredSources("workspace", request.workspacePath)),
@@ -400,7 +398,7 @@ export async function saveCliMcpToUserDirectory(
     const scope: Exclude<McpScope, "common"> = payload.projectPath ? "workspace" : "user";
     const location =
       payload.location ??
-      buildDirectoryMcpLocation(ZCODE_MCP_DESCRIPTOR, scope, payload.projectPath);
+      buildDirectoryMcpLocation(MYTHIC_HARNESS_MCP_DESCRIPTOR, scope, payload.projectPath);
     await writeServerEnabledToFile(
       findDescriptorByLocation(location),
       location,
@@ -416,7 +414,7 @@ export async function saveCliMcpToUserDirectory(
   if (payload.action === "upsert" && !config) {
     throw new Error("Missing MCP config for upsert action");
   }
-  await updateZCodeServersInFile(scope, payload.projectPath, (servers) => {
+  await updateMythicHarnessServersInFile(scope, payload.projectPath, (servers) => {
     if (config) {
       servers[payload.name] = config as Record<string, unknown>;
     } else {

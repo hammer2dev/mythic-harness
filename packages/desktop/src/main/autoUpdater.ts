@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { app, BrowserWindow, dialog, ipcMain, Menu } from "electron";
-import type { ISettingService } from "@zcode/services";
+import type { ISettingService } from "@mythic-harness/services";
 import pkg, { CancellationToken } from "electron-updater";
 import semver from "semver";
 const { autoUpdater } = pkg;
@@ -10,20 +10,20 @@ const execFileAsync = promisify(execFile);
 const LINUX_SUDO_PROBE_TIMEOUT_MS = 3_000;
 import {
   DEFAULT_LOCALE,
-  DEFAULT_ZCODE_ENDPOINT_ORIGIN,
-  TEST_ZCODE_ENDPOINT_ORIGIN,
+  DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
+  TEST_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
   PlatformChannels,
-  ZCODE_VERSION,
+  MYTHIC_HARNESS_VERSION,
   desktopMenuMessageIds,
   formatDesktopMenuMessage,
   getDesktopMenuMessage,
-  resolveRuntimeZCodeEndpointOrigin,
+  resolveRuntimeMythicHarnessEndpointOrigin,
   type ElectronReleaseChannel,
   type Locale,
   type PostUpdateReleaseNotesPayload,
   type UpdateCheckResultPayload,
   type UpdateStatePayload,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import { logger } from "./logger.js";
 import { verifyWindowsAuthenticodeSignature } from "../../scripts/powershell-command.mjs";
 import { ManifestUpdateProvider, getElectronReleasePlatform } from "./manifestUpdateProvider.js";
@@ -31,12 +31,12 @@ import { ManifestUpdateProvider, getElectronReleasePlatform } from "./manifestUp
 export const CHECK_FOR_UPDATE_MENU_ID = "check-for-update";
 const AUTO_UPDATE_POLL_INTERVAL_MS = 15 * 60 * 1000;
 const AUTO_UPDATE_VISIBLE_POLL_INTERVAL_MS = 2 * 60 * 1000;
-const UPDATE_FEED_URL_ENV = "ZCODE_UPDATE_FEED_URL";
-const UPDATE_FEED_URL_SWITCH = "--zcode-update-feed-url";
-const DEV_AUTO_UPDATE_ENV = "ZCODE_AUTO_UPDATE_DEV";
-const DEV_AUTO_UPDATE_SWITCH = "--zcode-auto-update-dev";
-const DEV_AUTO_UPDATE_VERSION_ENV = "ZCODE_AUTO_UPDATE_DEV_VERSION";
-const DEV_AUTO_UPDATE_VERSION_SWITCH = "--zcode-auto-update-dev-version";
+const UPDATE_FEED_URL_ENV = "MYTHIC_HARNESS_UPDATE_FEED_URL";
+const UPDATE_FEED_URL_SWITCH = "--mythic-harness-update-feed-url";
+const DEV_AUTO_UPDATE_ENV = "MYTHIC_HARNESS_AUTO_UPDATE_DEV";
+const DEV_AUTO_UPDATE_SWITCH = "--mythic-harness-auto-update-dev";
+const DEV_AUTO_UPDATE_VERSION_ENV = "MYTHIC_HARNESS_AUTO_UPDATE_DEV_VERSION";
+const DEV_AUTO_UPDATE_VERSION_SWITCH = "--mythic-harness-auto-update-dev-version";
 let readyUpdateVersion: string | null = null;
 let readyUpdateReleaseNotes: PostUpdateReleaseNotesPayload | null = null;
 let readyUpdateRestoredFromPendingReleaseNotes = false;
@@ -64,10 +64,8 @@ const acknowledgedPostUpdateReleaseNotesVersions = new Set<string>();
 const cancelledDownloadTokens = new WeakSet<CancellationToken>();
 let pendingCancelledDownloadErrorCount = 0;
 let autoUpdaterSettingService: SettingServiceLike | undefined;
-// initAutoUpdater({ enabled: false }) 只清轮询并 return，electron-updater 实例保持未配置
-// （占位 feed、autoDownload 默认值）。任何漏改成按身份判断的入口若仍调用手动检查，
-// 都会对占位 feed 发真实请求。这里记住“本 flavor 已禁用”，让手动检查在模块内部 fail-closed。
-let autoUpdaterDisabledForProductFlavor = false;
+// 主进程启用更新器之前，所有更新入口保持关闭。
+let autoUpdaterEnabled = false;
 
 type SettingServiceLike = Pick<ISettingService, "get" | "update">;
 
@@ -81,7 +79,7 @@ type UpdateDownloadedInfoLike = {
   path?: string | null;
   files?: Array<{ url?: string | null } | null> | null;
   packages?: Record<string, { path?: string | null } | null> | null;
-  zcodeReleaseChannel?: ElectronReleaseChannel | null;
+  mythicHarnessReleaseChannel?: ElectronReleaseChannel | null;
   releaseName?: string | null;
   releaseNotes?: string | ReleaseNoteInfoLike[] | null;
   releaseDate?: string | Date | null;
@@ -102,7 +100,7 @@ type UpdateDownloadedInfoLike = {
 type RuntimeUpdateFeedSource = { url: string };
 
 type AutoUpdaterMenuState = UpdateStatePayload;
-let menuState: AutoUpdaterMenuState = { kind: "idle", enabled: true };
+let menuState: AutoUpdaterMenuState = { kind: "idle", enabled: false };
 
 export type ForceAutoUpdateState =
   | { kind: "checking" }
@@ -124,7 +122,7 @@ interface InitAutoUpdaterOptions {
   updateFeedSource?: RuntimeUpdateFeedSource;
   deviceMid?: string;
   resolveEndpointOrigin?: () => string | Promise<string>;
-  resolveZcodeJwtToken?: () => Promise<string | null | undefined>;
+  resolveMythicHarnessJwtToken?: () => Promise<string | null | undefined>;
 }
 
 let quitAndInstallState: "idle" | "preparing" | "installing" | "recovering" = "idle";
@@ -179,7 +177,7 @@ function isDevAutoUpdateEnabled(): boolean {
 }
 
 function canUseAutoUpdaterInCurrentRuntime(): boolean {
-  return app.isPackaged || isDevAutoUpdateEnabled();
+  return autoUpdaterEnabled && (app.isPackaged || isDevAutoUpdateEnabled());
 }
 
 function shouldRelaunchForDevAutoUpdateInstall(): boolean {
@@ -194,7 +192,7 @@ function resolveDevAutoUpdateVersion(): string | null {
   const configuredVersion =
     process.env[DEV_AUTO_UPDATE_VERSION_ENV]?.trim() ||
     readCommandLineSwitchValue(DEV_AUTO_UPDATE_VERSION_SWITCH)?.trim() ||
-    ZCODE_VERSION;
+    MYTHIC_HARNESS_VERSION;
   const parsed = semver.parse(configuredVersion);
   if (!parsed) {
     logger.warn(`[auto-update] ignore invalid dev update version=${configuredVersion}`);
@@ -280,8 +278,8 @@ function getAutoUpdaterReleaseChannelForCurrentState(): ElectronReleaseChannel {
 function readUpdateInfoReleaseChannel(
   info: UpdateDownloadedInfoLike,
 ): ElectronReleaseChannel | null {
-  return info.zcodeReleaseChannel === "preview" || info.zcodeReleaseChannel === "stable"
-    ? info.zcodeReleaseChannel
+  return info.mythicHarnessReleaseChannel === "preview" || info.mythicHarnessReleaseChannel === "stable"
+    ? info.mythicHarnessReleaseChannel
     : null;
 }
 
@@ -487,8 +485,8 @@ async function confirmLinuxPackageAuthorization(): Promise<boolean> {
     title: isZh ? "可能需要系统授权" : "System authorization may be required",
     message: isZh ? "更新可能需要管理员权限" : "This update may require administrator permission",
     detail: isZh
-      ? "请留意系统授权窗口；如果你从终端启动 ZCode，请查看启动 ZCode 的终端。ZCode 不会读取或保存密码。"
-      : "Watch for a system authorization dialog. If you started ZCode from a terminal, check that terminal. ZCode does not read or store your password.",
+      ? "请留意系统授权窗口；如果你从终端启动 Mythic-Harness，请查看启动 Mythic-Harness 的终端。Mythic-Harness 不会读取或保存密码。"
+      : "Watch for a system authorization dialog. If you started Mythic-Harness from a terminal, check that terminal. Mythic-Harness does not read or store your password.",
     buttons: isZh ? ["继续", "稍后"] : ["Continue", "Later"],
     defaultId: 0,
     cancelId: 1,
@@ -925,22 +923,22 @@ function applyManifestUpdateProvider(options: InitAutoUpdaterOptions): void {
   autoUpdater.setFeedURL({
     provider: "custom",
     updateProvider: ManifestUpdateProvider,
-    endpointOrigin: DEFAULT_ZCODE_ENDPOINT_ORIGIN,
+    endpointOrigin: DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
     ...(manifestUrl ? { manifestUrl } : {}),
     releasePlatform: getElectronReleasePlatform(),
     deviceMid: options.deviceMid,
-    resolveZcodeJwtToken: options.resolveZcodeJwtToken,
+    resolveMythicHarnessJwtToken: options.resolveMythicHarnessJwtToken,
     resolveEndpointOrigin: async () => {
       const origin = await (
-        options.resolveEndpointOrigin ?? (() => resolveRuntimeZCodeEndpointOrigin(process.env))
+        options.resolveEndpointOrigin ?? (() => resolveRuntimeMythicHarnessEndpointOrigin(process.env))
       )();
       // 通用后端覆盖不是更新发布授权；正式包只允许既有官方 HTTPS 入口。
       if (
         app.isPackaged &&
-        origin !== DEFAULT_ZCODE_ENDPOINT_ORIGIN &&
-        origin !== TEST_ZCODE_ENDPOINT_ORIGIN
+        origin !== DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN &&
+        origin !== TEST_MYTHIC_HARNESS_ENDPOINT_ORIGIN
       ) {
-        return DEFAULT_ZCODE_ENDPOINT_ORIGIN;
+        return DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN;
       }
       return origin;
     },
@@ -1431,7 +1429,7 @@ function publishDownloadedUpdate(info: UpdateDownloadedInfoLike): void {
 export function downloadAvailableUpdate(reason = "renderer") {
   if (isUpdateTargetLocked()) return;
   if (!canUseAutoUpdaterInCurrentRuntime()) {
-    logger.info(`[auto-update] skip ${reason} download: not packaged`);
+    logger.info(`[auto-update] skip ${reason} download: updater disabled`);
     return;
   }
 
@@ -1620,7 +1618,7 @@ export function refreshAutoUpdaterReleaseChannel(
   const nextChannel: ElectronReleaseChannel = receivePreviewUpdates ? "preview" : "stable";
 
   if (!canUseAutoUpdaterInCurrentRuntime()) {
-    logger.info(`[auto-update] skip ${reason}: not packaged`);
+    logger.info(`[auto-update] skip ${reason}: updater disabled`);
     return;
   }
 
@@ -1725,17 +1723,17 @@ export async function acknowledgePostUpdateReleaseNotes(
 }
 
 export async function initAutoUpdater(options: InitAutoUpdaterOptions = {}): Promise<void> {
-  if (options.enabled === false) {
-    autoUpdaterDisabledForProductFlavor = true;
+  autoUpdaterEnabled = options.enabled !== false;
+  if (!canUseAutoUpdaterInCurrentRuntime()) {
+    recheckAfterDownload = null;
     if (autoUpdatePollTimer) {
       clearInterval(autoUpdatePollTimer);
       autoUpdatePollTimer = null;
     }
-    logger.info("[auto-update] disabled for this desktop product flavor");
+    setAutoUpdaterMenuState({ kind: "idle", enabled: false });
+    logger.info("[auto-update] disabled for this desktop runtime");
     return;
   }
-  autoUpdaterDisabledForProductFlavor = false;
-  if (!canUseAutoUpdaterInCurrentRuntime()) return;
 
   onBeforeQuitAndInstall = options.onBeforeQuitAndInstall;
   if (options.locale) {
@@ -2078,7 +2076,7 @@ export function requestForceAutoUpdate(
   onStateChange({ kind: "checking" });
 
   if (!canUseAutoUpdaterInCurrentRuntime()) {
-    const message = "not packaged";
+    const message = "updater disabled";
     logger.info(`[force-update] 自动升级跳过：${message}`);
     onStateChange({ kind: "dev-skipped", message });
     return dispose;
@@ -2140,7 +2138,7 @@ export function requestAutoUpdateCheckWithoutWindow(reason = "force-update") {
   logger.info(`[auto-update] ${reason}: user requested update check without renderer window`);
 
   if (!canUseAutoUpdaterInCurrentRuntime()) {
-    logger.info(`[auto-update] skip ${reason}: not packaged`);
+    logger.info(`[auto-update] skip ${reason}: updater disabled`);
     return;
   }
 
@@ -2196,16 +2194,7 @@ export function checkForUpdateMenuClick(originWindow?: BrowserWindow | null) {
   }
 
   if (!canUseAutoUpdaterInCurrentRuntime()) {
-    logger.info("[auto-update] skip manual check: not packaged");
-    targetWindow.webContents.send(PlatformChannels.UpdateCheckResult, {
-      kind: "dev-skipped",
-    } satisfies UpdateCheckResultPayload);
-    return;
-  }
-
-  if (autoUpdaterDisabledForProductFlavor) {
-    // 入口本应已按产品身份隐藏；这里是最后一道闸，不让未初始化的 updater 实例向占位 feed 发请求。
-    logger.info("[auto-update] skip manual check: updater disabled for this product flavor");
+    logger.info("[auto-update] skip manual check: updater disabled");
     targetWindow.webContents.send(PlatformChannels.UpdateCheckResult, {
       kind: "dev-skipped",
     } satisfies UpdateCheckResultPayload);

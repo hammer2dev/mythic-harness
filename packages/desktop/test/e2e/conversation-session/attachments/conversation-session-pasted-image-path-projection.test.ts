@@ -50,7 +50,7 @@ const IMAGE_SOURCE_PREFIX = "[Image: source: ";
 const VALID_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4AWMAAQAABQABNtCI3QAAAABJRU5ErkJggg==";
 const paths = getE2EAppDataPaths();
-const imageCacheRoot = join(paths.homeDir, ".zcode", "cli", "image-cache");
+const imageCacheRoot = join(paths.homeDir, ".mythic-harness", "cli", "image-cache");
 
 let modelProviderReplayServer: Awaited<
   ReturnType<typeof startConversationModelProviderReplayServer>
@@ -135,9 +135,7 @@ describe("粘贴图片 provider path 投影 E2E", () => {
     if (!sessionId || sessionId === "draft") {
       throw new Error(`粘贴图片 path case 缺少真实 sessionId: ${sessionId ?? "null"}`);
     }
-    const liveAttachmentText = await waitForV4RowAttachments();
-    expect(liveAttachmentText).toContain(firstFilename);
-    expect(liveAttachmentText).toContain(secondFilename);
+    await waitForV4RowAttachments(60_000, [firstFilename, secondFilename]);
 
     const persistedVisionConfig = await readLastSelectedAgentConfig();
     expect(persistedVisionConfig?.model).toContain(visionProvider.id);
@@ -180,9 +178,7 @@ describe("粘贴图片 provider path 投影 E2E", () => {
       `冷启动后没有恢复粘贴图片 session ${sessionId}`,
       60_000,
     );
-    const coldAttachmentText = await waitForV4RowAttachments();
-    expect(coldAttachmentText).toContain(firstFilename);
-    expect(coldAttachmentText).toContain(secondFilename);
+    await waitForV4RowAttachments(60_000, [firstFilename, secondFilename]);
     await waitForUpstreamModelSelected(VISION_MODEL, {
       includePlainModelFallback: false,
       providerId: visionProvider.id,

@@ -5,11 +5,11 @@ import type {
   SettingsSyncDiscoveryResult,
   SettingsSyncImportResult,
   SettingsSyncSelection,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import { logger } from "@/logger.js";
 import { useServices } from "@/hooks/useServices.js";
-import { useZCodeSessionService } from "@/hooks/useZCodeSessionService.js";
-import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/zcodeDraftSkillInvalidation.js";
+import { useMythicHarnessSessionService } from "@/hooks/useMythicHarnessSessionService.js";
+import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/mythicHarnessDraftSkillInvalidation.js";
 import type { SettingsSyncUiState, SettingsSyncUiTask } from "@/settings-sync/types.js";
 
 const IMPORTING_TASK_DELAY_MS = 320;
@@ -201,7 +201,7 @@ function applyTaskResults(
 
 export function useSettingsSync(params: { workspacePath?: string; }) {
   const { settingsSyncService } = useServices();
-  const zcodeSessionService = useZCodeSessionService(
+  const mythicHarnessSessionService = useMythicHarnessSessionService(
     params.workspacePath,
     undefined,
     undefined,
@@ -591,7 +591,7 @@ export function useSettingsSync(params: { workspacePath?: string; }) {
     [
       params.workspacePath,
       settingsSyncService,
-      zcodeSessionService,
+      mythicHarnessSessionService,
       state.discovery,
       state.selectedKeys,
     ],

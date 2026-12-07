@@ -6,7 +6,7 @@ import {
   type OperationFeed,
   type OperationSnapshot,
   type OperationUpdate,
-} from "@zcode/session-control/contracts";
+} from "@mythic-harness/session-control/contracts";
 import {
   TopicWireFrameAssembler,
   conversationTopic,
@@ -16,17 +16,17 @@ import {
   type ConversationSnapshot,
   type ConversationTopicFrame,
   type ConversationTopicWireCandidate,
-} from "@zcode/shared/zcode-protocol-v4";
-import { zcodeProtocolErrorCodes, zcodeTurnStartedEventPayloadSchema } from "@zcode/shared";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import { mythicHarnessProtocolErrorCodes, mythicHarnessTurnStartedEventPayloadSchema } from "@mythic-harness/shared";
 import {
-  ZCODE_AGENT_RUNTIME_UNAVAILABLE_CODE,
-  type IZCodeAgentService,
-} from "#src/zcode-agent/zcodeAgent.js";
-import { withTrustedZCodeAgentV4Connection } from "#src/zcode-agent/zcodeAgentConnectionScope.js";
+  MYTHIC_HARNESS_AGENT_RUNTIME_UNAVAILABLE_CODE,
+  type IMythicHarnessAgentService,
+} from "#src/mythic-harness-agent/mythicHarnessAgent.js";
+import { withTrustedMythicHarnessAgentV4Connection } from "#src/mythic-harness-agent/mythicHarnessAgentConnectionScope.js";
 
 /** 只读已活跃 session；缺 runtime 是明确未知，不订阅/恢复历史。 */
 export async function readAppLiveSummary(
-  agent: IZCodeAgentService,
+  agent: IMythicHarnessAgentService,
   session: AppSessionRef,
 ): Promise<
   { status: "unknown" | "idle" | "running" | "needs_attention"; executionId?: string } | undefined
@@ -65,7 +65,7 @@ export async function readAppLiveSummary(
           event.type === "turn.started",
       );
       const payload = started
-        ? zcodeTurnStartedEventPayloadSchema.safeParse(started.payload)
+        ? mythicHarnessTurnStartedEventPayloadSchema.safeParse(started.payload)
         : undefined;
       if (payload?.success && payload.data.foregroundExecutionId)
         return { status, executionId: payload.data.foregroundExecutionId };
@@ -75,8 +75,8 @@ export async function readAppLiveSummary(
   } catch (error) {
     const code = (error as { code?: unknown })?.code;
     if (
-      code === ZCODE_AGENT_RUNTIME_UNAVAILABLE_CODE ||
-      code === zcodeProtocolErrorCodes.sessionUnavailable
+      code === MYTHIC_HARNESS_AGENT_RUNTIME_UNAVAILABLE_CODE ||
+      code === mythicHarnessProtocolErrorCodes.sessionUnavailable
     )
       return undefined;
     throw error;
@@ -165,7 +165,7 @@ export interface AppConversationObservation {
 
 /** 每个观察者使用独立 connectionId；先订阅 listener 再读 ACK，避免首帧夹在两者之间丢失。 */
 export async function observeAppConversation(
-  agent: IZCodeAgentService,
+  agent: IMythicHarnessAgentService,
   operation: AppOperationRef,
   signal: AbortSignal,
   connectionId: string,
@@ -304,7 +304,7 @@ export async function observeAppConversation(
     closePromise = subscriptionId
       ? agent
           .unsubscribeConversationV4(
-            withTrustedZCodeAgentV4Connection(
+            withTrustedMythicHarnessAgentV4Connection(
               { ...target, subscriptionId, runtimePolicy: "existing-only" as const },
               connection,
             ),
@@ -314,8 +314,8 @@ export async function observeAppConversation(
             // 不能让该清理错误覆盖 wait 的 unknown 和已完成结果。其他清理失败仍须传播。
             const code = (error as { code?: unknown } | null)?.code;
             if (
-              code !== ZCODE_AGENT_RUNTIME_UNAVAILABLE_CODE &&
-              code !== zcodeProtocolErrorCodes.sessionUnavailable
+              code !== MYTHIC_HARNESS_AGENT_RUNTIME_UNAVAILABLE_CODE &&
+              code !== mythicHarnessProtocolErrorCodes.sessionUnavailable
             )
               throw error;
           })
@@ -336,7 +336,7 @@ export async function observeAppConversation(
   try {
     if (signal.aborted) throw new SessionControlError("cancelled", "Observation cancelled");
     const result = await agent.subscribeConversationV4(
-      withTrustedZCodeAgentV4Connection(
+      withTrustedMythicHarnessAgentV4Connection(
         { ...target, visibility: "background" as const },
         connection,
       ),
@@ -390,7 +390,7 @@ export async function observeAppConversation(
 }
 
 export async function observeAppOperation(
-  agent: IZCodeAgentService,
+  agent: IMythicHarnessAgentService,
   operation: AppOperationRef,
   signal: AbortSignal,
   connectionId: string,
@@ -398,7 +398,7 @@ export async function observeAppOperation(
   const feed = await observeAppConversation(agent, operation, signal, connectionId);
   try {
     const query = await agent.queryConversationCommandsV4(
-      withTrustedZCodeAgentV4Connection(
+      withTrustedMythicHarnessAgentV4Connection(
         {
           workspacePath: operation.session.workspacePath,
           commands: [

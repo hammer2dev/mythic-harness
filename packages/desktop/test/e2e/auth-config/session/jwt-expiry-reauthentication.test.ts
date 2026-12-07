@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { ZAI_PROVIDER_ID } from "@zcode/shared";
-import { TID_LOGIN_REGION_SWITCH, TID_OAUTH_LOGIN_BUTTON } from "@zcode/shared/test-ids";
+import { ZAI_PROVIDER_ID } from "@mythic-harness/shared";
+import { TID_LOGIN_REGION_SWITCH, TID_OAUTH_LOGIN_BUTTON } from "@mythic-harness/shared/test-ids";
 import { clearAppData, getE2EAppDataPaths, waitForTestIdByDom } from "#e2e/helpers/desktop-app";
 
 const EXPIRED_SESSION_CREDENTIAL_KEYS = [
@@ -8,11 +8,11 @@ const EXPIRED_SESSION_CREDENTIAL_KEYS = [
   `oauth:${ZAI_PROVIDER_ID}:access_token`,
   `oauth:${ZAI_PROVIDER_ID}:refresh_token`,
   `oauth:${ZAI_PROVIDER_ID}:user_info`,
-  "zcodejwttoken",
+  "mythicHarnessJwtToken",
 ] as const;
 
 // 第一方账号功能已下线，本套用例保留历史场景。
-describe.skip("ZCode JWT 过期后重新认证", () => {
+describe.skip("Mythic-Harness JWT 过期后重新认证", () => {
   after(async () => {
     await browser.electron.restoreAllMocks();
     await clearAppData();

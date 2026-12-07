@@ -1,12 +1,12 @@
 /**
- * ZCode Agent Slash Commands 便捷 hook
+ * MythicHarness Agent Slash Commands 便捷 hook
  *
  * 返回当前 workspace 下 Agent 广播的可用 slash commands 列表。
  */
-import { useZCodeSessionStore, selectWorkspaceZCodeState } from "../store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore, selectWorkspaceMythicHarnessState } from "../store/mythicHarnessSessionStore.js";
 
 export function useSlashCommands(workspacePath: string, _unused?: string) {
-  return useZCodeSessionStore(
-    (state) => selectWorkspaceZCodeState(state, workspacePath, undefined).slashCommands,
+  return useMythicHarnessSessionStore(
+    (state) => selectWorkspaceMythicHarnessState(state, workspacePath, undefined).slashCommands,
   );
 }

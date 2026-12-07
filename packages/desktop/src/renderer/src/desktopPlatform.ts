@@ -1,10 +1,10 @@
-import { recordArmsCustomEventForE2E } from "@zcode/ui";
+import { recordArmsCustomEventForE2E } from "@mythic-harness/ui";
 import {
   DesktopCommandIds,
   buildLocalMediaPreviewUrl,
   resolveLocaleFromLanguageTag,
   type IPlatformService,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 
 import { desktopBrowserPlatformBridge } from "./desktopBrowserPlatformBridge.js";
 import { registerAppControlNavigationHandler } from "#src/app-control-navigation/renderer.js";
@@ -17,12 +17,12 @@ export function createDesktopPlatform(options: {
     onAppControlNavigation: (handler) =>
       registerAppControlNavigationHandler(
         {
-          subscribe: (listener) => window.zcode.onAppControlNavigationMessage(listener),
+          subscribe: (listener) => window.mythicHarness.onAppControlNavigationMessage(listener),
           register: (generation) =>
-            window.zcode.sendAppControlNavigation({ type: "register", generation }),
+            window.mythicHarness.sendAppControlNavigation({ type: "register", generation }),
           unregister: (generation) =>
-            window.zcode.sendAppControlNavigation({ type: "unregister", generation }),
-          reply: (message) => window.zcode.sendAppControlNavigation({ type: "result", ...message }),
+            window.mythicHarness.sendAppControlNavigation({ type: "unregister", generation }),
+          reply: (message) => window.mythicHarness.sendAppControlNavigation({ type: "result", ...message }),
         },
         handler,
         crypto.randomUUID(),
@@ -32,173 +32,172 @@ export function createDesktopPlatform(options: {
     pluginSandbox: createDesktopPluginSandboxPlatform(),
     createLocalMediaPreviewUrl: buildLocalMediaPreviewUrl,
     isLocalDevelopmentRuntime: options.isLocalDevelopmentRuntime,
-    selectDirectory: () => window.zcode.selectDirectory(),
-    selectDirectories: () => window.zcode.selectDirectories(),
-    selectFile: () => window.zcode.selectFile(),
-    selectFiles: () => window.zcode.selectFiles?.() ?? Promise.resolve([]),
-    createTempTextAttachment: (payload) => window.zcode.createTempTextAttachment(payload),
+    selectDirectory: () => window.mythicHarness.selectDirectory(),
+    selectDirectories: () => window.mythicHarness.selectDirectories(),
+    selectFile: () => window.mythicHarness.selectFile(),
+    selectFiles: () => window.mythicHarness.selectFiles?.() ?? Promise.resolve([]),
+    createTempTextAttachment: (payload) => window.mythicHarness.createTempTextAttachment(payload),
     materializeWorkflowArtifactFile: (payload) =>
-      window.zcode.materializeWorkflowArtifactFile(payload),
+      window.mythicHarness.materializeWorkflowArtifactFile(payload),
     activateOrSetWorkspace: (path) =>
-      window.zcode.activateOrSetWorkspace?.(path) ?? Promise.resolve({ activated: false }),
-    loadMcpFromUserDirectory: (payload) => window.zcode.loadMcpFromUserDirectory(payload),
-    saveMcpToUserDirectory: (payload) => window.zcode.saveMcpToUserDirectory(payload),
-    migrateLegacyCommonMcp: (payload) => window.zcode.migrateLegacyCommonMcp(payload),
-    openExternal: (url) => window.zcode.openExternal(url),
-    openFeedback: () => window.zcode.executeDesktopCommand(DesktopCommandIds.OpenFeedback),
-    openCommunity: () => window.zcode.executeDesktopCommand(DesktopCommandIds.OpenCommunity),
-    canOpenCommunity: (locale) => window.zcode.canOpenCommunity(locale),
-    openInFileManager: (path) => window.zcode.openInFileManager(path),
-    openExternalFile: (path) => window.zcode.openExternalFile(path),
-    openCuaPermissionOnboarding: window.zcode.openCuaPermissionOnboarding
+      window.mythicHarness.activateOrSetWorkspace?.(path) ?? Promise.resolve({ activated: false }),
+    loadMcpFromUserDirectory: (payload) => window.mythicHarness.loadMcpFromUserDirectory(payload),
+    saveMcpToUserDirectory: (payload) => window.mythicHarness.saveMcpToUserDirectory(payload),
+    openExternal: (url) => window.mythicHarness.openExternal(url),
+    openFeedback: () => window.mythicHarness.executeDesktopCommand(DesktopCommandIds.OpenFeedback),
+    openCommunity: () => window.mythicHarness.executeDesktopCommand(DesktopCommandIds.OpenCommunity),
+    canOpenCommunity: (locale) => window.mythicHarness.canOpenCommunity(locale),
+    openInFileManager: (path) => window.mythicHarness.openInFileManager(path),
+    openExternalFile: (path) => window.mythicHarness.openExternalFile(path),
+    openCuaPermissionOnboarding: window.mythicHarness.openCuaPermissionOnboarding
       ? (permissionOptions) =>
-          window.zcode.openCuaPermissionOnboarding?.(permissionOptions) ??
+          window.mythicHarness.openCuaPermissionOnboarding?.(permissionOptions) ??
           Promise.resolve({ success: false, error: "not_supported" })
       : undefined,
-    prepareCuaHelperPermissionDrag: window.zcode.prepareCuaHelperPermissionDrag
+    prepareCuaHelperPermissionDrag: window.mythicHarness.prepareCuaHelperPermissionDrag
       ? () =>
-          window.zcode.prepareCuaHelperPermissionDrag?.() ??
+          window.mythicHarness.prepareCuaHelperPermissionDrag?.() ??
           Promise.resolve({ success: false, error: "not_supported" })
       : undefined,
-    startCuaHelperPermissionDrag: window.zcode.startCuaHelperPermissionDrag
-      ? () => window.zcode.startCuaHelperPermissionDrag?.()
+    startCuaHelperPermissionDrag: window.mythicHarness.startCuaHelperPermissionDrag
+      ? () => window.mythicHarness.startCuaHelperPermissionDrag?.()
       : undefined,
-    registerOAuthState: (payload) => window.zcode.registerOAuthState(payload),
-    onOAuthCallback: (callback) => window.zcode.onOAuthCallback(callback),
-    onPaymentCallback: (callback) => window.zcode.onPaymentCallback(callback),
-    notifyRendererReady: () => window.zcode.notifyRendererReady(),
-    syncTelemetryContext: (context) => window.zcode.syncTelemetryContext(context),
-    reportTelemetryEvent: (payload) => window.zcode.reportTelemetryEvent(payload),
+    registerOAuthState: (payload) => window.mythicHarness.registerOAuthState(payload),
+    onOAuthCallback: (callback) => window.mythicHarness.onOAuthCallback(callback),
+    onPaymentCallback: (callback) => window.mythicHarness.onPaymentCallback(callback),
+    notifyRendererReady: () => window.mythicHarness.notifyRendererReady(),
+    syncTelemetryContext: (context) => window.mythicHarness.syncTelemetryContext(context),
+    reportTelemetryEvent: (payload) => window.mythicHarness.reportTelemetryEvent(payload),
     reportArmsCustomEvent: (payload) => {
       recordArmsCustomEventForE2E(payload);
-      return window.zcode.reportArmsCustomEvent(payload);
+      return window.mythicHarness.reportArmsCustomEvent(payload);
     },
-    getRendererActionTraceConfig: window.zcode.getRendererActionTraceConfig
-      ? () => window.zcode.getRendererActionTraceConfig!()
+    getRendererActionTraceConfig: window.mythicHarness.getRendererActionTraceConfig
+      ? () => window.mythicHarness.getRendererActionTraceConfig!()
       : undefined,
-    onRendererActionTraceConfigChanged: window.zcode.onRendererActionTraceConfigChanged
-      ? (callback) => window.zcode.onRendererActionTraceConfigChanged!(callback)
+    onRendererActionTraceConfigChanged: window.mythicHarness.onRendererActionTraceConfigChanged
+      ? (callback) => window.mythicHarness.onRendererActionTraceConfigChanged!(callback)
       : undefined,
-    reportLocalTtftBatch: (batch) => window.zcode.reportLocalTtftBatch(batch),
-    reportRendererActionTraceBatch: window.zcode.reportRendererActionTraceBatch
-      ? (batch) => window.zcode.reportRendererActionTraceBatch!(batch)
+    reportLocalTtftBatch: (batch) => window.mythicHarness.reportLocalTtftBatch(batch),
+    reportRendererActionTraceBatch: window.mythicHarness.reportRendererActionTraceBatch
+      ? (batch) => window.mythicHarness.reportRendererActionTraceBatch!(batch)
       : undefined,
-    reportRendererHeapSample: window.zcode.reportRendererHeapSample
-      ? (sample) => window.zcode.reportRendererHeapSample!(sample)
+    reportRendererHeapSample: window.mythicHarness.reportRendererHeapSample
+      ? (sample) => window.mythicHarness.reportRendererHeapSample!(sample)
       : undefined,
-    showTaskNotification: (payload) => window.zcode.showTaskNotification(payload),
+    showTaskNotification: (payload) => window.mythicHarness.showTaskNotification(payload),
     // 扩展的系统通知（§18.1 H8）：只有桌面实现；Web 与手机远控没有这两个方法，Renderer 按 unsupported 处理。
-    showExtensionNotification: (payload) => window.zcode.showExtensionNotification(payload),
-    onExtensionNotificationClick: (handler) => window.zcode.onExtensionNotificationClick(handler),
-    syncWindowTabs: (paths) => window.zcode.syncWindowTabs(paths),
-    syncWindowUnreadCount: (count) => window.zcode.syncWindowUnreadCount(count),
-    syncActiveTaskSession: (sessionId) => window.zcode.syncActiveTaskSession(sessionId),
-    syncAppSettings: (patch) => window.zcode.syncAppSettings?.(patch),
+    showExtensionNotification: (payload) => window.mythicHarness.showExtensionNotification(payload),
+    onExtensionNotificationClick: (handler) => window.mythicHarness.onExtensionNotificationClick(handler),
+    syncWindowTabs: (paths) => window.mythicHarness.syncWindowTabs(paths),
+    syncWindowUnreadCount: (count) => window.mythicHarness.syncWindowUnreadCount(count),
+    syncActiveTaskSession: (sessionId) => window.mythicHarness.syncActiveTaskSession(sessionId),
+    syncAppSettings: (patch) => window.mythicHarness.syncAppSettings?.(patch),
     // 桥缺失（旧 preload 升级窗口）时按 supported 兜底，与 Windows 现状一致，设置开关可用。
     getCloseToTrayCapability: () =>
-      window.zcode.getCloseToTrayCapability?.() ??
+      window.mythicHarness.getCloseToTrayCapability?.() ??
       Promise.resolve({ supported: true, gnomeLikeWithoutTray: false }),
-    setShortcutRecordingActive: (active) => window.zcode.setShortcutRecordingActive?.(active),
-    onFocusTab: (handler) => window.zcode.onFocusTab(handler),
-    onNewTab: (handler) => window.zcode.onNewTab(handler),
+    setShortcutRecordingActive: (active) => window.mythicHarness.setShortcutRecordingActive?.(active),
+    onFocusTab: (handler) => window.mythicHarness.onFocusTab(handler),
+    onNewTab: (handler) => window.mythicHarness.onNewTab(handler),
     onCloseActiveContextRequest: (handler) =>
-      window.zcode.onCloseActiveContextRequest?.(handler) ?? (() => {}),
-    onOpenBrowserUrl: (handler) => window.zcode.onOpenBrowserUrl?.(handler) ?? (() => {}),
+      window.mythicHarness.onCloseActiveContextRequest?.(handler) ?? (() => {}),
+    onOpenBrowserUrl: (handler) => window.mythicHarness.onOpenBrowserUrl?.(handler) ?? (() => {}),
     onEmbeddedBrowserPermissionPrompt: (handler) =>
-      window.zcode.onEmbeddedBrowserPermissionPrompt?.(handler) ?? (() => {}),
+      window.mythicHarness.onEmbeddedBrowserPermissionPrompt?.(handler) ?? (() => {}),
     resolveEmbeddedBrowserPermissionPrompt: (request) =>
-      window.zcode.resolveEmbeddedBrowserPermissionPrompt?.(request),
+      window.mythicHarness.resolveEmbeddedBrowserPermissionPrompt?.(request),
     getEmbeddedBrowserSitePermissions: () =>
-      window.zcode.getEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
+      window.mythicHarness.getEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
     setEmbeddedBrowserSitePermission: (request) =>
-      window.zcode.setEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
+      window.mythicHarness.setEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
     clearEmbeddedBrowserSitePermissions: () =>
-      window.zcode.clearEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
+      window.mythicHarness.clearEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
     resetEmbeddedBrowserSitePermission: (request) =>
-      window.zcode.resetEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
+      window.mythicHarness.resetEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
     onBrowserViewScreenshotSurfacePrepare: (handler) =>
-      window.zcode.onBrowserViewScreenshotSurfacePrepare?.(handler) ?? (() => {}),
+      window.mythicHarness.onBrowserViewScreenshotSurfacePrepare?.(handler) ?? (() => {}),
     onBrowserViewScreenshotSurfaceRelease: (handler) =>
-      window.zcode.onBrowserViewScreenshotSurfaceRelease?.(handler) ?? (() => {}),
+      window.mythicHarness.onBrowserViewScreenshotSurfaceRelease?.(handler) ?? (() => {}),
     browserViewScreenshotSurfaceReady: (payload) =>
-      window.zcode.browserViewScreenshotSurfaceReady?.(payload),
+      window.mythicHarness.browserViewScreenshotSurfaceReady?.(payload),
     ...desktopBrowserPlatformBridge,
-    onNewTask: (handler) => window.zcode.onNewTask(handler),
+    onNewTask: (handler) => window.mythicHarness.onNewTask(handler),
     onOpenWorkspace: (handler) => {
       // 开发态或升级后的旧窗口可能仍运行未暴露 onOpenWorkspace 的 preload，
       // renderer 直接调用会在启动时崩溃。这里和 activateOrSetWorkspace 一样做兼容兜底，
       // 缺少该 bridge 时只禁用原生菜单回调，不影响应用继续打开。
-      return window.zcode.onOpenWorkspace?.(handler) ?? (() => {});
+      return window.mythicHarness.onOpenWorkspace?.(handler) ?? (() => {});
     },
-    onOpenWorkspacePath: (handler) => window.zcode.onOpenWorkspacePath?.(handler) ?? (() => {}),
-    onOpenFeedbackDialog: (handler) => window.zcode.onOpenFeedbackDialog?.(handler) ?? (() => {}),
-    onOpenTicketsPanel: (handler) => window.zcode.onOpenTicketsPanel?.(handler) ?? (() => {}),
-    onWindowFullscreenChanged: (handler) => window.zcode.onWindowFullscreenChanged(handler),
-    getDesktopWindowChromeState: window.zcode.getDesktopWindowChromeState
-      ? () => window.zcode.getDesktopWindowChromeState!()
+    onOpenWorkspacePath: (handler) => window.mythicHarness.onOpenWorkspacePath?.(handler) ?? (() => {}),
+    onOpenFeedbackDialog: (handler) => window.mythicHarness.onOpenFeedbackDialog?.(handler) ?? (() => {}),
+    onOpenTicketsPanel: (handler) => window.mythicHarness.onOpenTicketsPanel?.(handler) ?? (() => {}),
+    onWindowFullscreenChanged: (handler) => window.mythicHarness.onWindowFullscreenChanged(handler),
+    getDesktopWindowChromeState: window.mythicHarness.getDesktopWindowChromeState
+      ? () => window.mythicHarness.getDesktopWindowChromeState!()
       : undefined,
-    onDesktopWindowChromeStateChanged: window.zcode.onDesktopWindowChromeStateChanged
-      ? (handler) => window.zcode.onDesktopWindowChromeStateChanged!(handler)
+    onDesktopWindowChromeStateChanged: window.mythicHarness.onDesktopWindowChromeStateChanged
+      ? (handler) => window.mythicHarness.onDesktopWindowChromeStateChanged!(handler)
       : undefined,
-    getWindowControlsOverlayMetrics: () => window.zcode.getWindowControlsOverlayMetrics?.() ?? null,
+    getWindowControlsOverlayMetrics: () => window.mythicHarness.getWindowControlsOverlayMetrics?.() ?? null,
     onWindowControlsOverlayChanged: (handler) =>
-      window.zcode.onWindowControlsOverlayChanged?.(handler) ?? (() => {}),
+      window.mythicHarness.onWindowControlsOverlayChanged?.(handler) ?? (() => {}),
     getDesktopZoomLevel: () =>
-      window.zcode.getDesktopZoomLevel?.() ?? Promise.resolve({ zoomLevel: 0 }),
+      window.mythicHarness.getDesktopZoomLevel?.() ?? Promise.resolve({ zoomLevel: 0 }),
     onDesktopZoomLevelChanged: (handler) =>
-      window.zcode.onDesktopZoomLevelChanged?.(handler) ?? (() => {}),
-    onTaskNotificationClick: (handler) => window.zcode.onTaskNotificationClick(handler),
-    exportLogs: () => window.zcode.exportLogs(),
+      window.mythicHarness.onDesktopZoomLevelChanged?.(handler) ?? (() => {}),
+    onTaskNotificationClick: (handler) => window.mythicHarness.onTaskNotificationClick(handler),
+    exportLogs: () => window.mythicHarness.exportLogs(),
     captureWindowScreenshot: () =>
-      window.zcode.captureWindowScreenshot?.() ?? Promise.resolve(null),
-    onUpdateReady: (callback) => window.zcode.onUpdateReady(callback),
-    onUpdateCheckResult: (callback) => window.zcode.onUpdateCheckResult(callback),
-    onUpdateStateChanged: (callback) => window.zcode.onUpdateStateChanged?.(callback) ?? (() => {}),
+      window.mythicHarness.captureWindowScreenshot?.() ?? Promise.resolve(null),
+    onUpdateReady: (callback) => window.mythicHarness.onUpdateReady(callback),
+    onUpdateCheckResult: (callback) => window.mythicHarness.onUpdateCheckResult(callback),
+    onUpdateStateChanged: (callback) => window.mythicHarness.onUpdateStateChanged?.(callback) ?? (() => {}),
     getUpdateState: () =>
-      window.zcode.getUpdateState?.() ?? Promise.resolve({ kind: "idle", enabled: true }),
-    downloadUpdate: () => window.zcode.downloadUpdate?.() ?? Promise.resolve(),
-    cancelUpdateDownload: () => window.zcode.cancelUpdateDownload?.() ?? Promise.resolve(),
-    openUpdateStatusWindow: () => window.zcode.openUpdateStatusWindow?.() ?? Promise.resolve(),
+      window.mythicHarness.getUpdateState?.() ?? Promise.resolve({ kind: "idle", enabled: true }),
+    downloadUpdate: () => window.mythicHarness.downloadUpdate?.() ?? Promise.resolve(),
+    cancelUpdateDownload: () => window.mythicHarness.cancelUpdateDownload?.() ?? Promise.resolve(),
+    openUpdateStatusWindow: () => window.mythicHarness.openUpdateStatusWindow?.() ?? Promise.resolve(),
     getAutoUpdatePreferences: () =>
-      window.zcode.getAutoUpdatePreferences?.() ??
+      window.mythicHarness.getAutoUpdatePreferences?.() ??
       Promise.resolve({ autoDownloadAndInstallUpdates: false }),
     setAutoDownloadAndInstallUpdates: (enabled) =>
-      window.zcode.setAutoDownloadAndInstallUpdates?.(enabled) ?? Promise.resolve(),
+      window.mythicHarness.setAutoDownloadAndInstallUpdates?.(enabled) ?? Promise.resolve(),
     getDesktopSessionActivity: () =>
-      window.zcode.getDesktopSessionActivity?.() ??
+      window.mythicHarness.getDesktopSessionActivity?.() ??
       Promise.resolve({ runningAgentSessionCount: 0 }),
-    getZCodeStdioTapDevState: () =>
-      window.zcode.getZCodeStdioTapDevState?.() ??
+    getMythicHarnessStdioTapDevState: () =>
+      window.mythicHarness.getMythicHarnessStdioTapDevState?.() ??
       Promise.resolve({ enabled: false, visible: false, logDir: "", statePath: "" }),
     executePreinstalledToolsCommand: (command) =>
-      window.zcode.executePreinstalledToolsCommand!(command),
-    getPreinstalledToolsState: () => window.zcode.getPreinstalledToolsState!(),
+      window.mythicHarness.executePreinstalledToolsCommand!(command),
+    getPreinstalledToolsState: () => window.mythicHarness.getPreinstalledToolsState!(),
     onPreinstalledToolsState: (callback) =>
-      window.zcode.onPreinstalledToolsState?.(callback) ?? (() => {}),
-    onSettingsChanged: (callback) => window.zcode.onSettingsChanged?.(callback) ?? (() => {}),
+      window.mythicHarness.onPreinstalledToolsState?.(callback) ?? (() => {}),
+    onSettingsChanged: (callback) => window.mythicHarness.onSettingsChanged?.(callback) ?? (() => {}),
     onApplicationLocaleChanged: (callback) =>
-      window.zcode.onApplicationLocaleChanged?.(callback) ?? (() => {}),
-    onPostUpdateReleaseNotes: (callback) => window.zcode.onPostUpdateReleaseNotes(callback),
+      window.mythicHarness.onApplicationLocaleChanged?.(callback) ?? (() => {}),
+    onPostUpdateReleaseNotes: (callback) => window.mythicHarness.onPostUpdateReleaseNotes(callback),
     acknowledgePostUpdateReleaseNotes: (version) =>
-      window.zcode.acknowledgePostUpdateReleaseNotes(version),
-    skipUpdateVersion: (version) => window.zcode.skipUpdateVersion?.(version) ?? Promise.resolve(),
-    quitAndInstallUpdate: () => window.zcode.quitAndInstallUpdate(),
-    getInstalledEditors: (filePath) => window.zcode.getInstalledEditors(filePath),
-    getFileApplications: (target) => window.zcode.getFileApplications(target),
+      window.mythicHarness.acknowledgePostUpdateReleaseNotes(version),
+    skipUpdateVersion: (version) => window.mythicHarness.skipUpdateVersion?.(version) ?? Promise.resolve(),
+    quitAndInstallUpdate: () => window.mythicHarness.quitAndInstallUpdate(),
+    getInstalledEditors: (filePath) => window.mythicHarness.getInstalledEditors(filePath),
+    getFileApplications: (target) => window.mythicHarness.getFileApplications(target),
     openFileWithApplication: (applicationId, target) =>
-      window.zcode.openFileWithApplication(applicationId, target),
+      window.mythicHarness.openFileWithApplication(applicationId, target),
     getApplicationIcon: (bundleId) =>
-      window.zcode.getApplicationIcon?.(bundleId) ?? Promise.resolve(null),
+      window.mythicHarness.getApplicationIcon?.(bundleId) ?? Promise.resolve(null),
     openInEditor: (editorId, path, editorOptions) =>
-      window.zcode.openInEditor(editorId, path, editorOptions),
-    executeDesktopCommand: (command) => window.zcode.executeDesktopCommand(command),
-    setApplicationLocale: (locale) => window.zcode.setApplicationLocale(locale),
-    setReplyLanguage: (language) => window.zcode.setReplyLanguage(language),
+      window.mythicHarness.openInEditor(editorId, path, editorOptions),
+    executeDesktopCommand: (command) => window.mythicHarness.executeDesktopCommand(command),
+    setApplicationLocale: (locale) => window.mythicHarness.setApplicationLocale(locale),
+    setReplyLanguage: (language) => window.mythicHarness.setReplyLanguage(language),
     getSystemLocale: () =>
-      window.zcode.getSystemLocale?.() ??
+      window.mythicHarness.getSystemLocale?.() ??
       Promise.resolve(resolveLocaleFromLanguageTag(navigator.language)),
-    setTitleBarTheme: (theme) => window.zcode.setTitleBarTheme(theme),
+    setTitleBarTheme: (theme) => window.mythicHarness.setTitleBarTheme(theme),
     getDeviceId: () =>
-      (window as Window & { __ZCODE_DEVICE_ID__?: string }).__ZCODE_DEVICE_ID__ ?? "",
+      (window as Window & { __MYTHIC_HARNESS_DEVICE_ID__?: string }).__MYTHIC_HARNESS_DEVICE_ID__ ?? "",
   };
 }

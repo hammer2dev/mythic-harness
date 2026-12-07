@@ -1,4 +1,4 @@
-import { type AppToolSearchMode } from "@zcode/shared";
+import { type AppToolSearchMode } from "@mythic-harness/shared";
 import {
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_SECTION_NAV,
@@ -7,7 +7,7 @@ import {
   TID_TASK_SETTINGS_BUTTON,
   TID_TOOL_SUMMARY_TRIGGER,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -77,6 +77,7 @@ describe("ToolSearch Settings 的启动与恢复策略", () => {
     await newToolSearchTask();
     const native = await toolSearchTurn(
       `E2E_TOOLSEARCH_SETTINGS_SEARCH 搜索 ${TOOLSEARCH_DEFERRED_TOOL} 并读取。`,
+      3,
     );
     expect(native).toHaveLength(3);
     expect(native[0]?.requestHeaders[TOOLSEARCH_PROVIDER_HEADER]).toBe(TOOLSEARCH_KEY_PROVIDER);
@@ -104,6 +105,7 @@ describe("ToolSearch Settings 的启动与恢复策略", () => {
     await newToolSearchTask();
     const local = await toolSearchTurn(
       "E2E_TOOLSEARCH_SETTINGS_SEARCH 搜索后通过包装入口记录完成。",
+      3,
     );
     expect(local).toHaveLength(3);
     for (const request of local) {
@@ -167,11 +169,34 @@ async function expectSearchSummary() {
 }
 
 async function openSettings() {
-  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 15_000 });
-  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "agentBehavior"), { timeout: 15_000 });
+  // 设置页覆盖时，后台工作区仍保留同名入口。等可交互的行为分区出现后再切换。
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        (entryId, sectionId) => {
+          const findButton = (id: string) =>
+            Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-testid="${id}"]`)).find(
+              (button) =>
+                !button.disabled &&
+                !button.closest("[inert]") &&
+                button.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+            );
+          const section = findButton(sectionId);
+          if (section) {
+            section.click();
+            return true;
+          }
+          findButton(entryId)?.click();
+          return false;
+        },
+        TID_TASK_SETTINGS_BUTTON,
+        testId(TID_SETTINGS_SECTION_NAV, "agentBehavior"),
+      ),
+    { timeout: 15000, timeoutMsg: "设置页没有出现可交互的行为与工具分区" },
+  );
   await browser
     .$(`[data-testid="${TID_SETTINGS_TOOL_SEARCH_SELECT}"]`)
-    .waitForExist({ timeout: 15_000 });
+    .waitForDisplayed({ timeout: 15_000 });
 }
 
 async function closeSettings(sessionId?: string) {

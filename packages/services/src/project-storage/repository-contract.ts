@@ -1,4 +1,4 @@
-import type { ProjectWorkspaceSnapshot } from "@zcode/shared/zcode-protocol-v4";
+import type { ProjectWorkspaceSnapshot } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 export interface ProjectRoot {
   rootPath: string;
   position: number;
@@ -26,7 +26,7 @@ export interface ProjectTaskRef {
   workspacePath: string;
   taskId: string;
 }
-export type ProjectTask = import("@zcode/shared").ZCodeTaskMeta & {
+export type ProjectTask = import("@mythic-harness/shared").MythicHarnessTaskMeta & {
   projectId: string | null;
   hostId: string;
   pinned: boolean;

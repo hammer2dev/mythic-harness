@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ZCodeSessionEndedSubagent, ZCodeSessionSubagentsResult } from "@zcode/shared";
+import type { MythicHarnessSessionEndedSubagent, MythicHarnessSessionSubagentsResult } from "@mythic-harness/shared";
 import { useServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 
@@ -8,7 +8,7 @@ const MAX_PAGE_SIZE = 100;
 
 export interface SessionSubagentsViewState {
   revision: number;
-  ended: ZCodeSessionSubagentsResult["ended"];
+  ended: MythicHarnessSessionSubagentsResult["ended"];
   error: string | null;
   loading: boolean;
 }
@@ -23,9 +23,9 @@ function emptyState(): SessionSubagentsViewState {
 }
 
 export function mergeEndedSubagentPages(
-  current: readonly ZCodeSessionEndedSubagent[],
-  incoming: readonly ZCodeSessionEndedSubagent[],
-): ZCodeSessionEndedSubagent[] {
+  current: readonly MythicHarnessSessionEndedSubagent[],
+  incoming: readonly MythicHarnessSessionEndedSubagent[],
+): MythicHarnessSessionEndedSubagent[] {
   const currentIds = new Set(current.map((item) => item.childSessionId));
   return [...current, ...incoming.filter((item) => !currentIds.has(item.childSessionId))];
 }
@@ -50,7 +50,7 @@ export function useSessionSubagents(options: {
   workspacePath: string;
 }) {
   const services = useServices();
-  const zcodeAgentService = services.zcodeAgentService;
+  const mythicHarnessAgentService = services.mythicHarnessAgentService;
   const [state, setState] = useState<SessionSubagentsViewState>(emptyState);
   const requestVersionRef = useRef(0);
   const requestInFlightRef = useRef(false);
@@ -60,9 +60,9 @@ export function useSessionSubagents(options: {
   const enabled = options.enabled !== false && Boolean(options.sessionId);
 
   const requestPage = useCallback(
-    (endedLimit: number, endedCursor?: string): Promise<ZCodeSessionSubagentsResult> => {
+    (endedLimit: number, endedCursor?: string): Promise<MythicHarnessSessionSubagentsResult> => {
       if (!options.sessionId) return Promise.reject(new Error("session_id_missing"));
-      if (typeof zcodeAgentService?.listSessionSubagents !== "function") {
+      if (typeof mythicHarnessAgentService?.listSessionSubagents !== "function") {
         return Promise.resolve({
           revision: 0,
           childSessionIds: [],
@@ -70,7 +70,7 @@ export function useSessionSubagents(options: {
           ended: { total: 0, items: [] },
         });
       }
-      return zcodeAgentService.listSessionSubagents({
+      return mythicHarnessAgentService.listSessionSubagents({
         workspacePath: options.workspacePath,
         ...(options.attachmentSessionId ? { attachmentSessionId: options.attachmentSessionId } : {}),
         sessionId: options.sessionId,
@@ -82,7 +82,7 @@ export function useSessionSubagents(options: {
       options.attachmentSessionId,
       options.sessionId,
       options.workspacePath,
-      zcodeAgentService,
+      mythicHarnessAgentService,
     ],
   );
 

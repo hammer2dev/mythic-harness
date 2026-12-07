@@ -1,16 +1,16 @@
 import {
   BIGMODEL_PROVIDER_ID,
   BUILTIN_MODEL_PROVIDER_IDS,
-  DEFAULT_ZCODE_ENDPOINT_ORIGIN,
+  DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
   isTrustedCodingPlanWebviewOrigin,
   isZaiCodingPlanProviderId,
-  normalizeZCodeEndpointOrigin,
-  type ZCodeEnv,
+  normalizeMythicHarnessEndpointOrigin,
+  type MythicHarnessEnv,
   type OAuthProviderId,
-  ZCODE_ENV,
+  MYTHIC_HARNESS_ENV,
   ZAI_PROVIDER_ID,
-} from "@zcode/shared";
-import type { CodingPlanWebviewLocale } from "@zcode/shared";
+} from "@mythic-harness/shared";
+import type { CodingPlanWebviewLocale } from "@mythic-harness/shared";
 import type { CodingPlanFunnelContext } from "@/lib/codingPlanFunnelTelemetry.js";
 import type { CodingPlanProviderId } from "@/settings/model-provider-section/constants.js";
 
@@ -19,7 +19,7 @@ export type CodingPlanPurchaseAudience = "personal" | "team";
 
 export interface CodingPlanEmbeddedCredentials {
   zaiAccessToken?: string | null;
-  zcodeJwtToken?: string | null;
+  mythicHarnessJwtToken?: string | null;
   bigmodelAccessToken?: string | null;
 }
 
@@ -57,7 +57,7 @@ export interface ResolveCodingPlanEmbeddedOriginOptions {
   endpointOrigin: string;
   e2eStoreBridgeEnabled?: boolean;
   overrideOrigin?: string | null;
-  zcodeEnv?: ZCodeEnv;
+  mythicHarnessEnv?: MythicHarnessEnv;
 }
 
 export const CODING_PLAN_WEBVIEW_OVERRIDE_ENV_KEY = "VITE_CODING_PLAN_WEBVIEW_ORIGIN";
@@ -68,6 +68,7 @@ const CODING_PLAN_WEBVIEW_CREDENTIAL_LOCAL_STORAGE_KEYS = [
   "oauth:zai_cn:access_token",
   "oauth:active_provider",
 ] as const;
+// 官网在其独立 origin 上读取这些固定的存储键与事件。
 const CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY = "zcode:coding-plan:report-context";
 
 export function resolveCodingPlanWebsiteProvider(
@@ -84,23 +85,23 @@ export function resolveCodingPlanEmbeddedOrigin({
   endpointOrigin,
   e2eStoreBridgeEnabled,
   overrideOrigin,
-  zcodeEnv = ZCODE_ENV,
+  mythicHarnessEnv = MYTHIC_HARNESS_ENV,
 }: ResolveCodingPlanEmbeddedOriginOptions): string {
   const normalizedOverride = overrideOrigin?.trim();
   if (
     normalizedOverride &&
     isTrustedCodingPlanWebviewOrigin(normalizedOverride, { e2eStoreBridgeEnabled })
   ) {
-    return normalizeZCodeEndpointOrigin(normalizedOverride);
+    return normalizeMythicHarnessEndpointOrigin(normalizedOverride);
   }
-  // Bug 原因：本地开发默认注入 ZCODE_ENV=production，不能仅凭 Vite DEV 就打开未启动的官网本地页。
-  if (dev && zcodeEnv === "test") {
+  // Bug 原因：本地开发默认注入 MYTHIC_HARNESS_ENV=production，不能仅凭 Vite DEV 就打开未启动的官网本地页。
+  if (dev && mythicHarnessEnv === "test") {
     return "http://localhost:3000";
   }
-  const normalizedEndpointOrigin = normalizeZCodeEndpointOrigin(endpointOrigin);
+  const normalizedEndpointOrigin = normalizeMythicHarnessEndpointOrigin(endpointOrigin);
   return isTrustedCodingPlanWebviewOrigin(normalizedEndpointOrigin, { e2eStoreBridgeEnabled })
     ? normalizedEndpointOrigin
-    : DEFAULT_ZCODE_ENDPOINT_ORIGIN;
+    : DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN;
 }
 
 export function buildCodingPlanEmbeddedWebviewUrl({
@@ -121,7 +122,7 @@ export function buildCodingPlanEmbeddedWebviewUrl({
   audience?: CodingPlanPurchaseAudience;
   teamPlanKey?: string | null;
 }): string {
-  const url = new URL("/coding-plan", normalizeZCodeEndpointOrigin(origin));
+  const url = new URL("/coding-plan", normalizeMythicHarnessEndpointOrigin(origin));
   url.searchParams.set("provider", provider);
   url.searchParams.set("embedded", "app");
   url.searchParams.set("lang", codingPlanLocaleToWebsiteLang(locale));
@@ -196,7 +197,7 @@ export function createCodingPlanAuthInjectionScript({
     provider === "zai"
       ? {
           "oauth:zai:access_token": credentials.zaiAccessToken?.trim() || null,
-          zcodejwttoken: credentials.zcodeJwtToken?.trim() || null,
+          zcodejwttoken: credentials.mythicHarnessJwtToken?.trim() || null,
           "oauth:bigmodel:access_token": null,
         }
       : {
@@ -205,7 +206,7 @@ export function createCodingPlanAuthInjectionScript({
           // 官网用它查 billing/balance 判定 Start Plan 是否使用中；BigModel 分支缺失注入
           // 会导致官网 Start Plan 卡因查不到权益而误显示「已过期」。业务接口仍走
           // oauth:bigmodel:access_token，互不污染。
-          zcodejwttoken: credentials.zcodeJwtToken?.trim() || null,
+          zcodejwttoken: credentials.mythicHarnessJwtToken?.trim() || null,
           "oauth:bigmodel:access_token": credentials.bigmodelAccessToken?.trim() || null,
         };
   values["oauth:active_provider"] = loginProvider ?? null;
@@ -222,20 +223,20 @@ export function createCodingPlanAuthInjectionScript({
   return `(() => {
   ${expectedUrl ? `if (window.location.href !== ${JSON.stringify(expectedUrl)}) return;` : ""}
   ${storageUpdates}
-  const zcodeTheme = ${JSON.stringify(theme)};
-  document.documentElement.classList.toggle("dark", zcodeTheme === "zai-dark");
-  document.documentElement.classList.toggle("theme-zai-light", zcodeTheme === "zai-light");
-  document.documentElement.classList.toggle("theme-zai-dark", zcodeTheme === "zai-dark");
-  localStorage.setItem("zcode-theme", zcodeTheme);
+  const mythicHarnessTheme = ${JSON.stringify(theme)};
+  document.documentElement.classList.toggle("dark", mythicHarnessTheme === "zai-dark");
+  document.documentElement.classList.toggle("theme-zai-light", mythicHarnessTheme === "zai-light");
+  document.documentElement.classList.toggle("theme-zai-dark", mythicHarnessTheme === "zai-dark");
+  localStorage.setItem("zcode-theme", mythicHarnessTheme);
   localStorage.setItem("zcode:coding-plan:embedded", "app");
   // 写入当前 App locale，供官网 zcodeBridge.getLang() 读取。
   // 注意：这是注入 webview 执行的原始 JS，不能用 TS 语法（如 as any）。
   window.__zcodeLang__ = ${JSON.stringify(resolvedLocale)};
-  const zcodeReportContext = ${JSON.stringify(normalizedReportContext)};
-  window.__zcodeReportContext__ = zcodeReportContext;
-  localStorage.setItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)}, JSON.stringify(zcodeReportContext));
+  const mythicHarnessReportContext = ${JSON.stringify(normalizedReportContext)};
+  window.__zcodeReportContext__ = mythicHarnessReportContext;
+  localStorage.setItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)}, JSON.stringify(mythicHarnessReportContext));
   window.dispatchEvent(new CustomEvent("zcode-coding-plan-auth-ready", {
-    detail: { ...${JSON.stringify({ provider, locale: resolvedLocale })}, reportContext: zcodeReportContext },
+    detail: { ...${JSON.stringify({ provider, locale: resolvedLocale })}, reportContext: mythicHarnessReportContext },
   }));
 })()`;
 }
@@ -296,7 +297,7 @@ export function createCodingPlanCredentialClearScript(): string {
 
 export function createCodingPlanScrollbarHideScript(): string {
   return `(() => {
-  const styleId = "zcode-coding-plan-hide-scrollbar";
+  const styleId = "mythic-harness-coding-plan-hide-scrollbar";
   if (document.getElementById(styleId)) return;
   const style = document.createElement("style");
   style.id = styleId;
@@ -337,9 +338,8 @@ export function createCodingPlanLangInjectionScript(locale: CodingPlanWebviewLoc
 }
 
 export function getCodingPlanCredentialKeys(provider: CodingPlanWebsiteProvider): string[] {
-  // zcodejwttoken 对两个 provider 都加载：它是 zcode-plan 域通用凭证，
-  // BigModel OAuth callback 同样落盘（见 resolveBigModelStartPlanZcodeJwt）。
+  // 两个供应商共用本机 JWT 记录，注入官网时再按网页固定的 zcodejwttoken 键写入。
   return provider === "zai"
-    ? [`oauth:${ZAI_PROVIDER_ID}:access_token`, "zcodejwttoken"]
-    : [`oauth:${BIGMODEL_PROVIDER_ID}:access_token`, "zcodejwttoken"];
+    ? [`oauth:${ZAI_PROVIDER_ID}:access_token`, "mythicHarnessJwtToken"]
+    : [`oauth:${BIGMODEL_PROVIDER_ID}:access_token`, "mythicHarnessJwtToken"];
 }

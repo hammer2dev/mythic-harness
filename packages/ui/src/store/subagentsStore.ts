@@ -1,13 +1,13 @@
 import { create } from "zustand";
 import {
-  normalizeAgentProviderToZCodeAgent,
-  ZCODE_AGENT_PROVIDER,
-  type ZCodeProvider,
+  normalizeAgentProviderToMythicHarnessAgent,
+  MYTHIC_HARNESS_AGENT_PROVIDER,
+  type MythicHarnessProvider,
   type AgentSummary,
   type AgentsCapability,
   type SubAgentConfig,
-} from "@zcode/shared";
-import type { ISubagentsService } from "@zcode/services";
+} from "@mythic-harness/shared";
+import type { ISubagentsService } from "@mythic-harness/services";
 import { shouldExposeE2EStoreBridge } from "@/lib/e2eStoreBridge.js";
 import { logger } from "@/logger.js";
 import { getSubagentsContextKey, useSubagentsContextStore } from "@/store/subagentsContextStore.js";
@@ -21,8 +21,8 @@ import {
 interface SubagentsStoreState {
   workspacePath: string | null;
   loadedWorkspacePath: string | null;
-  provider: ZCodeProvider;
-  loadedProvider: ZCodeProvider | null;
+  provider: MythicHarnessProvider;
+  loadedProvider: MythicHarnessProvider | null;
   agents: AgentSummary[];
   capability: AgentsCapability | null;
   loading: boolean;
@@ -31,7 +31,7 @@ interface SubagentsStoreState {
   operatingAgentId: string | null;
   initialize: (
     workspacePath: string,
-    providerOrSubagentsService: ZCodeProvider | ISubagentsService,
+    providerOrSubagentsService: MythicHarnessProvider | ISubagentsService,
     maybeSubagentsService?: ISubagentsService,
     _unused?: string,
   ) => Promise<void>;
@@ -44,7 +44,7 @@ interface SubagentsStoreState {
   ) => Promise<void>;
   createAgent: (
     config: SubAgentConfig,
-    provider: ZCodeProvider,
+    provider: MythicHarnessProvider,
     subagentsService: ISubagentsService,
     _unused?: string,
   ) => Promise<AgentSummary | null>;
@@ -52,7 +52,7 @@ interface SubagentsStoreState {
     agentId: string,
     config: SubAgentConfig,
     oldFilePath: string | undefined,
-    provider: ZCodeProvider,
+    provider: MythicHarnessProvider,
     subagentsService: ISubagentsService,
     _unused?: string,
   ) => Promise<AgentSummary | null>;
@@ -69,7 +69,7 @@ let loadedSubagentsServiceAuthorityId: number | null = null;
 export const useSubagentsStore = create<SubagentsStoreState>((set, get) => ({
   workspacePath: null,
   loadedWorkspacePath: null,
-  provider: ZCODE_AGENT_PROVIDER,
+  provider: MYTHIC_HARNESS_AGENT_PROVIDER,
   loadedProvider: null,
   agents: [],
   capability: null,
@@ -78,14 +78,14 @@ export const useSubagentsStore = create<SubagentsStoreState>((set, get) => ({
   operatingAgentId: null,
   async initialize(
     workspacePath: string,
-    providerOrSubagentsService: ZCodeProvider | ISubagentsService,
+    providerOrSubagentsService: MythicHarnessProvider | ISubagentsService,
     maybeSubagentsService?: ISubagentsService,
     _unused?: string,
   ) {
     const currentState = get();
     const hasProvider = typeof providerOrSubagentsService === "string";
-    const provider = normalizeAgentProviderToZCodeAgent(
-      hasProvider ? providerOrSubagentsService : ZCODE_AGENT_PROVIDER,
+    const provider = normalizeAgentProviderToMythicHarnessAgent(
+      hasProvider ? providerOrSubagentsService : MYTHIC_HARNESS_AGENT_PROVIDER,
     );
     const subagentsService = hasProvider ? maybeSubagentsService : providerOrSubagentsService;
     if (!subagentsService) {
@@ -153,7 +153,7 @@ export const useSubagentsStore = create<SubagentsStoreState>((set, get) => ({
     if (!workspacePath) {
       return;
     }
-    const provider = normalizeAgentProviderToZCodeAgent(get().provider);
+    const provider = normalizeAgentProviderToMythicHarnessAgent(get().provider);
     const serviceAuthorityId = getServiceAuthorityId(subagentsService);
     const hasCachedAgents =
       get().agents.length > 0 && loadedSubagentsServiceAuthorityId === serviceAuthorityId;
@@ -226,7 +226,7 @@ export const useSubagentsStore = create<SubagentsStoreState>((set, get) => ({
   },
   async createAgent(
     config: SubAgentConfig,
-    provider: ZCodeProvider,
+    provider: MythicHarnessProvider,
     subagentsService: ISubagentsService,
     _unused?: string,
   ) {
@@ -238,7 +238,7 @@ export const useSubagentsStore = create<SubagentsStoreState>((set, get) => ({
     try {
       const result = await subagentsService.createAgent({
         config,
-        provider: normalizeAgentProviderToZCodeAgent(provider),
+        provider: normalizeAgentProviderToMythicHarnessAgent(provider),
       });
       await get().refresh(subagentsService);
       return result.agent;
@@ -255,7 +255,7 @@ export const useSubagentsStore = create<SubagentsStoreState>((set, get) => ({
     agentId: string,
     config: SubAgentConfig,
     oldFilePath: string | undefined,
-    provider: ZCodeProvider,
+    provider: MythicHarnessProvider,
     subagentsService: ISubagentsService,
     _unused?: string,
   ) {
@@ -269,7 +269,7 @@ export const useSubagentsStore = create<SubagentsStoreState>((set, get) => ({
         agentId,
         config,
         oldFilePath,
-        provider: normalizeAgentProviderToZCodeAgent(provider),
+        provider: normalizeAgentProviderToMythicHarnessAgent(provider),
       });
       await get().refresh(subagentsService);
       return result.agent;
@@ -320,7 +320,7 @@ declare global {
 }
 
 if (shouldExposeE2EStoreBridge()) {
-  // E2E 诊断入口必须由 WDIO 显式打开，不能复用 ZCODE_ENV=test，避免产品测试环境暴露可变全局 store。
+  // E2E 诊断入口必须由 WDIO 显式打开，不能复用 MYTHIC_HARNESS_ENV=test，避免产品测试环境暴露可变全局 store。
   window.__subagentsStoreE2E = useSubagentsStore;
 }
 

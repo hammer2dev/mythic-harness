@@ -8,9 +8,9 @@ import {
   type CSSProperties,
 } from "react";
 import { MoonIcon, SunIcon } from "lucide-react";
-import type { ConversationSharePreview } from "@zcode/shared";
-import { ConversationShareReadonlyTimeline } from "@zcode/ui/conversation-share-readonly";
-import { applyTheme, resolveTheme, type Theme } from "@zcode/ui/useTheme";
+import type { ConversationSharePreview } from "@mythic-harness/shared";
+import { ConversationShareReadonlyTimeline } from "@mythic-harness/ui/conversation-share-readonly";
+import { applyTheme, resolveTheme, type Theme } from "@mythic-harness/ui/useTheme";
 import "./conversationShareLandingPage.css";
 import {
   type ConversationSharePreviewClientError,
@@ -53,7 +53,6 @@ interface Copy {
   revokedDescription: string;
   notFoundTitle: string;
   notFoundDescription: string;
-  backToHome: string;
   rateLimitedTitle: string;
   rateLimitedDescription: string;
   serviceUnavailableTitle: string;
@@ -79,12 +78,9 @@ interface Copy {
   artifactCountOther: string;
 }
 
-// 站点首页本身就是下载入口，没有 /download 这个 path（单独的下载链接会 404）。
-const ZCODE_DOWNLOAD_URL = "https://zcode.z.ai";
-
 const COPY: Record<ConversationShareLandingLocale, Copy> = {
   "zh-CN": {
-    brand: "ZCode 会话分享",
+    brand: "Mythic-Harness 会话分享",
     loading: "正在加载分享内容",
     loadingDescription: "请稍候，我们正在验证分享链接。",
     accountUnavailableTitle: "分享账号功能已停用",
@@ -95,7 +91,6 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     revokedDescription: "分享者已撤销这个链接。如需查看，请让分享者重新分享。",
     notFoundTitle: "找不到分享内容",
     notFoundDescription: "链接可能无效、分享已被移除，或无法公开访问。",
-    backToHome: "回到首页",
     rateLimitedTitle: "访问过于频繁",
     rateLimitedDescription: "请稍后重试。",
     serviceUnavailableTitle: "分享服务暂时异常",
@@ -109,8 +104,8 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     networkDescription: "请检查网络后重试。",
     invalidTitle: "无法读取分享内容",
     invalidDescription: "分享服务返回了无法识别的数据，请提供错误详情。",
-    outdatedTitle: "需要更新 ZCode",
-    outdatedDescription: "这个分享由更新版本的 ZCode 创建，请升级后再查看。",
+    outdatedTitle: "需要更新 Mythic-Harness",
+    outdatedDescription: "这个分享由更新版本的 Mythic-Harness 创建，请升级后再查看。",
     unavailableTitle: "分享不可访问",
     unavailableDescription: "此分享需要账号访问。请向分享者索取公开链接。",
     retry: "重试",
@@ -120,7 +115,7 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     artifactCountOther: "{count} 个结果物",
   },
   "en-US": {
-    brand: "ZCode Conversation Share",
+    brand: "Mythic-Harness Conversation Share",
     loading: "Loading shared conversation",
     loadingDescription: "Please wait while we verify this share link.",
     accountUnavailableTitle: "Share account features are unavailable",
@@ -131,7 +126,6 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     revokedDescription: "The author revoked this link. Ask them to share it again.",
     notFoundTitle: "Share not found",
     notFoundDescription: "The link may be invalid, removed, or unavailable for public access.",
-    backToHome: "Back to home",
     rateLimitedTitle: "Too many requests",
     rateLimitedDescription: "Try again later.",
     serviceUnavailableTitle: "Sharing service unavailable",
@@ -146,9 +140,9 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     invalidTitle: "Unable to read shared content",
     invalidDescription:
       "The sharing service returned unrecognized data. Provide the error details.",
-    outdatedTitle: "Update ZCode to continue",
+    outdatedTitle: "Update Mythic-Harness to continue",
     outdatedDescription:
-      "This share was created by a newer version of ZCode. Please update to view it.",
+      "This share was created by a newer version of Mythic-Harness. Please update to view it.",
     unavailableTitle: "Share unavailable",
     unavailableDescription: "This share requires an account. Ask the author for a public link.",
     retry: "Try again",
@@ -408,7 +402,7 @@ export function ConversationShareLandingPage({
                   ref={brandRef}
                   data-share-brand="true"
                   className="flex shrink-0 items-center gap-2 text-foreground"
-                  aria-label="ZCode"
+                  aria-label="Mythic-Harness"
                 >
                   <ShareBrandMark />
                 </div>
@@ -510,7 +504,6 @@ export function ConversationShareLandingStatus({
                         : state.error === "authentication_required"
                           ? { title: copy.unavailableTitle, description: copy.unavailableDescription }
                           : { title: copy.networkTitle, description: copy.networkDescription };
-  const isNotFound = state.kind === "error" && state.error === "not_found";
   const canRetry =
     Boolean(onRetry) &&
     state.kind === "error" &&
@@ -544,26 +537,14 @@ export function ConversationShareLandingStatus({
             )}
           </details>
         ) : null}
-        {canRetry || isNotFound ? (
-          <div className="mt-5 flex flex-wrap gap-2">
-            {canRetry ? (
-              <button
-                type="button"
-                className="rounded-md border border-border px-4 py-2 text-ui-base text-foreground"
-                onClick={onRetry}
-              >
-                {copy.retry}
-              </button>
-            ) : null}
-            {isNotFound ? (
-              <a
-                className="rounded-md bg-primary px-4 py-2 text-ui-base text-primary-foreground"
-                href={ZCODE_DOWNLOAD_URL}
-              >
-                {copy.backToHome}
-              </a>
-            ) : null}
-          </div>
+        {canRetry ? (
+          <button
+            type="button"
+            className="mt-5 rounded-md border border-border px-4 py-2 text-ui-base text-foreground"
+            onClick={onRetry}
+          >
+            {copy.retry}
+          </button>
         ) : null}
       </section>
     </main>
@@ -586,7 +567,7 @@ export function ConversationShareLandingLoader({
   const [state, setState] = useState<ConversationShareLandingState>({ kind: "loading" });
   const [activeTheme, setActiveTheme] = useState<Theme>(theme ?? "zai-light");
   const handleThemeChange = useCallback((nextTheme: Theme) => {
-    localStorage.setItem("zcode-theme", nextTheme);
+    localStorage.setItem("mythic-harness-theme", nextTheme);
     setActiveTheme(nextTheme);
     applyTheme(nextTheme);
   }, []);

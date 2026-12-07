@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { DEFAULT_PLUGIN_MARKETPLACES } from "@zcode/shared";
+import { DEFAULT_PLUGIN_MARKETPLACES } from "@mythic-harness/shared";
 import { getE2EAppDataPaths } from "./desktop-app.js";
 
 export const PLUGIN_RUNTIME_ENV_MARKETPLACE_ID = "e2e-plugin-runtime-env-market";
@@ -36,7 +36,7 @@ export async function createPluginRuntimeEnvFixture(
       "secret-verifier": {
         type: "stdio",
         command: "node",
-        args: ["${ZCODE_PLUGIN_ROOT}/server.mjs"],
+        args: ["${MYTHIC_HARNESS_PLUGIN_ROOT}/server.mjs"],
         env: {
           [PLUGIN_RUNTIME_ENV_VARIABLE]: `\${${PLUGIN_RUNTIME_ENV_VARIABLE}}`,
         },
@@ -76,7 +76,7 @@ export async function createPluginRuntimeEnvFixture(
 }
 
 async function primeDefaultPluginMarketplacesForE2E(homeDir: string): Promise<void> {
-  const path = join(homeDir, ".zcode", "cli", "plugins", "known_marketplaces.json");
+  const path = join(homeDir, ".mythic-harness", "cli", "plugins", "known_marketplaces.json");
   const existing = await readKnownMarketplaceRecords(path);
   const now = new Date().toISOString();
   const byId = new Map(existing.map((record) => [record.id, record]));

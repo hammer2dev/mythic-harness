@@ -1,4 +1,4 @@
-import { TID_BROWSER_WEBVIEW } from "@zcode/shared/test-ids";
+import { TID_BROWSER_WEBVIEW } from "@mythic-harness/shared/test-ids";
 import {
   clickOpenTabBrowserItem,
   ensureSidePaneEntryVisible,
@@ -215,7 +215,7 @@ async function registerDetachedBrowserTab(
   const result = (await browser.executeAsync(
     async (targetTabId, guestId, targetWorkspaceKey, done) => {
       try {
-        const bridge = (window as Window & { zcode?: BrowserTestBridge }).zcode;
+        const bridge = (window as Window & { mythicHarness?: BrowserTestBridge }).mythicHarness;
         const attached = await bridge?.browserViewAttachGuest?.({
           key: targetTabId,
           webContentsId: guestId,
@@ -249,13 +249,13 @@ function readActiveWorkspaceKey(): Promise<string | null> {
   return browser.execute(() => {
     const bridge = (
       window as Window & {
-        __zcodeTabStoreE2E?: {
+        __mythicHarnessTabStoreE2E?: {
           getState?: () => {
             activeWorkspacePath?: string | null;
           };
         };
       }
-    ).__zcodeTabStoreE2E;
+    ).__mythicHarnessTabStoreE2E;
     const state = bridge?.getState?.();
     return state?.activeWorkspacePath?.trim() || state?.activeWorkspacePath || null;
   });

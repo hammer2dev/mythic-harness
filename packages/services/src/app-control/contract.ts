@@ -3,11 +3,11 @@ import type {
   AppScope,
   AppSessionRef,
   AppTrustedContext,
-} from "@zcode/session-control/contracts";
-import type { ConversationInputSource } from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/session-control/contracts";
+import type { ConversationInputSource } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import type { IProjectService, ProjectTree } from "#src/project/contract.js";
-import type { IZCodeTaskService } from "#src/index.js";
-import type { IZCodeAgentService, ZCodeAgentWorkspaceTarget } from "#src/zcode-agent/zcodeAgent.js";
+import type { IMythicHarnessTaskService } from "#src/index.js";
+import type { IMythicHarnessAgentService, MythicHarnessAgentWorkspaceTarget } from "#src/mythic-harness-agent/mythicHarnessAgent.js";
 import type { IModelSelectionService } from "#src/model-provider/providerFacadeServices.js";
 import type { IWindowControllerService } from "#src/window-controller/windowController.js";
 
@@ -22,12 +22,12 @@ export interface AppControlCallerConnection {
 }
 
 /** 只由 Host 的活跃 CLI 连接构造；模型参数不能提供身份、权限或 bypass。 */
-export interface AppControlBinding extends ZCodeAgentWorkspaceTarget, AppControlCallerConnection {
+export interface AppControlBinding extends MythicHarnessAgentWorkspaceTarget, AppControlCallerConnection {
   callerSessionId: string;
   uiTarget?: string;
   turnId?: string;
   callId?: string;
-  trace?: import("@zcode/shared").ZCodeProtocolTrace;
+  trace?: import("@mythic-harness/shared").MythicHarnessProtocolTrace;
 }
 
 /**
@@ -84,7 +84,7 @@ export interface AppControlServiceDependencies {
   projects: IProjectService;
   discovery?: AppControlDiscoveryPort;
   tasks: Pick<
-    IZCodeTaskService,
+    IMythicHarnessTaskService,
     | "getTaskMeta"
     | "listTaskList"
     | "renameTask"
@@ -92,7 +92,7 @@ export interface AppControlServiceDependencies {
     | "archiveTask"
     | "unarchiveTask"
   >;
-  agent: IZCodeAgentService;
+  agent: IMythicHarnessAgentService;
   models: Pick<IModelSelectionService, "getView">;
   controller?: Pick<IWindowControllerService, "getTaskMeta" | "listTaskList" | "mutateTask">;
   navigation?: AppControlNavigationPort;

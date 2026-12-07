@@ -1,42 +1,42 @@
 import {
-  collectVisibleZCodeBackgroundTaskControlItems,
-  getZCodeBackgroundTaskControlItemElapsedMs,
-  isActiveZCodeBackgroundTaskControlItem,
-  parseZCodeBackgroundTaskControlItems,
-  type ZCodeBackgroundTaskControlItem,
-  type ZCodeBackgroundTaskControlStatus,
+  collectVisibleMythicHarnessBackgroundTaskControlItems,
+  getMythicHarnessBackgroundTaskControlItemElapsedMs,
+  isActiveMythicHarnessBackgroundTaskControlItem,
+  parseMythicHarnessBackgroundTaskControlItems,
+  type MythicHarnessBackgroundTaskControlItem,
+  type MythicHarnessBackgroundTaskControlStatus,
 } from "./background-task-controls.js";
 
-export type ZCodeBackgroundBashJobStatus = ZCodeBackgroundTaskControlStatus;
-export type ZCodeBackgroundBashJob = ZCodeBackgroundTaskControlItem & {
+export type MythicHarnessBackgroundBashJobStatus = MythicHarnessBackgroundTaskControlStatus;
+export type MythicHarnessBackgroundBashJob = MythicHarnessBackgroundTaskControlItem & {
   taskKind: "bash";
 };
 
-export function parseZCodeBackgroundBashJobs(value: unknown): ZCodeBackgroundBashJob[] {
-  return parseZCodeBackgroundTaskControlItems(value).filter(isBackgroundBashJob);
+export function parseMythicHarnessBackgroundBashJobs(value: unknown): MythicHarnessBackgroundBashJob[] {
+  return parseMythicHarnessBackgroundTaskControlItems(value).filter(isBackgroundBashJob);
 }
 
-export function isActiveZCodeBackgroundBashJob(job: ZCodeBackgroundBashJob): boolean {
-  return isActiveZCodeBackgroundTaskControlItem(job);
+export function isActiveMythicHarnessBackgroundBashJob(job: MythicHarnessBackgroundBashJob): boolean {
+  return isActiveMythicHarnessBackgroundTaskControlItem(job);
 }
 
-export function getZCodeBackgroundBashJobElapsedMs(
-  job: ZCodeBackgroundBashJob,
+export function getMythicHarnessBackgroundBashJobElapsedMs(
+  job: MythicHarnessBackgroundBashJob,
   now = Date.now(),
 ): number {
-  return getZCodeBackgroundTaskControlItemElapsedMs(job, now);
+  return getMythicHarnessBackgroundTaskControlItemElapsedMs(job, now);
 }
 
-export function collectVisibleZCodeBackgroundBashJobs(
-  jobs: readonly ZCodeBackgroundBashJob[],
+export function collectVisibleMythicHarnessBackgroundBashJobs(
+  jobs: readonly MythicHarnessBackgroundBashJob[],
   now = Date.now(),
   thresholdMs = 30_000,
-): Array<ZCodeBackgroundBashJob & { elapsedMs: number }> {
-  return collectVisibleZCodeBackgroundTaskControlItems(jobs, now, thresholdMs) as Array<
-    ZCodeBackgroundBashJob & { elapsedMs: number }
+): Array<MythicHarnessBackgroundBashJob & { elapsedMs: number }> {
+  return collectVisibleMythicHarnessBackgroundTaskControlItems(jobs, now, thresholdMs) as Array<
+    MythicHarnessBackgroundBashJob & { elapsedMs: number }
   >;
 }
 
-function isBackgroundBashJob(job: ZCodeBackgroundTaskControlItem): job is ZCodeBackgroundBashJob {
+function isBackgroundBashJob(job: MythicHarnessBackgroundTaskControlItem): job is MythicHarnessBackgroundBashJob {
   return job.taskKind === "bash";
 }

@@ -14,7 +14,7 @@ import {
   taskGroupKey,
 } from "@/project-sidebar/grouped-view.js";
 import type { ProjectTask } from "@/project-sidebar/contract.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 export function TaskGroupTaskMenu({ task }: { task: ProjectTask }) {
@@ -22,7 +22,7 @@ export function TaskGroupTaskMenu({ task }: { task: ProjectTask }) {
   const workspaceReadOnly = useOptionalTabStore((state) =>
     isWorkspaceReadOnly(state, task.workspacePath, undefined),
   );
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   if (!groups.available || task.archived || workspaceReadOnly) return null;
   const parent = groups.parents.get(taskGroupKey(task)) ?? null;
   const move = (groupId: string | null) => {

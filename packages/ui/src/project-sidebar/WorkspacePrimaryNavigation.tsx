@@ -9,14 +9,14 @@ import {
   Puzzle,
   Settings,
 } from "lucide-react";
-import { TID_TASK_SETTINGS_BUTTON } from "@zcode/shared/test-ids";
+import { TID_TASK_SETTINGS_BUTTON } from "@mythic-harness/shared/test-ids";
 import appLogoUrl from "@/assets/app-logo.png";
 import { Button } from "@/components/ui/button.js";
 import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/settings/SettingsPageParts.js";
 import { cn } from "@/components/lib/utils.js";
 import { ControlHintTooltip, SidebarTooltipProvider } from "@/ControlHintTooltip.js";
 import { useDynamicWorkflowAvailability } from "@/hooks/useDynamicWorkflowAvailability.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import type { EnvironmentWorkspaceSection, WorkspaceMainView } from "@/app-shell/types.js";
 import { WorkspaceBotChannelsTrigger } from "@/web-remote-control/index.js";
 
@@ -40,7 +40,7 @@ export function WorkspaceSecondaryNavigationTitle({
   active: WorkspacePrimaryView;
   className?: string;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const module = MODULES.find(({ id }) => id === active);
   if (!module) return null;
   return (
@@ -53,7 +53,7 @@ export function WorkspaceSecondaryNavigationTitle({
   );
 }
 
-const EVENT = "zcode:workspace-primary-view";
+const EVENT = "mythic-harness:workspace-primary-view";
 
 interface WorkspacePrimaryViewRequest {
   view: WorkspaceMainView;
@@ -104,7 +104,7 @@ export function WorkspacePrimaryNavigation({
   isDesktop?: boolean;
   sidebarToggle?: { expanded: boolean; onToggle: () => void; shortcutLabel: string };
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const { enabled: workflowEnabled } = useDynamicWorkflowAvailability();
   const toggleTitle = intl.formatMessage({ id: "workspaceSidebar.toggleSidebar" });
   const ToggleIcon = sidebarToggle?.expanded ? PanelLeftClose : PanelLeftOpen;

@@ -9,7 +9,7 @@ import {
   telemetryRendererContextSchema,
   type ArmsRumEnv,
   type TelemetryEventPayload,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import { app, ipcMain, shell } from "electron";
 import { dispatchExtensionNotification, dispatchTaskNotification } from "./desktopNotifications.js";
 import {
@@ -84,7 +84,7 @@ function isCodingPlanWebviewUrl(src: string | undefined): boolean {
     if (url.protocol !== "http:" && url.protocol !== "https:") return false;
     if (
       !isTrustedCodingPlanWebviewOrigin(url.origin, {
-        e2eStoreBridgeEnabled: process.env.VITE_ZCODE_E2E_STORE_BRIDGE === "1",
+        e2eStoreBridgeEnabled: process.env.VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE === "1",
       })
     ) {
       return false;
@@ -103,7 +103,7 @@ function isCodingPlanPaymentCallbackUrl(src: string | undefined): boolean {
     if (url.protocol !== "http:" && url.protocol !== "https:") return false;
     if (
       !isTrustedCodingPlanWebviewOrigin(url.origin, {
-        e2eStoreBridgeEnabled: process.env.VITE_ZCODE_E2E_STORE_BRIDGE === "1",
+        e2eStoreBridgeEnabled: process.env.VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE === "1",
       })
     ) {
       return false;
@@ -159,7 +159,7 @@ export function registerSharedIpcHandlers(options: {
     appVersion: string;
     armsEnv: ArmsRumEnv;
   };
-  /** 仅由 VITE_ZCODE_E2E_STORE_BRIDGE + test runner 双门禁打开。 */
+  /** 仅由 VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE + test runner 双门禁打开。 */
   finalArmsCustomEventE2EEnabled?: boolean;
 }) {
   function reportTelemetryEvent(rendererId: number, event: TelemetryEventPayload): void {

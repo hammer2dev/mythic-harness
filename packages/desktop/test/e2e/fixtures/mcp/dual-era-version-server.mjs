@@ -7,7 +7,7 @@ import { dirname } from "node:path";
 
 const requireFromBrowserUse = createRequire(
   new URL(
-    "../../../../../../apps/zcode-cli/packages/browser-use-plugin/package.json",
+    "../../../../../../apps/mythic-harness-cli/packages/browser-use-plugin/package.json",
     import.meta.url,
   ),
 );

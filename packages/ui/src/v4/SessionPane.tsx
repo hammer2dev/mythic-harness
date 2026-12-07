@@ -1,5 +1,5 @@
 import { GitBranchActionsHost } from "@/GitBranchSwitcher.js";
-import { completeNewModelSelection } from "@zcode/provider";
+import { completeNewModelSelection } from "@mythic-harness/provider";
 import { useSubagents } from "@/hooks/useSubagents.js";
 import { ToolPresentationCapabilitiesProvider } from "@/ToolCallBlocks/presentationCapabilities.js";
 import { V4_PRIMARY_PANE_ID } from "@/v4/paneLayoutStore.js";
@@ -9,7 +9,7 @@ import { isRequestVerificationConfigNetworkError } from "@/request-security-edit
 import { useShallow } from "zustand/react/shallow";
 import { resolveSelectionSideInheritedModel } from "@/lib/selectionSideInheritedModel.js";
 import { useStartPlanRecommendation } from "@/hooks/useStartPlanRecommendation.js";
-import type { SessionCreateSource } from "@zcode/shared";
+import type { SessionCreateSource } from "@mythic-harness/shared";
 import { reportSessionCreate } from "@/lib/sessionCreateTelemetry.js";
 import { getLocalTtftObserver } from "@/v4/telemetry/local-ttft/contract.js";
 import { BotGroupDeliveryProvider } from "@/v4/BotGroupDeliveryAction.js";
@@ -29,18 +29,18 @@ import {
 import { Hand } from "lucide-react";
 import {
   buildCustomSupplierKey,
-  ZCODE_AGENT_PROVIDER,
-} from "@zcode/shared";
-import { TID_CHAT_EMPTY, TID_V4_SESSION_PANE, testId } from "@zcode/shared/test-ids";
+  MYTHIC_HARNESS_AGENT_PROVIDER,
+} from "@mythic-harness/shared";
+import { TID_CHAT_EMPTY, TID_V4_SESSION_PANE, testId } from "@mythic-harness/shared/test-ids";
 import type {
   GitChangeSourceId,
   HighspeedCardSnapshot,
   HighspeedPrepareTurnResult,
   GitRepositorySummary,
   ModelSelection,
-  ZCodeProvider,
-  ZCodeTaskChangeSummary,
-} from "@zcode/shared";
+  MythicHarnessProvider,
+  MythicHarnessTaskChangeSummary,
+} from "@mythic-harness/shared";
 import type {
   AttachmentRef,
   CommandAck,
@@ -51,8 +51,8 @@ import type {
   SessionErrorInfo,
   SessionModelTransition,
   V4ConversationFileChangesResult,
-} from "@zcode/shared/zcode-protocol-v4";
-import { submissionModeSchema } from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import { submissionModeSchema } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import { logger } from "@/logger.js";
 import {
   PluginUiSessionProvider,
@@ -62,7 +62,7 @@ import {
 import { useExtensionWorkbenchPane } from "@/extension-slots/index.js";
 import { useCodingPlanBillingDiscountFromService } from "@/CodingPlanBillingDiscount.js";
 import { toast } from "@/components/ui/toast.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { OpenAutomationsMain } from "@/lib/taskNavigationHistory.js";
@@ -130,15 +130,15 @@ import {
 import { useWorkflowRunJournalSummaries } from "@/hooks/useWorkflowRunJournalSummaries.js";
 import { usePlanIdentitySnapshot } from "@/hooks/usePlanIdentitySnapshot.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { selectGenUiModelContext } from "@zcode/shared/gen-ui";
+import { selectGenUiModelContext } from "@mythic-harness/shared/gen-ui";
 import { useWorkspaceHomePath } from "@/hooks/useWorkspaceHomePath.js";
-import { prepareWorkspaceWithZCodeSessionService } from "@/hooks/useWorkspacePrepare.js";
+import { prepareWorkspaceWithMythicHarnessSessionService } from "@/hooks/useWorkspacePrepare.js";
 import {
   createCodingPlanFunnelContext,
   resolveCodingPlanEntryPlanState,
 } from "@/lib/codingPlanFunnelTelemetry.js";
-import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/zcodeCustomModelValue.js";
-import { parseModelPickerValue } from "@/lib/zcodeSessionProjection.js";
+import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/mythicHarnessCustomModelValue.js";
+import { parseModelPickerValue } from "@/lib/mythicHarnessSessionProjection.js";
 import { prepareComposerRecentReceipt } from "@/lib/composerRecent.js";
 import { useComposerClientNamespace } from "@/hooks/useServices.js";
 import {
@@ -167,8 +167,8 @@ import { projectSessionConfigToTaskConfigOptions } from "@/v4/composer/sessionCo
 import { useDraftRuntimeRebuildGate } from "@/v4/composer/useDraftRuntimeRebuildGate.js";
 import { useDraftModelReadinessGate } from "@/v4/composer/useDraftModelReadinessGate.js";
 import { useSettings } from "@/hooks/useSettingService.js";
-import { useZCodeStoreWithDefault } from "@/store/StoreProvider.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessStoreWithDefault } from "@/store/StoreProvider.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 import {
   ConversationComposer,
   type ConversationComposerSendOptions,
@@ -286,7 +286,7 @@ import {
   hasChatLoadingBlockingActiveWork,
   hasChatLoadingBlockingInteraction,
 } from "@/v4/chatLoadingVisibility.js";
-import type { ZCodeUiError } from "@/lib/zcodeUiError.js";
+import type { MythicHarnessUiError } from "@/lib/mythicHarnessUiError.js";
 import {
   isModelNotInRegistryError,
 } from "@/ChatErrorBanner.js";
@@ -355,7 +355,7 @@ export interface SessionPaneProps {
   attachmentSessionId?: string | null;
   /** Prompt 模板埋点当前仅覆盖 Desktop；Web / 手机远控保留 UI 行为但不触发该事件。 */
   isDesktop?: boolean;
-  provider?: ZCodeProvider;
+  provider?: MythicHarnessProvider;
   onSessionCreated?: (sessionId: string, origin?: "draft-promotion") => void;
   /** deleteSession：删除当前会话后回到 draft（shell 起新草稿）。 */
   onSessionDeleted?: () => void;
@@ -389,7 +389,7 @@ export interface SessionPaneProps {
   gitDirtyFileCount?: number;
   gitWorktreeReviewSourceId?: GitChangeSourceId | null;
   gitWorktreeChangeSummary?: { added: number; removed: number } | null;
-  activeTaskChangeSummary?: ZCodeTaskChangeSummary | null;
+  activeTaskChangeSummary?: MythicHarnessTaskChangeSummary | null;
   onRefreshGit?: () => void;
   onOpenGitReview?: (sourceId?: GitChangeSourceId) => void;
   onOpenBrowserUrl?: (url: string) => void;
@@ -449,7 +449,7 @@ const dismissedSessionErrorKeys = new Set<string>();
 function toComposerUiError(
   sessionId: string | null | undefined,
   error: SessionErrorInfo,
-): ZCodeUiError {
+): MythicHarnessUiError {
   return {
     code: error.code,
     message: error.message,
@@ -662,20 +662,20 @@ export function SessionPane({
     oauthService,
     modelSelectionService,
     usageStatsService,
-    zcodeSessionService,
-    zcodeTaskService,
+    mythicHarnessSessionService,
+    mythicHarnessTaskService,
   } = useServices();
-  const { intl, locale, localeResolved } = useZCodeIntl();
+  const { intl, locale, localeResolved } = useMythicHarnessIntl();
   const slashCommands = useSlashCommands(workspacePath, undefined);
   const baseWorkspaceServices = useBaseWorkspaceServices();
   const composerClientNamespace = useComposerClientNamespace();
-  const composerProjectId = useZCodeSessionStore(
+  const composerProjectId = useMythicHarnessSessionStore(
     (store) => store.getWorkspaceState(workspacePath, undefined).draftProjectId,
   );
-  const draftWorktreeEnabled = useZCodeSessionStore((store) =>
+  const draftWorktreeEnabled = useMythicHarnessSessionStore((store) =>
     Boolean(store.getWorkspaceState(workspacePath, undefined).draftWorktree),
   );
-  const viewWorktreeCreation = useZCodeSessionStore((state) => state.viewWorktreeCreation);
+  const viewWorktreeCreation = useMythicHarnessSessionStore((state) => state.viewWorktreeCreation);
   // worktree 被删除后，任务按"工作区目录失效"规则只读（docs/git/worktree.md §3.12）。
   const {
     cwd: sessionCwd,
@@ -692,7 +692,7 @@ export function SessionPane({
     () => resolveComposerScope(composerProjectId, undefined, composerClientNamespace),
     [composerProjectId, composerClientNamespace],
   );
-  const composerDraftGeneration = useZCodeSessionStore(
+  const composerDraftGeneration = useMythicHarnessSessionStore(
     (store) => store.getWorkspaceState(workspacePath, undefined).draftFocusVersion,
   );
   const pendingAtEntry = useMemo(() => {
@@ -803,7 +803,7 @@ export function SessionPane({
     isSessionPluginCatalogReady(state.status, sessionId, snapshot?.sessionId) &&
     rowsPartition !== null &&
     hasPluginReferenceRowsInPartition(rowsPartition);
-  // send_result 的落定信号：用户消息真正画进对话历史。z-code 没有乐观渲染，
+  // send_result 的落定信号：用户消息真正画进对话历史。mythic-harness 没有乐观渲染，
   // 气泡必须等投影回流出 userInput row 才出现，所以 ACK accepted 不能算发送完成。
   // 取 useEffect 而非 store 订阅回调 —— effect 在 DOM commit 之后跑，此刻气泡已在屏幕上。
   useEffect(() => {
@@ -825,7 +825,7 @@ export function SessionPane({
     [fileChanges, sessionId, snapshot?.logEpoch],
   );
   const [dismissedErrorKeys, setDismissedErrorKeys] = useState<readonly string[]>([]);
-  const [sendSubmissionError, setSendSubmissionError] = useState<ZCodeUiError | null>(null);
+  const [sendSubmissionError, setSendSubmissionError] = useState<MythicHarnessUiError | null>(null);
   const [dropTargetController, handleDropTargetControllerChange] = useConversationDropTarget(
     onDropTargetControllerChange,
   );
@@ -1264,7 +1264,7 @@ export function SessionPane({
     sessionId,
     snapshot,
   ]);
-  const workspaceConfigOptions = useZCodeSessionStore(
+  const workspaceConfigOptions = useMythicHarnessSessionStore(
     (store) => store.getWorkspaceState(workspacePath, undefined).configOptions,
   );
   useEffect(() => {
@@ -1280,7 +1280,7 @@ export function SessionPane({
     // Bug 原因：V4 session 配置只存在 ConversationSnapshot，legacy task 配置桶一直为空；
     // 用户从 custom model 会话新建任务时，startDraft 只能继承 workspace 默认模型。
     // 这里仅把权威配置叠到完整目录并按 task 缓存，不改变 session 或 workspace 事实源。
-    useZCodeSessionStore
+    useMythicHarnessSessionStore
       .getState()
       .setTaskConfigOptions(
         workspacePath,
@@ -1326,16 +1326,16 @@ export function SessionPane({
     // 生命周期边界，避免长时间 workbench 中 Set 随会话数增长。
     autoOpenedAssistantPptxKeysRef.current.clear();
   }, [sessionId, snapshot?.logEpoch, workspaceKey]);
-  const composerTextInsertRequest = useZCodeSessionStore(
+  const composerTextInsertRequest = useMythicHarnessSessionStore(
     (store) => store.getWorkspaceState(workspacePath, undefined).composerTextInsertRequest,
   );
-  const draftRuntimeInvalidationVersion = useZCodeSessionStore(
+  const draftRuntimeInvalidationVersion = useMythicHarnessSessionStore(
     (store) =>
       store.getWorkspaceState(workspacePath, undefined).draftRuntimeInvalidationVersion,
   );
   const handleExternalTextInsertApplied = useCallback(
     (requestId: number) => {
-      useZCodeSessionStore
+      useMythicHarnessSessionStore
         .getState()
         .clearComposerTextInsertRequest(workspacePath, requestId, undefined);
     },
@@ -1599,7 +1599,7 @@ export function SessionPane({
     // Selection View。旧预热会话冻结了早期 fallback，即使最新 View 已包含当前账号连接，
     // Renderer 也会永久停在旧模型。未发送且无显式选择的草稿不是执行事实；View 更新时
     // 回收并按最新选择事实重建，已显式选择和正式会话仍保持冻结。
-    useZCodeSessionStore.getState().invalidateDraftRuntime(workspacePath, undefined);
+    useMythicHarnessSessionStore.getState().invalidateDraftRuntime(workspacePath, undefined);
   }, [draftConfigRef, modelSelectionView?.revision, sessionId, workspacePath]);
   const recommendStartPlan = useStartPlanRecommendation(modelSelectionView);
   const createSubmissionFromComposer = useMemo(
@@ -1758,8 +1758,8 @@ export function SessionPane({
 
   // 注入模式对齐 PermissionDialog：theme/codePreviewSettings 在宿主取 store，
   // 经稳定引用的 rowContext 下发给 memo 行组件（MessageResponse/ToolCallBlocks）。
-  const theme = useZCodeStoreWithDefault((state) => state.theme, "system");
-  const codePreviewSettings = useZCodeStoreWithDefault(
+  const theme = useMythicHarnessStoreWithDefault((state) => state.theme, "system");
+  const codePreviewSettings = useMythicHarnessStoreWithDefault(
     (state) => state.codePreviewSettings,
     DEFAULT_CODE_PREVIEW_SETTINGS,
   );
@@ -1855,7 +1855,7 @@ export function SessionPane({
         type === "createSession"
           ? creationProjectId !== undefined
             ? creationProjectId
-            : useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+            : useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
                 .draftProjectId
           : undefined;
       // 必须早于第一次上行：transport error/renderer refresh 后仍有可查询线索。
@@ -1881,12 +1881,12 @@ export function SessionPane({
               taskGroupId:
                 creationTaskGroupId !== undefined
                   ? creationTaskGroupId
-                  : useZCodeSessionStore
+                  : useMythicHarnessSessionStore
                       .getState()
                       .getWorkspaceState(workspacePath, undefined).draftTaskGroupId,
               sessionCreateSource:
                 sessionCreateSource ??
-                useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+                useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
                   .draftCreateSource,
             }
           : recentReceipt
@@ -1897,12 +1897,12 @@ export function SessionPane({
                       projectId: recentScope.projectId,
                       taskGroupId:
                         creationTaskGroupId ??
-                        useZCodeSessionStore
+                        useMythicHarnessSessionStore
                           .getState()
                           .getWorkspaceState(workspacePath, undefined).draftTaskGroupId,
                       sessionCreateSource:
                         sessionCreateSource ??
-                        useZCodeSessionStore
+                        useMythicHarnessSessionStore
                           .getState()
                           .getWorkspaceState(workspacePath, undefined).draftCreateSource,
                     }
@@ -2418,7 +2418,7 @@ export function SessionPane({
         let replacesChildSessionId: string | undefined;
         if (targetChildSessionId) {
           try {
-            await zcodeSessionService.readSession({
+            await mythicHarnessSessionService.readSession({
               workspacePath,
               sessionId: targetChildSessionId,
               messageLimit: 1,
@@ -2492,7 +2492,7 @@ export function SessionPane({
       sessionId,
       workspaceKey,
       workspacePath,
-      zcodeSessionService,
+      mythicHarnessSessionService,
     ],
   );
 
@@ -2784,7 +2784,7 @@ export function SessionPane({
   );
 
   /**
-   * 「让 ZCode 帮我提炼保存」那条用户消息的发送口（docs/dynamic-workflow/transcript-and-notifications.md
+   * 「让 MythicHarness 帮我提炼保存」那条用户消息的发送口（docs/dynamic-workflow/transcript-and-notifications.md
    * 「The message the lead sends」）：与中枢的「提升为全局」同一条先例——GUI 写、自动发、用户不再确认。
    *
    * 经 ref 转一手而不是直接引 `handleSendText`：后者定义在本文件更下面，而 rowContext 的 memo
@@ -2795,7 +2795,7 @@ export function SessionPane({
     const send = sendTextRef.current;
     if (send === null) throw new Error("send path not mounted");
     const result = await send(text);
-    // 被挡下（会话忙着确认别的、队列暂停待确认）就不是「已交给 ZCode」：抛回弹层，让它留在原处。
+    // 被挡下（会话忙着确认别的、队列暂停待确认）就不是「已交给 MythicHarness」：抛回弹层，让它留在原处。
     if (result !== "sent") throw new Error(`workflow save request not sent: ${result}`);
   }, []);
 
@@ -3025,7 +3025,7 @@ export function SessionPane({
       : null,
   );
   const openPluginUi = useOpenPluginUi();
-  const pluginUiOpenRequest = useZCodeSessionStore(
+  const pluginUiOpenRequest = useMythicHarnessSessionStore(
     (store) => store.getWorkspaceState(workspacePath, undefined).pluginUiOpenRequest,
   );
   useEffect(() => {
@@ -3037,7 +3037,7 @@ export function SessionPane({
       readOnly
     )
       return;
-    const store = useZCodeSessionStore.getState();
+    const store = useMythicHarnessSessionStore.getState();
     // 请求归属原草稿代际；StrictMode 重放与配置变化不能让旧请求打开新会话。
     if (
       store.getWorkspaceState(workspacePath, undefined).pluginUiOpenRequest !==
@@ -3333,7 +3333,7 @@ export function SessionPane({
   const readGroupedDraftId = useCallback(
     () =>
       String(
-        useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+        useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
           .draftFocusVersion,
       ),
     [workspacePath],
@@ -3586,12 +3586,12 @@ export function SessionPane({
       // （docs/git/worktree.md §8.1）。这里只交出命令，进度与结果都来自 Host 的创建记录。
       const draftWorktree =
         sessionId === null
-          ? useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+          ? useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
               .draftWorktree
           : null;
       if (draftWorktree) {
         const service = baseWorkspaceServices.managedWorktreeService;
-        const projectId = useZCodeSessionStore
+        const projectId = useMythicHarnessSessionStore
           .getState()
           .getWorkspaceState(workspacePath, undefined).draftProjectId;
         if (!service || !projectId) return "blocked" as const;
@@ -3809,7 +3809,7 @@ export function SessionPane({
 
   const dispatchSendText = useCallback(
     (text: string, options?: ConversationComposerSendOptions) => {
-      const createSource = useZCodeSessionStore
+      const createSource = useMythicHarnessSessionStore
         .getState()
         .getWorkspaceState(workspacePath, undefined).draftCreateSource;
       const submissionOptions = {
@@ -3821,7 +3821,7 @@ export function SessionPane({
       const highspeedOrigin = captureHighspeedPaneOrigin();
       const taskGroupId =
         sessionId === null
-          ? useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+          ? useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
               .draftTaskGroupId
           : undefined;
       // followupMode 仍通过 Session CAS 同步；模型和模式已封装进 Submission，不再
@@ -3891,7 +3891,7 @@ export function SessionPane({
         // 这里把 admission 前失败收口为 pane-local 错误横幅，不改变 desktop continuous 或
         // Web remote replayable 的发送/恢复语义，草稿仍由 Composer 原路径保留。
         setSendSubmissionError({
-          code: runtimeModelUnavailable ? "ZCODE_RUNTIME_MODEL_UNAVAILABLE" : "SEND_FAILED",
+          code: runtimeModelUnavailable ? "MYTHIC_HARNESS_RUNTIME_MODEL_UNAVAILABLE" : "SEND_FAILED",
           message: runtimeModelUnavailable
             ? detail
             : intl.formatMessage({ id: "chat.error.sendFailed" }),
@@ -3997,7 +3997,7 @@ export function SessionPane({
       newText: string,
       attachments?: readonly AttachmentRef[],
       workspaceMode: "preserve" | "rewind" = "preserve",
-      conversationQuotes?: import("@zcode/shared").ConversationSelectionText[],
+      conversationQuotes?: import("@mythic-harness/shared").ConversationSelectionText[],
       submission?: ComposerSubmissionConfig | null,
       // 只有 composer 的真实用户提交携带；配置读取失败后的自动重发不计入编辑埋点。
       telemetrySeed?: ConversationPromptTelemetrySeed,
@@ -4710,7 +4710,7 @@ export function SessionPane({
       if (!decoded?.providerId) {
         return;
       }
-      const displayProvider = provider ?? ZCODE_AGENT_PROVIDER;
+      const displayProvider = provider ?? MYTHIC_HARNESS_AGENT_PROVIDER;
       let modelValue = value;
       if (!decoded.modelName) {
         const fallbackModel =
@@ -4733,7 +4733,7 @@ export function SessionPane({
         provider: modelSelection.providerId,
         model: modelSelection.modelId,
       });
-      const store = useZCodeSessionStore.getState();
+      const store = useMythicHarnessSessionStore.getState();
       store.setModelSelectionResolution(
         workspacePath,
         {
@@ -4751,16 +4751,16 @@ export function SessionPane({
       });
 
       try {
-        await zcodeTaskService.restartWorkspaceProcess({
+        await mythicHarnessTaskService.restartWorkspaceProcess({
           workspacePath,
           provider: displayProvider,
           bumpRuntimeEpoch: true,
         });
 
-        const prepareResult = await prepareWorkspaceWithZCodeSessionService({
+        const prepareResult = await prepareWorkspaceWithMythicHarnessSessionService({
           workspacePath,
           provider: displayProvider,
-          zcodeSessionService,
+          mythicHarnessSessionService,
         });
         handleDraftSelectModel(modelSelection.providerId, modelSelection.modelId);
         store.setConfigOptions(workspacePath, prepareResult.configOptions ?? [], undefined);
@@ -4789,8 +4789,8 @@ export function SessionPane({
       sessionId,
       showModelChangeNotice,
       workspacePath,
-      zcodeSessionService,
-      zcodeTaskService,
+      mythicHarnessSessionService,
+      mythicHarnessTaskService,
     ],
   );
 
@@ -4918,9 +4918,9 @@ export function SessionPane({
       )
         return;
       try {
-        await zcodeTaskService.restartWorkspaceProcess({
+        await mythicHarnessTaskService.restartWorkspaceProcess({
           workspacePath,
-          provider: provider ?? ZCODE_AGENT_PROVIDER,
+          provider: provider ?? MYTHIC_HARNESS_AGENT_PROVIDER,
           bumpRuntimeEpoch: true,
         });
         await lease?.store.retry();
@@ -4934,7 +4934,7 @@ export function SessionPane({
     state.lifecycle?.state,
     confirmLifecycleRecovery,
     intl,
-    zcodeTaskService,
+    mythicHarnessTaskService,
     workspacePath,
     provider,
   ]);
@@ -5049,7 +5049,7 @@ export function SessionPane({
     ? (state.editPresentation?.rows ?? timelineSnapshot.rows)
     : null;
   // worktree 创建视图盖在本会话上，直到时间线出现内容或订阅出错（docs/git/worktree.md §3.3）。
-  const finishWorktreeHandoff = useZCodeSessionStore((store) => store.finishWorktreeHandoff);
+  const finishWorktreeHandoff = useMythicHarnessSessionStore((store) => store.finishWorktreeHandoff);
   const timelineHasRows = (timelineRows?.totalCount ?? 0) > 0;
   useEffect(() => {
     if (sessionId && (timelineHasRows || errored))
@@ -5147,7 +5147,7 @@ export function SessionPane({
   // Bug 根因：当前显示哪条错误与「关闭」归谁曾在两处分别判断——渲染按「未关闭」状态取横幅，关闭处理却按
   // 原始状态分支；用户关掉模型失效横幅后，后续投影错误横幅的关闭按钮会一直落到已关闭的那条上而失效。
   // 这里把显示与关闭动作在同一处派生，两者不可能再分叉。
-  const composerBanner = useMemo<{ error: ZCodeUiError; dismiss: () => void } | null>(() => {
+  const composerBanner = useMemo<{ error: MythicHarnessUiError; dismiss: () => void } | null>(() => {
     if (draftModelReadinessError) {
       return { error: draftModelReadinessError, dismiss: dismissDraftModelReadinessError };
     }
@@ -5650,7 +5650,7 @@ export function SessionPane({
     </ConversationBottomDockTransition>
   ) : null;
 
-  const { agents: presentationAgents } = useSubagents(workspacePath, ZCODE_AGENT_PROVIDER);
+  const { agents: presentationAgents } = useSubagents(workspacePath, MYTHIC_HARNESS_AGENT_PROVIDER);
   const agentPresentationCapabilities = useMemo(
     () => createAgentPresentationCapabilities(presentationAgents),
     [presentationAgents],

@@ -29,7 +29,7 @@ import {
   selectUpstreamThoughtLevelValue,
 } from "#e2e/helpers/upstream-provider";
 const evidence: unknown[] = [];
-const out = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+const out = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
 
 async function installProbe() {
   await browser.execute(() => {
@@ -77,7 +77,7 @@ async function installProbe() {
           (node) => node.innerText,
         ),
         rowCount: pane?.querySelectorAll("[data-row-id]").length,
-        activeWorkspace: w.__zcodeTabStoreE2E?.getState().activeWorkspacePath,
+        activeWorkspace: w.__mythicHarnessTabStoreE2E?.getState().activeWorkspacePath,
         centered: composer?.classList.contains("max-w-2xl"),
         stop: Boolean(pane?.querySelector('[data-testid="v4-stop"]')),
         x: rect?.x,
@@ -282,7 +282,7 @@ describe("SSV01/02/04 后台运行 session 的切换稳定性", () => {
       expect(returned.some((sample: any) => sample.stop)).toBe(true);
       expect(
         returned.filter((sample: any) =>
-          /询问任何|Ask (?:ZCode )?anything|开始新|新任务/.test(sample.placeholder ?? ""),
+          /询问任何|Ask (?:Mythic-Harness )?anything|开始新|新任务/.test(sample.placeholder ?? ""),
         ),
       ).toEqual([]);
       expect(new Set(returned.map((sample: any) => sample.editor)).size).toBe(1);

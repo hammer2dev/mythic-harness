@@ -13,7 +13,7 @@ export async function startConversationModelProviderReplayServer(
   captureName = caseName,
 ): Promise<UpstreamReplayServer> {
   const captureDir = resolve(
-    process.env.ZCODE_E2E_NETWORK_CAPTURE_DIR?.trim() ||
+    process.env.MYTHIC_HARNESS_E2E_NETWORK_CAPTURE_DIR?.trim() ||
       resolve(homedir(), "..", ".e2e-network-capture"),
   );
   const server = await startUpstreamReplayServer({

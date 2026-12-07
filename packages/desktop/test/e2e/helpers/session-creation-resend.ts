@@ -3,7 +3,7 @@ import { readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import type { CommandEnvelope } from "@zcode/shared/zcode-protocol-v4";
+import type { CommandEnvelope } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { createWorkerSelectionIntegration } from "#e2e/helpers/worker-selection-integration";
 
@@ -39,7 +39,7 @@ DatabaseSync.prototype.prepare = function(sql) {
 };
 `,
   );
-  const configPath = join(homeDir, ".zcode/cli/config.json");
+  const configPath = join(homeDir, ".mythic-harness/cli/config.json");
   const originalConfig = await readFile(configPath).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -70,7 +70,7 @@ DatabaseSync.prototype.prepare = function(sql) {
         }`,
       );
     }
-    const database = new DatabaseSync(join(homeDir, ".zcode/cli/db/db.sqlite"), { readOnly: true });
+    const database = new DatabaseSync(join(homeDir, ".mythic-harness/cli/db/db.sqlite"), { readOnly: true });
     try {
       const input = database.prepare("SELECT * FROM session_input WHERE id=?").get(receipt.inputId);
       assert.equal(input?.status, "admitted");

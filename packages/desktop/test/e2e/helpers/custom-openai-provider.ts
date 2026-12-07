@@ -1,4 +1,4 @@
-import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@zcode/shared/test-ids";
+import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clickTestIdByDom,
@@ -87,7 +87,7 @@ export async function refreshSeededOpenAIProvidersThroughSettings(
   providerNames: readonly string[],
   options: { workspacePath?: string | null } = {},
 ) {
-  // 根因：全局草稿可处于未分类目录，设置返回不会跳到固定 ZCodeProject；旧 helper 因此白等 30 秒。
+  // 根因：全局草稿可处于未分类目录，设置返回不会跳到固定 MythicHarnessProject；旧 helper 因此白等 30 秒。
   // 记录调用时的导航 owner，显式指定返回目标的调用仍保持原语义。
   const workspacePath =
     options.workspacePath ||
@@ -95,9 +95,9 @@ export async function refreshSeededOpenAIProvidersThroughSettings(
       () =>
         (
           window as Window & {
-            __zcodeTabStoreE2E?: { getState?: () => { activeWorkspacePath?: string | null } };
+            __mythicHarnessTabStoreE2E?: { getState?: () => { activeWorkspacePath?: string | null } };
           }
-        ).__zcodeTabStoreE2E?.getState?.().activeWorkspacePath ?? null,
+        ).__mythicHarnessTabStoreE2E?.getState?.().activeWorkspacePath ?? null,
     )) ||
     DEFAULT_WORKSPACE;
   await openModelProviderSettings();

@@ -1,4 +1,4 @@
-import type { AppSettings } from "@zcode/shared";
+import type { AppSettings } from "@mythic-harness/shared";
 
 export function normalizeSettingsPatch(patch: Partial<AppSettings>): Partial<AppSettings> {
   const normalizedPatch = { ...patch };
@@ -69,13 +69,13 @@ export function normalizeSettingsPatch(patch: Partial<AppSettings>): Partial<App
   }
 
   if (
-    "zcodeEndpointOrigin" in normalizedPatch &&
-    typeof normalizedPatch.zcodeEndpointOrigin === "string"
+    "mythicHarnessEndpointOrigin" in normalizedPatch &&
+    typeof normalizedPatch.mythicHarnessEndpointOrigin === "string"
   ) {
     // 非生产 endpoint override 需要支持 Reset 清空；RPC/JSON 对 undefined 不稳定时，用空串也能回到默认生产域。
-    const trimmedZCodeEndpointOrigin = normalizedPatch.zcodeEndpointOrigin.trim();
-    normalizedPatch.zcodeEndpointOrigin =
-      trimmedZCodeEndpointOrigin.length > 0 ? trimmedZCodeEndpointOrigin : undefined;
+    const trimmedMythicHarnessEndpointOrigin = normalizedPatch.mythicHarnessEndpointOrigin.trim();
+    normalizedPatch.mythicHarnessEndpointOrigin =
+      trimmedMythicHarnessEndpointOrigin.length > 0 ? trimmedMythicHarnessEndpointOrigin : undefined;
   }
 
   if (

@@ -1,4 +1,7 @@
-import { TID_CHAT_TOOL_CALL_BLOCK, TID_TOOL_SUMMARY_TRIGGER } from "@zcode/shared/test-ids";
+import {
+  TID_CHAT_TOOL_CALL_BLOCK,
+  TID_TOOL_SUMMARY_TRIGGER,
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   expectNoUpstreamRequestForTextWithin,
@@ -6,9 +9,7 @@ import {
 } from "#e2e/helpers/conversation-session-network";
 import {
   prepareV4ConversationE2E,
-  sendV4Prompt,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
+  sendV4PromptAndWaitAccepted,
 } from "#e2e/helpers/v4-conversation";
 import {
   expandAssistantHistoriesWithContent,
@@ -43,9 +44,11 @@ describe("会话区 AskUserQuestion 多题 custom input Enter E2E", () => {
     const firstAnswer = `${FIRST_ANSWER_MARKER}_${runId}`;
     const secondAnswer = `${SECOND_ANSWER_MARKER}_${runId}`;
 
-    await sendV4Prompt(prompt);
-    await waitForV4ComposerText("", "AskUserQuestion 多题首发后输入框没有清空");
-    await waitForV4UserMessageContaining(`${PROMPT_MARKER}_${runId}`);
+    await sendV4PromptAndWaitAccepted(
+      prompt,
+      `${PROMPT_MARKER}_${runId}`,
+      "AskUserQuestion 首发未被会话接受",
+    );
     await waitForToolCallBlockByToolName("AskUserQuestion", 60000);
 
     await waitForElicitationDialogContaining(FIRST_QUESTION_MARKER);

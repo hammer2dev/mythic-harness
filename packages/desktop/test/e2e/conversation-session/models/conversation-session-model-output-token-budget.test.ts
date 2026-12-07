@@ -251,7 +251,7 @@ async function waitForSuccessfulModelIo(input: {
   querySource: "compact" | "main_turn";
   sessionId?: string;
 }): Promise<ModelIoMatch> {
-  const debugDir = join(paths.homeDir, ".zcode", "cli", "debug");
+  const debugDir = join(paths.homeDir, ".mythic-harness", "cli", "debug");
   let matched: ModelIoMatch | null = null;
   await browser.waitUntil(
     async () => {
@@ -302,7 +302,7 @@ async function waitForSuccessfulModelIo(input: {
 }
 
 async function waitForAutoCompactDecision(sessionId: string): Promise<Record<string, unknown>> {
-  const logDir = process.env.ZCODE_LOG_DIR?.trim() || join(paths.homeDir, ".zcode", "cli", "log");
+  const logDir = process.env.MYTHIC_HARNESS_LOG_DIR?.trim() || join(paths.homeDir, ".mythic-harness", "cli", "log");
   let matched: Record<string, unknown> | null = null;
   await browser.waitUntil(
     async () => {

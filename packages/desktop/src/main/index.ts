@@ -1,4 +1,4 @@
-import { resolvePreinstalledToolsRelease } from "@zcode/shared/preinstalled-tools";
+import { resolvePreinstalledToolsRelease } from "@mythic-harness/shared/preinstalled-tools";
 import {
   spawnPreinstalledToolsProcess,
   loadPreinstalledToolsCatalog,
@@ -68,11 +68,12 @@ import {
   buildRuntimeProcessEnvPatch,
   captureLoginShellEnvSnapshot,
   getConversationWorkspaceDir,
+  getBootstrapSettingsFilePath,
   getDataBaseDir,
-  getZCodeDataRootDir,
+  getMythicHarnessDataRootDir,
   normalizeRuntimeProcessEnv,
   setDataBaseDir,
-} from "@zcode/services/node";
+} from "@mythic-harness/services/node";
 import {
   desktopMenuMessageIds,
   type HostQuitBlocker,
@@ -80,19 +81,19 @@ import {
   type AppSettings,
   type appSettingsPatchSchema,
   PlatformChannels,
-  ZCODE_ENV,
-  ZCODE_PRODUCT_FLAVOR,
-  ZCODE_AUTO_UPDATE_ENABLED,
-  DEFAULT_ZCODE_ENDPOINT_ORIGIN,
+  MYTHIC_HARNESS_ENV,
+  MYTHIC_HARNESS_PRODUCT_FLAVOR,
+  MYTHIC_HARNESS_AUTO_UPDATE_ENABLED,
+  DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
   DEFAULT_LOCALE,
-  TEST_ZCODE_ENDPOINT_ORIGIN,
-  ZCODE_VERSION,
-  resolveZCodeEndpointOrigin,
+  TEST_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
+  MYTHIC_HARNESS_VERSION,
+  resolveMythicHarnessEndpointOrigin,
   shouldEnableE2ETestBridge,
   type UpdateStatePayload,
   type TelemetryEventPayload,
   HostMessageTypes,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import { logger, flushLocalTtftLogs } from "./logger.js";
 import { markMainLaunchAppReady } from "./desktopLaunchMarks.js";
 import { createCuaPipFocusRouter, resolveCuaPipWindowKey } from "./cuaPipFocusRouter.js";
@@ -141,7 +142,7 @@ import {
   getDesktopMenuLabel as getDesktopMenuLabelByLocale,
   rebuildApplicationMenu,
   resolveSystemApplicationLocale,
-  updateZCodeStdioTapDevMenuState,
+  updateMythicHarnessStdioTapDevMenuState,
 } from "./desktopApplicationMenu.js";
 import { applyAppIcon, guardWindowNavigation } from "./desktopWindowChrome.js";
 import { resolveWindowsAppUserModelIdForFlavor } from "../../scripts/desktop-product-identity.mjs";
@@ -164,12 +165,12 @@ import {
   syncApplicationUnreadBadge,
   handleDesktopWindowCloseRequest,
 } from "./desktopWindowLifecycle.js";
-import { resolveZCodeBuiltinProviderConfigFilePath } from "./desktopProviderConfig.js";
+import { resolveMythicHarnessBuiltinProviderConfigFilePath } from "./desktopProviderConfig.js";
 import {
   getCredentialsDir,
   loadHostProcessEnvFromLocalFiles,
   resolveBundledGlmBinaryPath,
-  resolveZCodeEndpointEnvBaseOrigin,
+  resolveMythicHarnessEndpointEnvBaseOrigin,
   desktopRuntimeEnv,
   resolvePreinstalledEntryShimPath,
   runtimeApplicationName,
@@ -235,9 +236,9 @@ import {
 } from "./desktopResourceTelemetry.js";
 import { registerRendererHeapSampleIpc } from "./processResourceRendererHeapSource.js";
 import {
-  registerDesktopZCodeDataSizeTelemetry,
-  stopDesktopZCodeDataSizeTelemetry,
-} from "./desktopZCodeDataSizeTelemetry.js";
+  registerDesktopMythicHarnessDataSizeTelemetry,
+  stopDesktopMythicHarnessDataSizeTelemetry,
+} from "./desktopMythicHarnessDataSizeTelemetry.js";
 import { configureDesktopMcpTelemetry, reportMcpTelemetryToArms } from "./desktopMcpTelemetry.js";
 import {
   configureDesktopNetworkTelemetry,
@@ -251,7 +252,7 @@ import {
   createEmbeddedBrowserPermissionUiBridge,
   setActiveEmbeddedBrowserPermissionUiBridge,
 } from "./embeddedBrowserPermissionUiBridge.js";
-import { mapZCodeEnvToArmsRumEnv } from "@zcode/shared";
+import { mapMythicHarnessEnvToArmsRumEnv } from "@mythic-harness/shared";
 import {
   findWindowsProcessesReferencingResourceMarkers,
   probeWindowsPackagedResourceWritable,
@@ -269,7 +270,7 @@ import {
 import {
   enablePrivateFileKeyFallback,
   observeCredentialKeyFailures,
-} from "@zcode/shared/credential-security";
+} from "@mythic-harness/shared/credential-security";
 
 // 修复原因：3.18.2 Windows 用户 Credential Manager 已满时 CredWrite 失败，日志只有统一的
 // “System credential storage is unavailable”，分不清模块加载、系统库读写还是文件层，
@@ -309,9 +310,9 @@ registerLocalMediaPreviewScheme(protocol, [
 const localMediaPreviewPathRegistry = createLocalMediaPreviewPathRegistry();
 
 // e2e 由 Chromedriver 管理远程调试端口；如果这里继续固定到 9229，
-// 会和开发态已打开的 ZCode Dev 抢端口，导致 WebDriver session 创建前白屏超时。
+// 会和开发态已打开的 MythicHarness Dev 抢端口，导致 WebDriver session 创建前白屏超时。
 // 仅本地开发运行默认开启远程调试端口，并允许 e2e 通过环境变量交给 Chromedriver 接管。
-if (!app.isPackaged && process.env.ZCODE_DISABLE_FIXED_REMOTE_DEBUGGING_PORT !== "1") {
+if (!app.isPackaged && process.env.MYTHIC_HARNESS_DISABLE_FIXED_REMOTE_DEBUGGING_PORT !== "1") {
   app.commandLine.appendSwitch("remote-debugging-port", "9229");
 }
 
@@ -610,7 +611,7 @@ async function runBrowserCommandOnView(params: {
 let currentDesktopZoomLevel = 0;
 let currentDesktopWindowSize: DesktopWindowSize | undefined;
 const preloadPath = join(import.meta.dirname, "../preload/index.cjs");
-const settingsFile = join(homedir(), ".zcode", "v2", "setting.json");
+const settingsFile = getBootstrapSettingsFilePath();
 let activeAppShutdownPolicy = resolveAppShutdownPolicy("normal", process.platform);
 let activeAppShutdownKind: AppShutdownKind | null = null;
 const WINDOWS_AGENT_FORCE_KILL_TIMEOUT_MS = 2_000;
@@ -764,11 +765,11 @@ const appLaunchGate = createAppLaunchGate();
 const appLaunchCoordinator = createAppLaunchCoordinator(appLaunchGate);
 const appTelemetryCredentialService = createCredentialService();
 const autoUpdateCredentialService = createCredentialService();
-async function resolveCurrentZCodeEndpointOrigin() {
-  return resolveZCodeEndpointOrigin({
-    env: ZCODE_ENV,
-    envBaseOrigin: resolveZCodeEndpointEnvBaseOrigin(hostProcessLocalEnv),
-    overrideOrigin: (await mainSettingService.get()).zcodeEndpointOrigin,
+async function resolveCurrentMythicHarnessEndpointOrigin() {
+  return resolveMythicHarnessEndpointOrigin({
+    env: MYTHIC_HARNESS_ENV,
+    envBaseOrigin: resolveMythicHarnessEndpointEnvBaseOrigin(hostProcessLocalEnv),
+    overrideOrigin: (await mainSettingService.get()).mythicHarnessEndpointOrigin,
   });
 }
 let desktopContextPromptRollout: ReturnType<typeof createDesktopContextPromptRollout> | undefined;
@@ -821,7 +822,7 @@ const appTelemetryCore = createTelemetryCore({
   loadUserId: createTelemetryUserIdLoader(appTelemetryCredentialService),
   loadAuthorization: createTelemetryAuthorizationLoader(appTelemetryCredentialService),
   loadMarketingParams: createTelemetryMarketingParamsLoader(appTelemetryCredentialService),
-  resolveZCodeEndpointOrigin: resolveCurrentZCodeEndpointOrigin,
+  resolveMythicHarnessEndpointOrigin: resolveCurrentMythicHarnessEndpointOrigin,
   // 遥测的语言取 Main 的实时界面语言，不用 renderer 的 Intl 系统语言；未确定前不覆盖。
   resolveClientLanguage: resolveKnownApplicationLocale,
   fetchImpl: createDesktopTelemetryFetch({
@@ -861,7 +862,7 @@ function syncAppTelemetryInteractiveState(): void {
 app.on("browser-window-focus", (_event, win) => {
   syncAppTelemetryInteractiveState();
   rebuildMenu();
-  // 设置/更新等无 Host 的 ZCode 窗口也算前台：router 会先把旧 workspace Host 清成 null，
+  // 设置/更新等无 Host 的 MythicHarness 窗口也算前台：router 会先把旧 workspace Host 清成 null，
   // 再把无 Host 的新窗口事实静默丢弃，避免旧会话 PiP 继续显示。
   cuaPipFocusRouter.focusWindow(resolveCuaPipWindowKey(win));
 });
@@ -877,20 +878,20 @@ app.on("browser-window-created", (_event, win) => {
 const deviceMid = ensureDesktopDeviceMidSync();
 // 帮助和灰度共用当前凭据来源，但分别维护各自裁剪后的配置缓存。
 const readHelpConfig = createDesktopHelpConfigReader({
-  resolveZcodeJwtToken: () => autoUpdateCredentialService.load("zcodejwttoken"),
-  appVersion: ZCODE_VERSION || app.getVersion(),
+  resolveMythicHarnessJwtToken: () => autoUpdateCredentialService.load("mythicHarnessJwtToken"),
+  appVersion: MYTHIC_HARNESS_VERSION || app.getVersion(),
   deviceMid,
   getClientLanguage: () => currentApplicationLocale,
-  resolveEndpointOrigin: resolveCurrentZCodeEndpointOrigin,
+  resolveEndpointOrigin: resolveCurrentMythicHarnessEndpointOrigin,
 });
 // 同一个 /api/v1/client/configs fetcher 供两个灰度 rollout 共用（请求参数与鉴权完全一致，
 // 各自独立缓存/去重，服务端按 data.configs.<key> 区分功能）。
 const electronClientConfigsFetcher = createElectronDesktopContextPromptConfigFetcher({
-  resolveZcodeJwtToken: () => autoUpdateCredentialService.load("zcodejwttoken"),
-  appVersion: ZCODE_VERSION || app.getVersion(),
+  resolveMythicHarnessJwtToken: () => autoUpdateCredentialService.load("mythicHarnessJwtToken"),
+  appVersion: MYTHIC_HARNESS_VERSION || app.getVersion(),
   deviceMid,
   getClientLanguage: () => currentApplicationLocale,
-  resolveEndpointOrigin: resolveCurrentZCodeEndpointOrigin,
+  resolveEndpointOrigin: resolveCurrentMythicHarnessEndpointOrigin,
 });
 desktopContextPromptRollout = createDesktopContextPromptRollout({
   fetchConfig: electronClientConfigsFetcher,
@@ -902,7 +903,7 @@ const rendererActionTraceRollout = createRendererActionTraceRollout({
 });
 const localTtftExporter = createLocalTtftExporter({
   env: { ...hostProcessLocalEnv, ...process.env },
-  version: ZCODE_VERSION || app.getVersion(),
+  version: MYTHIC_HARNESS_VERSION || app.getVersion(),
   logger,
 });
 ipcMain.on(PlatformChannels.ReportLocalTtftBatch, (_event, batch: unknown) =>
@@ -1125,7 +1126,7 @@ async function prepareAppQuit(reason: string, kind: AppShutdownKind = "normal"):
   // Bug 根因：资源样本改为 5 分钟窗口后，退出仍直接 stop 会清空未满窗口的数据。
   // 退出时只排空已存在的角色 / Agent 内存窗口，不启动新采样、目录扫描或外部探针。
   stopDesktopResourceTelemetry({ flushPendingWindows: true });
-  stopDesktopZCodeDataSizeTelemetry();
+  stopDesktopMythicHarnessDataSizeTelemetry();
   stopDesktopNetworkTelemetry();
   disposeRendererActionTraceIpc?.();
   disposeRendererActionTraceIpc = undefined;
@@ -1199,7 +1200,7 @@ async function prepareAppQuit(reason: string, kind: AppShutdownKind = "normal"):
     })
     .finally(() => {
       // before-quit 是同步事件。只发 Dispose 就继续退出 main 的话，
-      // host 还没等到 agent 进程树的 SIGTERM/SIGKILL 兜底完成就被带走，zcode-cli 会被 init 接管成残留进程。
+      // host 还没等到 agent 进程树的 SIGTERM/SIGKILL 兜底完成就被带走，mythic-harness-cli 会被 init 接管成残留进程。
       // 这里先拦截第一次退出，等待 host 清理完成后再放行第二次 app.quit。
       hasPreparedAppQuit = true;
       appQuitPreparationInFlight = null;
@@ -1210,7 +1211,7 @@ async function prepareAppQuit(reason: string, kind: AppShutdownKind = "normal"):
 
 function exitPreparedApp(reason: string): never | void {
   logger.info(`[app-quit] exiting prepared app (${reason})`);
-  if (process.env.ZCODE_E2E_RUN_ID?.trim()) {
+  if (process.env.MYTHIC_HARNESS_E2E_RUN_ID?.trim()) {
     flushMainE2ECoverage((error) => {
       logger.warn("[e2e-coverage] main coverage flush failed", error);
     });
@@ -1432,7 +1433,7 @@ function shouldConfirmAppQuit() {
   // 开发环境里的普通会话经常需要重启 Electron，只在 production 下拦截，避免打断调试。
   // 正在创建的 worktree 关闭后无法恢复，任何环境都要确认。
   return (
-    (ZCODE_ENV === "production" && getRunningAgentSessionCount() > 0) ||
+    (MYTHIC_HARNESS_ENV === "production" && getRunningAgentSessionCount() > 0) ||
     getCreatingWorktreeCount() > 0
   );
 }
@@ -1465,7 +1466,7 @@ function confirmWindowCloseWithQuitBlockers(win: BrowserWindow): boolean {
 
 function confirmAppQuit(originWindow?: BrowserWindow | null) {
   if (!shouldConfirmAppQuit()) {
-    logger.info(`[app-quit] quit confirmation skipped in ${ZCODE_ENV}`);
+    logger.info(`[app-quit] quit confirmation skipped in ${MYTHIC_HARNESS_ENV}`);
     return true;
   }
 
@@ -1491,7 +1492,7 @@ function confirmAppQuit(originWindow?: BrowserWindow | null) {
     defaultId: 1,
     cancelId: 1,
     title: isZh ? "退出确认" : "Confirm Quit",
-    message: isZh ? "确认退出 Z Code?" : "Quit Z Code?",
+    message: isZh ? "确认退出 Mythic-Harness?" : "Quit Mythic-Harness?",
     detail: detailLines.join("\n"),
     icon: nativeImage.createFromPath(iconPath),
   };
@@ -1511,14 +1512,13 @@ async function executeDesktopCommandForApp(
     command,
     senderWindow,
     logger,
-    updateZCodeStdioTapDevMenuState,
+    updateMythicHarnessStdioTapDevMenuState,
     onDesktopZoomChanged: (zoomLevel) => {
       currentDesktopZoomLevel = clampDesktopZoomLevel(zoomLevel);
       rebuildMenu();
     },
     settingService: mainSettingService,
-    onZCodeEndpointChanged: handleZCodeEndpointChanged,
-    zcodeEndpointEnvBaseOrigin: resolveZCodeEndpointEnvBaseOrigin(hostProcessLocalEnv),
+    onMythicHarnessEndpointChanged: handleMythicHarnessEndpointChanged,
     onRelaunchApp: async () => {
       await prepareAppQuit("desktop-command-relaunch");
       app.relaunch();
@@ -1530,21 +1530,21 @@ async function executeDesktopCommandForApp(
   });
 }
 
-async function resolveZCodeEndpointSelection(): Promise<"production" | "test" | "custom"> {
-  if (ZCODE_ENV === "production") {
+async function resolveMythicHarnessEndpointSelection(): Promise<"production" | "test" | "custom"> {
+  if (MYTHIC_HARNESS_ENV === "production") {
     return "production";
   }
-  const origin = await resolveCurrentZCodeEndpointOrigin();
-  if (origin === DEFAULT_ZCODE_ENDPOINT_ORIGIN) {
+  const origin = await resolveCurrentMythicHarnessEndpointOrigin();
+  if (origin === DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN) {
     return "production";
   }
-  if (origin === TEST_ZCODE_ENDPOINT_ORIGIN) {
+  if (origin === TEST_MYTHIC_HARNESS_ENDPOINT_ORIGIN) {
     return "test";
   }
   return "custom";
 }
 
-async function handleZCodeEndpointChanged() {
+async function handleMythicHarnessEndpointChanged() {
   rebuildMenu();
 }
 
@@ -1583,11 +1583,11 @@ function resetShortcutRecordingForWebContents(webContentsId: number) {
 }
 
 function rebuildMenu() {
-  void Promise.all([resolveZCodeEndpointSelection(), mainSettingService.get()]).then(
-    ([zcodeEndpointSelection, settings]) => {
+  void Promise.all([resolveMythicHarnessEndpointSelection(), mainSettingService.get()]).then(
+    ([mythicHarnessEndpointSelection, settings]) => {
       rebuildApplicationMenu({
         currentApplicationLocale,
-        zcodeEndpointSelection,
+        mythicHarnessEndpointSelection,
         executeDesktopCommand: executeDesktopCommandForApp,
         currentZoomLevel: resolveFocusedDesktopZoomLevel(),
         // 菜单 accelerator 跟随用户快捷键设置（shortcutBindings 用户覆盖）
@@ -1783,7 +1783,7 @@ function openUpdateStatusWindow() {
       `[auto-update] update status window shown visible=${win.isVisible()} focused=${win.isFocused()} bounds=${JSON.stringify(win.getBounds())}`,
     );
   };
-  // 更新状态窗口同样挂载了 window.zcode preload，导航守卫与主窗口共用同一判定。
+  // 更新状态窗口同样挂载了 window.mythicHarness preload，导航守卫与主窗口共用同一判定。
   guardWindowNavigation(win.webContents, logger);
   win.webContents.on("dom-ready", () => {
     logger.info("[auto-update] update status window dom-ready");
@@ -1865,7 +1865,7 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
         {
           ...initMessage,
           browserBackendIdentity: browserGuestManager.getBackendIdentity(win.id),
-          zcodeBuiltinProviderConfigFilePath: resolveZCodeBuiltinProviderConfigFilePath(),
+          mythicHarnessBuiltinProviderConfigFilePath: resolveMythicHarnessBuiltinProviderConfigFilePath(),
         },
         {
           hostProcessLocalEnv,
@@ -1970,7 +1970,23 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
   return win;
 }
 
-registerDeepLinkProtocol(logger, { iconPath: linuxDesktopIntegrationIconPath });
+// 正式 E2E 直接验证回调与单实例路由，不能覆盖宿主 Windows 用户的协议和菜单登记。
+const isWindowsE2ERun = process.platform === "win32" && shouldEnableE2ETestBridge(process.env);
+if (!isWindowsE2ERun) {
+  registerDeepLinkProtocol(logger, { iconPath: linuxDesktopIntegrationIconPath });
+}
+
+function refreshWindowsOpenFolderContextMenu() {
+  if (isWindowsE2ERun) return;
+  return installWindowsOpenFolderContextMenu({
+    platform: process.platform,
+    executablePath: process.execPath,
+    appDirectory: process.defaultApp ? app.getAppPath() : undefined,
+    locale: currentApplicationLocale,
+    logger,
+  });
+}
+
 app.on("open-url", (event, url) => {
   event.preventDefault();
   const workspacePath = extractOpenWorkspacePathFromDeepLinkUrl(url);
@@ -2039,7 +2055,7 @@ app.whenReady().then(async () => {
   installLocalMediaPreviewProtocol(session.defaultSession.protocol, {
     isPathAuthorized: localMediaPreviewPathRegistry.isAuthorized,
   });
-  // 插件 UI 沙箱：注册表 + renderer 可调 IPC；scheme 的 privileged 注册已随 zcode-media 在 ready 前完成。
+  // 插件 UI 沙箱：注册表 + renderer 可调 IPC；scheme 的 privileged 注册已随 mythic-harness-media 在 ready 前完成。
   installPluginSandboxHost({
     preloadPath: join(import.meta.dirname, "../preload/pluginSandbox.cjs"),
     rendererDir: join(import.meta.dirname, "../renderer"),
@@ -2052,10 +2068,10 @@ app.whenReady().then(async () => {
       : {}),
     logger: console,
     // e2e L05（配额）：只在 e2e run 里允许缩小注册表容量。
-    ...(process.env.ZCODE_E2E_RUN_ID?.trim() &&
-    Number.isInteger(Number(process.env.ZCODE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES)) &&
-    Number(process.env.ZCODE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) > 0
-      ? { registryMaxEntries: Number(process.env.ZCODE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) }
+    ...(process.env.MYTHIC_HARNESS_E2E_RUN_ID?.trim() &&
+    Number.isInteger(Number(process.env.MYTHIC_HARNESS_E2E_PLUGIN_SANDBOX_MAX_ENTRIES)) &&
+    Number(process.env.MYTHIC_HARNESS_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) > 0
+      ? { registryMaxEntries: Number(process.env.MYTHIC_HARNESS_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) }
       : {}),
   });
   installBrowserLocalPreview(session.fromPartition(EMBEDDED_BROWSER_PARTITION), (message) =>
@@ -2125,10 +2141,10 @@ app.whenReady().then(async () => {
 
   // 清单只属于预装进程；异步读取不能成为 Host 或聊天的启动屏障。
   const preinstalledToolsConfiguration = loadPreinstalledToolsCatalog(logger).then((tools) => ({
-    dataRoot: getZCodeDataRootDir(),
+    dataRoot: getMythicHarnessDataRootDir(),
     release: resolvePreinstalledToolsRelease({
       runtimeEnv: desktopRuntimeEnv,
-      productFlavor: ZCODE_PRODUCT_FLAVOR,
+      productFlavor: MYTHIC_HARNESS_PRODUCT_FLAVOR,
     }),
     tools,
     windowsEntryShim: resolvePreinstalledEntryShimPath(),
@@ -2161,7 +2177,7 @@ app.whenReady().then(async () => {
     // 打包态必须与 NSIS 快捷方式使用同一 AUMID，否则 Shell 把它们当成不同应用。
     // 使用构建期产品身份，不依赖用户机器环境；开发态继续保持独立身份。
     app.setAppUserModelId(
-      resolveWindowsAppUserModelIdForFlavor(ZCODE_PRODUCT_FLAVOR, { isPackaged: app.isPackaged }),
+      resolveWindowsAppUserModelIdForFlavor(MYTHIC_HARNESS_PRODUCT_FLAVOR, { isPackaged: app.isPackaged }),
     );
   }
 
@@ -2176,14 +2192,7 @@ app.whenReady().then(async () => {
     homeDir: app.getPath("home"),
     logger,
   });
-  await installWindowsOpenFolderContextMenu({
-    platform: process.platform,
-    executablePath: process.execPath,
-    argv: process.argv,
-    isDefaultApp: Boolean(process.defaultApp),
-    locale: currentApplicationLocale,
-    logger,
-  });
+  await refreshWindowsOpenFolderContextMenu();
   try {
     await applyDesktopChromiumNetworkPolicies(session, bootstrapSettings ?? {}, logger);
   } catch (error) {
@@ -2209,15 +2218,13 @@ app.whenReady().then(async () => {
     logger.warn("[embedded-browser-permission] policy bootstrap failed:", error);
   }
 
-  await hydratePendingPostUpdateReleaseNotes(mainSettingService);
+  if (MYTHIC_HARNESS_AUTO_UPDATE_ENABLED) {
+    await hydratePendingPostUpdateReleaseNotes(mainSettingService);
+  }
   logWindowsBundledRuntimeIntegrityDiagnostic();
 
-  // 启动自动更新检查（后台执行，不阻塞主界面）
-  // Preview 身份无论连接哪个后端都不自动更新：stable feed 上只分发正式 ZCode 安装包，
-  // 不向 Preview 渠道提供更新。构建期未启用自动更新时同样不更新
-  // （见 docs/desktop/build-time-optional-capabilities.md）。
   void initAutoUpdater({
-    enabled: ZCODE_PRODUCT_FLAVOR === "production" && ZCODE_AUTO_UPDATE_ENABLED,
+    enabled: MYTHIC_HARNESS_AUTO_UPDATE_ENABLED,
     onBeforeQuitAndInstall: async () => {
       notifyStabilityLifecycle("update_install");
       await prepareAppQuit("auto-update quitAndInstall", "update-install");
@@ -2228,8 +2235,8 @@ app.whenReady().then(async () => {
     settingService: mainSettingService,
     locale: currentApplicationLocale,
     deviceMid,
-    resolveEndpointOrigin: resolveCurrentZCodeEndpointOrigin,
-    resolveZcodeJwtToken: () => autoUpdateCredentialService.load("zcodejwttoken"),
+    resolveEndpointOrigin: resolveCurrentMythicHarnessEndpointOrigin,
+    resolveMythicHarnessJwtToken: () => autoUpdateCredentialService.load("mythicHarnessJwtToken"),
     updateFeedSource: resolveUpdateFeedSourceFromStartupConfig({
       argv: process.argv,
       env: process.env,
@@ -2339,7 +2346,7 @@ app.whenReady().then(async () => {
     applyApplicationLocale: async (locale) => {
       currentApplicationLocale = locale;
       applicationLocaleResolved = true;
-      // Host 的 ZCode endpoint 请求以此为实时语言；setting.json 写入可能滞后或失败，不能作为来源。
+      // Host 的 MythicHarness endpoint 请求以此为实时语言；setting.json 写入可能滞后或失败，不能作为来源。
       for (const child of windowHostProcessMap.values()) {
         child.postMessage({ type: HostMessageTypes.ApplicationLocaleChanged, locale });
       }
@@ -2358,14 +2365,7 @@ app.whenReady().then(async () => {
       });
       // Windows Explorer 右键菜单是注册表持久项，renderer 切换语言不会自动刷新。
       // 这里跟 macOS Finder Service 一样在 locale 变化时重写菜单文案，避免继续显示旧语言。
-      await installWindowsOpenFolderContextMenu({
-        platform: process.platform,
-        executablePath: process.execPath,
-        argv: process.argv,
-        isDefaultApp: Boolean(process.defaultApp),
-        locale: currentApplicationLocale,
-        logger,
-      });
+      await refreshWindowsOpenFolderContextMenu();
       configureDockMenu(
         () =>
           getDesktopMenuLabelByLocale(
@@ -2438,8 +2438,8 @@ app.whenReady().then(async () => {
     armsCustomContext: {
       deviceMid,
       platform: process.platform,
-      appVersion: ZCODE_VERSION,
-      armsEnv: mapZCodeEnvToArmsRumEnv(desktopRuntimeEnv),
+      appVersion: MYTHIC_HARNESS_VERSION,
+      armsEnv: mapMythicHarnessEnvToArmsRumEnv(desktopRuntimeEnv),
     },
     finalArmsCustomEventE2EEnabled: shouldEnableE2ETestBridge(process.env),
   });
@@ -2453,35 +2453,35 @@ app.whenReady().then(async () => {
   configureDesktopStabilityTelemetry({
     deviceMid,
     platform: process.platform,
-    appVersion: ZCODE_VERSION,
-    armsEnv: mapZCodeEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: MYTHIC_HARNESS_VERSION,
+    armsEnv: mapMythicHarnessEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   configureDesktopResourceTelemetry({
     deviceMid,
     platform: process.platform,
-    appVersion: ZCODE_VERSION,
-    armsEnv: mapZCodeEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: MYTHIC_HARNESS_VERSION,
+    armsEnv: mapMythicHarnessEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   configureDesktopMcpTelemetry({
     deviceMid,
-    appVersion: ZCODE_VERSION,
-    armsEnv: mapZCodeEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: MYTHIC_HARNESS_VERSION,
+    armsEnv: mapMythicHarnessEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   configureDesktopNetworkTelemetry({
     deviceMid,
     platform: process.platform,
-    appVersion: ZCODE_VERSION,
-    armsEnv: mapZCodeEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: MYTHIC_HARNESS_VERSION,
+    armsEnv: mapMythicHarnessEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   registerDesktopStabilityMonitors(logger, crashCapturePaths);
   registerDesktopResourceTelemetry(logger);
   // 主窗口 renderer 的 60 秒 heap 样本入口；随 App 生命周期常驻，只注册一次。
   registerRendererHeapSampleIpc();
   const defaultDataBaseDir = process.env.HOME?.trim() || homedir();
-  registerDesktopZCodeDataSizeTelemetry({
+  registerDesktopMythicHarnessDataSizeTelemetry({
     context: {
-      appVersion: ZCODE_VERSION,
-      armsEnv: mapZCodeEnvToArmsRumEnv(desktopRuntimeEnv),
+      appVersion: MYTHIC_HARNESS_VERSION,
+      armsEnv: mapMythicHarnessEnvToArmsRumEnv(desktopRuntimeEnv),
       dataRootKind:
         resolve(getDataBaseDir()) === resolve(defaultDataBaseDir) ? "default" : "custom",
       deviceMid,
@@ -2489,37 +2489,26 @@ app.whenReady().then(async () => {
     },
     getSystemIdleTimeSeconds: () => powerMonitor.getSystemIdleTime(),
     isAppBackground: () => resolveResourceUsageScene() === "background",
-    isZCodeBusy: () => getRunningAgentSessionCount() > 0,
+    isMythicHarnessBusy: () => getRunningAgentSessionCount() > 0,
     logger,
-    rootPath: getZCodeDataRootDir(),
-    stateFile: join(app.getPath("userData"), "zcode-data-size-telemetry.json"),
+    rootPath: getMythicHarnessDataRootDir(),
+    stateFile: join(app.getPath("userData"), "mythic-harness-data-size-telemetry.json"),
   });
   registerDesktopNetworkTelemetry(logger);
 
-  // 本地未打包 dev 构建（app.isPackaged === false）必须跳过远端强制升级 gate。
-  // 原因：force-update gate 只看 ZCODE_ENV === "production"，但 dev 构建（如 dev:desktop:cua
-  // 连真实后端测 computer use）虽指向 production 后端，版本号却滞后于线上 release（feature
-  // 分支不 bump 版本），会被 release minimalVersion 误判为"需强制升级"而启动秒退。force-update
-  // 是面向打包发布客户端的安全门，对未打包 dev 运行时无意义。打包版 app.isPackaged === true，
-  // gate 照常生效，对真实用户零影响。
-  const skipForceUpdateForLocalDevRuntime = !app.isPackaged;
+  // 强制升级与更新能力共用开关，关闭更新时不请求外部最低版本或阻塞启动。
   const forceUpdateGuardResult =
-    ZCODE_PRODUCT_FLAVOR === "production" && !skipForceUpdateForLocalDevRuntime
+    MYTHIC_HARNESS_AUTO_UPDATE_ENABLED && app.isPackaged
       ? await maybeBlockStartupForForceUpdate({
-          resolveZcodeJwtToken: () => autoUpdateCredentialService.load("zcodejwttoken"),
+          resolveMythicHarnessJwtToken: () => autoUpdateCredentialService.load("mythicHarnessJwtToken"),
           locale: currentApplicationLocale,
           logger,
-          endpointOrigin: await resolveCurrentZCodeEndpointOrigin(),
+          endpointOrigin: await resolveCurrentMythicHarnessEndpointOrigin(),
           onBlocked: () => {
             forceUpdateMainWindowCreationBlocked = true;
           },
         })
       : { blocked: false };
-  if (ZCODE_PRODUCT_FLAVOR !== "production") {
-    logger.info("[force-update] Preview 跳过远端强制升级检查");
-  } else if (skipForceUpdateForLocalDevRuntime) {
-    logger.info("[force-update] 本地 dev 构建（未打包）跳过远端强制升级检查");
-  }
   if (forceUpdateGuardResult.blocked) {
     return;
   }
@@ -2532,8 +2521,7 @@ app.whenReady().then(async () => {
     scheduleReportPerfAppStartAfterMainViewReady(primaryWindow.webContents, logger);
   }
 
-  // 启动后检测 CPU 架构是否匹配（如 Apple 芯片误装 x64 版本经 Rosetta 转译运行），
-  // 命中后异步弹框提示安装原生架构版本，不阻塞主界面。
+  // 启动后异步提示架构转译可能带来的性能影响。
   void maybeWarnArchitectureMismatch({
     locale: currentApplicationLocale,
     logger,

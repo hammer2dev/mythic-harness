@@ -1,4 +1,4 @@
-import { TID_CHAT_WORKFLOW_RUN_DIGEST } from "@zcode/shared";
+import { TID_CHAT_WORKFLOW_RUN_DIGEST } from "@mythic-harness/shared";
 import { clearAppData, pinE2ELocale } from "#e2e/helpers/desktop-app";
 import {
   approveV4Permission,
@@ -17,7 +17,7 @@ import { isOutsideClosedHistory, openClosedHistoryFolds } from "#e2e/helpers/v4-
 // case-local 回放只决定模型调用；真实 Skill、工作流编译、审批、留白通知与补全仍走产品链路。
 // 第一处留白的等待态检查完成后，再发送真实补全指令，避免自动回复抢先消除待验证的 UI 状态。
 const RUN_DIGEST = `[data-testid^="${TID_CHAT_WORKFLOW_RUN_DIGEST}"]`;
-// 留白 id 是名字的键（apps/zcode-cli/packages/dynamic-workflow/docs/analysis.md「Sites」）：「决定分组」→ 这个 id。
+// 留白 id 是名字的键（apps/mythic-harness-cli/packages/dynamic-workflow/docs/analysis.md「Sites」）：「决定分组」→ 这个 id。
 const DECIDE_HOLE_ID = "hole#21b40fca";
 
 describe("动态工作流 · 留白", () => {
@@ -125,6 +125,7 @@ describe("动态工作流 · 留白", () => {
     const fillRowSelector =
       '[data-testid="workflow-tool-summary"][data-tool-call-id]:has([data-testid="workflow-summary-hole-name"])';
     const fillRow = await $(fillRowSelector);
+    const phases = $(`${fillRowSelector} [data-testid="workflow-summary-hole-phases"]`);
     // 回复文字出现时这一轮可能已结束，补全行随之收进「已处理」折叠、不在 DOM 中：先展开再等它。
     // 折叠原地收起的动画里行还在 DOM（见 helpers/v4-history-folds.ts），收起中的行不算出现。
     await browser.waitUntil(
@@ -132,12 +133,14 @@ describe("动态工作流 · 留白", () => {
         await openClosedHistoryFolds();
         if (!(await isOutsideClosedHistory(fillRowSelector))) return false;
         // 折叠展开的动画里行已算显示、文字还读不到，所以等到文字才算出现。
-        return (await fillRow.isDisplayed()) && (await fillRow.getText()).includes("留白已补全");
+        return (
+          (await fillRow.isDisplayed()) &&
+          (await fillRow.getText()).includes("留白已补全") &&
+          (await phases.isDisplayed()) &&
+          (await phases.getText()).includes("个阶段")
+        );
       },
-      { timeout: 60000, timeoutMsg: "补全行没有写出「留白已补全」" },
-    );
-    expect(await fillRow.$('[data-testid="workflow-summary-hole-phases"]').getText()).toContain(
-      "个阶段",
+      { timeout: 60000, timeoutMsg: "补全行未显示留白已补全及阶段数量" },
     );
 
     const digest = await $(RUN_DIGEST);

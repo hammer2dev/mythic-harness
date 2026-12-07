@@ -8,9 +8,9 @@ import type {
   OAuthSessionState,
   OAuthStartResponse,
   UserInfo,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
-import { Event } from "@zcode/rpc";
+} from "@mythic-harness/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
+import { Event } from "@mythic-harness/rpc";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**
@@ -101,7 +101,7 @@ export function createRetiredOAuthService(): IOAuthService {
     families: [],
   });
   const unavailable = async (): Promise<never> => {
-    throw Object.assign(new Error("ZCode account sign-in is unavailable"), {
+    throw Object.assign(new Error("Mythic-Harness account sign-in is unavailable"), {
       kind: "feature_disabled",
     });
   };

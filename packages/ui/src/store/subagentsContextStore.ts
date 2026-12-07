@@ -1,17 +1,17 @@
 import { create } from "zustand";
-import type { ISubagentsService } from "@zcode/services";
+import type { ISubagentsService } from "@mythic-harness/services";
 import {
-  normalizeAgentProviderToZCodeAgent,
+  normalizeAgentProviderToMythicHarnessAgent,
   type AgentSummary,
   type AgentsCapability,
-  type ZCodeProvider,
-} from "@zcode/shared";
+  type MythicHarnessProvider,
+} from "@mythic-harness/shared";
 import { logger } from "@/logger.js";
 import { getServiceAuthorityId } from "@/store/serviceAuthorityKey.js";
 
 export interface SubagentsContextSnapshot {
   workspacePath: string;
-  provider: ZCodeProvider;
+  provider: MythicHarnessProvider;
   agents: AgentSummary[];
   capability: AgentsCapability | null;
   loading: boolean;
@@ -23,19 +23,19 @@ interface SubagentsContextStoreState {
   contexts: Record<string, SubagentsContextSnapshot>;
   initialize: (
     workspacePath: string,
-    provider: ZCodeProvider,
+    provider: MythicHarnessProvider,
     subagentsService: ISubagentsService,
     _unused?: string,
   ) => Promise<void>;
   refresh: (
     workspacePath: string,
-    provider: ZCodeProvider,
+    provider: MythicHarnessProvider,
     subagentsService: ISubagentsService,
     _unused?: string,
   ) => Promise<void>;
   setEnabled: (
     workspacePath: string,
-    provider: ZCodeProvider,
+    provider: MythicHarnessProvider,
     agentId: string,
     enabled: boolean,
     subagentsService: ISubagentsService,
@@ -49,12 +49,12 @@ let nextRequestId = 0;
 
 export function getSubagentsContextKey(
   workspacePath: string,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   _unused: string | null | undefined,
   subagentsService: ISubagentsService,
 ): string {
   const authority = getServiceAuthorityId(subagentsService);
-  return `${authority}::${workspacePath}::${normalizeAgentProviderToZCodeAgent(provider)}`;
+  return `${authority}::${workspacePath}::${normalizeAgentProviderToMythicHarnessAgent(provider)}`;
 }
 
 function updateContext(
@@ -68,7 +68,7 @@ function updateContext(
 function loadAgents(
   key: string,
   workspacePath: string,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   subagentsService: ISubagentsService,
   _unused?: string,
   bypassCache = false,
@@ -89,7 +89,7 @@ function loadAgents(
 async function loadContext(
   params: {
     workspacePath: string;
-    provider: ZCodeProvider;
+    provider: MythicHarnessProvider;
     subagentsService: ISubagentsService;
     bypassCache: boolean;
   },
@@ -98,7 +98,7 @@ async function loadContext(
   ) => void,
   get: () => SubagentsContextStoreState,
 ): Promise<void> {
-  const provider = normalizeAgentProviderToZCodeAgent(params.provider);
+  const provider = normalizeAgentProviderToMythicHarnessAgent(params.provider);
   const key = getSubagentsContextKey(
     params.workspacePath,
     provider,

@@ -1,4 +1,4 @@
-import type { ZCodeProvider } from "./zcode-task-types-core.js";
+import type { MythicHarnessProvider } from "./mythic-harness-task-types-core.js";
 import { modelSelectionSchema, type ModelSelection } from "./model-selection.js";
 
 export type AgentScope = "built-in" | "workspace" | "user";
@@ -113,7 +113,7 @@ export interface SubAgentConfig {
 /** Agent 创建参数 */
 export interface AgentCreateParams {
   config: SubAgentConfig;
-  provider: ZCodeProvider;
+  provider: MythicHarnessProvider;
   scope?: "user" | "workspace";
   workspacePath?: string;
 }
@@ -123,7 +123,7 @@ export interface AgentUpdateParams {
   agentId: string;
   config: SubAgentConfig;
   oldFilePath?: string;
-  provider: ZCodeProvider;
+  provider: MythicHarnessProvider;
   scope?: "user" | "workspace";
   workspacePath?: string;
 }

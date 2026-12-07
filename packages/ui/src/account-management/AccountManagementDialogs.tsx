@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog.js";
 import { Input } from "@/components/ui/input.js";
 import { Textarea } from "@/components/ui/textarea.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { SettingsFormTextarea } from "@/settings/SettingsFormTextarea.js";
 import { AccountEntryEditor } from "./AccountEntryEditor.js";
 import { accountTypeName, entryClipboardText } from "./accountTemplates.js";
@@ -39,7 +39,7 @@ function GroupEditor({
   group?: AccountGroup;
   onSave(input: AccountGroupInput): void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [invalidName, setInvalidName] = useState(false);
   const message = (id: string) => intl.formatMessage({ id: "accountManagement." + id });
 
@@ -82,7 +82,7 @@ function GroupEditor({
 }
 
 function EntryDetails({ entry, onCopy }: { entry: AccountEntry; onCopy(text: string): void }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   return (
     <>
       {entry.description ? (
@@ -148,7 +148,7 @@ export function AccountManagementDialogs({
   onEditEntry(): void;
   onCopy(text: string): void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const formId = useId();
   const message = (id: string) => intl.formatMessage({ id: "accountManagement." + id });
   let title: string;

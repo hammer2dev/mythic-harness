@@ -16,7 +16,7 @@ import {
   TID_AUTOMATIONS_LIST,
   TID_AUTOMATIONS_OPEN,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -25,7 +25,6 @@ import {
   waitForTestIdByDom,
 } from "#e2e/helpers/desktop-app";
 import { prepareConversationE2E } from "#e2e/helpers/conversation-session";
-import { sel } from "#e2e/helpers/selectors";
 
 /**
  * 定时任务「自定义 → 年」内联月/日选择器端到端。
@@ -148,26 +147,30 @@ describe("定时任务自定义年度月/日选择器 E2E", () => {
 });
 
 /**
- * Radix Select 通用驱动：自定义重复弹窗的单位选择使用真实 WebDriver 点击，
- * 确保触发器即使位于滚动容器中也能先进入可交互视区。
+ * 用真实指针打开 Radix Select，再通过弹层选项的键盘事件选择单位。
  */
 async function selectRadixOption(
   triggerTestId: string,
   itemTestId: string,
   timeoutMsg: string,
 ): Promise<void> {
-  const trigger = $(sel(triggerTestId));
-  await trigger.scrollIntoView();
-  await trigger.waitForClickable({ timeout: 30000 });
-  await trigger.click();
-  const item = $(sel(itemTestId));
-  try {
-    await item.scrollIntoView();
-    await item.waitForClickable({ timeout: 15000 });
-  } catch (error) {
-    throw new Error(timeoutMsg, { cause: error });
-  }
-  await item.click();
+  await clickTestIdByWebDriver(triggerTestId, { timeout: 30000 });
+  // Radix 在弹层定位时可能重挂载选项。在同一次 DOM 查询中找到并操作当前选项。
+  await browser.waitUntil(
+    () =>
+      browser.execute((currentTestId) => {
+        const item = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+          (option) => option.dataset.testid === currentTestId && option.checkVisibility(),
+        );
+        if (!item) return false;
+        item.focus();
+        item.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+        );
+        return true;
+      }, itemTestId),
+    { timeout: 15000, timeoutMsg },
+  );
 }
 
 /** 读取某个 test id 元素的可见文本。 */

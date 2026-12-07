@@ -3,8 +3,8 @@ import type {
   BotConfig,
   BotServiceStatus,
   BotWorkspaceRef,
-} from "@zcode/shared";
-import { ALL_BOT_WORKSPACES, BOT_BIND_CODE_TTL_MS } from "@zcode/shared";
+} from "@mythic-harness/shared";
+import { ALL_BOT_WORKSPACES, BOT_BIND_CODE_TTL_MS } from "@mythic-harness/shared";
 import {
   DingDingChannelIcon,
   DiscordChannelIcon,

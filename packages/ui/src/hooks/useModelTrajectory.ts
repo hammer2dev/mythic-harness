@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ZCodeModelTrajectory } from "@zcode/services";
+import type { MythicHarnessModelTrajectory } from "@mythic-harness/services";
 import { logger } from "@/logger.js";
-import { useZCodeTaskService } from "@/hooks/useZCodeTaskService.js";
+import { useMythicHarnessTaskService } from "@/hooks/useMythicHarnessTaskService.js";
 
 export interface ModelTrajectoryState {
   loading: boolean;
-  data: ZCodeModelTrajectory | null;
+  data: MythicHarnessModelTrajectory | null;
   error: string | null;
 }
 
@@ -25,7 +25,7 @@ function getErrorMessage(error: unknown): string {
 /**
  * 读取某个 task/session 的模型调用轨迹（model-io）。
  *
- * 路径解析与文件读取都收口在 zcodeTaskService.getModelTrajectory（host 侧），
+ * 路径解析与文件读取都收口在 mythicHarnessTaskService.getModelTrajectory（host 侧），
  * 桌面读本机、手机远控读远端 host，UI 只消费结构化结果。
  */
 export function useModelTrajectory(
@@ -33,7 +33,7 @@ export function useModelTrajectory(
   taskId: string | null,
   _unused?: string,
 ): ModelTrajectoryState & { refresh: () => void } {
-  const zcodeTaskService = useZCodeTaskService(workspacePath, undefined, undefined);
+  const mythicHarnessTaskService = useMythicHarnessTaskService(workspacePath, undefined, undefined);
   const [state, setState] = useState<ModelTrajectoryState>(INITIAL_STATE);
   const [reloadToken, setReloadToken] = useState(0);
   const requestVersionRef = useRef(0);
@@ -57,7 +57,7 @@ export function useModelTrajectory(
     requestVersionRef.current = requestVersion;
     setState({ loading: true, data: null, error: null });
 
-    void zcodeTaskService
+    void mythicHarnessTaskService
       .getModelTrajectory({ taskId })
       .then((data) => {
         if (disposed || requestVersionRef.current !== requestVersion) {
@@ -81,7 +81,7 @@ export function useModelTrajectory(
     return () => {
       disposed = true;
     };
-  }, [zcodeTaskService, taskId, workspacePath, reloadToken]);
+  }, [mythicHarnessTaskService, taskId, workspacePath, reloadToken]);
 
   return { ...state, refresh };
 }

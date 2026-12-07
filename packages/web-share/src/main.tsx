@@ -30,7 +30,7 @@ const root = {
 };
 
 function resolveThemePreference(): Theme {
-  const saved = localStorage.getItem("zcode-theme");
+  const saved = localStorage.getItem("mythic-harness-theme");
   if (saved === "system") return saved;
   return saved === "dark" || saved === "zai-dark" ? "zai-dark" : "zai-light";
 }
@@ -42,14 +42,14 @@ const INITIAL_THEME = resolveThemePreference();
 applyTheme(INITIAL_THEME);
 
 const endpointOrigin =
-  import.meta.env.VITE_ZCODE_BASE_URL?.trim().replace(/\/+$/u, "") || window.location.origin;
+  import.meta.env.VITE_MYTHIC_HARNESS_BASE_URL?.trim().replace(/\/+$/u, "") || window.location.origin;
 const mockMode =
   import.meta.env.DEV && import.meta.env.VITE_CONVERSATION_SHARE_PREVIEW_MOCK === "true";
 
 async function renderShare(): Promise<void> {
   const locale = resolveConversationShareRouteLocale(window.location.pathname);
   document.documentElement.lang = locale;
-  document.title = locale === "zh-CN" ? "ZCode 会话分享" : "ZCode Conversation Share";
+  document.title = locale === "zh-CN" ? "Mythic-Harness 会话分享" : "Mythic-Harness Conversation Share";
 
   const shareCode = resolveConversationShareCodeFromPath(window.location.pathname);
   if (!shareCode) {

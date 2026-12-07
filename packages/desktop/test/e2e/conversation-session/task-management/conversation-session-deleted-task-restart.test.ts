@@ -8,7 +8,7 @@ import {
   TID_TASK_ITEM,
   TID_V4_COMPOSER_INPUT,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -152,7 +152,7 @@ async function toggleArchivedView() {
 }
 
 async function waitForMcpStartupCompleted(taskId: string) {
-  const logDir = process.env.ZCODE_LOG_DIR?.trim() || join(homedir(), ".zcode", "cli", "log");
+  const logDir = process.env.MYTHIC_HARNESS_LOG_DIR?.trim() || join(homedir(), ".mythic-harness", "cli", "log");
   await browser.waitUntil(
     async () => {
       for (const file of (await readdir(logDir)).filter((name) => name.endsWith(".jsonl"))) {
@@ -207,7 +207,7 @@ function readTaskIndexState(taskId: string): {
   title: string;
 } | null {
   // Node 当前内置 SQLite 只提供 DatabaseSync；E2E 每次只读一行并立即关闭句柄。
-  const database = new DatabaseSync(join(homedir(), ".zcode", "v2", "tasks-index.sqlite"), {
+  const database = new DatabaseSync(join(homedir(), ".mythic-harness", "v2", "tasks-index.sqlite"), {
     readOnly: true,
   });
   try {
@@ -224,7 +224,7 @@ function readTaskIndexState(taskId: string): {
 }
 
 function readCliSessionState(taskId: string) {
-  const database = new DatabaseSync(join(homedir(), ".zcode", "cli", "db", "db.sqlite"), {
+  const database = new DatabaseSync(join(homedir(), ".mythic-harness", "cli", "db", "db.sqlite"), {
     readOnly: true,
   });
   try {

@@ -1,4 +1,4 @@
-import { ServiceChannels, type ZCodeTaskMeta } from "@zcode/shared";
+import { ServiceChannels, type MythicHarnessTaskMeta } from "@mythic-harness/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 export type TaskGroupColor = "gray" | "red" | "orange" | "yellow" | "green" | "blue" | "purple";
@@ -28,7 +28,7 @@ export interface MoveGroupNode {
   anchor?: { node: GroupNode; side: "before" | "after" };
 }
 export type GroupTaskFact = GroupTaskRef &
-  Pick<ZCodeTaskMeta, "cronAutomationId" | "offPeakTaskId"> & {
+  Pick<MythicHarnessTaskMeta, "cronAutomationId" | "offPeakTaskId"> & {
     createdAt?: number;
     archived?: boolean;
     deleted?: boolean;

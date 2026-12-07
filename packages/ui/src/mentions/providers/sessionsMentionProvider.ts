@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ProjectTree } from "@zcode/services";
-import type { ZCodeProvider, ZCodeTaskMeta } from "@zcode/shared";
+import type { ProjectTree } from "@mythic-harness/services";
+import type { MythicHarnessProvider, MythicHarnessTaskMeta } from "@mythic-harness/shared";
 import { buildSessionMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { filterMentionItemsWithOptions } from "@/mentions/mentionSearch.js";
 import type { MentionCategoryResult, MentionItem } from "@/mentions/mentionTypes.js";
@@ -14,8 +14,8 @@ interface SessionMentionItem extends MentionItem {
 }
 
 function compareSessionTasks(
-  left: ZCodeTaskMeta,
-  right: ZCodeTaskMeta,
+  left: MythicHarnessTaskMeta,
+  right: MythicHarnessTaskMeta,
   currentWorkspaceKey?: string,
 ) {
   if (currentWorkspaceKey) {
@@ -30,17 +30,17 @@ function compareSessionTasks(
   return left.title.localeCompare(right.title);
 }
 
-function getSessionLabel(task: ZCodeTaskMeta): string {
+function getSessionLabel(task: MythicHarnessTaskMeta): string {
   const title = task.title.replace(/^#(?:sess|session)_[a-zA-Z0-9._-]+\s*/, "").trim();
   return title || "Untitled session";
 }
 
-function getWorkspaceLabel(task: ZCodeTaskMeta): string {
+function getWorkspaceLabel(task: MythicHarnessTaskMeta): string {
   const raw = task.workspacePath.trim() || "";
   return raw.split(/[\\/]/).filter(Boolean).at(-1) ?? raw;
 }
 
-function mapTaskToMentionItem(task: ZCodeTaskMeta, provider: ZCodeProvider): SessionMentionItem {
+function mapTaskToMentionItem(task: MythicHarnessTaskMeta, provider: MythicHarnessProvider): SessionMentionItem {
   const sessionId = task.taskId;
   const itemProvider = task.provider ?? provider;
   return {
@@ -63,8 +63,8 @@ function mapTaskToMentionItem(task: ZCodeTaskMeta, provider: ZCodeProvider): Ses
 }
 
 export function collectSessionMentionItems(
-  tasks: ZCodeTaskMeta[],
-  provider: ZCodeProvider,
+  tasks: MythicHarnessTaskMeta[],
+  provider: MythicHarnessProvider,
   options: {
     workspacePath?: string;
   } = {},
@@ -72,7 +72,7 @@ export function collectSessionMentionItems(
   const currentWorkspaceKey = options.workspacePath
     ? buildTaskWorkspaceKey(options.workspacePath, undefined)
     : undefined;
-  const taskBySessionId = new Map<string, ZCodeTaskMeta>();
+  const taskBySessionId = new Map<string, MythicHarnessTaskMeta>();
   for (const task of tasks) {
     if (task.migrationSource) {
       continue;
@@ -90,7 +90,7 @@ export function collectSessionMentionItems(
 }
 
 export function useSessionsMentionProvider(
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   workspacePath: string,
   _unused: string | undefined,
   query: string,
@@ -158,7 +158,7 @@ export function useSessionsMentionProvider(
         workspaceScope !== "current-workspace" ||
         buildTaskWorkspaceKey(task.workspacePath, undefined) === currentKey,
     );
-    const buckets = new Map<string, { id: string; title: string; tasks: ZCodeTaskMeta[] }>();
+    const buckets = new Map<string, { id: string; title: string; tasks: MythicHarnessTaskMeta[] }>();
     for (const task of visibleTasks) {
       const id =
         workspaceScope === "current-workspace"

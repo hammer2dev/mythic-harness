@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import type { ZCodeAgentWorkspaceTarget } from "@zcode/services";
+import type { MythicHarnessAgentWorkspaceTarget } from "@mythic-harness/services";
 import type { AutomationWorkspaceOption } from "@/settings/automationWorkspaceOptions.js";
 import type { SavedWorkflowProjectTarget } from "@/settings/saved-workflows/savedWorkflowContract.js";
 import type { SavedWorkflowLaunchTarget } from "@/settings/saved-workflows/useSavedWorkflowLauncher.js";
 
 interface SavedWorkflowProjectTargets {
   /** RPC target（含 attachmentSessionId），供 store / 服务方法调用。 */
-  target: ZCodeAgentWorkspaceTarget;
+  target: MythicHarnessAgentWorkspaceTarget;
   /** 发往对话或打开实例时使用的工作区路径和项目归属。 */
   projectTarget: SavedWorkflowProjectTarget;
   /** 直接启动的连接坐标：额外带 attachmentSessionId，决定 conversation 连接 endpoint 与导航目标。 */
@@ -21,7 +21,7 @@ export function useSavedWorkflowProjectTargets(
   project: Pick<AutomationWorkspaceOption, "workspacePath" | "projectId" | "hostId">,
   attachmentSessionId: string | null,
 ): SavedWorkflowProjectTargets {
-  const target = useMemo<ZCodeAgentWorkspaceTarget>(
+  const target = useMemo<MythicHarnessAgentWorkspaceTarget>(
     () => ({
       projectId: project.projectId, hostId: project.hostId,
       workspacePath: project.workspacePath,

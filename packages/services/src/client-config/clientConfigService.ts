@@ -1,13 +1,13 @@
 import {
-  buildZCodeEndpointUrls,
+  buildMythicHarnessEndpointUrls,
   clientConfigReadOptionsSchema,
   parseClientConfigResponse,
-  resolveOptionalZCodeAuthorization,
+  resolveOptionalMythicHarnessAuthorization,
   type ApiClient,
   type ClientConfigResponse,
   type ClientConfigSnapshot,
-  type ZCodeJwtTokenResolver,
-} from "@zcode/shared";
+  type MythicHarnessJwtTokenResolver,
+} from "@mythic-harness/shared";
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
 import type { IClientConfigService } from "./clientConfig.js";
 
@@ -40,7 +40,7 @@ interface CacheEntry {
 export function createClientConfigService(dependencies: {
   apiClient: ApiClient;
   resolveRequestContext: () => RequestContext | Promise<RequestContext>;
-  resolveZcodeJwtToken?: ZCodeJwtTokenResolver;
+  resolveMythicHarnessJwtToken?: MythicHarnessJwtTokenResolver;
 }): IClientConfigService {
   const entries = new Map<string, CacheEntry>();
 
@@ -123,12 +123,12 @@ export function createClientConfigService(dependencies: {
     async getSnapshot(options = {}) {
       const { forceRefresh } = clientConfigReadOptionsSchema.parse(options);
       const context = await dependencies.resolveRequestContext();
-      const authorization = await resolveOptionalZCodeAuthorization(
-        dependencies.resolveZcodeJwtToken,
+      const authorization = await resolveOptionalMythicHarnessAuthorization(
+        dependencies.resolveMythicHarnessJwtToken,
       );
       const url = new URL(
         "/api/v1/client/configs",
-        buildZCodeEndpointUrls(context.endpointOrigin).origin,
+        buildMythicHarnessEndpointUrls(context.endpointOrigin).origin,
       );
       url.searchParams.set("app_version", context.appVersion);
       url.searchParams.set("platform", context.platform);

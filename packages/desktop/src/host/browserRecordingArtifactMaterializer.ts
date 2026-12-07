@@ -1,7 +1,7 @@
 import { copyFile, mkdir, rename, rm } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { BrowserRecordingArtifact } from "@zcode/shared";
+import type { BrowserRecordingArtifact } from "@mythic-harness/shared";
 
 function resolveWorkspaceRecordingPath(workspacePath: string, outputPath: string): string {
   const root = resolve(workspacePath);
@@ -28,7 +28,7 @@ export async function materializeBrowserRecordingArtifact(input: {
 }): Promise<BrowserRecordingArtifact> {
   const targetPath = resolveWorkspaceRecordingPath(input.workspacePath, input.outputPath);
   await mkdir(dirname(targetPath), { recursive: true });
-  const stagingPath = `${targetPath}.zcode-recording-${randomUUID()}.tmp`;
+  const stagingPath = `${targetPath}.mythicHarness-recording-${randomUUID()}.tmp`;
   try {
     await copyFile(input.localPath, stagingPath);
     // Windows 不能用 rename 原子覆盖已有文件；先移除明确的目标 WebM，再提交 staging 文件。

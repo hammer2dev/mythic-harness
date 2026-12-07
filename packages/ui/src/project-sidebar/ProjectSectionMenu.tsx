@@ -1,5 +1,5 @@
 import { Check, FolderPlus, PanelsTopLeft } from "lucide-react";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { useSidebarSectionsStore } from "@/store/sidebarSectionsStore.js";
 import {
   ContextMenuItem,
@@ -42,7 +42,7 @@ export function ProjectSectionMenu({
   projectKey: string;
   onCreate: () => void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const sections = useSidebarSectionsStore((state) => state.sections);
   const sectionOrder = useSidebarSectionsStore((state) => state.sectionOrder);
   const currentId = useSidebarSectionsStore(

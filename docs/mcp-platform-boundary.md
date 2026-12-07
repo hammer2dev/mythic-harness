@@ -15,9 +15,8 @@ The platform abstraction owns these operations:
 
 - `loadMcpFromUserDirectory`
 - `saveMcpToUserDirectory`
-- `migrateLegacyCommonMcp`
 
-Electron-specific `window.zcode` access stays inside Desktop renderer bootstrap code. Third-party MCP OAuth uses its own authorization flow.
+Electron-specific `window.mythicHarness` access stays inside Desktop renderer bootstrap code. Third-party MCP OAuth uses its own authorization flow.
 
 ## MCP 2026-07-28 runtime boundary
 

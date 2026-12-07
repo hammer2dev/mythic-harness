@@ -1,8 +1,9 @@
 import { startDraftFromProject } from "#e2e/helpers/project-sidebar";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
-import { prepareV4ConversationE2E, setV4ComposerText } from "#e2e/helpers/v4-conversation";
+import { TID_V4_COMPOSER_INPUT } from "@mythic-harness/shared/test-ids";
+import { DEFAULT_WORKSPACE, setInputValueByTestIdDom } from "#e2e/helpers/desktop-app";
+import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
 
 // E2E case for catalog SFF01（Workspace File Search Default Filter）。
 // 验证 @ 文件候选默认过滤矩阵在真实 Electron Desktop 上的可见性边界：
@@ -70,23 +71,20 @@ describe("会话区 Workspace 文件搜索默认过滤矩阵 E2E", () => {
     await seedWorkspaceFileFilterCandidates(seed);
 
     // 隐藏目录后代：.github/workflows/<marker>.yml 必须可搜
-    await setV4ComposerText(`@${marker}.yml`);
-    const hiddenPanel = await waitForPanelSections("@", ["files"], "@ 文件候选面板没有打开");
-    expect(optionSectionIds(hiddenPanel)).toEqual(["files"]);
-    expect(optionTexts(hiddenPanel).join("\n")).toContain(`${marker}.yml`);
+    await setFileMentionQuery(`${marker}.yml`);
+    await waitForFileOption(`${marker}.yml`);
 
     // 过宽目录放开：build/<marker>.txt 必须可搜
-    await setV4ComposerText(`@${marker}.txt`);
-    const buildPanel = await waitForPanelSections("@", ["files"], "@ build 文件候选面板没有打开");
-    expect(optionTexts(buildPanel).join("\n")).toContain(`${marker}.txt`);
+    await setFileMentionQuery(`${marker}.txt`);
+    await waitForFileOption(`${marker}.txt`);
 
     // node_modules 默认排除：node_modules/<pkg>/<marker>.js 不可搜
     // needle 用包目录名 sff-e2e-pkg（只存在于 node_modules 下），避免裸 marker 误匹配其它候选。
-    await setV4ComposerText(`@${marker}.js`);
+    await setFileMentionQuery(`${marker}.js`);
     await waitForPanelNoOptionContaining("sff-e2e-pkg", "node_modules 文件不应进入候选");
 
     // .env.* 默认排除：.env.<marker> 不可搜
-    await setV4ComposerText(`@${marker}`);
+    await setFileMentionQuery(marker);
     await waitForPanelNoOptionContaining(`.env.${marker}`, ".env 文件不应进入候选");
   });
 });
@@ -117,36 +115,39 @@ async function seedWorkspaceFileFilterCandidates(seed: {
   createdPaths.push(envFilePath, hiddenWorkflowPath, buildFilePath, nodeModulesFilePath);
 }
 
-async function waitForPanelSections(
-  trigger: string,
-  expectedSectionIds: string[],
-  timeoutMsg: string,
-) {
+function setFileMentionQuery(query: string) {
+  // Lexical 在恢复草稿时会移动光标，@ 查询从实际光标位置解析。
+  return setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, `@${query}`, {
+    stabilizeLexicalCaretAtEnd: true,
+  });
+}
+
+async function waitForFileOption(filename: string) {
   let latest: PanelSnapshot | null = null;
-  await browser.waitUntil(
-    async () => {
-      latest = await getPanelSnapshot();
-      // 修复原因：CI runner 上 Lexical 文本更新和 suggestion 过滤会跨帧完成。
-      // 只等待 trigger/options 会读到上一帧的全量面板，导致 query-specific 断言误判。
-      return (
-        latest.trigger === trigger &&
-        latest.options.length > 0 &&
-        arraysEqual(optionSectionIds(latest), expectedSectionIds)
-      );
-    },
-    {
-      timeout: 15000,
-      timeoutMsg,
-    },
-  );
-  return latest ?? getPanelSnapshot();
+  await browser
+    .waitUntil(
+      async () => {
+        latest = await getPanelSnapshot();
+        const sections = optionSectionIds(latest);
+        return (
+          latest.trigger === "@" &&
+          sections.length === 1 &&
+          sections[0] === "files" &&
+          latest.options.some((option) => option.text.includes(filename))
+        );
+      },
+      { timeout: 15000, timeoutMsg: `@ 文件候选未显示 ${filename}` },
+    )
+    .catch((cause) => {
+      throw new Error(`@ 文件候选未显示 ${filename}，面板=${JSON.stringify(latest)}`, { cause });
+    });
 }
 
 // 默认排除项断言。
 // 设计依据：mentionSearch 的 buildVisibleMentionGroups 会丢弃 "非 loading + 无 item + 无 error" 的分区，
 // 所以当一个 query 正确命中 0 个文件时，files 分区会整段消失（既无 status 行也无 option 行）。
 // 因此判定排除生效不能依赖 "files 分区出现且不含 needle"——分区不出现本身就是排除生效的信号。
-// 关键前提：本 spec 前两条正向断言（.yml / .txt）已触发 listWorkspaceFiles 并缓存索引，后续负向 query
+// 前两条正向断言（.yml / .txt）已通过 searchWorkspaceFiles 建立索引缓存，后续负向 query
 // 的结果几乎是即时的；这里用 "连续两帧快照一致" 判定稳定，再断言任何 files 候选都不含 needle。
 async function waitForPanelNoOptionContaining(needle: string, timeoutMsg: string) {
   let previous: PanelSnapshot | null = null;
@@ -195,10 +196,6 @@ function panelSignature(snapshot: PanelSnapshot): string {
   return `trigger=${snapshot.trigger ?? "?"};filesStatus=${filesStatuses};filesOptions=${filesOptions}`;
 }
 
-function arraysEqual(left: string[], right: string[]) {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
 function getPanelSnapshot(): Promise<PanelSnapshot> {
   return browser.execute(
     (panelTestId, optionPrefix, statusPrefix) => {
@@ -239,8 +236,4 @@ function optionSectionIds(snapshot: PanelSnapshot) {
         .filter((value): value is string => Boolean(value)),
     ),
   ];
-}
-
-function optionTexts(snapshot: PanelSnapshot) {
-  return snapshot.options.map((option) => option.text);
 }

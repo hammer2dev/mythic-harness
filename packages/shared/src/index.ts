@@ -15,7 +15,7 @@ export type {
   IntegratedTerminalShellSelection,
   Locale,
   LocalePreference,
-  ZCodeInteractionBehavior,
+  MythicHarnessInteractionBehavior,
   TabId,
   TabState,
   ResourceUsageCategory,
@@ -44,8 +44,8 @@ export type {
   LegacyPersistedLocalePreference,
   PersistedSettingsLocaleFields,
 } from "./locale.js";
-export { ZCODE_VERSION, ZCODE_COMMIT, ZCODE_BUILD_TIME } from "./version.js";
-export type { ArmsRumEnv, ZCodeEnv, ZCodeProductFlavor } from "./env.js";
+export { MYTHIC_HARNESS_VERSION, MYTHIC_HARNESS_COMMIT, MYTHIC_HARNESS_BUILD_TIME } from "./version.js";
+export type { ArmsRumEnv, MythicHarnessEnv, MythicHarnessProductFlavor } from "./env.js";
 export type {
   ShortcutChannel,
   ShortcutCommandEntry,
@@ -61,18 +61,18 @@ export {
   serializeShortcutBinding,
 } from "./shortcutCommands.js";
 export {
-  ZCODE_ENV,
-  ZCODE_PRODUCT_FLAVOR,
-  ZCODE_APP_VERSION_ENV,
-  ZCODE_BUILD_COMMIT_ID_ENV,
-  ZCODE_CLIENT_LANGUAGE_ENV,
-  RUNTIME_ZCODE_DEBUG,
-  ZCODE_ARMS_RUM_ENDPOINT,
-  ZCODE_TELEMETRY_REPORT_ENDPOINT,
-  ZCODE_AUTO_UPDATE_ENABLED,
-  mapZCodeEnvToArmsRumEnv,
-  normalizeZCodeEnv,
-  normalizeZCodeProductFlavor,
+  MYTHIC_HARNESS_ENV,
+  MYTHIC_HARNESS_PRODUCT_FLAVOR,
+  MYTHIC_HARNESS_APP_VERSION_ENV,
+  MYTHIC_HARNESS_BUILD_COMMIT_ID_ENV,
+  MYTHIC_HARNESS_CLIENT_LANGUAGE_ENV,
+  RUNTIME_MYTHIC_HARNESS_DEBUG,
+  MYTHIC_HARNESS_ARMS_RUM_ENDPOINT,
+  MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT,
+  MYTHIC_HARNESS_AUTO_UPDATE_ENABLED,
+  mapMythicHarnessEnvToArmsRumEnv,
+  normalizeMythicHarnessEnv,
+  normalizeMythicHarnessProductFlavor,
 } from "./env.js";
 export * from "./errors.js";
 export {
@@ -82,32 +82,32 @@ export {
 export * from "./rendererActionTrace.js";
 export * from "./validation.js";
 export * from "./api.js";
-export * from "./zcode-protocol/index.js";
+export * from "./mythic-harness-protocol/index.js";
 export * from "./account-provider-state.js";
 // re-home：旧协议承重面的幸存文件（消费者继续走 barrel，零感知）
-export * from "./zcode-protocol-legacy-types.js";
-export * from "./zcode-task-types-core.js";
+export * from "./mythic-harness-protocol-legacy-types.js";
+export * from "./mythic-harness-task-types-core.js";
 export * from "./task-realtime-core.js";
-export * from "./zcode-api-retry-status.js";
-export * from "./zcode-network-debug-status.js";
-export * from "./zcode-session-visible-content.js";
+export * from "./mythic-harness-api-retry-status.js";
+export * from "./mythic-harness-network-debug-status.js";
+export * from "./mythic-harness-session-visible-content.js";
 export * from "./official-mcp-auth.js";
 export * from "./official-mcp-tool-error.js";
 export * from "./conversation-message-projection-policy.js";
 export * from "./conversation-share.js";
 export * from "./conversation-share-content.js";
 export * from "./conversation-preview-artifacts.js";
-export * from "./zcode-session-task-status.js";
-export * from "./zcode-session-content-profile.js";
-export * from "./zcode-tool-projection-memory.js";
-export * from "./zcode-slash-command-help.js";
-export * from "./zcodeEndpoint.js";
-export * from "./zcode-source-headers.js";
-export * from "./zcode-agent-policy.js";
-export * from "./zcode-media-policy.js";
+export * from "./mythic-harness-session-task-status.js";
+export * from "./mythic-harness-session-content-profile.js";
+export * from "./mythic-harness-tool-projection-memory.js";
+export * from "./mythic-harness-slash-command-help.js";
+export * from "./mythicHarnessEndpoint.js";
+export * from "./mythic-harness-source-headers.js";
+export * from "./mythic-harness-agent-policy.js";
+export * from "./mythic-harness-media-policy.js";
 export * from "./media-preview.js";
 export * from "./plugin-display-name.js";
-export * from "./zcode-agent-runtime.js";
+export * from "./mythic-harness-agent-runtime.js";
 export * from "./runtimeEnv.js";
 export * from "./server-remote.js";
 export * from "./source-server/index.js";
@@ -246,7 +246,7 @@ export type {
   UpdateCheckResultPayload,
   UpdateStatePayload,
   WindowControlsOverlayReadyPayload,
-  ZCodeStdioTapDevState,
+  MythicHarnessStdioTapDevState,
 } from "./platform.js";
 export type {
   CuaAccessibilitySettingsResult,
@@ -254,15 +254,15 @@ export type {
   OpenCuaPermissionOnboardingOptions,
   PrepareCuaHelperPermissionDragResult,
 } from "./cuaAccessibilitySettings.js";
-export type { ZCodeTaskCreateResult } from "./zcode-task-types.js";
-export * from "./zcode-task-types.js";
+export type { MythicHarnessTaskCreateResult } from "./mythic-harness-task-types.js";
+export * from "./mythic-harness-task-types.js";
 export * from "./automation-types.js";
 export * from "./off-peak-types.js";
 export * from "./background-task-control-merge.js";
 export * from "./background-task-controls.js";
 export * from "./background-task-notifications.js";
 export * from "./background-bash-jobs.js";
-export * from "./zcode-agent-model-state.js";
+export * from "./mythic-harness-agent-model-state.js";
 export * from "./task-realtime.js";
 export { formatTimestamp, formatLogPrefix } from "./log-format.js";
 export * from "./model-provider-types.js";
@@ -293,7 +293,7 @@ export * from "./runtime-tool-runtime.js";
 export * from "./git.js";
 export * from "./bots.js";
 export * from "./assistant-message-parts.js";
-export * from "./zcodePersistedMessageMerge.js";
+export * from "./mythicHarnessPersistedMessageMerge.js";
 export * from "./assistant-presentation.js";
 export * from "./tool-call-summary.js";
 export * from "./tool-identity.js";

@@ -74,12 +74,12 @@ export function readSubagentId(record: E2ENetworkCaptureRecord) {
 }
 export async function failBoundaryReads(sessionIds: string[]) {
   await writeFile(
-    join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "subagent-config-control.json"),
+    join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "subagent-config-control.json"),
     JSON.stringify({ failedSessionIds: sessionIds }),
   );
 }
 export async function boundaryRpcReads() {
-  const root = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+  const root = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
   const [files, hostPids] = await Promise.all([
     readdir(root),
     process.platform === "win32" ? readWindowsRuntimeHostPids() : undefined,

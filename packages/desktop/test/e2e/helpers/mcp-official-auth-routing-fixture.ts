@@ -77,7 +77,7 @@ export async function startOfficialMcpAuthRoutingFixture(cliRoot: string) {
           identity: {
             type: "http",
             // Settings 共用一个 session lease，用项目参数区分同源连接的池键。
-            url: `${baseUrl}/mcp?workspace=\${ZCODE_PROJECT_DIR}`,
+            url: `${baseUrl}/mcp?workspace=\${MYTHIC_HARNESS_PROJECT_DIR}`,
             protocolVersion: "legacy",
             auth: { type: "zcode_official", provider: "jwt_token" },
           },

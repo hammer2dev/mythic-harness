@@ -1,4 +1,4 @@
-import { TID_WORKFLOWS_REFRESH } from "@zcode/shared";
+import { TID_WORKFLOWS_REFRESH } from "@mythic-harness/shared";
 import {
   countUpstreamRequests,
   getLatestUpstreamToolResultByToolCallId,

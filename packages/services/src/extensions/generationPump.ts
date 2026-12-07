@@ -1,15 +1,15 @@
-import { Emitter, type Event } from "@zcode/rpc";
-import { ESTIMATED_TOKEN_CHAR_DIVISOR, calculateOutputTps } from "@zcode/shared";
+import { Emitter, type Event } from "@mythic-harness/rpc";
+import { ESTIMATED_TOKEN_CHAR_DIVISOR, calculateOutputTps } from "@mythic-harness/shared";
 import {
   GENERATION_STREAMING_PUSH_INTERVAL_MS,
   type GenerationMetrics,
   type WorkspaceRef,
-} from "@zcode/shared/extension-host";
+} from "@mythic-harness/shared/extension-host";
 import type {
   ConversationTelemetryInput,
   ModelRequestMetricsFact,
-} from "@zcode/shared/zcode-protocol-v4";
-import type { IZCodeAgentService } from "#src/zcode-agent/zcodeAgent.js";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import type { IMythicHarnessAgentService } from "#src/mythic-harness-agent/mythicHarnessAgent.js";
 import type { ServiceLogger } from "#src/logger/serviceLogger.js";
 import {
   createWorkspaceSubscriptions,
@@ -42,7 +42,7 @@ export interface GenerationPump {
 
 export function createGenerationPump(deps: {
   agent: Pick<
-    IZCodeAgentService,
+    IMythicHarnessAgentService,
     "onDynamicConversationTelemetryFact" | "onDynamicModelRequestMetrics"
   >;
   workbench: WorkbenchState;

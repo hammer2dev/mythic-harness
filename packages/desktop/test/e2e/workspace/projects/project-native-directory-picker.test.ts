@@ -7,8 +7,8 @@ import {
   waitForWorkspaceApp,
 } from "#e2e/helpers/desktop-app";
 import { selectNativeProjectDirectories } from "#e2e/helpers/project-sidebar";
-import { ServiceChannels } from "@zcode/shared";
-import type { VirtualProject } from "@zcode/services";
+import { ServiceChannels } from "@mythic-harness/shared";
+import type { VirtualProject } from "@mythic-harness/services";
 import {
   installHandoffRpcProbe,
   callHandoffHost,
@@ -25,7 +25,7 @@ type ThemeWindow = typeof window & {
 };
 
 describe("本地项目原生多目录选择", () => {
-  const root = join(DEFAULT_WORKSPACE, ".zcode-e2e", "native-project-picker");
+  const root = join(DEFAULT_WORKSPACE, ".mythic-harness-e2e", "native-project-picker");
   const paths = ["one", "two", "three"].map((name) => join(root, name));
   const project = '[data-project-name="E2E_NATIVE_PROJECT_PICKER"]';
 
@@ -155,7 +155,7 @@ describe("本地项目原生多目录选择", () => {
             width === 1200 ? "This computer" : "此电脑",
           );
           await browser.saveScreenshot(
-            join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `PCFT-trust-${width}-${theme}.png`),
+            join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `PCFT-trust-${width}-${theme}.png`),
           );
         }
       }
@@ -239,7 +239,7 @@ describe("本地项目原生多目录选择", () => {
           ),
         );
         await browser.saveScreenshot(
-          join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `native-project-${theme}.png`),
+          join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `native-project-${theme}.png`),
         );
       }
     } finally {

@@ -91,7 +91,7 @@
 
 ## 不变量
 
-左右侧栏开关性能的 STF01–04 accepted 场景见 [布局开销规格](../performance/sidebar-toggle-rendering.md)。必须验证左右两侧展开和收起的真实尺寸动画、快速反向、减少动画偏好、拖动 / 窗口 resize 及输入框防抖；禁止用尺寸瞬切或仅裁剪代替。使用真实 shell、保留标签和合成重内容负载；不请求模型。候选保留 manual-review/pending，性能数据与行为断言分别记录。
+左右侧栏开关性能的 STF01–04 accepted 场景见 [布局开销规格](../performance/sidebar-toggle-rendering.md)。必须验证左右两侧展开和收起的真实尺寸动画、快速反向、减少动画偏好、拖动 / 窗口 resize 及输入框防抖；禁止用尺寸瞬切或仅裁剪代替。使用真实 shell、保留标签和合成重内容负载；不请求模型。正式入口为 `ui-shell/navigation/sidebar-toggle-performance.test.ts`，性能数据与行为断言分别记录。
 
 - `+` 不参与 Tab 等宽计算。
 - 滚动只能发生在所有 Tab 已达到 60px 下限之后。
@@ -158,7 +158,7 @@ SPT-E2E-009 补充：末标签关闭后面板收起且无补建；重新展开�
 - Setup：接 003，浮窗收起态。
 - Action：拖动 ⠿ 到 slot 左上区域松手；点击 ⠿ 打开菜单，选「在完整视图中打开」。
 - 动画断言：拖动松手后的吸附仍产生位置过渡，最终准确落到吸附点。
-- Assertions：松手后浮窗贴 slot 左上（16px）；全局偏好 `zcode:side-pane-full-view:floating-anchor` 写为 `top-left`；菜单项选择后切到对话 tab，且浮窗展开态不被菜单点击改变（回归：portal 事件沿 React 树冒泡）。
+- Assertions：松手后浮窗贴 slot 左上（16px）；全局偏好 `mythic-harness:side-pane-full-view:floating-anchor` 写为 `top-left`；菜单项选择后切到对话 tab，且浮窗展开态不被菜单点击改变（回归：portal 事件沿 React 树冒泡）。
 
 ### SPFV-MODEL-001 浮窗模型菜单关闭（pending）
 

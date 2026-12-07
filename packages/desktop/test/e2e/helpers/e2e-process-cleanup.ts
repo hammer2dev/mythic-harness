@@ -1,17 +1,34 @@
 import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 
-const E2E_RUN_ID_ARG_NAME = "--zcode-e2e-run-id";
-const E2E_HOME_ARG_NAME = "--zcode-e2e-home";
+const execFileAsync = promisify(execFile);
+
+const E2E_RUN_ID_ARG_NAME = "--mythic-harness-e2e-run-id";
+const E2E_HOME_ARG_NAME = "--mythic-harness-e2e-home";
 const E2E_PROCESS_SCAN_MAX_BUFFER_BYTES = 20 * 1024 * 1024;
-// CIM/WMI 在大量 Electron 进程退出时会连续数秒不可用（HRESULT 0x80041032）；
-// 6 次重试在 4-5 个 worker 并发退出时仍会被击穿，这里放宽到约 6 秒窗口。
+// 各分片共享 Windows 查询锁。每次扫描的回退和退避都计入总时限。
 const E2E_PROCESS_SCAN_ATTEMPTS = 12;
 const E2E_PROCESS_SCAN_RETRY_DELAY_MS = 500;
+const WINDOWS_PROCESS_SCAN_BUDGET_MS = 30_000;
+const WINDOWS_PROCESS_SCAN_POLL_BUDGET_MS = 4_000;
+const WINDOWS_PROCESS_SCAN_COMMAND_TIMEOUT_MS = 8_000;
+const WINDOWS_PROCESS_SCAN_LOCK_NAME = "Local\\MythicHarness.WindowsE2E.ProcessScan";
+const WINDOWS_PROCESS_SCAN_LOCK_TIMEOUT = "Windows E2E process scan lock timed out";
+const WINDOWS_PROCESS_SCAN_TIMEOUT = "Windows E2E process scan timed out";
+const WINDOWS_PROCESS_SNAPSHOT_PATH_ENV = "MYTHIC_HARNESS_E2E_WINDOWS_PROCESS_SNAPSHOT_PATH";
+
+type ProcessScanCommand = (command: string, args: string[], timeoutMs?: number) => string;
+type AsyncProcessScanCommand = (
+  command: string,
+  args: string[],
+  timeoutMs?: number,
+) => Promise<string>;
 
 export interface E2EProcessInfo {
   command: string;
   pid: number;
   ppid: number;
+  startedAt?: string;
 }
 
 export interface E2EProcessCleanupIdentity {
@@ -24,6 +41,7 @@ export interface E2EProcessCleanupIdentity {
    */
   includeChromeDriverAncestors?: boolean;
   rootPids?: number[];
+  rootProcessStartTimes?: ReadonlyMap<number, string>;
   runId?: string | null;
 }
 
@@ -31,18 +49,38 @@ export interface E2EProcessScanOptions {
   platform?: NodeJS.Platform;
   /** 退出屏障轮询里只做一次快速扫描，避免 6 次重试把 100ms 轮询拖成长阻塞。 */
   maxAttempts?: number;
-  runCommand?: (command: string, args: string[]) => string;
+  timeoutMs?: number;
+  runCommand?: ProcessScanCommand;
 }
 
 export interface E2EAsyncProcessScanOptions {
   platform?: NodeJS.Platform;
-  runCommand?: (command: string, args: string[]) => Promise<string>;
+  runCommand?: AsyncProcessScanCommand;
 }
 
 /** 只有 WMI/CIM 自身不可用才允许调用方降级；配置/实现错误必须继续冒泡。 */
 export function isWindowsProcessScanUnavailableError(error: unknown): boolean {
-  const text = error instanceof Error ? error.message : String(error);
-  return /0x80041032|Get-CimInstance|Get-WmiObject|CimException|WMI|CIM/iu.test(text);
+  if (!(error instanceof Error)) return false;
+  const failure = error as NodeJS.ErrnoException & { killed?: boolean; stderr?: string };
+  if (
+    failure.code === "ETIMEDOUT" ||
+    failure.killed === true ||
+    failure.message === WINDOWS_PROCESS_SCAN_TIMEOUT
+  ) {
+    return true;
+  }
+  const diagnostic = readProcessScanDiagnostic(failure);
+  return (
+    /0x800410(?:32|6c)\b|WMI process scan: (?:CallCanceled|QuotaViolation|-2147217300)\b/iu.test(
+      diagnostic,
+    ) ||
+    diagnostic.split(/\r?\n/u).some((line) => line.trim() === WINDOWS_PROCESS_SCAN_LOCK_TIMEOUT)
+  );
+}
+
+function readProcessScanDiagnostic(failure: Error & { stderr?: string }) {
+  // execFile 的 message 包含整个 PowerShell 脚本，使用 stderr 中实际输出的错误。
+  return failure.stderr ?? (failure.message.startsWith("Command failed:") ? "" : failure.message);
 }
 
 export function buildE2ERunIdArg(runId: string) {
@@ -69,18 +107,35 @@ export function listE2EProcessTreePids(
   identity: E2EProcessCleanupIdentity,
   options: E2EProcessScanOptions = {},
 ) {
+  return collectE2EProcessTreePids(readProcessSnapshot(options), identity);
+}
+
+export function listE2EProcessTree(
+  identity: E2EProcessCleanupIdentity,
+  options: E2EProcessScanOptions = {},
+) {
+  const snapshot = readProcessSnapshot(options);
+  const targetPids = new Set(collectE2EProcessTreePids(snapshot, identity));
+  return snapshot.filter(({ pid }) => targetPids.has(pid));
+}
+
+function readProcessSnapshot(options: E2EProcessScanOptions) {
   const platform = options.platform ?? process.platform;
   const runCommand = options.runCommand ?? runProcessScanCommand;
-  if (platform === "win32") {
-    return collectWindowsE2EProcessTreePids(
-      runWindowsProcessScan(runCommand, options.maxAttempts),
-      identity,
-    );
+  if (platform !== "win32") {
+    return parsePosixProcessRows(runCommand("ps", ["-axo", "pid=,ppid=,command="]));
   }
-  return collectE2EProcessTreePids(
-    parsePosixProcessRows(runCommand("ps", ["-axo", "pid=,ppid=,command="])),
-    identity,
+  const nativeSnapshotPath = process.env[WINDOWS_PROCESS_SNAPSHOT_PATH_ENV]?.trim();
+  if (!nativeSnapshotPath) return runWindowsProcessScan(runCommand, options);
+  const timeoutMs = Math.min(
+    options.timeoutMs ??
+      (options.maxAttempts === 1
+        ? WINDOWS_PROCESS_SCAN_POLL_BUDGET_MS
+        : WINDOWS_PROCESS_SCAN_COMMAND_TIMEOUT_MS),
+    WINDOWS_PROCESS_SCAN_COMMAND_TIMEOUT_MS,
   );
+  if (timeoutMs <= 0) throw new Error(WINDOWS_PROCESS_SCAN_TIMEOUT);
+  return parseWindowsProcessSnapshot(runCommand(nativeSnapshotPath, [], timeoutMs));
 }
 
 export async function listSystemProcesses(
@@ -88,9 +143,13 @@ export async function listSystemProcesses(
 ): Promise<E2EProcessInfo[]> {
   const platform = options.platform ?? process.platform;
   const runCommand = options.runCommand ?? runProcessScanCommandAsync;
-  return platform === "win32"
-    ? parseWindowsProcessRows(await runWindowsProcessScanAsync(runCommand))
-    : parsePosixProcessRows(await runCommand("ps", ["-axo", "pid=,ppid=,command="]));
+  if (platform !== "win32") {
+    return parsePosixProcessRows(await runCommand("ps", ["-axo", "pid=,ppid=,command="]));
+  }
+  const nativeSnapshotPath = process.env[WINDOWS_PROCESS_SNAPSHOT_PATH_ENV]?.trim();
+  if (!nativeSnapshotPath) return await runWindowsProcessScanAsync(runCommand);
+  const output = await runCommand(nativeSnapshotPath, [], WINDOWS_PROCESS_SCAN_COMMAND_TIMEOUT_MS);
+  return parseWindowsProcessSnapshot(output);
 }
 
 export function collectProcessTreeByRootPids(
@@ -122,6 +181,14 @@ export function collectE2EProcessTreePids(
   processes: E2EProcessInfo[],
   identity: E2EProcessCleanupIdentity,
 ) {
+  const unverifiable = processes.find(
+    (item) => identity.rootProcessStartTimes?.has(item.pid) && !item.startedAt,
+  );
+  if (unverifiable) {
+    throw new Error(
+      `Windows E2E process scan could not verify start time for PID ${unverifiable.pid}`,
+    );
+  }
   const excludedPids = collectCurrentProcessAncestorPids(
     processes,
     identity.currentPid ?? process.pid,
@@ -136,7 +203,9 @@ export function collectE2EProcessTreePids(
     ...processes
       .filter(
         (item) =>
-          !excludedPids.has(item.pid) && isCurrentE2EProcessCleanupRoot(item.command, identity),
+          !excludedPids.has(item.pid) &&
+          ((item.startedAt && identity.rootProcessStartTimes?.get(item.pid) === item.startedAt) ||
+            isCurrentE2EProcessCleanupRoot(item.command, identity)),
       )
       .map((item) => item.pid),
   ]);
@@ -150,6 +219,7 @@ export function collectE2EProcessTreePids(
       if (
         !parent ||
         excludedPids.has(parent.pid) ||
+        !matchesProcessParentStartTime(parent, current) ||
         !isE2EProcessAncestorCandidate(
           parent.command,
           identity.includeChromeDriverAncestors !== false,
@@ -157,7 +227,7 @@ export function collectE2EProcessTreePids(
       ) {
         break;
       }
-      // Bug 根因：macOS 会把 Electron main 的命令行收敛成 `ZCode E2E`，
+      // Bug 根因：macOS 会把 Electron main 的命令行收敛成 `Mythic-Harness E2E`，
       // ChromeDriver 也不携带 appArgs；只有 renderer/utility 还保留当前 run 的
       // profile/HOME。精确命中后代后必须反向补齐父链，否则只能杀 renderer，
       // markerless main/ChromeDriver 会跨 worker 存活并持续重建窗口。
@@ -170,7 +240,12 @@ export function collectE2EProcessTreePids(
   while (changed) {
     changed = false;
     for (const item of processes) {
-      if (!targetPids.has(item.pid) && targetPids.has(item.ppid) && !excludedPids.has(item.pid)) {
+      if (
+        !targetPids.has(item.pid) &&
+        targetPids.has(item.ppid) &&
+        !excludedPids.has(item.pid) &&
+        matchesProcessParentStartTime(processByPid.get(item.ppid), item)
+      ) {
         targetPids.add(item.pid);
         changed = true;
       }
@@ -180,13 +255,20 @@ export function collectE2EProcessTreePids(
   return [...targetPids].sort((left, right) => right - left);
 }
 
+function matchesProcessParentStartTime(parent: E2EProcessInfo | undefined, child: E2EProcessInfo) {
+  // Windows 的 ParentProcessId 可能指向复用该 PID 的新进程。
+  return (
+    !parent?.startedAt || !child.startedAt || BigInt(parent.startedAt) <= BigInt(child.startedAt)
+  );
+}
+
 function isE2EProcessAncestorCandidate(command: string, includeChromeDriverAncestors: boolean) {
   const normalizedCommand = command.trim().replaceAll("\\", "/").toLowerCase();
   return (
     (includeChromeDriverAncestors &&
       /(?:^|\/)chromedriver(?:\.exe)?(?:\s|$)/u.test(normalizedCommand)) ||
     /(?:^|\/)electron(?:\.exe)?(?:\s|$)/u.test(normalizedCommand) ||
-    /(?:^|\/)zcode e2e(?:\.exe)?(?:\s|$)/u.test(normalizedCommand)
+    /(?:^|\/)mythic-harness e2e(?:\.exe)?(?:\s|$)/u.test(normalizedCommand)
   );
 }
 
@@ -251,6 +333,10 @@ function parseWindowsProcessRows(output: string): E2EProcessInfo[] {
         command: typeof record.CommandLine === "string" ? record.CommandLine : "",
         pid,
         ppid: parentPid,
+        ...(typeof record.ProcessCreationTime === "string" &&
+        /^\d+$/u.test(record.ProcessCreationTime)
+          ? { startedAt: record.ProcessCreationTime }
+          : {}),
       },
     ];
   });
@@ -273,92 +359,160 @@ function sleepSync(ms: number) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function windowsProcessScanCommands(): Array<[string, string[]]> {
-  const query = (cmdlet: string) =>
-    [
-      `${cmdlet} Win32_Process -ErrorAction Stop |`,
-      "Select-Object ProcessId,ParentProcessId,CommandLine |",
-      "ConvertTo-Json -Compress",
-    ].join(" ");
-  return [
-    ["powershell.exe", ["-NoProfile", "-Command", query("Get-CimInstance")]],
-    ["pwsh", ["-NoProfile", "-Command", query("Get-CimInstance")]],
+function windowsProcessScanArgs(cmdlet: string, timeoutMs: number): string[] {
+  const lockWaitMs = Math.max(0, timeoutMs - 2_500);
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)",
+    `$mutex = [Threading.Mutex]::new($false, '${WINDOWS_PROCESS_SCAN_LOCK_NAME}')`,
+    "$locked = $false",
+    "try {",
+    `  try { $locked = $mutex.WaitOne(${lockWaitMs}) } catch [Threading.AbandonedMutexException] { $locked = $true }`,
+    `  if (!$locked) { [Console]::Error.WriteLine('${WINDOWS_PROCESS_SCAN_LOCK_TIMEOUT}'); exit 1 }`,
+    `  $rows = @(${cmdlet} Win32_Process -Property ProcessId,ParentProcessId,CommandLine,CreationDate |`,
+    "    Select-Object ProcessId,ParentProcessId,CommandLine,@{Name='ProcessCreationTime';Expression={",
+    "      $created = $_.CreationDate",
+    "      if ($created -is [DateTime]) { return [string]$created.ToUniversalTime().Ticks }",
+    "      if ($created) { return [string]([System.Management.ManagementDateTimeConverter]::ToDateTime($created).ToUniversalTime().Ticks) }",
+    "    }})",
+    "  ConvertTo-Json -InputObject $rows -Compress",
+    "} catch {",
+    "  [Console]::Error.WriteLine([string]$_.FullyQualifiedErrorId)",
+    "  if ($_.Exception.ErrorCode) { [Console]::Error.WriteLine('WMI process scan: ' + $_.Exception.ErrorCode) }",
+    "  throw",
+    "} finally { if ($locked) { $mutex.ReleaseMutex() }; $mutex.Dispose() }",
+  ].join("\n");
+  return ["-NoProfile", "-NonInteractive", "-Command", script];
+}
+
+function* windowsProcessScanSteps(
+  maxAttempts: number,
+  timeoutMs: number,
+): Generator<{ command: string; args: string[]; commandTimeoutMs: number } | { delayMs: number }> {
+  const deadline = performance.now() + timeoutMs;
+  const commands = [
+    ["powershell.exe", "Get-CimInstance"],
+    ["pwsh", "Get-CimInstance"],
     // Get-CimInstance 在大量进程同时退出时偶发 0x80041032；旧 WMI 客户端通常仍能返回同一投影。
-    ["powershell.exe", ["-NoProfile", "-Command", query("Get-WmiObject")]],
-  ];
+    ["powershell.exe", "Get-WmiObject"],
+  ] as const;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    for (const [command, cmdlet] of commands) {
+      const commandTimeoutMs = Math.min(
+        WINDOWS_PROCESS_SCAN_COMMAND_TIMEOUT_MS,
+        Math.floor(deadline - performance.now()),
+      );
+      if (commandTimeoutMs <= 0) return;
+      yield {
+        command,
+        args: windowsProcessScanArgs(cmdlet, commandTimeoutMs),
+        commandTimeoutMs,
+      } as const;
+    }
+    const delayMs = Math.min(
+      E2E_PROCESS_SCAN_RETRY_DELAY_MS * (attempt + 1),
+      Math.floor(deadline - performance.now()),
+    );
+    if (attempt < maxAttempts - 1 && delayMs > 0) yield { delayMs } as const;
+  }
+}
+
+function parseWindowsProcessSnapshot(output: string) {
+  const rows = parseWindowsProcessRows(output);
+  if (rows.length === 0) throw new Error("Windows E2E process scan returned no process rows");
+  return rows;
+}
+
+function processScanErrorPriority(error: unknown) {
+  if (!error) return 0;
+  if ((error as NodeJS.ErrnoException).code === "ENOENT") return 1;
+  // CIM 只有通用错误时，另一条回退报告的明确取消或配额错误提供了更具体的诊断。
+  if (
+    error instanceof Error &&
+    /HRESULT 0x80004005,.*GetCimInstanceCommand/iu.test(readProcessScanDiagnostic(error))
+  ) {
+    return 2;
+  }
+  return isWindowsProcessScanUnavailableError(error) ? 3 : 4;
+}
+
+function preferProcessScanError(previous: unknown, failure: unknown) {
+  return processScanErrorPriority(failure) > processScanErrorPriority(previous)
+    ? failure
+    : previous;
 }
 
 function runWindowsProcessScan(
-  runCommand: (command: string, args: string[]) => string,
-  maxAttempts = E2E_PROCESS_SCAN_ATTEMPTS,
+  runCommand: ProcessScanCommand,
+  { maxAttempts = E2E_PROCESS_SCAN_ATTEMPTS, timeoutMs }: E2EProcessScanOptions,
 ) {
-  let primaryError: unknown = null;
-  let latestError: unknown = null;
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    for (const [index, [command, args]] of windowsProcessScanCommands().entries()) {
-      try {
-        return runCommand(command, args);
-      } catch (error) {
-        // 主命令（Get-CimInstance）的错误更能说明 WMI 状态，避免被后续回退命令的 ENOENT 覆盖。
-        if (index === 0 && !primaryError) primaryError = error;
-        latestError = error;
-      }
+  const defaultBudget =
+    maxAttempts === 1 ? WINDOWS_PROCESS_SCAN_POLL_BUDGET_MS : WINDOWS_PROCESS_SCAN_BUDGET_MS;
+  // Reload passes the time left in its exit barrier. A shorter implicit budget can
+  // expire while waiting for another shard's scan to release the Windows mutex.
+  const budget = Math.min(timeoutMs ?? defaultBudget, WINDOWS_PROCESS_SCAN_BUDGET_MS);
+  let failure: unknown = null;
+  for (const step of windowsProcessScanSteps(maxAttempts, budget)) {
+    if ("delayMs" in step) {
+      if (!isWindowsProcessScanUnavailableError(failure)) break;
+      sleepSync(step.delayMs);
+      continue;
     }
-    if (attempt < maxAttempts - 1) sleepSync(E2E_PROCESS_SCAN_RETRY_DELAY_MS * (attempt + 1));
-  }
-  throw primaryError ?? latestError;
-}
-
-async function runWindowsProcessScanAsync(
-  runCommand: (command: string, args: string[]) => Promise<string>,
-) {
-  let primaryError: unknown = null;
-  let latestError: unknown = null;
-  for (let attempt = 0; attempt < E2E_PROCESS_SCAN_ATTEMPTS; attempt += 1) {
-    for (const [index, [command, args]] of windowsProcessScanCommands().entries()) {
-      try {
-        return await runCommand(command, args);
-      } catch (error) {
-        if (index === 0 && !primaryError) primaryError = error;
-        latestError = error;
-      }
-    }
-    if (attempt < E2E_PROCESS_SCAN_ATTEMPTS - 1) {
-      await new Promise<void>((resolveDelay) =>
-        setTimeout(resolveDelay, E2E_PROCESS_SCAN_RETRY_DELAY_MS * (attempt + 1)),
+    try {
+      return parseWindowsProcessSnapshot(
+        runCommand(step.command, step.args, step.commandTimeoutMs),
       );
+    } catch (error) {
+      failure = preferProcessScanError(failure, error);
     }
   }
-  throw primaryError ?? latestError;
+  throw failure ?? new Error(WINDOWS_PROCESS_SCAN_TIMEOUT);
 }
 
-function runProcessScanCommand(command: string, args: string[]) {
+async function runWindowsProcessScanAsync(runCommand: AsyncProcessScanCommand) {
+  let failure: unknown = null;
+  for (const step of windowsProcessScanSteps(
+    E2E_PROCESS_SCAN_ATTEMPTS,
+    WINDOWS_PROCESS_SCAN_BUDGET_MS,
+  )) {
+    if ("delayMs" in step) {
+      if (!isWindowsProcessScanUnavailableError(failure)) break;
+      await waitE2EDelay(step.delayMs);
+      continue;
+    }
+    try {
+      return parseWindowsProcessSnapshot(
+        await runCommand(step.command, step.args, step.commandTimeoutMs),
+      );
+    } catch (error) {
+      failure = preferProcessScanError(failure, error);
+    }
+  }
+  throw failure ?? new Error(WINDOWS_PROCESS_SCAN_TIMEOUT);
+}
+
+function runProcessScanCommand(command: string, args: string[], timeoutMs?: number) {
   return execFileSync(command, args, {
     encoding: "utf-8",
     maxBuffer: E2E_PROCESS_SCAN_MAX_BUFFER_BYTES,
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: timeoutMs,
     windowsHide: true,
   });
 }
 
-function runProcessScanCommandAsync(command: string, args: string[]): Promise<string> {
-  return new Promise((resolveCommand, rejectCommand) => {
-    execFile(
-      command,
-      args,
-      {
-        encoding: "utf-8",
-        maxBuffer: E2E_PROCESS_SCAN_MAX_BUFFER_BYTES,
-        windowsHide: true,
-      },
-      (error, stdout) => {
-        if (error) {
-          rejectCommand(error);
-          return;
-        }
-        resolveCommand(stdout);
-      },
-    );
+async function runProcessScanCommandAsync(
+  command: string,
+  args: string[],
+  timeoutMs?: number,
+): Promise<string> {
+  const { stdout } = await execFileAsync(command, args, {
+    encoding: "utf-8",
+    maxBuffer: E2E_PROCESS_SCAN_MAX_BUFFER_BYTES,
+    timeout: timeoutMs,
+    windowsHide: true,
   });
+  return stdout;
 }
 
 function collectCurrentProcessAncestorPids(processes: E2EProcessInfo[], currentPid: number) {

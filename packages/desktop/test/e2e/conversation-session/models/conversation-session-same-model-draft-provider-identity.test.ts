@@ -3,7 +3,7 @@ import {
   TID_CHAT_MODEL_SELECT_ITEM,
   TID_CHAT_MODEL_SELECT_TRIGGER,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -311,12 +311,11 @@ async function assertModelMenuSelectedProvider(
     timeout: 15000,
     timeoutMsg: "聊天工具栏模型列表按钮没有出现",
   });
-  await trigger.click();
-
   try {
-    await openComposerProviderList();
     await browser.waitUntil(
       async () => {
+        if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+        await openComposerProviderList();
         const rootSnapshot = await collectModelMenuSelectionSnapshot({
           modelItemTestIds,
           previousProviderGroupTestId,

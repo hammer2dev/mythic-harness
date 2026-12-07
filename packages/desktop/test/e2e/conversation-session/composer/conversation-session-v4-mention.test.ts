@@ -20,7 +20,7 @@ import {
   TID_PROMPT_SUGGESTION_STATUS,
   TID_V4_COMPOSER_INPUT,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clickV4SlashOption,
   getV4ComposerText,
@@ -37,7 +37,7 @@ import {
 const SESSION_SKILL_NAME = "e2e-session-skill-catalog";
 const SESSION_SKILL_DIRECTORY = join(
   getE2EAppDataPaths().workspace,
-  ".zcode",
+  ".mythic-harness",
   "skills",
   SESSION_SKILL_NAME,
 );

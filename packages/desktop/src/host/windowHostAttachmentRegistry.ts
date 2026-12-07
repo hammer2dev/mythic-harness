@@ -1,4 +1,4 @@
-import type { WindowHostAttachmentScope } from "@zcode/shared";
+import type { WindowHostAttachmentScope } from "@mythic-harness/shared";
 
 export interface WindowHostAttachmentPort {
   once(event: "close", listener: () => void): unknown;

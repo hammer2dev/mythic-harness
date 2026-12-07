@@ -16,15 +16,15 @@ import {
   type ProviderSettingsFormProvider,
   type ProviderSettingsFormModel,
 } from "@/lib/providerSettingsFormTypes.js";
-import type { ModelConnectivityResult } from "@zcode/shared";
-import type { ProviderSettingsView } from "@zcode/services";
+import type { ModelConnectivityResult } from "@mythic-harness/shared";
+import type { ProviderSettingsView } from "@mythic-harness/services";
 import {
   isApiKeyAccess,
   type ProviderApiType,
   type SavePersonalModelDraftInput,
-} from "@zcode/provider";
+} from "@mythic-harness/provider";
 import { logger } from "@/logger.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { isImeComposingKeyEvent } from "@/lib/imeComposition.js";
 import { resolvePendingProviderDraftSave, type ProviderDraftValues } from "./ProviderDraftSave.js";
@@ -135,7 +135,7 @@ export function InlineEditableProviderCard({
   onResolveDraftModel?: ComponentProps<typeof ProviderModelsSection>["onResolveDraftModel"];
   onCommitDraftModel?: (originalModelId: string, model: ProviderSettingsFormModel) => void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const platform = usePlatform();
   const { dismissFeedback, showFeedback } = useProviderDetailFeedback();
   const [editingName, setEditingName] = useState(false);

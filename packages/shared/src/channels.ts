@@ -3,8 +3,6 @@ import type {
   ResourceUsageSnapshot,
   LoadCliMcpFromUserDirectoryRequest,
   LoadCliMcpFromUserDirectoryResult,
-  MigrateLegacyCommonMcpRequest,
-  MigrateLegacyCommonMcpResult,
   SaveCliMcpToUserDirectoryRequest,
 } from "./index.js";
 import type { OAuthStateRegistration } from "./oauth.js";
@@ -100,14 +98,14 @@ export const ServiceChannels = {
   CuaPipSession: "cua-pip-session",
   /** 跨窗口广播 */
   Broadcast: "broadcast",
-  /** ZCode task wrapper 服务 */
-  ZCodeTask: "zcode-task",
+  /** MythicHarness task wrapper 服务 */
+  MythicHarnessTask: "mythic-harness-task",
   /** 窗口 Host 聚合 workspace/task 投影与列表写路由 */
   WindowController: "window-controller",
-  /** ZCode Protocol agent 服务 */
-  ZCodeAgent: "zcode-agent",
-  /** ZCode session 应用服务 */
-  ZCodeSession: "zcode-session",
+  /** MythicHarness Protocol agent 服务 */
+  MythicHarnessAgent: "mythic-harness-agent",
+  /** MythicHarness session 应用服务 */
+  MythicHarnessSession: "mythic-harness-session",
   Project: "project",
   /** 受管 worktree 任务管理（列表、删除、起点、fork 到新 worktree），仅本地桌面 Host。 */
   ManagedWorktrees: "managed-worktrees",
@@ -136,7 +134,7 @@ export const ServiceChannels = {
   /** Coding Plan 订阅购买服务 */
   CodingPlanSubscription: "coding-plan-subscription",
   ClientConfig: "client-config",
-  /** ZCode 客户端场景配置服务 */
+  /** MythicHarness 客户端场景配置服务 */
   ClientScenes: "client-scenes",
   /** Skills 管理服务 */
   Skills: "skills",
@@ -148,7 +146,7 @@ export const ServiceChannels = {
   McpSync: "mcp-sync",
   /** 插件管理服务 */
   Plugins: "plugins",
-  /** 设置页插件管理服务（UI 平台能力面收敛，不再直触 zcodeAgentService） */
+  /** 设置页插件管理服务（UI 平台能力面收敛，不再直触 mythicHarnessAgentService） */
   PluginManagement: "plugin-management",
   /** 插件 UI 沙箱桥：host 读取 ui:// 资源并向 main 登记、代理 UI 发起的工具调用 */
   PluginUiBridge: "plugin-ui-bridge",
@@ -187,298 +185,297 @@ export type ServiceChannelName = (typeof ServiceChannels)[keyof typeof ServiceCh
 
 /** Electron IPC 频道名。仅在 preload ↔ main 之间使用。 */
 export const PlatformChannels = {
-  ExecutePreinstalledToolsCommand: "zcode:preinstalled-tools:command",
-  GetPreinstalledToolsState: "zcode:preinstalled-tools:get-state",
-  PreinstalledToolsState: "zcode:preinstalled-tools:state",
+  ExecutePreinstalledToolsCommand: "mythic-harness:preinstalled-tools:command",
+  GetPreinstalledToolsState: "mythic-harness:preinstalled-tools:get-state",
+  PreinstalledToolsState: "mythic-harness:preinstalled-tools:state",
   /** renderer → main：释放插件 UI 沙箱（关闭 ports、撤 protocol handler、清 partition） */
-  PluginSandboxDispose: "zcode:plugin-sandbox-dispose",
-  PluginSandboxCopyImage: "zcode:plugin-sandbox-copy-image",
-  PluginSandboxExecutionActive: "zcode:plugin-sandbox-execution-active",
+  PluginSandboxDispose: "mythic-harness:plugin-sandbox-dispose",
+  PluginSandboxCopyImage: "mythic-harness:plugin-sandbox-copy-image",
+  PluginSandboxExecutionActive: "mythic-harness:plugin-sandbox-execution-active",
   /** renderer → main：一次性消费插件 UI 沙箱 guest 的用户手势 token */
-  PluginSandboxConsumeUserGesture: "zcode:plugin-sandbox-consume-user-gesture",
+  PluginSandboxConsumeUserGesture: "mythic-harness:plugin-sandbox-consume-user-gesture",
   /** renderer → main：查询自身 webContents id，作为沙箱登记的 owner */
-  PluginSandboxOwnerWebContentsId: "zcode:plugin-sandbox-owner-web-contents-id",
+  PluginSandboxOwnerWebContentsId: "mythic-harness:plugin-sandbox-owner-web-contents-id",
   /** 打开系统目录选择框 */
-  SelectDirectory: "zcode:select-directory",
+  SelectDirectory: "mythic-harness:select-directory",
   /** 打开系统多目录选择框 */
-  SelectDirectories: "zcode:select-directories",
+  SelectDirectories: "mythic-harness:select-directories",
   /** 打开系统文件选择框 */
-  SelectFile: "zcode:select-file",
+  SelectFile: "mythic-harness:select-file",
   /** 打开系统多文件选择框 */
-  SelectFiles: "zcode:select-files",
-  /** Renderer → Main：写入宿主 ~/.zcode 临时文本附件 */
-  CreateTempTextAttachment: "zcode:create-temp-text-attachment",
+  SelectFiles: "mythic-harness:select-files",
+  /** Renderer → Main：写入宿主 ~/.mythic-harness 临时文本附件 */
+  CreateTempTextAttachment: "mythic-harness:create-temp-text-attachment",
   /** Renderer → Main：把 dwf 产物某一版的字节落成本机副本（「作为文件打开」） */
-  MaterializeWorkflowArtifactFile: "zcode:materialize-workflow-artifact-file",
+  MaterializeWorkflowArtifactFile: "mythic-harness:materialize-workflow-artifact-file",
   /** Renderer → Main：通过原生另存为对话框保存文件 */
-  SaveFile: "zcode:save-file",
+  SaveFile: "mythic-harness:save-file",
   /** Renderer → Main：用 Chromium 打印引擎把当前页面 print 媒体版面导出为 PDF */
-  PrintToPdf: "zcode:print-to-pdf",
+  PrintToPdf: "mythic-harness:print-to-pdf",
   /** Renderer → Main：在 main 截取内置浏览器 guest 当前视口为 PNG（renderer 侧 capturePage 会崩溃） */
-  CaptureBrowserGuestPage: "zcode:capture-browser-guest-page",
+  CaptureBrowserGuestPage: "mythic-harness:capture-browser-guest-page",
   /** Main → Renderer：转发远程连接过程日志 */
   /** Main → Renderer：远程 workspace session 已关闭 */
   /** Main → Renderer：Source 自动重连后的 logical session 已换代并完成 port ready */
   /** 检查目录是否已在其他窗口打开，如果是则激活该窗口 */
-  ActivateOrSetWorkspace: "zcode:activate-or-set-workspace",
+  ActivateOrSetWorkspace: "mythic-harness:activate-or-set-workspace",
   /** Renderer → Main：从用户目录加载 CLI MCP 配置 */
-  LoadMcpFromUserDirectory: "zcode:load-mcp-from-user-directory",
+  LoadMcpFromUserDirectory: "mythic-harness:load-mcp-from-user-directory",
   /** Renderer → Main：保存 CLI MCP 配置到用户目录 */
-  SaveMcpToUserDirectory: "zcode:save-mcp-to-user-directory",
+  SaveMcpToUserDirectory: "mythic-harness:save-mcp-to-user-directory",
   /** Renderer → Main：查询"关闭驻留托盘"能力（Linux 置灰判断；spec：docs/desktop/linux-close-to-tray.md） */
-  GetCloseToTrayCapability: "zcode:get-close-to-tray-capability",
+  GetCloseToTrayCapability: "mythic-harness:get-close-to-tray-capability",
   /** Renderer 日志转发到 main 进程统一存储 */
-  Log: "zcode:log",
+  Log: "mythic-harness:log",
   /** Renderer → Main：同步当前窗口所有 tab 的 workspace 路径 */
-  SyncWindowTabs: "zcode:sync-window-tabs",
+  SyncWindowTabs: "mythic-harness:sync-window-tabs",
   /** Renderer → Main：同步当前窗口的未读 task 数 */
-  SyncWindowUnreadCount: "zcode:sync-window-unread-count",
+  SyncWindowUnreadCount: "mythic-harness:sync-window-unread-count",
   /** Renderer → Main：当前窗口 active task，只更新 Main 的临时焦点映射。 */
-  SyncActiveTaskSession: "zcode:sync-active-task-session",
+  SyncActiveTaskSession: "mythic-harness:sync-active-task-session",
   /** Renderer → Main：同步 main 进程需即时感知的应用设置 */
-  SyncAppSettings: "zcode:sync-app-settings",
+  SyncAppSettings: "mythic-harness:sync-app-settings",
   /** Renderer → Main：快捷键设置页录制态开关；true = main 暂时摘除可配置菜单 accelerator */
-  SetShortcutRecordingActive: "zcode:set-shortcut-recording-active",
+  SetShortcutRecordingActive: "mythic-harness:set-shortcut-recording-active",
   /** Main → Renderer：聚焦到指定 workspace 路径的 tab */
-  FocusTab: "zcode:focus-tab",
+  FocusTab: "mythic-harness:focus-tab",
   /** Main → Renderer：菜单触发新建 tab */
-  NewTab: "zcode:new-tab",
+  NewTab: "mythic-harness:new-tab",
   /** Main → Renderer：菜单或快捷键请求关闭当前上下文 */
-  CloseActiveContextRequest: "zcode:close-active-context-request",
+  CloseActiveContextRequest: "mythic-harness:close-active-context-request",
   /** Main → Renderer：内置 webview 请求打开新的浏览器 tab */
-  OpenBrowserUrl: "zcode:open-browser-url",
+  OpenBrowserUrl: "mythic-harness:open-browser-url",
   /** Main → Renderer：内置浏览器网页权限/屏幕共享源/设备选择弹窗请求 */
-  EmbeddedBrowserPermissionPrompt: "zcode:embedded-browser-permission-prompt",
+  EmbeddedBrowserPermissionPrompt: "mythic-harness:embedded-browser-permission-prompt",
   /** Renderer → Main：用户对内置浏览器权限弹窗的决策回传 */
-  EmbeddedBrowserPermissionResolve: "zcode:embedded-browser-permission-resolve",
+  EmbeddedBrowserPermissionResolve: "mythic-harness:embedded-browser-permission-resolve",
   /** Main → Renderer：agent 首次 browser 命令建好受控 view，通知 renderer 自动开 browser-use tab */
-  BrowserViewReady: "zcode:browser-view-ready",
+  BrowserViewReady: "mythic-harness:browser-view-ready",
   /** Main → Renderer：agent 正在操作某个 browser-use tab，renderer 临时显示状态图标 */
-  BrowserViewOperation: "zcode:browser-view-operation",
+  BrowserViewOperation: "mythic-harness:browser-view-operation",
   /** Main → Renderer：browser visibility capability 显示/隐藏 IAB 右侧面板 */
-  BrowserViewVisibility: "zcode:browser-view-visibility",
+  BrowserViewVisibility: "mythic-harness:browser-view-visibility",
   /** Main → Renderer：Agent 设置/重置目标 tab viewport */
-  BrowserViewViewportChanged: "zcode:browser-view-viewport-changed",
+  BrowserViewViewportChanged: "mythic-harness:browser-view-viewport-changed",
   /** Main → Renderer：截图前请求 owner renderer 准备后台 guest 合成表面。 */
-  BrowserViewScreenshotSurfacePrepare: "zcode:browser-view-screenshot-surface-prepare",
+  BrowserViewScreenshotSurfacePrepare: "mythic-harness:browser-view-screenshot-surface-prepare",
   /** Renderer → Main：目标 guest 连续两个 animation frame 的 viewport 已稳定。 */
-  BrowserViewScreenshotSurfaceReady: "zcode:browser-view-screenshot-surface-ready",
+  BrowserViewScreenshotSurfaceReady: "mythic-harness:browser-view-screenshot-surface-ready",
   /** Main → Renderer：截图结束或准备失败，释放临时后台合成层。 */
-  BrowserViewScreenshotSurfaceRelease: "zcode:browser-view-screenshot-surface-release",
+  BrowserViewScreenshotSurfaceRelease: "mythic-harness:browser-view-screenshot-surface-release",
   /** Main → Renderer：agent close 命令 detach 受控 guest 后，通知 renderer 卸载对应 tab */
-  BrowserViewCloseTab: "zcode:browser-view-close-tab",
+  BrowserViewCloseTab: "mythic-harness:browser-view-close-tab",
   /** Main → Renderer：预算淘汰时卸载 guest，但保留 logical tab shell。 */
-  BrowserViewSuspend: "zcode:browser-view-suspend",
+  BrowserViewSuspend: "mythic-harness:browser-view-suspend",
   /** Main → Renderer：为 suspended shell 重新挂载 guest。 */
-  BrowserViewRestore: "zcode:browser-view-restore",
+  BrowserViewRestore: "mythic-harness:browser-view-restore",
   /** Main → Renderer：菜单触发新建任务 */
-  NewTask: "zcode:new-task",
+  NewTask: "mythic-harness:new-task",
   /** Main → Renderer：菜单触发打开工作区 */
-  OpenWorkspace: "zcode:open-workspace",
+  OpenWorkspace: "mythic-harness:open-workspace",
   /** Main → Renderer：deep link 直接打开指定本地工作区目录 */
-  OpenWorkspacePath: "zcode:open-workspace-path",
+  OpenWorkspacePath: "mythic-harness:open-workspace-path",
   /** Main → Renderer：打开内置反馈对话框 */
-  OpenFeedbackDialog: "zcode:open-feedback-dialog",
+  OpenFeedbackDialog: "mythic-harness:open-feedback-dialog",
   /** Main → Renderer：打开我的工单面板 */
-  OpenTicketsPanel: "zcode:open-tickets-panel",
+  OpenTicketsPanel: "mythic-harness:open-tickets-panel",
   /** Main → Renderer：窗口全屏状态变化 */
-  WindowFullscreenChanged: "zcode:window-fullscreen-changed",
+  WindowFullscreenChanged: "mythic-harness:window-fullscreen-changed",
   /** Renderer → Main：读取窗口最大化状态与系统原生圆角能力 */
-  GetDesktopWindowChromeState: "zcode:get-desktop-window-chrome-state",
+  GetDesktopWindowChromeState: "mythic-harness:get-desktop-window-chrome-state",
   /** Main → Renderer：窗口最大化状态与系统原生圆角能力变化 */
-  DesktopWindowChromeStateChanged: "zcode:desktop-window-chrome-state-changed",
+  DesktopWindowChromeStateChanged: "mythic-harness:desktop-window-chrome-state-changed",
   /** Main → Renderer：原生窗口控制区安全边距变化 */
-  WindowControlsOverlayChanged: "zcode:window-controls-overlay-changed",
+  WindowControlsOverlayChanged: "mythic-harness:window-controls-overlay-changed",
   /** Preload → Main：preload 已同步读到当前窗口控制区安全边距 */
-  WindowControlsOverlayReady: "zcode:window-controls-overlay-ready",
+  WindowControlsOverlayReady: "mythic-harness:window-controls-overlay-ready",
   /** 获取资源管理器快照（CPU / 内存，按基础服务、内置插件、社区插件归类） */
-  GetResourceUsageSnapshot: "zcode:get-resource-usage-snapshot",
-  SetResourceUsageSamplingActive: "zcode:set-resource-usage-sampling-active",
-  GetNetworkCaptureSnapshot: "zcode:get-network-capture-snapshot",
-  ClearNetworkCapture: "zcode:clear-network-capture",
+  GetResourceUsageSnapshot: "mythic-harness:get-resource-usage-snapshot",
+  SetResourceUsageSamplingActive: "mythic-harness:set-resource-usage-sampling-active",
+  GetNetworkCaptureSnapshot: "mythic-harness:get-network-capture-snapshot",
+  ClearNetworkCapture: "mythic-harness:clear-network-capture",
   /** 打开资源管理器窗口（其他窗口触发） */
-  OpenResourceManager: "zcode:open-resource-manager",
-  /** 资源管理器「存储」tab：开始扫描本机 .zcode 占用（main 持有 StorageService，Worker 线程遍历） */
-  StorageStartScan: "zcode:storage-start-scan",
+  OpenResourceManager: "mythic-harness:open-resource-manager",
+  /** 资源管理器「存储」tab：开始扫描本机 .mythic-harness 占用（main 持有 StorageService，Worker 线程遍历） */
+  StorageStartScan: "mythic-harness:storage-start-scan",
   /** 资源管理器「存储」tab：取消扫描 */
-  StorageCancelScan: "zcode:storage-cancel-scan",
+  StorageCancelScan: "mythic-harness:storage-cancel-scan",
   /** 资源管理器「存储」tab：读取最近一次快照 */
-  StorageGetSnapshot: "zcode:storage-get-snapshot",
+  StorageGetSnapshot: "mythic-harness:storage-get-snapshot",
   /** 资源管理器「存储」tab：按类别清理 */
-  StorageClean: "zcode:storage-clean",
+  StorageClean: "mythic-harness:storage-clean",
   /** 资源管理器「存储」tab：在系统文件管理器中定位数据根内的路径 */
-  StorageRevealPath: "zcode:storage-reveal-path",
+  StorageRevealPath: "mythic-harness:storage-reveal-path",
   /** Main → 资源管理器 renderer：扫描进度快照推送 */
-  StorageScanProgress: "zcode:storage-scan-progress",
+  StorageScanProgress: "mythic-harness:storage-scan-progress",
   /** Renderer → Main：打开外部 URL（用于 OAuth 跳转浏览器） */
-  OpenExternal: "zcode:open-external",
+  OpenExternal: "mythic-harness:open-external",
   /** Renderer → Main：查询当前语言下是否存在可用的用户社群入口 */
-  CanOpenCommunity: "zcode:can-open-community",
+  CanOpenCommunity: "mythic-harness:can-open-community",
   /** Renderer → Main：在系统文件管理器中打开路径 */
-  OpenInFileManager: "zcode:open-in-file-manager",
+  OpenInFileManager: "mythic-harness:open-in-file-manager",
   /** Renderer → Main：使用系统默认应用打开本地文件 */
-  OpenExternalFile: "zcode:open-external-file",
-  /** Renderer → Main：打开 ZCode Computer Use 权限引导 */
-  OpenCuaPermissionOnboarding: "zcode:open-cua-permission-onboarding",
+  OpenExternalFile: "mythic-harness:open-external-file",
+  /** Renderer → Main：打开 MythicHarness Computer Use 权限引导 */
+  OpenCuaPermissionOnboarding: "mythic-harness:open-cua-permission-onboarding",
   /** Renderer → Main：取消当前 renderer 发起的一次权限引导 participant */
-  CancelCuaPermissionOnboarding: "zcode:cancel-cua-permission-onboarding",
+  CancelCuaPermissionOnboarding: "mythic-harness:cancel-cua-permission-onboarding",
   /**
    * Renderer → Main：预热并缓存已验证的 Helper 路径 + bundle 指纹。
    * 必须在拖拽浮窗挂载时调用 —— dragstart 链路里不允许任何异步 I/O。
    */
-  PrepareCuaHelperPermissionDrag: "zcode:prepare-cua-helper-permission-drag",
+  PrepareCuaHelperPermissionDrag: "mythic-harness:prepare-cua-helper-permission-drag",
   /** Renderer → Main：把已验证的 Helper.app 同步拖出到 macOS 权限列表 */
-  StartCuaHelperPermissionDrag: "zcode:start-cua-helper-permission-drag",
+  StartCuaHelperPermissionDrag: "mythic-harness:start-cua-helper-permission-drag",
   /**
    * Renderer → Main：拖拽手势结束。
    * 拖完授权即完成，浮窗该让位（用户此时要看设置页和系统的重启提示）。必须等 dragend 而不是
    * 在 dragstart 里就收窗：startDrag 只是把 drag session 交给 OS，非阻塞，drag source
    * 立刻消失可能打断正在进行的拖拽。
    */
-  NotifyCuaHelperPermissionDragEnded: "zcode:notify-cua-helper-permission-drag-ended",
+  NotifyCuaHelperPermissionDragEnded: "mythic-harness:notify-cua-helper-permission-drag-ended",
   /** Renderer → Main：上报 OAuth state 用于 deep link 路由 */
-  OAuthRegisterState: "zcode:oauth-register-state",
+  OAuthRegisterState: "mythic-harness:oauth-register-state",
   /** Main → Renderer：转发 deep link URL */
-  OAuthCallback: "zcode:oauth-callback",
+  OAuthCallback: "mythic-harness:oauth-callback",
   /** Main → Renderer：转发支付 deep link URL */
-  PaymentCallback: "zcode:payment-callback",
+  PaymentCallback: "mythic-harness:payment-callback",
   /** Renderer → Main：OAuth 回调已处理完成，可继续后置启动流程 */
-  OAuthCallbackHandled: "zcode:oauth-callback-handled",
+  OAuthCallbackHandled: "mythic-harness:oauth-callback-handled",
   /** Renderer → Main：renderer 已就绪，可接收缓存的 deep link */
-  RendererReady: "zcode:renderer-ready",
+  RendererReady: "mythic-harness:renderer-ready",
   /** Renderer → Main：同步当前 renderer 的 telemetry 上下文 */
-  SyncTelemetryContext: "zcode:sync-telemetry-context",
+  SyncTelemetryContext: "mythic-harness:sync-telemetry-context",
   /** Renderer → Main：通过统一 telemetry 层上报业务事件 */
-  ReportTelemetryEvent: "zcode:report-telemetry-event",
+  ReportTelemetryEvent: "mythic-harness:report-telemetry-event",
   /** Renderer → Main：上报 ARMS 自定义事件 */
-  ReportArmsCustomEvent: "zcode:report-arms-custom-event",
+  ReportArmsCustomEvent: "mythic-harness:report-arms-custom-event",
   /** Renderer → Main：读取 Renderer 用户操作 Trace 灰度配置。 */
-  GetRendererActionTraceConfig: "zcode:get-renderer-action-trace-config",
+  GetRendererActionTraceConfig: "mythic-harness:get-renderer-action-trace-config",
   /** Main → Renderer：Renderer 用户操作 Trace 灰度配置变化。 */
-  RendererActionTraceConfigChanged: "zcode:renderer-action-trace-config-changed",
+  RendererActionTraceConfigChanged: "mythic-harness:renderer-action-trace-config-changed",
   /** Renderer → Main：发送已结束的 ui_action batch。 */
-  ReportRendererActionTraceBatch: "zcode:report-renderer-action-trace-batch",
+  ReportRendererActionTraceBatch: "mythic-harness:report-renderer-action-trace-batch",
   /** Renderer → Main：主窗口 renderer 每 60 秒的 heap 读数，单向 send，不需要回执。 */
-  ReportRendererHeapSample: "zcode:report-renderer-heap-sample",
-  ReportLocalTtftBatch: "zcode:report-local-ttft-batch",
+  ReportRendererHeapSample: "mythic-harness:report-renderer-heap-sample",
+  ReportLocalTtftBatch: "mythic-harness:report-local-ttft-batch",
   /** E2E preload → Main：读取 sendCustom 最终参数的内存 ring。 */
-  ReadFinalArmsCustomEventsE2E: "zcode:e2e:read-final-arms-custom-events",
+  ReadFinalArmsCustomEventsE2E: "mythic-harness:e2e:read-final-arms-custom-events",
   /** E2E preload → Main：清空 sendCustom 最终参数的内存 ring。 */
-  ClearFinalArmsCustomEventsE2E: "zcode:e2e:clear-final-arms-custom-events",
+  ClearFinalArmsCustomEventsE2E: "mythic-harness:e2e:clear-final-arms-custom-events",
   /** E2E preload → Main：配置只针对目标 event name 的真实网络抑制。 */
-  ConfigureFinalArmsCustomEventsE2E: "zcode:e2e:configure-final-arms-custom-events",
+  ConfigureFinalArmsCustomEventsE2E: "mythic-harness:e2e:configure-final-arms-custom-events",
   /** Renderer → Main：触发任务完成/失败的系统通知 */
-  ShowTaskNotification: "zcode:show-task-notification",
+  ShowTaskNotification: "mythic-harness:show-task-notification",
   /** Main → Preload：通知 renderer 播放任务通知提示音 */
-  TaskNotificationSound: "zcode:task-notification-sound",
+  TaskNotificationSound: "mythic-harness:task-notification-sound",
   /** Main → Preload：用户点击了系统通知，携带 taskId 让 renderer 跳转到对应任务 */
-  TaskNotificationClick: "zcode:task-notification-click",
+  TaskNotificationClick: "mythic-harness:task-notification-click",
   /** Renderer → Main：弹扩展的系统通知并返回结果（§18.1 H8） */
-  ShowExtensionNotification: "zcode:show-extension-notification",
+  ShowExtensionNotification: "mythic-harness:show-extension-notification",
   /** Main → Preload：用户点了扩展通知，携带插件 id 与要打开的视图 */
-  ExtensionNotificationClick: "zcode:extension-notification-click",
-  /** Renderer → Main：导出日志（打包 ~/.zcode/v2 及外部 agent 日志为 zip 并在 Finder 中显示） */
-  ExportLogs: "zcode:export-logs",
+  ExtensionNotificationClick: "mythic-harness:extension-notification-click",
+  /** Renderer → Main：导出日志（打包 ~/.mythic-harness/v2 及外部 agent 日志为 zip 并在 Finder 中显示） */
+  ExportLogs: "mythic-harness:export-logs",
   /** Renderer → Main：截取当前窗口作为反馈附件 */
-  CaptureWindowScreenshot: "zcode:capture-window-screenshot",
+  CaptureWindowScreenshot: "mythic-harness:capture-window-screenshot",
   /**
    * Renderer → Main：`<webview>` guest dom-ready 后上报 webContentsId，
    * main 用 BrowserGuestManager attach 该 guest（fire-and-forget）。CDP-on-guest pivot。
    */
-  BrowserViewAttachGuest: "zcode:browser-view-attach-guest",
+  BrowserViewAttachGuest: "mythic-harness:browser-view-attach-guest",
   /** 可信宿主发起导航；main 将本地 HTML 转成有目录边界的预览地址。 */
-  BrowserViewLoadUrl: "zcode:browser-view-load-url",
+  BrowserViewLoadUrl: "mythic-harness:browser-view-load-url",
   /** Renderer → Main：重建 `<webview>` 前主动断开旧 guest 的 CDP。 */
-  BrowserViewDownloadStarted: "zcode:browser-view-download-started",
-  BrowserViewDetachGuest: "zcode:browser-view-detach-guest",
+  BrowserViewDownloadStarted: "mythic-harness:browser-view-download-started",
+  BrowserViewDetachGuest: "mythic-harness:browser-view-detach-guest",
   /** Renderer → Main：用户显式关闭 Browser tab。 */
-  BrowserViewCloseTabFromRenderer: "zcode:browser-view-close-tab-from-renderer",
+  BrowserViewCloseTabFromRenderer: "mythic-harness:browser-view-close-tab-from-renderer",
   /** Renderer → Main：上报 Browser tab residency/display facts。 */
-  BrowserViewReportResidency: "zcode:browser-view-report-residency",
+  BrowserViewReportResidency: "mythic-harness:browser-view-report-residency",
   /** Renderer → Main：草稿首发后把草稿 human tab 的 owner 升级为新会话。 */
-  BrowserViewPromoteDraftTabs: "zcode:browser-view-promote-draft-tabs",
+  BrowserViewPromoteDraftTabs: "mythic-harness:browser-view-promote-draft-tabs",
   /** Renderer → Main：指定 generation 的 guest 已卸载。 */
-  BrowserViewSuspendReady: "zcode:browser-view-suspend-ready",
+  BrowserViewSuspendReady: "mythic-harness:browser-view-suspend-ready",
   /** Renderer → Main：用户访问 suspended tab，请求恢复。 */
-  BrowserViewEnsureResident: "zcode:browser-view-ensure-resident",
+  BrowserViewEnsureResident: "mythic-harness:browser-view-ensure-resident",
   /** Renderer → Main：读取 workspace/task 的持久化 logical shells。 */
-  BrowserViewRestoreTabs: "zcode:browser-view-restore-tabs",
+  BrowserViewRestoreTabs: "mythic-harness:browser-view-restore-tabs",
   /** Renderer → Main：自由尺寸拖拽/开关回写目标 guest viewport */
-  BrowserViewUpdateViewport: "zcode:browser-view-update-viewport",
+  BrowserViewUpdateViewport: "mythic-harness:browser-view-update-viewport",
   /** Embedded Browser preload → Main：在网页原生 Dialog 创建前同步请求可信系统框。 */
-  EmbeddedBrowserJavaScriptDialog: "zcode:embedded-browser-javascript-dialog",
+  EmbeddedBrowserJavaScriptDialog: "mythic-harness:embedded-browser-javascript-dialog",
   /** Renderer → Main：把自动发现的本机 Chrome Profile 数据一次性导入内置浏览器分区。 */
-  ImportChromeBrowserData: "zcode:import-chrome-browser-data",
+  ImportChromeBrowserData: "mythic-harness:import-chrome-browser-data",
   /** Renderer → Main：清理内置浏览器缓存或全部站点数据。 */
-  ClearEmbeddedBrowserData: "zcode:clear-embedded-browser-data",
+  ClearEmbeddedBrowserData: "mythic-harness:clear-embedded-browser-data",
   /** Renderer → Main：读取内置浏览器站点权限记录（设置页「网站权限」） */
-  GetEmbeddedBrowserSitePermissions: "zcode:get-embedded-browser-site-permissions",
+  GetEmbeddedBrowserSitePermissions: "mythic-harness:get-embedded-browser-site-permissions",
   /** Renderer → Main：修改/删除单条站点权限（state="ask" 表示删除） */
-  SetEmbeddedBrowserSitePermission: "zcode:set-embedded-browser-site-permission",
+  SetEmbeddedBrowserSitePermission: "mythic-harness:set-embedded-browser-site-permission",
   /** Renderer → Main：清空全部站点权限记录 */
-  ClearEmbeddedBrowserSitePermissions: "zcode:clear-embedded-browser-site-permissions",
+  ClearEmbeddedBrowserSitePermissions: "mythic-harness:clear-embedded-browser-site-permissions",
   /** Renderer → Main：重置单个站点的全部权限记录（站点权限设置标签页「重置」） */
-  ResetEmbeddedBrowserSitePermission: "zcode:reset-embedded-browser-site-permission",
+  ResetEmbeddedBrowserSitePermission: "mythic-harness:reset-embedded-browser-site-permission",
   /** Main → Renderer：通知有新版本已下载完毕，可以重启安装 */
-  UpdateReady: "zcode:update-ready",
+  UpdateReady: "mythic-harness:update-ready",
   /** Main → Renderer：用户手动点击"检查更新"后的结果反馈（toast 用） */
-  UpdateCheckResult: "zcode:update-check-result",
+  UpdateCheckResult: "mythic-harness:update-check-result",
   /** Main → Renderer：自动更新持续状态变化（菜单 UI 用） */
-  UpdateStateChanged: "zcode:update-state-changed",
+  UpdateStateChanged: "mythic-harness:update-state-changed",
   /** Renderer → Main：主动获取当前自动更新状态（菜单打开时补偿事件丢失） */
-  GetUpdateState: "zcode:get-update-state",
+  GetUpdateState: "mythic-harness:get-update-state",
   /** Renderer → Main：开始下载当前已发现的自动更新 */
-  DownloadUpdate: "zcode:download-update",
+  DownloadUpdate: "mythic-harness:download-update",
   /** Renderer → Main：取消当前正在下载的自动更新 */
-  CancelUpdateDownload: "zcode:cancel-update-download",
+  CancelUpdateDownload: "mythic-harness:cancel-update-download",
   /** Renderer → Main：打开独立自动更新窗口 */
-  OpenUpdateStatusWindow: "zcode:open-update-status-window",
+  OpenUpdateStatusWindow: "mythic-harness:open-update-status-window",
   /** Renderer → Main：读取自动更新偏好 */
-  GetAutoUpdatePreferences: "zcode:get-auto-update-preferences",
+  GetAutoUpdatePreferences: "mythic-harness:get-auto-update-preferences",
   /** Renderer → Main：写入“自动下载并安装更新”偏好 */
-  SetAutoDownloadAndInstallUpdates: "zcode:set-auto-download-and-install-updates",
+  SetAutoDownloadAndInstallUpdates: "mythic-harness:set-auto-download-and-install-updates",
   /** Renderer → Main：查询桌面端正在运行的会话数量 */
-  GetDesktopSessionActivity: "zcode:get-desktop-session-activity",
+  GetDesktopSessionActivity: "mythic-harness:get-desktop-session-activity",
   /** Renderer → Main：读取当前窗口页面缩放档位 */
-  GetDesktopZoomLevel: "zcode:get-desktop-zoom-level",
+  GetDesktopZoomLevel: "mythic-harness:get-desktop-zoom-level",
   /** Main → Renderer：当前窗口页面缩放档位变化 */
-  DesktopZoomLevelChanged: "zcode:desktop-zoom-level-changed",
+  DesktopZoomLevelChanged: "mythic-harness:desktop-zoom-level-changed",
   /** Renderer → Main：读取开发态 stdio tap proxy 开关状态 */
-  GetZCodeStdioTapDevState: "zcode:get-zcode-stdio-tap-dev-state",
+  GetMythicHarnessStdioTapDevState: "mythic-harness:get-mythic-harness-stdio-tap-dev-state",
   /** Main → Renderer：本地 setting.json 已由 main 进程更新 */
-  SettingsChanged: "zcode:settings-changed",
+  SettingsChanged: "mythic-harness:settings-changed",
   /** Main → Renderer：应用语言已切换 */
-  ApplicationLocaleChanged: "zcode:application-locale-changed",
+  ApplicationLocaleChanged: "mythic-harness:application-locale-changed",
   /** Renderer → Main：读取宿主系统语言 */
-  GetSystemLocale: "zcode:get-system-locale",
+  GetSystemLocale: "mythic-harness:get-system-locale",
   /** Main → Renderer：更新安装后的版本说明 */
-  PostUpdateReleaseNotes: "zcode:post-update-release-notes",
+  PostUpdateReleaseNotes: "mythic-harness:post-update-release-notes",
   /** Renderer → Main：确认版本说明已读 */
-  AcknowledgePostUpdateReleaseNotes: "zcode:ack-post-update-release-notes",
+  AcknowledgePostUpdateReleaseNotes: "mythic-harness:ack-post-update-release-notes",
   /** Renderer → Main：跳过当前已发现的自动更新版本 */
-  SkipUpdateVersion: "zcode:skip-update-version",
+  SkipUpdateVersion: "mythic-harness:skip-update-version",
   /** Renderer → Main：用户确认重启安装更新 */
-  QuitAndInstallUpdate: "zcode:quit-and-install-update",
+  QuitAndInstallUpdate: "mythic-harness:quit-and-install-update",
   /** Renderer → Main：获取系统中已安装的编辑器/终端列表（含图标） */
-  GetInstalledEditors: "zcode:get-installed-editors",
-  GetFileApplications: "zcode:get-file-applications",
-  OpenFileWithApplication: "zcode:open-file-with-application",
+  GetInstalledEditors: "mythic-harness:get-installed-editors",
+  GetFileApplications: "mythic-harness:get-file-applications",
+  OpenFileWithApplication: "mythic-harness:open-file-with-application",
   /** Renderer → Main：按 bundle id 获取系统应用图标 */
-  GetApplicationIcon: "zcode:get-application-icon",
+  GetApplicationIcon: "mythic-harness:get-application-icon",
   /** Renderer → Main：用指定编辑器打开路径 */
-  OpenInEditor: "zcode:open-in-editor",
+  OpenInEditor: "mythic-harness:open-in-editor",
   /** Renderer → Main：执行桌面窗口级命令 */
-  ExecuteDesktopCommand: "zcode:execute-desktop-command",
+  ExecuteDesktopCommand: "mythic-harness:execute-desktop-command",
   /** Renderer → Main：同步应用菜单语言，用于重建原生菜单 */
-  SetApplicationLocale: "zcode:set-application-locale",
+  SetApplicationLocale: "mythic-harness:set-application-locale",
   /** Renderer → Main：保存 Agent 回复语言（空串清除）；Main 写盘后推送给各窗口 Host */
-  SetReplyLanguage: "zcode:set-reply-language",
+  SetReplyLanguage: "mythic-harness:set-reply-language",
   /** Renderer → Main：同步标题栏亮暗色，用于原生窗口控制按钮配色 */
-  SetTitleBarTheme: "zcode:set-title-bar-theme",
+  SetTitleBarTheme: "mythic-harness:set-title-bar-theme",
   /** Renderer → Main：迁移旧版 Common MCP 配置 */
-  MigrateLegacyCommonMcp: "zcode:migrate-legacy-common-mcp",
   /** Renderer → Main：获取当前设备的稳定标识符（deviceMid） */
-  GetDeviceId: "zcode:get-device-id",
+  GetDeviceId: "mythic-harness:get-device-id",
 } as const;
 
 export type PlatformChannelName = (typeof PlatformChannels)[keyof typeof PlatformChannels];
@@ -490,22 +487,22 @@ export type PlatformChannelName = (typeof PlatformChannels)[keyof typeof Platfor
 /** Electron `<webview>` 的 `sendToHost` / `ipc-message` 频道，不经过 main process。 */
 export const EmbeddedBrowserWebviewChannels = {
   /** Guest 无法继续消费某方向的滚动时，把二维 delta 转交自由尺寸画布。 */
-  WheelBoundary: "zcode:embedded-browser-wheel-boundary",
+  WheelBoundary: "mythic-harness:embedded-browser-wheel-boundary",
   /**
    * 设计运行时的页面事件（docs/browser-use/2026-11-03-browser-design-mode-spec.md）：页面主世界
    * `window.postMessage` 带命名空间的信封，preload 校验后把 `events` 数组转给宿主。
    */
-  DesignEvents: "zcode:embedded-browser-design-events",
+  DesignEvents: "mythic-harness:embedded-browser-design-events",
   /**
    * 页面上按下 Cmd/Ctrl + Z（Shift 为重做），且按键当下的目标不是可编辑元素：preload 隔离世界只认 isTrusted 的按键，
    * 页面脚本发不出这条，设计工具据此撤销 / 重做源码写回。
    */
-  DesignUndoShortcut: "zcode:embedded-browser-design-undo-shortcut",
+  DesignUndoShortcut: "mythic-harness:embedded-browser-design-undo-shortcut",
 } as const;
 
 /** 设计运行时 postMessage 信封：`{ [messageKey]: 1, events: unknown[] }`；events 序列化后超过上限（UTF-8 字节）的消息 preload 直接丢弃。 */
 export const EMBEDDED_BROWSER_DESIGN_BRIDGE = {
-  messageKey: "__zcodeDesign",
+  messageKey: "__mythicHarnessDesign",
   maxMessageBytes: 256 * 1024,
 } as const;
 
@@ -519,12 +516,12 @@ export interface EmbeddedBrowserWheelBoundaryPayload {
 // ============================================================================
 
 /**
- * Electron `<webview>`（partition=persist:zcode-coding-plan）的 `sendToHost` / `ipc-message` 频道。
- * 官网页通过 preload 注入的 window.zcodeBridge 调用，不经过 main process。
+ * Electron `<webview>`（partition=persist:mythic-harness-coding-plan）的 `sendToHost` / `ipc-message` 频道。
+ * 官网页通过 preload 注入的 window.mythicHarnessBridge 调用，不经过 main process。
  */
 export const CodingPlanWebviewChannels = {
   /** 官网页购买成功后通知 App 刷新 entitlements 并关闭 webview。 */
-  PurchaseComplete: "zcode:coding-plan-purchase-complete",
+  PurchaseComplete: "mythic-harness:coding-plan-purchase-complete",
 } as const;
 
 /**
@@ -533,7 +530,7 @@ export const CodingPlanWebviewChannels = {
  */
 export const PluginSandboxChannels = {
   /** main → guest：{ sandboxId, initId, names } + port1[]，shell 据此建立宿主端口 */
-  Init: "zcode:plugin-sandbox-init",
+  Init: "mythic-harness:plugin-sandbox-init",
 } as const;
 
 /** 购买完成回传 payload。provider 与官网 CodingPlanProvider / auth-ready 事件 detail.provider 同构。 */
@@ -544,14 +541,14 @@ export interface CodingPlanPurchaseCompletePayload {
 }
 
 /**
- * 官网页 window.__zcodeLang__ 的取值，与 App IntlProvider 的 Locale 一致。
+ * 官网页 window.__mythicHarnessLang__ 的取值，与 App IntlProvider 的 Locale 一致。
  * App locale 变化时通过 executeJavaScript 重写此变量并派发 lang-change 事件。
  */
 export type CodingPlanWebviewLocale = "zh-CN" | "en-US";
 
 /**
  * 官网页 lang-change 事件 detail。App 用 executeJavaScript 在 main world 派发
- * `zcode-coding-plan-lang-change` CustomEvent，website 侧（zcodeBridge.onLangChange 或
+ * `mythic-harness-coding-plan-lang-change` CustomEvent，website 侧（mythicHarnessBridge.onLangChange 或
  * 直接 window.addEventListener）订阅后切换 copy。
  */
 export interface CodingPlanWebviewLangChangeDetail {
@@ -563,24 +560,24 @@ export interface CodingPlanWebviewLangChangeDetail {
 // ============================================================================
 /** 内部传输频道。用于 MessagePort 转发等框架级通信。 */
 export const InternalChannels = {
-  DatabaseStartupState: "zcode:database-startup-state",
-  DatabaseStartupControl: "zcode:database-startup-control",
+  DatabaseStartupState: "mythic-harness:database-startup-state",
+  DatabaseStartupControl: "mythic-harness:database-startup-control",
   /** main → renderer 转发 MessagePort（通过 webContents.postMessage） */
-  ServicePort: "zcode:service-port",
+  ServicePort: "mythic-harness:service-port",
   /** main → renderer 转发窗口 Host 的 scoped MessagePort */
   /** renderer → main：scoped MessagePort 已注册，可安全切换 attachment */
   /** main → renderer：ready ACK 到达时 route 已不存在，窗口释放这次 attachment 的登记 */
   /** main → renderer：在线 Source 的配置专用 MessagePort */
   /** preload → renderer：主进程已确认系统通知展示，renderer 可播放提示音 */
-  TaskNotificationSound: "zcode:task-notification-sound",
+  TaskNotificationSound: "mythic-harness:task-notification-sound",
   /** main → 宿主 renderer：插件 UI 沙箱的 MessagePort 组（port2[]），payload { sandboxId, initId, names } */
-  PluginSandboxPorts: "zcode:plugin-sandbox-ports",
+  PluginSandboxPorts: "mythic-harness:plugin-sandbox-ports",
 } as const;
 
 /** @deprecated `/ws` 已忽略该头；保留常量仅供旧客户端兼容。 */
-export const ZCODE_RPC_CLIENT_MODE_HEADER = "x-zcode-rpc-client-mode";
+export const MYTHIC_HARNESS_RPC_CLIENT_MODE_HEADER = "x-mythic-harness-rpc-client-mode";
 /** desktop 先经受保护 HTTP endpoint 申请，再在 `/ws/host` 握手时一次性消费。 */
-export const ZCODE_RPC_HOST_CAPABILITY_HEADER = "x-zcode-rpc-host-capability";
+export const MYTHIC_HARNESS_RPC_HOST_CAPABILITY_HEADER = "x-mythic-harness-rpc-host-capability";
 
 // ============================================================================
 // 进程间消息类型 —— main ↔ host process 之间的 postMessage
@@ -635,7 +632,7 @@ export const HostMessageTypes = {
   LocalMediaPreviewPathAuthorizeResult: "local-media-preview-path-authorize-result",
   /** main → host：插件 UI 沙箱登记结果（PluginSandboxRegisterResultPayload） */
   PluginSandboxRegisterResult: "plugin-sandbox-register-result",
-  /** Main → Host：全局前台 ZCode 窗口派生的 producer focus fact。 */
+  /** Main → Host：全局前台 MythicHarness 窗口派生的 producer focus fact。 */
   CuaPipFocusChanged: "cua-pip-focus-changed",
   /** main → host：要求 Host 现读本地 Source，并同步指定 Remote Environment。 */
   /** main → host：数据同步页读取 / 重试 Provisioning lane 的结果。 */
@@ -643,7 +640,7 @@ export const HostMessageTypes = {
   ResourceUsageSnapshotRequest: "resource-usage-snapshot-request",
   ResourceUsageSnapshotCancel: "resource-usage-snapshot-cancel",
   NetworkCapture: "network-capture",
-  /** main → host：Main 的实时界面语言变化（Host 用于 ZCode endpoint 的 X-Client-Language） */
+  /** main → host：Main 的实时界面语言变化（Host 用于 MythicHarness endpoint 的 X-Client-Language） */
   ApplicationLocaleChanged: "application-locale-changed",
   /** main → host：Agent 回复语言变化（Host 内存持有，应答 CLI 的 session/readReplyLanguage） */
   ReplyLanguageChanged: "reply-language-changed",
@@ -724,7 +721,7 @@ export const HostResponseTypes = {
   TaskOwnerCommandResult: "task-owner-command-result",
   /** host → main：Agent 请求向另一个 session 发送消息 */
   SessionMessageSendRequested: "session-message-send-requested",
-  /** host → main：声明一个 ZCode Agent session 当前归属该 host */
+  /** host → main：声明一个 MythicHarness Agent session 当前归属该 host */
   SessionRouteAnnounce: "session-route-announce",
   /** host → main：目标 host 完成本地 session message 投递 */
   SessionMessageDeliverResult: "session-message-deliver-result",
@@ -809,10 +806,6 @@ export interface PlatformChannelMap {
   [PlatformChannels.SaveMcpToUserDirectory]: {
     request: SaveCliMcpToUserDirectoryRequest;
     response: { success: boolean; error?: string };
-  };
-  [PlatformChannels.MigrateLegacyCommonMcp]: {
-    request: MigrateLegacyCommonMcpRequest;
-    response: MigrateLegacyCommonMcpResult;
   };
   [PlatformChannels.Log]: {
     request: { level: "info" | "warn" | "error"; args: unknown[] };

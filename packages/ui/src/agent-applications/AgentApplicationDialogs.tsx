@@ -4,7 +4,7 @@ import {
   AGENT_APPLICATION_TEST_PROMPT,
   type AgentApplicationTest,
   type AgentApplicationView,
-} from "@zcode/shared/agent-applications";
+} from "@mythic-harness/shared/agent-applications";
 import { Button } from "@/components/ui/button.js";
 import {
   DialogDescription,
@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { AGENT_SELECT_CLASS } from "./AgentProgramForm.js";
 import { useAgentAppError, useAgentAppText } from "./text.js";
 
@@ -27,7 +27,7 @@ function FormHeading({ title, app }: { title: string; app: AgentApplicationView 
 
 function TestSummary({ test, showReply }: { test: AgentApplicationTest; showReply?: boolean }) {
   const t = useAgentAppText();
-  const { locale } = useZCodeIntl();
+  const { locale } = useMythicHarnessIntl();
   const detail = useAgentAppError(test.error ?? null);
   const time = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(
     test.at,

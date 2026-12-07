@@ -10,7 +10,7 @@ const project = '[data-testid="project-section"]';
 const tasks = '[data-testid="conversation-section"]';
 const trigger = "button[data-purpose-section-drag-trigger]";
 const indicator = '[data-testid="purpose-section-drop-indicator"]';
-const preferenceKey = "zcode-sidebar-purpose-section-preferences";
+const preferenceKey = "mythic-harness-sidebar-purpose-section-preferences";
 
 describe("CWP02 分区标题拖拽", () => {
   before(async () => {
@@ -28,10 +28,18 @@ describe("CWP02 分区标题拖拽", () => {
     await $(project).$(trigger).click();
     await expect($(project).$(trigger)).toHaveAttribute("aria-expanded", "false");
     await expect($(tasks).$(trigger)).toHaveAttribute("aria-expanded", "true");
+    await browser.waitUntil(
+      () =>
+        browser.execute((selector) => {
+          const content = document.querySelector(`${selector} [data-slot="collapsible-content"]`);
+          return !content || content.getBoundingClientRect().height < 0.5;
+        }, project),
+      { timeout: 5000, timeoutMsg: "项目区折叠动画未结束" },
+    );
     await beginDrag(tasks, project);
     await expect($(project).$(indicator)).toHaveAttribute("data-drop-position", "before");
     await assertDragLayout(tasks);
-    await browser.saveScreenshot(join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "section-drag-up.png"));
+    await browser.saveScreenshot(join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "section-drag-up.png"));
     await browser.performActions([
       {
         type: "pointer",
@@ -138,7 +146,7 @@ describe("CWP02 分区标题拖拽", () => {
           await expect($(tasks).$(indicator)).toHaveAttribute("data-drop-position", "after");
           await assertDragLayout(project);
           await browser.saveScreenshot(
-            join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `section-drag-${width}-${theme}.png`),
+            join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `section-drag-${width}-${theme}.png`),
           );
           await browser.keys("Escape");
           await browser.releaseActions();

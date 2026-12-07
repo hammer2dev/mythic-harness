@@ -1,5 +1,5 @@
-import type { EditorInfo } from "@zcode/shared";
-import type { IDisposable } from "@zcode/rpc";
+import type { EditorInfo } from "@mythic-harness/shared";
+import type { IDisposable } from "@mythic-harness/rpc";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { WorkspaceFileGitStatus, WorkspaceFileTreeRow } from "@/workspace-file-tree/model.js";
 

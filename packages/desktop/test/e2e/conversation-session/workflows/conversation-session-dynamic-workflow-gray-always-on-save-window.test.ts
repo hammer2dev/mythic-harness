@@ -27,7 +27,7 @@ import {
 // 真实高度、滚轮去向、粘性表头由 Electron 回放验证。
 const MARKER = "E2E_DWF_SAVE_WINDOW_BOUNDS";
 const FINAL_MARKER = "E2E_DWF_SAVE_WINDOW_BOUNDS_DONE";
-const SAVED_FILE = join(DEFAULT_WORKSPACE, ".zcode", "workflows", "release-check-overlong.dwf.ts");
+const SAVED_FILE = join(DEFAULT_WORKSPACE, ".mythic-harness", "workflows", "release-check-overlong.dwf.ts");
 const PANEL = '[data-permission-dialog-bounded="true"]';
 const SCROLL_AREA = '[data-permission-dialog-scroll="true"]';
 // 与组件同值：min(72dvh, 42rem)，根字号 16px。
@@ -250,13 +250,19 @@ describe("动态工作流 · 保存确认窗的长内容", () => {
     );
 
     // 7) 滚到底再滚：手势停在滚动区里，不链到对话时间线。
+    let previousBottomHeight: number | undefined;
     await browser.waitUntil(
       async () => {
         const current = await readSaveWindowState();
         if (!current) return false;
         const remaining =
           current.areaScrollHeight - current.areaClientHeight - current.areaScrollTop;
-        if (remaining <= 1) return true;
+        if (remaining <= 1) {
+          const stable = previousBottomHeight === current.areaScrollHeight;
+          previousBottomHeight = current.areaScrollHeight;
+          return stable;
+        }
+        previousBottomHeight = undefined;
         await wheelOverScrollArea(600);
         return false;
       },

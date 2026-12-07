@@ -3,7 +3,7 @@ import { join } from "node:path";
 import {
   TID_AUTOMATION_CREATE_MANUALLY,
   TID_AUTOMATIONS_OPEN,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -150,8 +150,8 @@ describe("Automations 空首页 Figma 布局 E2E", () => {
     }
     assertTemplateGrid(layout.scheduledGrid, "Scheduled task template", 4);
 
-    if (process.env.ZCODE_E2E_VISUAL_CAPTURE === "1") {
-      await browser.saveScreenshot(join(tmpdir(), "zcode-automations-home-4798-2443.png"));
+    if (process.env.MYTHIC_HARNESS_E2E_VISUAL_CAPTURE === "1") {
+      await browser.saveScreenshot(join(tmpdir(), "mythic-harness-automations-home-4798-2443.png"));
     }
   });
 });

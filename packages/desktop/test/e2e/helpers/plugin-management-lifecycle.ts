@@ -3,13 +3,13 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
-  type ZCodePluginsInstallResult,
-  type ZCodePluginsListResult,
-  type ZCodePluginsMarketplaceMutationResult,
-  type ZCodePluginsOverviewResult,
-  type ZCodePluginsReferenceCatalogResult,
-} from "@zcode/shared";
-import { TID_TASK_SETTINGS_BUTTON } from "@zcode/shared/test-ids";
+  type MythicHarnessPluginsInstallResult,
+  type MythicHarnessPluginsListResult,
+  type MythicHarnessPluginsMarketplaceMutationResult,
+  type MythicHarnessPluginsOverviewResult,
+  type MythicHarnessPluginsReferenceCatalogResult,
+} from "@mythic-harness/shared";
+import { TID_TASK_SETTINGS_BUTTON } from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clickTestIdByDom,
@@ -70,8 +70,8 @@ export function requirePluginManualReview(): void {
   const runningPendingSpec = process.argv.some((arg) =>
     arg.replaceAll("\\", "/").includes("/plugins/manual-review/"),
   );
-  if (runningPendingSpec && process.env.ZCODE_E2E_MANUAL_REVIEW !== "1") {
-    throw new Error("Plugin lifecycle pending specs require ZCODE_E2E_MANUAL_REVIEW=1");
+  if (runningPendingSpec && process.env.MYTHIC_HARNESS_E2E_MANUAL_REVIEW !== "1") {
+    throw new Error("Plugin lifecycle pending specs require MYTHIC_HARNESS_E2E_MANUAL_REVIEW=1");
   }
 }
 
@@ -171,7 +171,7 @@ export async function corruptLifecycleMarketplaceManifest(
 function lifecycleManagedPluginRoot(homeDir: string): string {
   return join(
     homeDir,
-    ".zcode",
+    ".mythic-harness",
     "cli",
     "plugins",
     "marketplaces",
@@ -228,7 +228,7 @@ export async function seedInlineLifecyclePlugin(): Promise<string> {
     ].join("\n"),
   );
 
-  const configPath = join(homeDir, ".zcode", "cli", "config.json");
+  const configPath = join(homeDir, ".mythic-harness", "cli", "config.json");
   const config = await readJsonRecord(configPath);
   const plugins = isRecord(config.plugins) ? config.plugins : {};
   const enabledPlugins = isRecord(plugins.enabledPlugins) ? plugins.enabledPlugins : {};
@@ -365,14 +365,14 @@ export async function selectPluginSettingsScope(scope: "user" | "workspace"): Pr
           await browser.execute(() => {
             const tabStore = (
               window as typeof window & {
-                __zcodeTabStoreE2E?: {
+                __mythicHarnessTabStoreE2E?: {
                   getState?: () => {
                     activeWorkspacePath?: string | null;
                     tabs?: Array<Record<string, unknown>>;
                   };
                 };
               }
-            ).__zcodeTabStoreE2E;
+            ).__mythicHarnessTabStoreE2E;
             const state = tabStore?.getState?.();
             return {
               activeWorkspacePath: state?.activeWorkspacePath ?? null,
@@ -552,9 +552,39 @@ export async function setPluginEnabledThroughUi(
   entry: "detail" | "manage" | "market" = "detail",
   workspacePath = DEFAULT_WORKSPACE,
 ): Promise<void> {
-  if (entry === "manage" || entry === "market") {
-    const testId =
-      entry === "manage" ? "plugin-settings-enabled-switch" : "plugin-store-enabled-switch";
+  if (entry === "market") {
+    const userList = await getPluginList(workspacePath, "user");
+    const plugin = userList.plugins.find((candidate) => candidate.id === pluginId);
+    if (!plugin) throw new Error(`Marketplace plugin is missing from User inventory: ${pluginId}`);
+    const selector = pluginControlSelector("plugin-store-enabled-switch", { pluginId });
+    // 安装后卡片会刷新。等当前开关显示已保存的 User 状态，再在同一 DOM 操作中切换。
+    await browser.waitUntil(
+      () =>
+        browser.execute(
+          (switchSelector, current, desired) => {
+            const control = Array.from(
+              document.querySelectorAll<HTMLButtonElement>(switchSelector),
+            ).find(
+              (button) =>
+                button.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+                !button.disabled &&
+                button.getAttribute("aria-checked") === String(current),
+            );
+            if (!control) return false;
+            if (current !== desired) control.click();
+            return true;
+          },
+          selector,
+          plugin.enabled,
+          enabled,
+        ),
+      {
+        timeout: 30000,
+        timeoutMsg: `Marketplace switch did not show the saved User state: ${pluginId}`,
+      },
+    );
+  } else if (entry === "manage") {
+    const testId = "plugin-settings-enabled-switch";
     const current = await readPluginControlChecked(testId, { pluginId });
     if (current !== enabled) await clickPluginControl(testId, { pluginId });
   } else {
@@ -913,7 +943,7 @@ export async function restartPluginLifecycleApp(): Promise<void> {
 export async function getPluginOverview(
   workspacePath = DEFAULT_WORKSPACE,
   configScope?: "user" | "workspace",
-): Promise<ZCodePluginsOverviewResult> {
+): Promise<MythicHarnessPluginsOverviewResult> {
   return callPluginTestAction("getPluginsOverview", {
     workspacePath,
     ...(configScope ? { configScope } : {}),
@@ -923,7 +953,7 @@ export async function getPluginOverview(
 export async function addMarketplaceSourceThroughAgent(
   source: string,
   workspacePath = DEFAULT_WORKSPACE,
-): Promise<ZCodePluginsMarketplaceMutationResult> {
+): Promise<MythicHarnessPluginsMarketplaceMutationResult> {
   return callPluginTestAction("addPluginMarketplace", {
     source,
     workspacePath,
@@ -933,7 +963,7 @@ export async function addMarketplaceSourceThroughAgent(
 export async function updateMarketplaceThroughAgent(
   marketplace: string,
   workspacePath = DEFAULT_WORKSPACE,
-): Promise<ZCodePluginsMarketplaceMutationResult> {
+): Promise<MythicHarnessPluginsMarketplaceMutationResult> {
   return callPluginTestAction("updatePluginMarketplace", {
     marketplace,
     workspacePath,
@@ -944,7 +974,7 @@ export async function installMarketplacePluginThroughAgent(
   pluginName: string,
   marketplace: string,
   workspacePath = DEFAULT_WORKSPACE,
-): Promise<ZCodePluginsInstallResult> {
+): Promise<MythicHarnessPluginsInstallResult> {
   return callPluginTestAction("installPlugin", {
     marketplace,
     pluginName,
@@ -956,7 +986,7 @@ export async function installMarketplacePluginThroughAgent(
 export async function getPluginList(
   workspacePath = DEFAULT_WORKSPACE,
   configScope?: "user" | "workspace",
-): Promise<ZCodePluginsListResult> {
+): Promise<MythicHarnessPluginsListResult> {
   return callPluginTestAction("listPlugins", {
     workspacePath,
     ...(configScope ? { configScope } : {}),
@@ -968,7 +998,7 @@ export async function getPluginReferenceCatalog(
     sessionId?: string;
     workspacePath?: string;
   } = {},
-): Promise<ZCodePluginsReferenceCatalogResult> {
+): Promise<MythicHarnessPluginsReferenceCatalogResult> {
   return callPluginTestAction("getPluginReferenceCatalog", {
     workspacePath: options.workspacePath ?? DEFAULT_WORKSPACE,
     ...(options.sessionId ? { sessionId: options.sessionId } : {}),
@@ -976,7 +1006,7 @@ export async function getPluginReferenceCatalog(
 }
 
 export async function waitUntilPluginOverview(
-  predicate: (overview: ZCodePluginsOverviewResult) => boolean,
+  predicate: (overview: MythicHarnessPluginsOverviewResult) => boolean,
   timeoutMsg: string,
   timeout = 30000,
 ): Promise<void> {
@@ -987,13 +1017,13 @@ export async function waitUntilPluginOverview(
 }
 
 export async function waitUntilPluginList(
-  predicate: (list: ZCodePluginsListResult) => boolean,
+  predicate: (list: MythicHarnessPluginsListResult) => boolean,
   timeoutMsg: string,
   timeout = 30000,
   workspacePath = DEFAULT_WORKSPACE,
 ): Promise<void> {
   // 启停属于操作时的 workspace；未归类任务不能用默认项目的状态确认 UI 已生效。
-  let latest: ZCodePluginsListResult | undefined;
+  let latest: MythicHarnessPluginsListResult | undefined;
   try {
     await browser.waitUntil(
       async () => {
@@ -1022,7 +1052,7 @@ export async function waitForPluginDraftRuntimeInvalidation(
       browser.execute((path) => {
         const store = (
           window as typeof window & {
-            __zcodeSessionStoreE2E?: {
+            __mythicHarnessSessionStoreE2E?: {
               getState: () => {
                 getWorkspaceState: (workspacePath: string) => {
                   draftSessionId: string | null;
@@ -1030,7 +1060,7 @@ export async function waitForPluginDraftRuntimeInvalidation(
               };
             };
           }
-        ).__zcodeSessionStoreE2E;
+        ).__mythicHarnessSessionStoreE2E;
         return store?.getState().getWorkspaceState(path).draftSessionId === null;
       }, workspacePath),
     {
@@ -1042,7 +1072,7 @@ export async function waitForPluginDraftRuntimeInvalidation(
 
 export async function readPluginConfigOptions(): Promise<Record<string, unknown>> {
   const config = await readJsonRecord(
-    join(getE2EAppDataPaths().homeDir, ".zcode", "cli", "config.json"),
+    join(getE2EAppDataPaths().homeDir, ".mythic-harness", "cli", "config.json"),
   );
   const plugins = isRecord(config.plugins) ? config.plugins : {};
   const options = isRecord(plugins.options) ? plugins.options : {};
@@ -1050,7 +1080,7 @@ export async function readPluginConfigOptions(): Promise<Record<string, unknown>
 }
 
 export function pluginStoragePath(...segments: string[]): string {
-  return join(getE2EAppDataPaths().homeDir, ".zcode", "cli", "plugins", ...segments);
+  return join(getE2EAppDataPaths().homeDir, ".mythic-harness", "cli", "plugins", ...segments);
 }
 
 export function pluginDataPath(pluginId: string): string {
@@ -1170,7 +1200,7 @@ async function writeLifecyclePlugin(
     name: PLUGIN_LIFECYCLE_NAME,
     version,
     description: `E2E plugin management lifecycle fixture ${version}`,
-    author: { name: "ZCode E2E" },
+    author: { name: "Mythic-Harness E2E" },
     homepage: "https://example.com/e2e-plugin-lifecycle",
     commands: "commands",
     agents: "agents",
@@ -1180,7 +1210,7 @@ async function writeLifecyclePlugin(
       lifecycle: {
         type: "stdio",
         command: "node",
-        args: ["${ZCODE_PLUGIN_ROOT}/server.mjs", version],
+        args: ["${MYTHIC_HARNESS_PLUGIN_ROOT}/server.mjs", version],
       },
     },
     ...(withUi
@@ -1287,7 +1317,7 @@ async function writeMarketplaceManifest(marketplaceRoot: string, version: string
         description: `Deterministic plugin lifecycle fixture ${version}`,
         description_i18n: { "zh-CN": `确定性插件生命周期测试 ${version}` },
         category: "productivity",
-        author: { name: "ZCode E2E", url: "https://example.com" },
+        author: { name: "Mythic-Harness E2E", url: "https://example.com" },
         homepage: "https://example.com/e2e-plugin-lifecycle",
         privacyPolicy: "https://example.com/privacy",
         termsOfService: "https://example.com/terms",
@@ -1301,7 +1331,7 @@ async function writeMarketplaceManifest(marketplaceRoot: string, version: string
 
 function buildDependencyFreeMcpServer(version: string, withUi = false): string {
   const html =
-    '<!doctype html><html><body><h1 id="market-ui-ready">Connecting</h1><script>window.zcode.ready().then(() => { document.getElementById("market-ui-ready").textContent = "PLUGIN_MARKET_UI_READY"; });</script></body></html>';
+    '<!doctype html><html><body><h1 id="market-ui-ready">Connecting</h1><script>window.mythicHarness.ready().then(() => { document.getElementById("market-ui-ready").textContent = "PLUGIN_MARKET_UI_READY"; });</script></body></html>';
   return `#!/usr/bin/env node
 import readline from "node:readline";
 const version = process.argv[2] || ${JSON.stringify(version)};

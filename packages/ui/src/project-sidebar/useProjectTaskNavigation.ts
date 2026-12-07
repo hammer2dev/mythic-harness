@@ -6,8 +6,8 @@ import type {
 } from "@/project-sidebar/contract.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
-import { onTaskNavigationCommitted } from "@/store/zcodeSessionStoreNavigation.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
+import { onTaskNavigationCommitted } from "@/store/mythicHarnessSessionStoreNavigation.js";
 import { useTabStore, useTabStoreApi } from "@/store/TabStoreProvider.js";
 
 /** 打开任务只做本地导航；列表 mutation 不借导航创建 scope。 */
@@ -37,7 +37,7 @@ export function useProjectTaskNavigation(
       const { props, activeWorkspaceKey } = latest.current;
       const readFocus = () =>
         props.workspacePath
-          ? useZCodeSessionStore
+          ? useMythicHarnessSessionStore
               .getState()
               .getWorkspaceState(props.workspacePath, activeWorkspaceKey ?? undefined)
           : undefined;
@@ -58,7 +58,7 @@ export function useProjectTaskNavigation(
         const state = tabStore.getState();
         return (state.activeWorkspaceKey || state.activeWorkspacePath) ===
           path &&
-          useZCodeSessionStore.getState().getWorkspaceState(path).activeTaskId === taskId
+          useMythicHarnessSessionStore.getState().getWorkspaceState(path).activeTaskId === taskId
           ? { status: "opened" }
           : { status: "unavailable", reason: "project.navigation-rejected" };
       };

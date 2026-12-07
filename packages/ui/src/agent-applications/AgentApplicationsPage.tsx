@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, RefreshCw, Search } from "lucide-react";
-import type { AgentApplicationTest, AgentApplicationView } from "@zcode/shared/agent-applications";
+import type { AgentApplicationTest, AgentApplicationView } from "@mythic-harness/shared/agent-applications";
 import { Button } from "@/components/ui/button.js";
 import { Dialog, DialogContent } from "@/components/ui/dialog.js";
 import { Input } from "@/components/ui/input.js";

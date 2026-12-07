@@ -1,4 +1,4 @@
-import { resolveWorkspaceKey, type WorkspacePurpose } from "@zcode/shared";
+import { resolveWorkspaceKey, type WorkspacePurpose } from "@mythic-harness/shared";
 
 export interface AutomationWorkspaceOption {
   projectId?: string | null;

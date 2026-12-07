@@ -3,7 +3,8 @@ import {
   TID_TASK_ITEM,
   TID_WORKSPACE_MORE_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
+import { waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   clickV4Stop,
@@ -35,6 +36,7 @@ describe("运行中的任务禁止归档", () => {
       60_000,
     );
     const taskId = running.sessionId!;
+    await waitForControlledReplay("running-task-archive-blocked-turn");
 
     await waitForArchiveButtonDisabled(taskId, true, "运行中任务的归档按钮没有禁用");
     expect(BLOCKED_HINTS).toContain(await readArchiveTooltip(taskId));
@@ -62,27 +64,42 @@ describe("运行中的任务禁止归档", () => {
   });
 });
 
-async function readArchiveButtonDisabled(taskId: string): Promise<boolean | null> {
-  const row = $(`[data-testid="${testId(TID_TASK_ITEM, taskId)}"]`);
-  await row.moveTo();
-  return browser.execute(
-    (id) => {
-      const button = document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
-      return button ? button.disabled : null;
-    },
-    testId(TID_TASK_ARCHIVE, taskId),
-  );
-}
-
 async function waitForArchiveButtonDisabled(
   taskId: string,
   expected: boolean,
   timeoutMsg: string,
 ): Promise<void> {
-  await browser.waitUntil(async () => (await readArchiveButtonDisabled(taskId)) === expected, {
-    timeout: 30_000,
-    timeoutMsg,
-  });
+  const rowId = testId(TID_TASK_ITEM, taskId);
+  const buttonId = testId(TID_TASK_ARCHIVE, taskId);
+  const row = $(`[data-testid="${rowId}"]`);
+  await row.waitForDisplayed({ timeout: 30_000 });
+  // 侧栏只在悬停或有焦点时挂载归档按钮，按用户实际查看操作的方式进入任务行。
+  await browser.action("pointer").move({ x: 4, y: 4 }).perform();
+  await row.moveTo();
+  let latest: { hovered: boolean; disabled: boolean | null } | undefined;
+  await browser
+    .waitUntil(
+      async () => {
+        latest = await browser.execute(
+          (targetRowId, targetButtonId) => {
+            const item = document.querySelector(`[data-testid="${targetRowId}"]`);
+            return {
+              hovered: item?.matches(":hover") ?? false,
+              disabled:
+                item?.querySelector<HTMLButtonElement>(`[data-testid="${targetButtonId}"]`)
+                  ?.disabled ?? null,
+            };
+          },
+          rowId,
+          buttonId,
+        );
+        return latest.hovered && latest.disabled === expected;
+      },
+      { timeout: 30_000, timeoutMsg },
+    )
+    .catch((cause) => {
+      throw new Error(`${timeoutMsg}，实际=${JSON.stringify(latest)}`, { cause });
+    });
 }
 
 async function readArchiveTooltip(taskId: string): Promise<string> {

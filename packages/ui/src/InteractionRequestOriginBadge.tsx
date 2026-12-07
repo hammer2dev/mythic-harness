@@ -1,15 +1,15 @@
-import type { ZCodeInteractionRequestOrigin } from "@zcode/shared";
+import type { MythicHarnessInteractionRequestOrigin } from "@mythic-harness/shared";
 import { cn } from "@/components/lib/utils.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 export function InteractionRequestOriginBadge({
   className,
   origin,
 }: {
   className?: string;
-  origin?: ZCodeInteractionRequestOrigin;
+  origin?: MythicHarnessInteractionRequestOrigin;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   if (origin?.kind !== "subagent") {
     return null;
   }

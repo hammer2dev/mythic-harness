@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import { TID_V4_COMPOSER_INPUT } from "@mythic-harness/shared/test-ids";
 import { waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   DEFAULT_WORKSPACE,

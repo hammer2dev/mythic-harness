@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { MYTHIC_HARNESS_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@mythic-harness/shared";
 import {
   E2E_REPLY_TOKEN,
   prepareV4ConversationE2E,
@@ -16,13 +17,14 @@ import {
   PLUGIN_MCP_TOOL_NAME,
 } from "./plugin-mcp-skill.js";
 import { getE2EAppDataPaths } from "./desktop-app.js";
+import { writeE2EJsonFileAtomically } from "./e2e-atomic-json-file.js";
+import { getPluginOverview, pluginStoragePath } from "./plugin-management-lifecycle.js";
 
 export async function readWorkspacePluginConfig(): Promise<Record<string, unknown>> {
   const { workspace } = getE2EAppDataPaths();
-  return JSON.parse(await readFile(join(workspace, ".zcode", "config.json"), "utf8")) as Record<
-    string,
-    unknown
-  >;
+  return JSON.parse(
+    await readFile(join(workspace, ".mythic-harness", "config.json"), "utf8"),
+  ) as Record<string, unknown>;
 }
 
 export async function readUserPluginConfig(): Promise<Record<string, unknown>> {
@@ -31,6 +33,21 @@ export async function readUserPluginConfig(): Promise<Record<string, unknown>> {
     string,
     unknown
   >;
+}
+
+export async function markOfficialMarketplaceCacheFresh(): Promise<void> {
+  // 外部目录刷新与本地配置写入共用插件存储锁。工作区用例使用刚刷新的本地目录。
+  await getPluginOverview();
+  const cachePath = pluginStoragePath("known_marketplaces.json");
+  const catalog = JSON.parse(await readFile(cachePath, "utf8")) as {
+    marketplaces: Array<{ id: string; lastUpdated?: string }>;
+  };
+  const official = catalog.marketplaces.find(
+    (entry) => entry.id === MYTHIC_HARNESS_OFFICIAL_PLUGIN_MARKETPLACE_ID,
+  );
+  if (!official) throw new Error("The isolated plugin catalog has no official marketplace");
+  official.lastUpdated = new Date().toISOString();
+  await writeE2EJsonFileAtomically(cachePath, catalog);
 }
 
 export async function assertWorkspacePluginRuntime(marker: string): Promise<void> {

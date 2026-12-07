@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { ZCODE_VERSION } from "../version.js";
+import { MYTHIC_HARNESS_VERSION } from "../version.js";
 
-declare const __ZCODE_MIN_COMPATIBLE_VERSION__: string;
+declare const __MYTHIC_HARNESS_MIN_COMPATIBLE_VERSION__: string;
 
-export const ZCODE_MIN_COMPATIBLE_VERSION =
-  typeof __ZCODE_MIN_COMPATIBLE_VERSION__ !== "undefined"
-    ? __ZCODE_MIN_COMPATIBLE_VERSION__
-    : ZCODE_VERSION;
+export const MYTHIC_HARNESS_MIN_COMPATIBLE_VERSION =
+  typeof __MYTHIC_HARNESS_MIN_COMPATIBLE_VERSION__ !== "undefined"
+    ? __MYTHIC_HARNESS_MIN_COMPATIBLE_VERSION__
+    : MYTHIC_HARNESS_VERSION;
 
 /** 独立 Server 与 Web 客户端共用的版本兼容声明。 */
 export const compatibilityManifestSchema = z
@@ -20,8 +20,8 @@ export const compatibilityManifestSchema = z
 export type CompatibilityManifest = z.infer<typeof compatibilityManifestSchema>;
 
 export function createCompatibilityManifest(
-  productVersion = ZCODE_VERSION,
-  minCompatibleVersion = ZCODE_MIN_COMPATIBLE_VERSION,
+  productVersion = MYTHIC_HARNESS_VERSION,
+  minCompatibleVersion = MYTHIC_HARNESS_MIN_COMPATIBLE_VERSION,
 ): CompatibilityManifest {
   return compatibilityManifestSchema.parse({
     schemaVersion: 1,
@@ -30,4 +30,4 @@ export function createCompatibilityManifest(
   });
 }
 
-export const ZCODE_COMPATIBILITY_MANIFEST = Object.freeze(createCompatibilityManifest());
+export const MYTHIC_HARNESS_COMPATIBILITY_MANIFEST = Object.freeze(createCompatibilityManifest());

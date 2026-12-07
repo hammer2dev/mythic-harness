@@ -8,7 +8,7 @@ const uiRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = `
   import { useState } from "react";
   import { createRoot } from "react-dom/client";
-  import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
+  import { MythicHarnessIntlProvider } from "@/i18n/IntlProvider.js";
   import { HooksList } from "@/settings/HooksList.js";
 
   const installed = {
@@ -33,7 +33,7 @@ const fixture = `
     const [query, setQuery] = useState("");
     const emptyInstalled = document.getElementById("root").hasAttribute("data-empty-installed");
     return (
-      <ZCodeIntlProvider initialLocale="zh-CN">
+      <MythicHarnessIntlProvider initialLocale="zh-CN">
         <input aria-label="搜索钩子" value={query} onChange={(event) => setQuery(event.target.value)} />
         <HooksList
           editableHooks={query || emptyInstalled ? [] : [installed]}
@@ -46,7 +46,7 @@ const fixture = `
           onImport={rejectWrite}
           onToggle={rejectWrite}
         />
-      </ZCodeIntlProvider>
+      </MythicHarnessIntlProvider>
     );
   }
   createRoot(document.getElementById("root")).render(<Fixture />);

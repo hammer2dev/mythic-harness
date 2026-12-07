@@ -1,10 +1,10 @@
 import { join } from "node:path";
-import { TID_WORKFLOWS_REFRESH } from "@zcode/shared";
+import { TID_WORKFLOWS_REFRESH } from "@mythic-harness/shared";
 import {
   TID_AUTOMATION_CREATE_MENU,
   TID_AUTOMATIONS_OPEN,
   TID_TASK_NEW_BUTTON,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { pinE2ELocale } from "#e2e/helpers/desktop-app";
 import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
@@ -85,7 +85,7 @@ describe("桌面侧栏主导航", () => {
         );
         expect(await automation.getAttribute("aria-pressed")).toBe("false");
         await browser.saveScreenshot(
-          join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `sidebar-navigation-${theme}-${locale}.png`),
+          join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `sidebar-navigation-${theme}-${locale}.png`),
         );
       }
     }
@@ -121,7 +121,7 @@ describe("桌面侧栏主导航", () => {
       expect(await content.$("h1 + p").isExisting()).toBe(false);
       await expect(content.$(`[data-testid="${page.action}"]`)).toBeDisplayed();
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `${page.entry}-title.png`),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `${page.entry}-title.png`),
       );
     }
   });

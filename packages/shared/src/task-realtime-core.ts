@@ -5,16 +5,16 @@
 // task-realtime.ts 保留旧协议兼容接口；本文件集中定义对应的运行时 schema。
 
 import { z } from "zod";
-import type { ZCodeTaskMigrationSource, ZCodeTaskMode } from "./zcode-task-types-core.js";
-import { legacyZCodeProviderSchema } from "./zcode-agent-policy.js";
-import { zcodePermissionResponseSchema } from "./zcode-protocol-legacy-types.js";
+import type { MythicHarnessTaskMigrationSource, MythicHarnessTaskMode } from "./mythic-harness-task-types-core.js";
+import { legacyMythicHarnessProviderSchema } from "./mythic-harness-agent-policy.js";
+import { mythicHarnessPermissionResponseSchema } from "./mythic-harness-protocol-legacy-types.js";
 // merge 冲突解决：两侧分别在相邻行新增独立 import（本分支 hook trust review
 // 决策 schema、staging telemetry error attribution schema），二者无语义交集，均保留。
-import { workspaceHookReviewDecisionSchema } from "./zcode-protocol-v4/workspace-hook-review.js";
-import { errorAttributionSchema } from "./zcode-protocol-v4/snapshot.js";
+import { workspaceHookReviewDecisionSchema } from "./mythic-harness-protocol-v4/workspace-hook-review.js";
+import { errorAttributionSchema } from "./mythic-harness-protocol-v4/snapshot.js";
 
 const nonEmptyString = z.string().trim().min(1);
-const zcodeTaskModeRealtimeValues = [
+const mythicHarnessTaskModeRealtimeValues = [
   "default",
   "yolo",
   "guarded",
@@ -26,11 +26,11 @@ const zcodeTaskModeRealtimeValues = [
   "bypassPermissions",
   "autoEdit",
   "build",
-] as const satisfies readonly ZCodeTaskMode[];
-const zcodeTaskMigrationSourceRealtimeValues = [
+] as const satisfies readonly MythicHarnessTaskMode[];
+const mythicHarnessTaskMigrationSourceRealtimeValues = [
   "claudeCode",
-] as const satisfies readonly ZCodeTaskMigrationSource[];
-const zcodeTaskChangeSummaryRealtimeSchema = z
+] as const satisfies readonly MythicHarnessTaskMigrationSource[];
+const mythicHarnessTaskChangeSummaryRealtimeSchema = z
   .object({
     fileCount: z.number().int().nonnegative(),
     added: z.number().int().nonnegative(),
@@ -57,13 +57,13 @@ const taskMetaRealtimeSchema = z.object({
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
   // realtime deliver 的运行时 schema 之前把 mode 放宽成 string，
-  // schema 推导类型因此无法回到 ZCodeTaskMeta，host typecheck 也就无法覆盖这条链路。
-  mode: z.enum(zcodeTaskModeRealtimeValues),
+  // schema 推导类型因此无法回到 MythicHarnessTaskMeta，host typecheck 也就无法覆盖这条链路。
+  mode: z.enum(mythicHarnessTaskModeRealtimeValues),
   model: z.string().optional(),
   runtimeEpoch: z.number().int().nonnegative().optional(),
   // relay payload 可能由旧版本桌面投影；历史 provider 值在此归一为 glm。
-  provider: legacyZCodeProviderSchema.optional(),
-  migrationSource: z.enum(zcodeTaskMigrationSourceRealtimeValues).optional(),
+  provider: legacyMythicHarnessProviderSchema.optional(),
+  migrationSource: z.enum(mythicHarnessTaskMigrationSourceRealtimeValues).optional(),
   forkedFromTaskId: nonEmptyString.optional(),
   unreadAt: z.number().int().nonnegative().optional(),
   status: z.enum(["running", "completed", "error"]).optional(),
@@ -78,7 +78,7 @@ const taskMetaRealtimeSchema = z.object({
       attribution: errorAttributionSchema.optional(),
     })
     .optional(),
-  changeSummary: zcodeTaskChangeSummaryRealtimeSchema.optional(),
+  changeSummary: mythicHarnessTaskChangeSummaryRealtimeSchema.optional(),
 });
 export function resolveWorkspaceKey(params: {
   workspacePath: string;
@@ -161,7 +161,7 @@ export const workspaceTaskListInvalidatedEventSchema = taskRealtimeInvalidationB
     taskMeta: taskMetaRealtimeSchema.optional(),
   })
   .strict();
-const zcodePromptAttachmentSchema = z.discriminatedUnion("kind", [
+const mythicHarnessPromptAttachmentSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("image"),
@@ -226,7 +226,7 @@ const taskStreamMirrorUserMessagePublishOpSchema = z
     kind: z.literal("user_message"),
     messageId: nonEmptyString,
     content: z.string(),
-    attachments: z.array(zcodePromptAttachmentSchema).optional(),
+    attachments: z.array(mythicHarnessPromptAttachmentSchema).optional(),
     timestamp: z.number().finite(),
   })
   .strict();
@@ -329,7 +329,7 @@ const taskRespondPermissionOwnerCommandRequestSchema = taskOwnerCommandBaseSchem
     type: z.literal("respond_permission"),
     permissionRequestId: nonEmptyString,
     optionId: nonEmptyString,
-    response: zcodePermissionResponseSchema,
+    response: mythicHarnessPermissionResponseSchema,
   })
   .strict();
 const taskRespondElicitationOwnerCommandRequestSchema = taskOwnerCommandBaseSchema
@@ -352,7 +352,7 @@ const taskRespondWorkspaceHookReviewOwnerCommandRequestSchema = taskOwnerCommand
     decision: workspaceHookReviewDecisionSchema,
   })
   .strict()
-const zcodeTaskRuntimeCommandBaseSchema = z
+const mythicHarnessTaskRuntimeCommandBaseSchema = z
   .object({
     commandId: nonEmptyString,
     taskId: nonEmptyString,
@@ -367,12 +367,12 @@ const zcodeTaskRuntimeCommandBaseSchema = z
     error: z.string().optional(),
   })
   .strict();
-const zcodeTaskRuntimeCommandSchema = z.discriminatedUnion("type", [
-  zcodeTaskRuntimeCommandBaseSchema
+const mythicHarnessTaskRuntimeCommandSchema = z.discriminatedUnion("type", [
+  mythicHarnessTaskRuntimeCommandBaseSchema
     .extend({
       type: z.literal("send_prompt"),
       content: z.string(),
-      attachments: z.array(zcodePromptAttachmentSchema).optional(),
+      attachments: z.array(mythicHarnessPromptAttachmentSchema).optional(),
       automationId: nonEmptyString.optional(),
     })
     .strict(),
@@ -380,7 +380,7 @@ const zcodeTaskRuntimeCommandSchema = z.discriminatedUnion("type", [
 const taskEnqueueCommandOwnerCommandRequestSchema = taskOwnerCommandBaseSchema
   .extend({
     type: z.literal("enqueue_task_command"),
-    taskCommand: zcodeTaskRuntimeCommandSchema,
+    taskCommand: mythicHarnessTaskRuntimeCommandSchema,
   })
   .strict();
 const taskPromoteCommandOwnerCommandRequestSchema = taskOwnerCommandBaseSchema
@@ -461,7 +461,7 @@ export const taskOwnerCommandResultSchema = z.discriminatedUnion("success", [
     .object({
       commandRequestId: nonEmptyString,
       success: z.literal(true),
-      taskCommand: zcodeTaskRuntimeCommandSchema.optional(),
+      taskCommand: mythicHarnessTaskRuntimeCommandSchema.optional(),
     })
     .strict(),
   z

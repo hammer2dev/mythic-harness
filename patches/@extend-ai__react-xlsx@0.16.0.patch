@@ -1,8 +1,22 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 254378b7f5f915cfcae74c8ade9bd9f8927f79a5..1f3802fbe7e74cb5046c7c88f2d4f39f804e85dd 100644
+index 254378b..7b87f14 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -23055,6 +23055,7 @@ function XlsxGrid({
+@@ -4081,10 +4081,11 @@ function parseRelationships(archive, relsPath, baseDocumentPath) {
+     if (!id || !target || !type) {
+       continue;
+     }
++    const targetMode = relationshipNode.getAttribute("TargetMode");
+     relationships.set(id, {
+       id,
+-      target: resolveArchiveTarget(baseDocumentPath, target),
+-      targetMode: relationshipNode.getAttribute("TargetMode"),
++      target: targetMode === "External" && type.endsWith("/hyperlink") ? target : resolveArchiveTarget(baseDocumentPath, target),
++      targetMode,
+       type
+     });
+   }
+@@ -23055,6 +23056,7 @@ function XlsxGrid({
    getCellStyle,
    loadingComponent,
    loadingState,
@@ -10,7 +24,7 @@ index 254378b7f5f915cfcae74c8ade9bd9f8927f79a5..1f3802fbe7e74cb5046c7c88f2d4f39f
    onFormControlAction,
    onFormControlChange,
    renderChartLoading,
-@@ -24990,10 +24991,12 @@ function XlsxGrid({
+@@ -24990,10 +24992,12 @@ function XlsxGrid({
        }
      }
      const externalTarget = target && !target.startsWith("#") ? target : null;
@@ -19,14 +33,14 @@ index 254378b7f5f915cfcae74c8ade9bd9f8927f79a5..1f3802fbe7e74cb5046c7c88f2d4f39f
 +    if (externalTarget) {
 +      // Canvas 单元格、图片、形状共用此出口；宿主回调处理后不得回落到原生弹窗。
 +      if (onOpenLink) onOpenLink(externalTarget);
-+      else if (typeof window !== "undefined") window.open(externalTarget, "_blank", "noopener,noreferrer");
++      else if (typeof window !== "undefined" && /^https?:\/\//i.test(externalTarget)) window.open(externalTarget, "_blank", "noopener,noreferrer");
      }
 -  }, [activeSheetIndex, selectCell, setActiveSheetIndex, sheets]);
 +  }, [activeSheetIndex, onOpenLink, selectCell, setActiveSheetIndex, sheets]);
    const startEditing = React4.useCallback(
      (cell, initialValue) => {
        if (readOnly) {
-@@ -30745,6 +30748,7 @@ function XlsxViewerInner({
+@@ -30745,6 +30749,7 @@ function XlsxViewerInner({
    isDark = false,
    loadingComponent,
    loadingState,
@@ -34,7 +48,7 @@ index 254378b7f5f915cfcae74c8ade9bd9f8927f79a5..1f3802fbe7e74cb5046c7c88f2d4f39f
    onFormControlAction,
    onFormControlChange,
    renderChartLoading,
-@@ -30810,6 +30814,7 @@ function XlsxViewerInner({
+@@ -30810,6 +30815,7 @@ function XlsxViewerInner({
              getCellStyle,
              loadingComponent,
              loadingState,
@@ -43,7 +57,7 @@ index 254378b7f5f915cfcae74c8ade9bd9f8927f79a5..1f3802fbe7e74cb5046c7c88f2d4f39f
              onFormControlChange,
              palette,
 diff --git a/dist/index.d.cts b/dist/index.d.cts
-index 9e88be3b8059526ca085346ba80eef92aeea8b29..8954a4deafdba61ac60ac7a5200d3c88d2f5893e 100644
+index 9e88be3..8954a4d 100644
 --- a/dist/index.d.cts
 +++ b/dist/index.d.cts
 @@ -1422,6 +1422,8 @@ interface XlsxViewerProviderProps extends UseXlsxViewerControllerOptions {
@@ -56,7 +70,7 @@ index 9e88be3b8059526ca085346ba80eef92aeea8b29..8954a4deafdba61ac60ac7a5200d3c88
       * Allows row and column resizing even while editing is disabled by `readOnly`.
       *
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 9e88be3b8059526ca085346ba80eef92aeea8b29..8954a4deafdba61ac60ac7a5200d3c88d2f5893e 100644
+index 9e88be3..8954a4d 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1422,6 +1422,8 @@ interface XlsxViewerProviderProps extends UseXlsxViewerControllerOptions {
@@ -69,10 +83,24 @@ index 9e88be3b8059526ca085346ba80eef92aeea8b29..8954a4deafdba61ac60ac7a5200d3c88
       * Allows row and column resizing even while editing is disabled by `readOnly`.
       *
 diff --git a/dist/index.js b/dist/index.js
-index e7eb59367f8c1f99d992ff6d518405f298191a83..83fd25a80b6ccdcfeeea075b25cb72aa9ac02e62 100644
+index e7eb593..6d03f2b 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -23021,6 +23021,7 @@ function XlsxGrid({
+@@ -4031,10 +4031,11 @@ function parseRelationships(archive, relsPath, baseDocumentPath) {
+     if (!id || !target || !type) {
+       continue;
+     }
++    const targetMode = relationshipNode.getAttribute("TargetMode");
+     relationships.set(id, {
+       id,
+-      target: resolveArchiveTarget(baseDocumentPath, target),
+-      targetMode: relationshipNode.getAttribute("TargetMode"),
++      target: targetMode === "External" && type.endsWith("/hyperlink") ? target : resolveArchiveTarget(baseDocumentPath, target),
++      targetMode,
+       type
+     });
+   }
+@@ -23021,6 +23022,7 @@ function XlsxGrid({
    getCellStyle,
    loadingComponent,
    loadingState,
@@ -80,7 +108,7 @@ index e7eb59367f8c1f99d992ff6d518405f298191a83..83fd25a80b6ccdcfeeea075b25cb72aa
    onFormControlAction,
    onFormControlChange,
    renderChartLoading,
-@@ -24956,10 +24957,12 @@ function XlsxGrid({
+@@ -24956,10 +24958,12 @@ function XlsxGrid({
        }
      }
      const externalTarget = target && !target.startsWith("#") ? target : null;
@@ -89,14 +117,14 @@ index e7eb59367f8c1f99d992ff6d518405f298191a83..83fd25a80b6ccdcfeeea075b25cb72aa
 +    if (externalTarget) {
 +      // Canvas 单元格、图片、形状共用此出口；宿主回调处理后不得回落到原生弹窗。
 +      if (onOpenLink) onOpenLink(externalTarget);
-+      else if (typeof window !== "undefined") window.open(externalTarget, "_blank", "noopener,noreferrer");
++      else if (typeof window !== "undefined" && /^https?:\/\//i.test(externalTarget)) window.open(externalTarget, "_blank", "noopener,noreferrer");
      }
 -  }, [activeSheetIndex, selectCell, setActiveSheetIndex, sheets]);
 +  }, [activeSheetIndex, onOpenLink, selectCell, setActiveSheetIndex, sheets]);
    const startEditing = React4.useCallback(
      (cell, initialValue) => {
        if (readOnly) {
-@@ -30711,6 +30714,7 @@ function XlsxViewerInner({
+@@ -30711,6 +30715,7 @@ function XlsxViewerInner({
    isDark = false,
    loadingComponent,
    loadingState,
@@ -104,7 +132,7 @@ index e7eb59367f8c1f99d992ff6d518405f298191a83..83fd25a80b6ccdcfeeea075b25cb72aa
    onFormControlAction,
    onFormControlChange,
    renderChartLoading,
-@@ -30776,6 +30780,7 @@ function XlsxViewerInner({
+@@ -30776,6 +30781,7 @@ function XlsxViewerInner({
              getCellStyle,
              loadingComponent,
              loadingState,

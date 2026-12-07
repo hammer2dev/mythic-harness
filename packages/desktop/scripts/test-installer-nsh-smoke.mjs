@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -81,12 +82,12 @@ function readShortcutProperty(shortcutPath, propertyName) {
 
   const command = [
     "$shell = New-Object -ComObject WScript.Shell",
-    "$shortcut = $shell.CreateShortcut($env:ZCODE_SHORTCUT_PATH)",
+    "$shortcut = $shell.CreateShortcut($env:MYTHIC_HARNESS_SHORTCUT_PATH)",
     `[Console]::Out.Write(${propertyExpression})`,
   ].join("; ");
   return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
     encoding: "utf-8",
-    env: { ...process.env, ZCODE_SHORTCUT_PATH: shortcutPath },
+    env: { ...process.env, MYTHIC_HARNESS_SHORTCUT_PATH: shortcutPath },
   }).trim();
 }
 
@@ -109,8 +110,8 @@ function compileFixture({
     `/DNSIS_INCLUDE_DIR=${resolve(nsisDir, "Include")}`,
     `/DELECTRON_BUILDER_NSIS_INCLUDE_DIR=${resolve(appBuilderLibDir, "templates/nsis/include")}`,
     `/DNSIS_PLUGIN_DIR=${resolve(nsisResourcesDir, "plugins/x86-unicode")}`,
-    `/DZCODE_INSTALLER_NSH=${installerNshPath}`,
-    `/DZCODE_INSTALLER_PROCESS_HELPER=${resolve(desktopDir, `bundled-tools/win32-${process.arch}/runtime-host/zcode-installer-process-helper.exe`)}`,
+    `/DMYTHIC_HARNESS_INSTALLER_NSH=${installerNshPath}`,
+    `/DMYTHIC_HARNESS_INSTALLER_PROCESS_HELPER=${resolve(desktopDir, `bundled-tools/win32-${process.arch}/runtime-host/mythic-harness-installer-process-helper.exe`)}`,
     `/DFIXTURE_EXE=${process.env.ComSpec ?? "C:\\Windows\\System32\\cmd.exe"}`,
     `/DOUTPUT_FILE=${outputPath}`,
     `/DDEFAULT_LOG_PATH=${defaultLogPath}`,
@@ -150,7 +151,9 @@ async function main() {
   const makensisPath = resolve(nsisDir, "makensis.exe");
   // 临时目录在 Windows 8.3 短路径下会让 NSIS 的 $INSTDIR 与 PowerShell 读出的长路径不等，
   // 触发不必要的快捷方式修复并丢掉参数；测试从开始就使用原生长路径。
-  const tempRoot = realpathSync.native(mkdtempSync(join(tmpdir(), "zcode-installer-nsh-smoke-")));
+  const tempRoot = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "mythic-harness-installer-nsh-smoke-")),
+  );
 
   try {
     const uninstallerFixturePath = join(tempRoot, "uninstaller-fixture.exe");
@@ -186,7 +189,7 @@ async function main() {
       runFixture(installerPath, installDir, customLogPath);
       assertInstallerLog(customLogPath ?? join(tempRoot, `${scenario}-default.log`), "silent");
 
-      const appExe = join(installDir, "ZCode.exe");
+      const appExe = join(installDir, "Mythic-Harness.exe");
       const startMenuLink = join(installDir, "start-menu.lnk");
       const desktopLink = join(installDir, "desktop.lnk");
       const launchLink = readFileSync(join(installDir, "launch-link.txt"), "utf-8");
@@ -227,6 +230,39 @@ async function main() {
       } else if (existsSync(startMenuLink) || existsSync(desktopLink)) {
         throw new Error(`${scenario}: a user-deleted shortcut was recreated`);
       }
+    }
+
+    // 静默安装跳过目录选择页，必须在真正写入文件前保护缺少安装清单的目录。
+    const protectedInstallDir = join(tempRoot, "protected-install");
+    const protectedDataDir = join(protectedInstallDir, "data", ".mythic-harness");
+    mkdirSync(protectedDataDir, { recursive: true });
+    const history = join(protectedDataDir, "history.json");
+    const blockedLog = join(protectedInstallDir, "blocked-install.log");
+    const protectedAppExe = join(protectedInstallDir, "Mythic-Harness.exe");
+    const silentInstaller = join(tempRoot, "deleted-fixture.exe");
+    writeFileSync(history, "fixture history", "utf8");
+    const blockedInstall = spawnSync(
+      silentInstaller,
+      ["/S", `/LOG=${blockedLog}`, `/D=${protectedInstallDir}`],
+      { encoding: "utf8" },
+    );
+    if (blockedInstall.error) throw blockedInstall.error;
+    if (blockedInstall.status !== 1 || existsSync(protectedAppExe)) {
+      throw new Error("silent installer did not block before writing application files");
+    }
+    if (!readInstallerLog(blockedLog).includes("install-blocked reason=data-directory")) {
+      throw new Error("silent installer did not report why it stopped");
+    }
+
+    // 能力清单存在时继续受管覆盖安装。
+    writeFileSync(
+      join(protectedInstallDir, ".mythic-harness-install-manifest"),
+      "Mythic-Harness.exe\r\n",
+      "utf8",
+    );
+    runFixture(silentInstaller, protectedInstallDir);
+    if (!existsSync(protectedAppExe) || readFileSync(history, "utf8") !== "fixture history") {
+      throw new Error("the ownership manifest did not allow installation while keeping data");
     }
 
     const elevatedInstallerPath = join(tempRoot, "elevated-fixture.exe");

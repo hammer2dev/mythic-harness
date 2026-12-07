@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ZCodeProvider } from "@zcode/shared";
+import type { MythicHarnessProvider } from "@mythic-harness/shared";
 import { logger } from "@/logger.js";
-import { useZCodeTaskService } from "@/hooks/useZCodeTaskService.js";
+import { useMythicHarnessTaskService } from "@/hooks/useMythicHarnessTaskService.js";
 import { useServices } from "@/hooks/useServices.js";
-import type { IZCodeTaskService } from "@zcode/services";
+import type { IMythicHarnessTaskService } from "@mythic-harness/services";
 
 interface WorkspaceProviderConfigFileState {
   path: string | null;
@@ -36,26 +36,26 @@ const INITIAL_STATE: WorkspaceProviderConfigFileState = {
 
 type WorkspaceProviderConfigServiceScope = "workspace" | "base";
 
-export function resolveWorkspaceProviderConfigZCodeService(params: {
+export function resolveWorkspaceProviderConfigMythicHarnessService(params: {
   configuredServiceScope: WorkspaceProviderConfigServiceScope;
-  workspaceZCodeService: IZCodeTaskService;
-  baseZCodeService: IZCodeTaskService | null;
-}): IZCodeTaskService | null {
+  workspaceMythicHarnessService: IMythicHarnessTaskService;
+  baseMythicHarnessService: IMythicHarnessTaskService | null;
+}): IMythicHarnessTaskService | null {
   if (params.configuredServiceScope === "workspace") {
-    return params.workspaceZCodeService;
+    return params.workspaceMythicHarnessService;
   }
 
-  return params.baseZCodeService ?? params.workspaceZCodeService;
+  return params.baseMythicHarnessService ?? params.workspaceMythicHarnessService;
 }
 
 /**
  * 读取当前 workspace + provider 的主配置文件路径。
  *
- * 统一通过 zcodeTaskService 获取路径规则，避免 UI 层拼接 provider 配置路径。
+ * 统一通过 mythicHarnessTaskService 获取路径规则，避免 UI 层拼接 provider 配置路径。
  */
 export function useWorkspaceProviderConfigFile(
   workspacePath: string,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   preferredAttachmentSessionId?: string | null,
   _unused?: string,
   options?: {
@@ -63,7 +63,7 @@ export function useWorkspaceProviderConfigFile(
     enabled?: boolean;
   },
 ) {
-  const workspaceZCodeService = useZCodeTaskService(
+  const workspaceMythicHarnessService = useMythicHarnessTaskService(
     workspacePath,
     preferredAttachmentSessionId,
     undefined,
@@ -71,13 +71,13 @@ export function useWorkspaceProviderConfigFile(
   const configuredServiceScope = options?.serviceScope ?? "workspace";
   const enabled = options?.enabled ?? true;
   const baseServices = useServices();
-  const baseZCodeService = baseServices.zcodeTaskService;
-  const zcodeTaskService = resolveWorkspaceProviderConfigZCodeService({
+  const baseMythicHarnessService = baseServices.mythicHarnessTaskService;
+  const mythicHarnessTaskService = resolveWorkspaceProviderConfigMythicHarnessService({
     configuredServiceScope,
-    workspaceZCodeService,
-    baseZCodeService,
+    workspaceMythicHarnessService,
+    baseMythicHarnessService,
   });
-  const zcodeServiceScope = configuredServiceScope;
+  const mythicHarnessServiceScope = configuredServiceScope;
   const [state, setState] =
     useState<WorkspaceProviderConfigFileState>(INITIAL_STATE);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -103,7 +103,7 @@ export function useWorkspaceProviderConfigFile(
       };
     }
 
-    if (!zcodeTaskService) {
+    if (!mythicHarnessTaskService) {
       requestVersionRef.current += 1;
       setState({
         path: null,
@@ -132,7 +132,7 @@ export function useWorkspaceProviderConfigFile(
       `[useWorkspaceProviderConfigFile] 开始读取 provider 配置路径 workspace=${workspacePath} provider=${provider}`,
     );
 
-    void zcodeTaskService
+    void mythicHarnessTaskService
       .getWorkspaceProviderConfigFile({
         workspacePath,
         provider,
@@ -162,7 +162,7 @@ export function useWorkspaceProviderConfigFile(
         logger.warn("[useWorkspaceProviderConfigFile] 读取 provider 配置路径失败", {
           workspacePath,
           provider,
-          scope: zcodeServiceScope,
+          scope: mythicHarnessServiceScope,
           error: message,
         });
         setState({
@@ -177,8 +177,8 @@ export function useWorkspaceProviderConfigFile(
       disposed = true;
     };
   }, [
-    zcodeTaskService,
-    zcodeServiceScope,
+    mythicHarnessTaskService,
+    mythicHarnessServiceScope,
     enabled,
     provider,
     refreshVersion,

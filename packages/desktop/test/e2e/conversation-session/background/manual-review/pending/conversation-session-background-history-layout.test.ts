@@ -18,7 +18,7 @@ import {
   selectV4TaskById,
 } from "#e2e/helpers/v4-conversation";
 
-const artifacts = () => process.env.ZCODE_E2E_ARTIFACT_DIR!;
+const artifacts = () => process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
 const EMPTY = "E2E_BG_HISTORY_EMPTY";
 const HISTORY = "E2E_BG_HISTORY_HISTORY";
 const TITLE = '[data-testid^="chat-background-result-title-"]';

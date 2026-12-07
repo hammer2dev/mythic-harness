@@ -1,4 +1,4 @@
-import { CRON_DEFAULT_GROUP_ID } from "@zcode/shared";
+import { CRON_DEFAULT_GROUP_ID } from "@mythic-harness/shared";
 
 /** 定时任务组显示本地化标题。 */
 function getTaskGroupDisplayTitle(

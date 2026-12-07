@@ -8,9 +8,9 @@ import { clearRendererViewport, setRendererViewport } from "#e2e/helpers/rendere
 const leftToggle = 'button[aria-label="切换侧边栏"], button[aria-label="Toggle sidebar"]';
 const rightToggle = '[data-testid="side-pane-toggle"]';
 const artifactDir = resolve(
-  process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/sidebar-performance",
+  process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/sidebar-performance",
 );
-const recordOnly = process.env.ZCODE_SIDEBAR_PERF_RECORD_ONLY === "1";
+const recordOnly = process.env.MYTHIC_HARNESS_SIDEBAR_PERF_RECORD_ONLY === "1";
 
 describe("STF 左右侧栏开关布局性能", () => {
   before(async () => {
@@ -222,14 +222,21 @@ describe("STF 左右侧栏开关布局性能", () => {
           // 回归必须证明真实尺寸连续变化；瞬切或仅透明度/裁剪不能算恢复原动画。
           expect(result.transitions).toContain(expectedTransition);
           expect(result.sizeTransitionDurations).toContain(200);
-          expect(
-            new Set(
-              values.filter((v) => v > Math.min(first, last) + 1 && v < Math.max(first, last) - 1),
-            ).size,
-          ).toBeGreaterThan(1);
+          const probe = result.geometryProbe;
+          const sampledWidths = probe?.samples.map(({ width }) => width) ?? values;
+          expect(intermediateWidthCount(sampledWidths, first, last)).toBeGreaterThan(1);
           const direction = Math.sign(last - first);
           for (let i = 1; i < values.length; i++)
             expect((values[i]! - values[i - 1]!) * direction).toBeGreaterThanOrEqual(-2);
+          if (probe) {
+            expect(probe.durationMs).toBe(200);
+            expect([probe.initialWidth, probe.finalWidth]).toEqual([first, last]);
+            for (let i = 1; i < sampledWidths.length; i++)
+              expect((sampledWidths[i]! - sampledWidths[i - 1]!) * direction).toBeGreaterThan(0);
+            if (!left)
+              for (const { contentWidth } of probe.samples)
+                expect(Math.abs(contentWidth - Math.max(first, last))).toBeLessThanOrEqual(4);
+          }
         }
         if (!left && !result.name.startsWith("reduced-")) {
           const expandedWidth = Math.max(first, last);
@@ -241,10 +248,12 @@ describe("STF 左右侧栏开关布局性能", () => {
       }
     }
     for (const result of results) {
-      expect(result.panelTransitionDuration).toBe("0s");
-      expect(result.unfinishedSizeAnimations).toBe(0);
-      expect(result.lockedWidth).toBe("");
-      const [left, right] = result.widths.at(-1)!.split(":").map(Number);
+      const finalState = result.settledAfterReverse ?? result;
+      expect(finalState.panelTransitionDuration).toBe("0s");
+      expect(finalState.unfinishedSizeAnimations).toBe(0);
+      expect(finalState.lockedWidth).toBe("");
+      const [left, right] =
+        result.settledAfterReverse?.widths ?? result.widths.at(-1)!.split(":").map(Number);
       if (result.name.includes("left-close")) expect(left).toBeLessThanOrEqual(6);
       if (result.name.includes("left-open")) expect(left).toBeGreaterThan(100);
       if (/right-open|restore/.test(result.name)) expect(right).toBeGreaterThan(100);
@@ -297,7 +306,7 @@ describe("STF 左右侧栏开关布局性能", () => {
       await click(rightToggle);
       // 录屏与采样分开，避免 capturePage 的开销进入性能数字。
       const recording =
-        process.env.ZCODE_E2E_RECORD_SIDEBARS === "1"
+        process.env.MYTHIC_HARNESS_E2E_RECORD_SIDEBARS === "1"
           ? await startElectronWindowRecording({
               outputPath: join(artifactDir, `sidebar-motion-${theme}.webm`),
               frameIntervalMs: 16,
@@ -362,6 +371,114 @@ async function metrics() {
     };
     return Object.fromEntries(result.metrics.map((metric) => [metric.name, metric.value]));
   }, url);
+}
+
+function intermediateWidthCount(widths: number[], first: number, last: number) {
+  const low = Math.min(first, last) + 1;
+  const high = Math.max(first, last) - 1;
+  return new Set(widths.filter((width) => width > low && width < high)).size;
+}
+
+async function setDocumentAnimationPlaybackRate(playbackRate: number) {
+  const url = await browser.getUrl();
+  await browser.electron.execute(
+    async (electron, url, playbackRate) => {
+      const target = electron.BrowserWindow.getAllWindows().find(
+        (window) => window.webContents.getURL() === url,
+      )!;
+      await target.webContents.debugger.sendCommand("Animation.setPlaybackRate", { playbackRate });
+    },
+    url,
+    playbackRate,
+  );
+}
+
+async function probeSizeTransition(selector: string, side: "left" | "right") {
+  await click(selector);
+  const initialWidth = Math.round((await geometry())[side]);
+  const targetId = side === "left" ? "sidebar" : "browser";
+  const property = side === "left" ? "width" : "flex-grow";
+  let sample!: { durationMs: number; samples: { width: number; contentWidth: number }[] };
+  await setDocumentAnimationPlaybackRate(0);
+  try {
+    await click(selector);
+    await browser.waitUntil(
+      async () => {
+        const geometry = await browser.execute(
+          (targetId, property) => {
+            const panel = document.getElementById(targetId)!;
+            const transition = panel
+              .getAnimations()
+              .find(
+                (animation): animation is CSSTransition =>
+                  animation instanceof CSSTransition && animation.transitionProperty === property,
+              );
+            if (!transition?.effect) return null;
+            const durationMs = Number(transition.effect.getTiming().duration);
+            const samples = [0.25, 0.5, 0.75].map((progress) => {
+              transition.currentTime = durationMs * progress;
+              return {
+                width: Math.round(panel.getBoundingClientRect().width),
+                contentWidth:
+                  document
+                    .querySelector('[data-workspace-side-frame="true"]')
+                    ?.getBoundingClientRect().width ?? 0,
+              };
+            });
+            return { durationMs, samples };
+          },
+          targetId,
+          property,
+        );
+        if (!geometry) return false;
+        sample = geometry;
+        return true;
+      },
+      { timeout: 5000, timeoutMsg: `没有捕获 ${side} 侧栏的真实尺寸过渡` },
+    );
+  } finally {
+    await setDocumentAnimationPlaybackRate(1);
+    await settle();
+  }
+  return { ...sample, initialWidth, finalWidth: Math.round((await geometry())[side]) };
+}
+
+async function waitForReverseToSettle(name: string) {
+  const readState = () =>
+    browser.execute(() => {
+      const sidePane = document.getElementById("browser")!;
+      return {
+        panelTransitionDuration: getComputedStyle(sidePane).transitionDuration,
+        unfinishedSizeAnimations: document
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              /^(width|flex-grow)$/.test(animation.transitionProperty),
+          ).length,
+        lockedWidth: sidePane.style.getPropertyValue("--side-pane-content-width"),
+        widths: [
+          Math.round(
+            document.querySelector('[data-workspace-sidebar-panel="true"]')!.getBoundingClientRect()
+              .width,
+          ),
+          Math.round(sidePane.getBoundingClientRect().width),
+        ],
+      };
+    });
+  let state!: Awaited<ReturnType<typeof readState>>;
+  await browser.waitUntil(
+    async () => {
+      state = await readState();
+      return (
+        state.panelTransitionDuration === "0s" &&
+        state.unfinishedSizeAnimations === 0 &&
+        state.lockedWidth === ""
+      );
+    },
+    { timeout: 5000, timeoutMsg: "侧栏反向后未结束尺寸动画或清除锁定宽度，" + name },
+  );
+  return state;
 }
 
 async function measure(name: string, selector: string, reverse = false) {
@@ -467,9 +584,23 @@ async function measure(name: string, selector: string, reverse = false) {
     p95FrameMs: number;
   };
   const after = await metrics();
+  // 反向点击发生在采样窗口内，窗口结束时第二次过渡可能仍未完成。
+  const settledAfterReverse = reverse ? await waitForReverseToSettle(name) : undefined;
+  // 性能采样保留原帧间隔；系统错过中间帧时，在同一布局下补测真实过渡的中间位置。
+  const index = selector === leftToggle ? 0 : 1;
+  const widths = sample.widths.map((value) => Number(value.split(":")[index]));
+  const geometryProbe =
+    !recordOnly &&
+    !reverse &&
+    !name.startsWith("reduced-") &&
+    intermediateWidthCount(widths, sample.initialWidths[index]!, widths.at(-1)!) <= 1
+      ? await probeSizeTransition(selector, index === 0 ? "left" : "right")
+      : undefined;
   const result = {
     name,
     ...sample,
+    settledAfterReverse,
+    geometryProbe,
     layoutCount: after.LayoutCount! - before.LayoutCount!,
     layoutMs: (after.LayoutDuration! - before.LayoutDuration!) * 1000,
     styleCount: after.RecalcStyleCount! - before.RecalcStyleCount!,

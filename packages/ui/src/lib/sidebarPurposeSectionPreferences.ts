@@ -18,7 +18,7 @@ export interface SidebarPurposeSectionPreferences {
 }
 
 export const SIDEBAR_PURPOSE_SECTION_PREFERENCES_STORAGE_KEY =
-  "zcode-sidebar-purpose-section-preferences";
+  "mythic-harness-sidebar-purpose-section-preferences";
 const BUILTIN_IDS = ["projects", "conversations"];
 
 function getBrowserStorage(): StorageLike | null {

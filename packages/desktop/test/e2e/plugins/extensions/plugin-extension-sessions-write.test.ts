@@ -9,13 +9,13 @@
 // 运行时证据：Main 日志（fixture 的 E2E_WRITES_*）、Window Host 项目树、审计文件、桌面 DOM、截图。
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { ServiceChannels } from "@zcode/shared";
-import { EXTENSION_SESSION_CONSENT_REVISION } from "@zcode/shared/extension-host";
-import type { ProjectTask, ProjectTree } from "@zcode/services";
+import { ServiceChannels } from "@mythic-harness/shared";
+import { EXTENSION_SESSION_CONSENT_REVISION } from "@mythic-harness/shared/extension-host";
+import type { ProjectTask, ProjectTree } from "@mythic-harness/services";
 import {
   TID_EXTENSION_PERMISSIONS,
   TID_EXTENSION_PERMISSIONS_ACTION,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { DEFAULT_WORKSPACE, clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { resolveE2EStorageRoot } from "#e2e/helpers/e2e-runtime-paths";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart-runtime";
@@ -71,7 +71,7 @@ const CREATE_REQUEST_ID = "e2e-p3c-create";
 const SEND_REQUEST_ID = "e2e-p3c-send";
 const LABEL_SELECTOR = '[data-v4-user-input-source-kind="extension"]';
 const LABELS = { "zh-CN": `来自插件 ${PLUGIN}`, "en-US": `From plugin ${PLUGIN}` } as const;
-const artifacts = process.env.ZCODE_E2E_ARTIFACT_DIR ?? process.cwd();
+const artifacts = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? process.cwd();
 
 interface SessionRef {
   kind: "app";
@@ -325,7 +325,7 @@ describe("PLM-EXT-P3C 扩展经 ctx.sessions.* 写会话", () => {
 
     // (a) 默认工作区的项目。
     const [projects] = await runStep("projects", [
-      { name: "listProjects", input: { query: "ZCodeProject" } },
+      { name: "listProjects", input: { query: "MythicHarnessProject" } },
     ]);
     const project = (
       projects!.ok as { projects: Array<{ project: NonNullable<SessionRef["project"]> }> }
@@ -457,7 +457,7 @@ describe("PLM-EXT-P3C 扩展经 ctx.sessions.* 写会话", () => {
 
     // (h) 渲染进程伪造 extension 来源：Host 的连接作用域拒绝，会话里不多出消息。
     evidence.forged = await callHandoffHost(
-      ServiceChannels.ZCodeAgent,
+      ServiceChannels.MythicHarnessAgent,
       "sendConversationCommandV4",
       [
         {
@@ -598,7 +598,7 @@ describe("PLM-EXT-P3C 扩展经 ctx.sessions.* 写会话", () => {
     // (o) 宿主删除任务（与侧栏「删除」同一条路径）：之后 sendToSession 报 forbidden（项目树里找不到它）；
     // 已开着的行订阅不结束（会话仍在 CLI 里）。§18.3「大脑被删的信号」记的就是这个行为。
     const failTask = await readTask(failId);
-    await callHandoffHost(ServiceChannels.ZCodeTask, "deleteTask", [
+    await callHandoffHost(ServiceChannels.MythicHarnessTask, "deleteTask", [
       {
         taskId: failId,
         workspacePath: failTask.workspacePath,

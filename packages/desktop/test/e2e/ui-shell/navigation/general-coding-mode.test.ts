@@ -9,7 +9,7 @@ import {
   TID_TASK_SETTINGS_BUTTON,
   TID_TERMINAL_TOGGLE,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData, clickTestIdByDom } from "#e2e/helpers/desktop-app";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
 
@@ -119,22 +119,29 @@ describe("办公与编程模式 M1", () => {
     const terminalInput = $("[data-workspace-side-frame] .xterm-helper-textarea");
     await terminalInput.waitForExist();
     // 冷启动时 textarea 先于 terminal.create 完成出现；等 shell 提示符后再输入，避免命令被丢弃。
-    await browser.waitUntil(async () =>
-      browser.execute(() =>
-        [...document.querySelectorAll("[data-workspace-side-frame] .xterm-rows > div")].some(
-          (row) => /[%$#>]\s*$/.test(row.textContent ?? ""),
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() =>
+          [...document.querySelectorAll("[data-workspace-side-frame] .xterm-rows > div")].some(
+            (row) => /[%$#>]\s*$/.test(row.textContent ?? ""),
+          ),
         ),
-      ),
+      { timeout: 15_000, timeoutMsg: "The side-pane PTY did not display a shell prompt" },
     );
     // xterm 的输入 textarea 位于负 z-index，不能作为真实点击目标；点击可见终端后校验焦点。
     await $("[data-workspace-side-frame] .xterm-screen").click();
     await browser.waitUntil(async () => terminalInput.isFocused());
-    // WDIO keys() holds the entire string down at once, including repeated letters.
-    const typing = browser.action("key");
-    for (const character of "echo MODE_PTY_ALIVE") {
-      typing.down(character).up(character);
-    }
-    await typing.perform();
+    await browser.execute((command) => {
+      const input = document.activeElement;
+      if (!input?.matches("[data-workspace-side-frame] .xterm-helper-textarea")) {
+        throw new Error("The side-pane terminal lost focus before pasting");
+      }
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", command);
+      input.dispatchEvent(
+        new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }),
+      );
+    }, "echo MODE_PTY_ALIVE");
     await browser.keys("Enter");
     try {
       await browser.waitUntil(async () =>
@@ -247,7 +254,7 @@ async function clickText(selector: string, text: string) {
 
 async function waitForMode(mode: string) {
   await browser.waitUntil(async () =>
-    browser.execute((expected) => localStorage.getItem("zcode-interface-mode") === expected, mode),
+    browser.execute((expected) => localStorage.getItem("mythic-harness-interface-mode") === expected, mode),
   );
 }
 

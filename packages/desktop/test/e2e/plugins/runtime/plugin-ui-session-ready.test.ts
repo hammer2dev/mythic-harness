@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 
 const exec = promisify(execFile);
 
@@ -10,9 +11,11 @@ describe("PLM-UI-SESSION-READY plugin cold recovery", () => {
   it("waits for session readiness and opens once without reload", async () => {
     const repo = resolve(process.cwd(), "../..");
     const artifacts =
-      process.env.ZCODE_E2E_ARTIFACT_DIR ?? join(repo, "packages/desktop/.e2e-artifacts");
+      process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? join(repo, "packages/desktop/.e2e-artifacts");
     await mkdir(artifacts, { recursive: true });
     const output = await mkdtemp(join(artifacts, "plugin-ui-session-ready-"));
+    // 运行中的 SQLite 放在隔离 HOME，Electron 退出后再复制证据到可映射的产物目录。
+    const workDir = await mkdtemp(join(getE2EAppDataPaths().homeDir, "plugin-ui-session-ready-"));
     let stdout = "";
     let stderr = "";
     try {
@@ -25,7 +28,7 @@ describe("PLM-UI-SESSION-READY plugin cold recovery", () => {
           "--session-ready-only",
           "--reuse-agent-build",
           "--output-dir",
-          output,
+          workDir,
         ],
         { cwd: repo, timeout: 100_000, maxBuffer: 8 * 1024 * 1024 },
       ));
@@ -36,6 +39,7 @@ describe("PLM-UI-SESSION-READY plugin cold recovery", () => {
       throw error;
     } finally {
       await writeFile(join(output, "runner.log"), stdout + stderr);
+      await cp(workDir, output, { recursive: true });
     }
     // 构建成功或零收集都不能算回归通过，必须读取本例完成后的结果。
     const result = JSON.parse(await readFile(join(output, "session-ready-results.json"), "utf8"));

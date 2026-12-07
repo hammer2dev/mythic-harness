@@ -1,13 +1,13 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { AutomationRepo } from "@zcode/services/node";
-import type { ZCodeAutomation, ZCodeAutomationCreateParams } from "@zcode/shared";
+import { AutomationRepo } from "@mythic-harness/services/node";
+import type { MythicHarnessAutomation, MythicHarnessAutomationCreateParams } from "@mythic-harness/shared";
 
 /** 使用真实任务库建立关联；日程远于验收窗口，不让后台 tick 改写对照数据。 */
 export async function seedArchiveAutomations(target: { workspacePath?: string; taskId: string }) {
-  const home = process.env.ZCODE_E2E_HOME_DIR;
+  const home = process.env.MYTHIC_HARNESS_E2E_HOME_DIR;
   if (!home) throw new Error("archive automation fixture requires isolated E2E HOME");
-  const database = new DatabaseSync(join(home, ".zcode/v2/tasks-index.sqlite"), { readOnly: true });
+  const database = new DatabaseSync(join(home, ".mythic-harness/v2/tasks-index.sqlite"), { readOnly: true });
   let workspacePath = target.workspacePath;
   try {
     if (!workspacePath) {
@@ -20,8 +20,8 @@ export async function seedArchiveAutomations(target: { workspacePath?: string; t
   } finally {
     database.close();
   }
-  const repo = new AutomationRepo(join(home, ".zcode/v2/tasks-index.sqlite"));
-  const records: ZCodeAutomation[] = [];
+  const repo = new AutomationRepo(join(home, ".mythic-harness/v2/tasks-index.sqlite"));
+  const records: MythicHarnessAutomation[] = [];
   try {
     for (const kind of [
       "first",
@@ -32,7 +32,7 @@ export async function seedArchiveAutomations(target: { workspacePath?: string; t
       "unbound",
       "other-workspace",
     ]) {
-      const input: ZCodeAutomationCreateParams = {
+      const input: MythicHarnessAutomationCreateParams = {
         title: `E2E_ARCHIVE_${kind}`,
         workspacePath:
           kind === "other-workspace"

@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select.js";
 import { useClaudeSessionMigration } from "@/hooks/useClaudeSessionMigration.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { MigrationCandidatesCard } from "@/settings/MigrationCandidatesCard.js";
 
 const RANGE_OPTIONS = ["7d", "30d", "90d", "all"] as const;
@@ -32,7 +32,7 @@ export function MigrationSection({
   workspacePath: string | null;
   isDesktop?: boolean;
 }) {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   const {
     supportState,
     workspaceFilterMode,

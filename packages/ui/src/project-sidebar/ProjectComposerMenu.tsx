@@ -20,10 +20,10 @@ import {
   SearchIcon,
   X,
 } from "lucide-react";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { cn } from "@/components/lib/utils.js";
 import { logger } from "@/logger.js";
-import { TID_COMPOSER_WORK_OUTSIDE_PROJECT, TID_COMPOSER_WORKSPACE_TRIGGER } from "@zcode/shared/test-ids";
+import { TID_COMPOSER_WORK_OUTSIDE_PROJECT, TID_COMPOSER_WORKSPACE_TRIGGER } from "@mythic-harness/shared/test-ids";
 import { runUserAction, runUserActionAsync } from "@/lib/userActionTelemetry.js";
 
 import type { ProjectSidebarProps } from "@/project-sidebar/contract.js";
@@ -33,7 +33,7 @@ import { ProjectCreation } from "@/project-sidebar/ProjectCreation.js";
 import { ProjectFolderIcon } from "@/project-sidebar/ProjectFolderIcon.js";
 import { projectKey } from "@/project-sidebar/view.js";
 import { useProjectSelectionDirectory } from "@/project-sidebar/ProjectDirectoryProvider.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 
 export function ProjectComposerMenu({
   workspacePath,
@@ -64,13 +64,13 @@ export function ProjectComposerMenu({
   /** 分支等控件位于项目选择器与编辑按钮之间。 */
   children?: ReactNode;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState("");
   const { allProjects, projects, availability, error, service, refresh } =
     useProjectSelectionDirectory();
   const workspaceKey = workspacePath;
-  const projectId = useZCodeSessionStore((state) => state.workspaces[workspaceKey]?.draftProjectId);
-  const activeTaskId = useZCodeSessionStore(
+  const projectId = useMythicHarnessSessionStore((state) => state.workspaces[workspaceKey]?.draftProjectId);
+  const activeTaskId = useMythicHarnessSessionStore(
     (state) => state.workspaces[workspaceKey]?.activeTaskId,
   );
   const createProjectTask: ProjectSidebarProps["onCreateTask"] = (request) =>
@@ -79,13 +79,13 @@ export function ProjectComposerMenu({
         ? {
             ...request,
             taskGroupId: !activeTaskId
-              ? useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+              ? useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
                   .draftTaskGroupId
               : null,
           }
         : request,
     );
-  const draftVersion = useZCodeSessionStore(
+  const draftVersion = useMythicHarnessSessionStore(
     (state) => state.workspaces[workspaceKey]?.draftFocusVersion,
   );
   // 草稿重建和聊天切换都会使旧返回意图失效，即使后来又回到同一路径也不能复活旧操作。

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import {
@@ -21,7 +21,7 @@ export function SidebarSectionDialog({
   onClose: () => void;
   onSubmit: (name: string) => void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const inputId = useId();
   const [name, setName] = useState(initialName);
   return (

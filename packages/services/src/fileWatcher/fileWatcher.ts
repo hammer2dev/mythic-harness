@@ -1,6 +1,6 @@
-import type { Event } from "@zcode/rpc";
-import type { FileWatchEvent } from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
+import type { Event } from "@mythic-harness/rpc";
+import type { FileWatchEvent } from "@mythic-harness/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**

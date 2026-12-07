@@ -27,7 +27,7 @@
       "kind": "main",
       "source": "synthetic",
       "timingPolicy": "controlled-stream",
-      "syntheticReason": "稳定制造问答等待态并延迟 4s 返回，保证请求在浮窗最小化之后到达，验证自动恢复并显示卡片。"
+      "syntheticReason": "先开始真实模型流，等浮窗确实最小化后再释放问答 tool_use，验证自动恢复并显示卡片。"
     },
     {
       "id": "upstream-conversation-side-pane-full-view-ask-final",

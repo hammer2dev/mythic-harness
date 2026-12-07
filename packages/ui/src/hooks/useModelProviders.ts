@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo, useRef } from "react";
 import type { ProviderSettingsFormProvider } from "@/lib/providerSettingsFormTypes.js";
-import type { ProviderSettingsCreateInput } from "@zcode/provider";
-import type { ModelConnectivityResult } from "@zcode/shared";
+import type { ProviderSettingsCreateInput } from "@mythic-harness/provider";
+import type { ModelConnectivityResult } from "@mythic-harness/shared";
 import { useServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 import { useProviderSettingsServiceView } from "@/hooks/useProviderSettingsView.js";

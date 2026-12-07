@@ -1,17 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
+import { clearAppData, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
+  clickPluginControl,
   getPluginList,
   leavePluginManagementSettings,
   openPluginManagementSettings,
   selectPluginSettingsScope,
   waitUntilPluginList,
-  waitForPluginControl,
 } from "#e2e/helpers/plugin-management-lifecycle";
 import { PLUGIN_MCP_PLUGIN_ID } from "#e2e/helpers/plugin-mcp-skill";
 import {
   assertWorkspacePluginUnavailable,
+  markOfficialMarketplaceCacheFresh,
   pluginConfigEnabled,
   readUserPluginConfig,
   readWorkspacePluginConfig,
@@ -40,17 +41,15 @@ describe("WPL-002 Workspace Plugin explicit false precedence E2E", () => {
     // 不广告工具，再切换配置验证 package/config 解耦，避免把 WPL-008 的热更新语义混入本 case。
     await assertWorkspacePluginUnavailable("E2E_PLUGIN_MCP_PING_DISABLED");
 
+    await markOfficialMarketplaceCacheFresh();
     await openPluginManagementSettings();
     await selectPluginSettingsScope("workspace");
-    await waitForPluginControl("plugin-settings-enabled-switch", {
-      pluginId: PLUGIN_MCP_PLUGIN_ID,
-    });
-    await clickTestIdByDom("plugin-settings-enabled-switch");
+    await clickPluginControl("plugin-settings-enabled-switch", { pluginId: PLUGIN_MCP_PLUGIN_ID });
     await waitUntilPluginList(
       (list) => list.plugins.some((item) => item.id === PLUGIN_MCP_PLUGIN_ID && item.enabled),
       "Workspace enable did not update the effective Plugin state",
     );
-    await clickTestIdByDom("plugin-settings-enabled-switch");
+    await clickPluginControl("plugin-settings-enabled-switch", { pluginId: PLUGIN_MCP_PLUGIN_ID });
     await waitUntilPluginList(
       (list) => list.plugins.some((item) => item.id === PLUGIN_MCP_PLUGIN_ID && !item.enabled),
       "Workspace disable did not update the effective Plugin state",

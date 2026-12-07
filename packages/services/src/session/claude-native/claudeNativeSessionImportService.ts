@@ -1,7 +1,7 @@
 import { access, rm } from "node:fs/promises";
 import { constants } from "node:fs";
 import { normalize, resolve } from "node:path";
-import type { ZCodeImportSessionsResult, ZCodeTaskMeta } from "@zcode/shared";
+import type { MythicHarnessImportSessionsResult, MythicHarnessTaskMeta } from "@mythic-harness/shared";
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
 import { buildImportedClaudeTaskFile } from "#src/session/claude-native/buildImportedClaudeTaskFile.js";
 import type { ClaudeNativeImportedSessionSource } from "#src/session/claude-native/claudeNativeImportedSessionTypes.js";
@@ -43,13 +43,13 @@ export async function importClaudeNativeSessions(params: {
   taskIndexRepo: TaskIndexRepo;
   workspacePath?: string;
   sessionIds: string[];
-  createImportedSession: (source: ClaudeNativeImportedSessionSource) => Promise<ZCodeTaskMeta>;
-  onTaskImported: (meta: ZCodeTaskMeta) => void;
-}): Promise<ZCodeImportSessionsResult> {
+  createImportedSession: (source: ClaudeNativeImportedSessionSource) => Promise<MythicHarnessTaskMeta>;
+  onTaskImported: (meta: MythicHarnessTaskMeta) => void;
+}): Promise<MythicHarnessImportSessionsResult> {
   const normalizedSessionIds = [
     ...new Set(params.sessionIds.map((item) => item.trim()).filter(Boolean)),
   ];
-  const result: ZCodeImportSessionsResult = {
+  const result: MythicHarnessImportSessionsResult = {
     imported: [],
     skipped: [],
     failed: [],

@@ -1,5 +1,5 @@
 export type SettingsSyncAgent =
-  | "zcode"
+  | "mythic-harness"
   | "claudeCode"
   | "codexCli"
   | "openCode"

@@ -50,8 +50,8 @@ export function createAllE2ECoverageRunPlan({
     ],
     env: {
       ...env,
-      ZCODE_E2E_COVERAGE: "1",
-      ZCODE_E2E_MANUAL_REVIEW: "1",
+      MYTHIC_HARNESS_E2E_COVERAGE: "1",
+      MYTHIC_HARNESS_E2E_MANUAL_REVIEW: "1",
     },
     notes: upstreamReady
       ? []

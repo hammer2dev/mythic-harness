@@ -3,7 +3,7 @@ import { isAbsolute, win32 } from "node:path";
 import { execFile, spawn } from "node:child_process";
 import { statSync } from "node:fs";
 import { shell } from "electron";
-import type { OpenInEditorOptions } from "@zcode/shared";
+import type { OpenInEditorOptions } from "@mythic-harness/shared";
 import { getEditorDefsForCurrentPlatform, resolveEditorDefAppPath } from "./editors.js";
 import { logger } from "./logger.js";
 import {

@@ -1,4 +1,4 @@
-import type { EditorInfo } from "@zcode/shared";
+import type { EditorInfo } from "@mythic-harness/shared";
 import { sortInstalledEditorsForOpenWith } from "@/lib/openWithEditors.js";
 
 export type WorkspaceEditorSelectionKind = "preferred" | "fallback" | "empty" | "explicit";

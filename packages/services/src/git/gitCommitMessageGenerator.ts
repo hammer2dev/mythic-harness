@@ -3,8 +3,8 @@ import type {
   GitDiffResult,
   GitFileChange,
   Locale,
-  ZCodeWorkspaceGenerateTextParams,
-} from "@zcode/shared";
+  MythicHarnessWorkspaceGenerateTextParams,
+} from "@mythic-harness/shared";
 import type { ServiceLogger } from "#src/logger/serviceLogger.js";
 
 const MAX_PROMPT_FILES = 20;
@@ -23,16 +23,16 @@ const CONVENTIONAL_COMMIT_RE =
 export interface GitCommitMessageCurrentModelProvider {
   readCurrentModel(params: {
     workspacePath: string;
-  }): Promise<ZCodeWorkspaceGenerateTextParams["selection"] | null>;
+  }): Promise<MythicHarnessWorkspaceGenerateTextParams["selection"] | null>;
 }
 
 export interface GitCommitMessageTextGenerator {
   generateText(params: {
     workspacePath: string;
-    selection: ZCodeWorkspaceGenerateTextParams["selection"];
+    selection: MythicHarnessWorkspaceGenerateTextParams["selection"];
     prompt: string;
     querySource: string;
-  }): Promise<{ text: string; selection: ZCodeWorkspaceGenerateTextParams["selection"] }>;
+  }): Promise<{ text: string; selection: MythicHarnessWorkspaceGenerateTextParams["selection"] }>;
 }
 
 export interface GitCommitMessageGeneratorOptions {
@@ -114,7 +114,7 @@ export class GitCommitMessageGenerator {
 
   private async resolveCurrentModel(params: {
     workspacePath: string;
-  }): Promise<ZCodeWorkspaceGenerateTextParams["selection"]> {
+  }): Promise<MythicHarnessWorkspaceGenerateTextParams["selection"]> {
     const currentModel = await this.options.currentModelProvider.readCurrentModel({
       workspacePath: params.workspacePath,
     });
@@ -139,7 +139,7 @@ export class GitCommitMessageGenerator {
 
   private async complete(params: {
     workspacePath: string;
-    selection: ZCodeWorkspaceGenerateTextParams["selection"];
+    selection: MythicHarnessWorkspaceGenerateTextParams["selection"];
     prompt: string;
   }): Promise<string> {
     try {

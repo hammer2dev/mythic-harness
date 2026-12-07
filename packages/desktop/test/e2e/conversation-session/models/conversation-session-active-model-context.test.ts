@@ -13,10 +13,8 @@ import {
 } from "#e2e/helpers/upstream-provider";
 import {
   prepareV4ConversationE2E,
-  sendV4Prompt,
+  sendV4PromptAndWaitAccepted,
   waitForV4ConversationState,
-  waitForV4ComposerText,
-  waitForV4UserMessageContaining,
 } from "#e2e/helpers/v4-conversation";
 
 const CASE_NAME = "conversation-session-active-model-context";
@@ -86,9 +84,7 @@ describe("Todo 68: 同名模型连续切换首请求", () => {
 
       const marker = `E2E_ACTIVE_MODEL_CONTEXT_STEP_${step}`;
       const prompt = `${marker}: Reply with active-model-context-ok.`;
-      await sendV4Prompt(prompt);
-      await waitForV4ComposerText("", "发送后输入框未清空");
-      await waitForV4UserMessageContaining(marker);
+      await sendV4PromptAndWaitAccepted(prompt, marker, "模型切换后发送的消息未被当前会话接受");
       const record = await waitForUpstreamNetworkCapture(marker);
       assertUpstreamRequestCapture(record, { expectedText: prompt, model: MODEL_ID });
       expect(new URL(record.url).pathname).toBe(`${new URL(baseURL).pathname}/chat/completions`);

@@ -10,7 +10,7 @@ agentConversationTransport
   ▼
 Host: sendConversationCommandV4
   ▼
-workspaceKey 对应的 zcode-cli
+workspaceKey 对应的 mythic-harness-cli
   ├─ command inbox 裁决
   ├─ core 执行
   └─ ProductProjection 更新
@@ -23,7 +23,7 @@ ConversationProjectionStore
 ConversationTimeline / Composer / StatusPanel
 ```
 
-UI 不调用旧 `sendPrompt()` 构造聊天状态，也不从 legacy task event 拼消息。`IZCodeTaskService` 仍可服务列表、元数据或过渡兼容面，但不是 V4 conversation 正文事实源。
+UI 不调用旧 `sendPrompt()` 构造聊天状态，也不从 legacy task event 拼消息。`IMythicHarnessTaskService` 仍可服务列表、元数据或过渡兼容面，但不是 V4 conversation 正文事实源。
 
 ## 输入时序
 
@@ -64,7 +64,7 @@ Main 通过 `AttachServicePort` 为已有 Window Host 绑定新的本地 `Messag
 | UI pane             | `packages/ui/src/v4/SessionPane.tsx`                                       |
 | UI transport        | `packages/ui/src/v4/agentConversationTransport.ts`                         |
 | UI projection       | `packages/ui/src/v4/sessionDataLayer.ts`、`packages/ui/src/v4/conversationProjectionStore.ts` |
-| Host service        | `packages/services/src/zcode-agent/zcodeAgentService.ts`                   |
-| V4 schema           | `packages/shared/src/zcode-protocol-v4/`                                   |
-| CLI gateway/reducer | `apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/`                 |
+| Host service        | `packages/services/src/mythic-harness-agent/mythicHarnessAgentService.ts`                   |
+| V4 schema           | `packages/shared/src/mythic-harness-protocol-v4/`                                   |
+| CLI gateway/reducer | `apps/mythic-harness-cli/packages/bootstrap/src/mythic-harness-protocol-v4/`                 |
 | Desktop host        | `packages/desktop/src/host/index.ts`                                       |

@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
-import { TID_LOGIN_TRIGGER } from "@zcode/shared/test-ids";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@mythic-harness/shared";
+import { TID_LOGIN_TRIGGER } from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   getE2EAppDataPaths,
@@ -39,7 +39,7 @@ describe("BigModel Coding Plan 官网 webview 支付完成 E2E", () => {
 
     const setInventoryMode = async (mode: "hold" | "fail" | "ready") => {
       const base =
-        process.env.ZCODE_CODING_PLAN_UPGRADE_MOCK_BASE_URL ??
+        process.env.MYTHIC_HARNESS_CODING_PLAN_UPGRADE_MOCK_BASE_URL ??
         process.env.BIGMODEL_TEST_API_BASE_URL;
       if (!base) throw new Error("Missing mock URL");
       const response = await fetch(`${base}/__e2e/coding-plan/inventory-mode`, {
@@ -120,7 +120,7 @@ describe("BigModel Coding Plan 官网 webview 支付完成 E2E", () => {
     if (!entry) throw new Error("App 入口事件不存在");
     expect(entry.event_extra_detail.purchase_funnel_id).toBeTruthy();
     expect(entry.event_extra_detail.entry_plan_list).toBe(
-      "coding_plan__personal_pro,start_plan__zcode_v3_start_plan",
+      "coding_plan__personal_pro,start_plan__mythicHarness_v3_start_plan",
     );
     await browser.waitUntil(
       async () => {
@@ -201,7 +201,7 @@ describe("BigModel Coding Plan 官网 webview 支付完成 E2E", () => {
         customerId: "e2e-user",
         accessToken: "e2e-linked-bigmodel-jwt",
       }),
-      zcodejwttoken: "e2e-cn-zcode-jwt",
+      mythicHarnessJwtToken: "e2e-cn-mythic-harness-jwt",
     });
     await writeFile(credentialsFile, JSON.stringify(saved), "utf8");
     await seedSettings({
@@ -233,7 +233,7 @@ describe("BigModel Coding Plan 官网 webview 支付完成 E2E", () => {
       "oauth:zai:access_token",
     ]);
     expect(storage).toEqual({
-      zcodejwttoken: "e2e-cn-zcode-jwt",
+      zcodejwttoken: "e2e-cn-mythic-harness-jwt",
       "oauth:zai_cn:access_token": null,
       "oauth:bigmodel:access_token": null,
       "oauth:zai:access_token": null,
@@ -302,7 +302,7 @@ describe("BigModel Coding Plan 官网 webview 支付完成 E2E", () => {
           "oauth:session_revision",
           "e2e-upgraded-revision",
         );
-        await state.services.credentialService.save("zcodejwttoken", "e2e-new-zcode-jwt");
+        await state.services.credentialService.save("mythicHarnessJwtToken", "e2e-new-mythic-harness-jwt");
         state.release();
       });
       await browser.waitUntil(
@@ -313,7 +313,7 @@ describe("BigModel Coding Plan 官网 webview 支付完成 E2E", () => {
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       );
       expect((await readCodingPlanWebviewLocalStorage(["zcodejwttoken"])).zcodejwttoken).not.toBe(
-        "e2e-cn-zcode-jwt",
+        "e2e-cn-mythic-harness-jwt",
       );
       expect(await $('[data-testid="coding-plan-upgrade-surface"]').getText()).toMatch(
         /Couldn't sign you into the plan page|无法登录到套餐页/,

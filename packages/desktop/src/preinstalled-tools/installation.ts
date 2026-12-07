@@ -9,9 +9,9 @@ import {
   type PreinstalledToolError,
   type PreinstalledToolInstallation,
   type PreinstalledToolEntry,
-} from "@zcode/shared/preinstalled-tools";
-import type { resolvePreinstalledToolPaths } from "@zcode/shared/preinstalled-tools/node";
-import type { createServiceLogger, HostApiNetworkTransport } from "@zcode/services/node";
+} from "@mythic-harness/shared/preinstalled-tools";
+import type { resolvePreinstalledToolPaths } from "@mythic-harness/shared/preinstalled-tools/node";
+import type { createServiceLogger, HostApiNetworkTransport } from "@mythic-harness/services/node";
 import {
   extractPreinstalledArchive,
   validatePreinstalledFiles,

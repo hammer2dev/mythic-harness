@@ -1,4 +1,4 @@
-import type { IProviderSettingsService, ProviderSettingsView } from "@zcode/services";
+import type { IProviderSettingsService, ProviderSettingsView } from "@mythic-harness/services";
 
 type ProviderSettingsSnapshotListener = () => void;
 

@@ -1,6 +1,6 @@
 // 计划模式列表操作：真实 Tab / Enter / 点击只修改 Composer，发送复用标准 Plan。
 import { clearAppData, setInputValueByTestIdDom } from "#e2e/helpers/desktop-app";
-import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import { TID_V4_COMPOSER_INPUT } from "@mythic-harness/shared/test-ids";
 import {
   clickV4Send,
   getV4ComposerAttachments,
@@ -40,9 +40,14 @@ async function prepareCase() {
 
 async function enterSearch(text = "/plan") {
   await setInputValueByTestIdDom(TID_V4_COMPOSER_INPUT, text, {
+    stabilizeLexicalCaretAtEnd: true,
     timeout: 15000,
     timeoutMsg: "未写入 Plan 搜索词",
   });
+  await assertPlanOptionVisible();
+}
+
+async function assertPlanOptionVisible() {
   await $(PLAN_OPTION).waitForDisplayed({ timeout: 15000 });
   const optionText = await $(PLAN_OPTION).getText();
   expect(optionText).toMatch(/计划模式|Plan mode/);
@@ -112,10 +117,14 @@ describe("v4 Plan picker action", () => {
     await enterSearch();
     expect((await getV4ConfigProjection()).planEnabled).toBe(false);
     await browser.keys("Escape");
+    await $(PLAN_OPTION).waitForDisplayed({ reverse: true, timeout: 15000 });
     expect((await getV4ConfigProjection()).planEnabled).toBe(false);
     await waitForV4ComposerText("/plan", "Escape 应保留输入");
-    // 改变 token 后重新打开，不能把已取消的候选自动执行。
-    await enterSearch("/pla");
+    // 在已取消的输入上继续按键，验证修改同一个 token 后候选重新打开。
+    await browser.keys("End");
+    await browser.keys("Backspace");
+    await waitForV4ComposerText("/pla", "Backspace 应修改已取消的搜索词");
+    await assertPlanOptionVisible();
     await browser.keys("Tab");
     await assertSelected("");
     await enterSearch("/PLAN");

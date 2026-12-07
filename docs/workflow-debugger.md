@@ -1,10 +1,10 @@
 # Workflow Debugger
 
-Workflow Debugger is a lightweight side-pane tool for inspecting ZCode Agent workflow runs.
+Workflow Debugger is a lightweight side-pane tool for inspecting Mythic-Harness Agent workflow runs.
 
 ## Scope
 
-The default workflow kind is `expert`, while the ZCode task service/types accept arbitrary non-empty workflow kinds and optional `definitionId` values from newer ZCode agents. The panel is intentionally debugging-oriented and shows:
+The default workflow kind is `expert`, while the Mythic-Harness task service/types accept arbitrary non-empty workflow kinds and optional `definitionId` values from newer Mythic-Harness agents. The panel is intentionally debugging-oriented and shows:
 
 - workflow run list for the active workspace
 - selected run snapshot
@@ -13,24 +13,24 @@ The default workflow kind is `expert`, while the ZCode task service/types accept
 - activity to child session mapping
 - recent workflow events
 
-## ZCode Integration
+## Mythic-Harness Integration
 
-The renderer never reads `~/.zcode/cli/workflows` directly. It calls `IZCodeTaskService`, which currently exposes the shared `IWorkflowService` shape.
+The renderer never reads `~/.mythic-harness/cli/workflows` directly. It calls `IMythicHarnessTaskService`, which currently exposes the shared `IWorkflowService` shape.
 
-Current branch status: the UI and shared `ZCodeWorkflow*` types are still present, but the ZCode task service adapter only returns empty workflow data and marks mutating workflow operations unsupported. The intended agent extension methods remain:
+Current branch status: the UI and shared `MythicHarnessWorkflow*` types are still present, but the Mythic-Harness task service adapter only returns empty workflow data and marks mutating workflow operations unsupported. The intended agent extension methods remain:
 
-- `zcode.dev/workflow/start`
-- `zcode.dev/workflow/list`
-- `zcode.dev/workflow/get`
-- `zcode.dev/workflow/cancel`
+- `mythic-harness.dev/workflow/start`
+- `mythic-harness.dev/workflow/list`
+- `mythic-harness.dev/workflow/get`
+- `mythic-harness.dev/workflow/cancel`
 
 Live updates are delivered through the extension notification:
 
-- `zcode.dev/workflow/event`
+- `mythic-harness.dev/workflow/event`
 
-When workflow transport is reconnected, the adapter must map that notification into a workspace event with type `workspace_workflow_event`, preserving `kind`, `nodeId`, and small structured `payload` fields. Preserving these fields is required for incremental scheduler/frontier updates from `zcode-cli`; older clients that dropped them had to reload the full snapshot to understand node movement.
+When workflow transport is reconnected, the adapter must map that notification into a workspace event with type `workspace_workflow_event`, preserving `kind`, `nodeId`, and small structured `payload` fields. Preserving these fields is required for incremental scheduler/frontier updates from `mythic-harness-cli`; older clients that dropped them had to reload the full snapshot to understand node movement.
 
-The graph view uses the `snapshot.graph` payload returned by `zcode.dev/workflow/get`.
+The graph view uses the `snapshot.graph` payload returned by `mythic-harness.dev/workflow/get`.
 When the response also includes `scheduler`, the graph view prefers that derived server state and falls back to local graph derivation for older agents.
 It derives:
 

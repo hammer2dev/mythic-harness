@@ -2,8 +2,8 @@ import { stageV4ComposerDraftAttachments } from "@/v4/composer/composerDraftWork
 import { readProjectSidebarView } from "@/project-sidebar/index.js";
 /* eslint-disable max-lines -- Root workspace action hook 集中编排项目、远程和 conversation 入口；合并期保持动作边界完整，后续按领域拆分。 */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { IPlatformService } from "@zcode/shared";
-import type { IServiceAccessor } from "@zcode/services";
+import type { IPlatformService } from "@mythic-harness/shared";
+import type { IServiceAccessor } from "@mythic-harness/services";
 import type {
   CreateTaskOptions,
   CreateTaskRequest,
@@ -21,8 +21,8 @@ import {
 } from "@/v4/composer/composerDraftStore.js";
 import { openFolderFromWorkspaceEntry } from "@/root/openWorkspaceFolderEntry.js";
 import { useConversationWorkspaceActions } from "@/root/useConversationWorkspaceActions.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
-import { notifyTaskNavigationCommitted } from "@/store/zcodeSessionStoreNavigation.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
+import { notifyTaskNavigationCommitted } from "@/store/mythicHarnessSessionStoreNavigation.js";
 import { type TabStore, type TabStoreState } from "@/store/tabStore.js";
 import type { RootProps } from "@/root/types.js";
 import {
@@ -81,7 +81,7 @@ export function useRootWorkspaceActions({
   preferDirectoryBrowser,
   openDirectoryBrowser,
 }: {
-  intl: ReturnType<typeof import("@/i18n/IntlProvider.js").useZCodeIntl>["intl"];
+  intl: ReturnType<typeof import("@/i18n/IntlProvider.js").useMythicHarnessIntl>["intl"];
   platform: IPlatformService;
   services: IServiceAccessor;
   tabStoreApi: TabStore;
@@ -156,7 +156,7 @@ export function useRootWorkspaceActions({
       );
       useWorkbenchGroupStore.getState().deactivateActiveGroup();
       usePaneLayoutStore.getState().resetToPrimaryPane();
-      useZCodeSessionStore
+      useMythicHarnessSessionStore
         .getState()
         .startDraft(workspacePath, options?.provider, undefined, {
           projectId,
@@ -166,7 +166,7 @@ export function useRootWorkspaceActions({
         stageV4ComposerDraftAttachments(
           workspacePath,
           undefined,
-          useZCodeSessionStore.getState().getWorkspaceState(workspacePath, undefined)
+          useMythicHarnessSessionStore.getState().getWorkspaceState(workspacePath, undefined)
             .draftFocusVersion,
           options.initialComposerDraft,
         );
@@ -187,7 +187,7 @@ export function useRootWorkspaceActions({
           },
           scope,
         );
-        useZCodeSessionStore
+        useMythicHarnessSessionStore
           .getState()
           .requestComposerTextInsert(workspacePath, initialPrompt, undefined, mention);
       }
@@ -200,7 +200,7 @@ export function useRootWorkspaceActions({
       const sequence = ++navigationSequence.current;
       const originTab = tabStoreApi.getState().activeTabId;
       const originWorkspace = activeWorkspacePath
-        ? useZCodeSessionStore
+        ? useMythicHarnessSessionStore
             .getState()
             .getWorkspaceState(activeWorkspacePath, activeWorkspaceKey ?? undefined)
         : null;
@@ -210,7 +210,7 @@ export function useRootWorkspaceActions({
         tabStoreApi.getState().activeTabId === originTab &&
         (!activeWorkspacePath ||
           (() => {
-            const state = useZCodeSessionStore
+            const state = useMythicHarnessSessionStore
               .getState()
               .getWorkspaceState(activeWorkspacePath, activeWorkspaceKey ?? undefined);
             return (
@@ -265,7 +265,7 @@ export function useRootWorkspaceActions({
           }),
         );
         if (!hasExplicitProject && newTaskTarget) {
-          const workspace = useZCodeSessionStore
+          const workspace = useMythicHarnessSessionStore
             .getState()
             .getWorkspaceState(
               newTaskTarget.workspacePath,
@@ -390,7 +390,7 @@ export function useRootWorkspaceActions({
       const origin = tabStoreApi.getState();
       const readOriginDraft = () =>
         origin.activeWorkspacePath
-          ? useZCodeSessionStore
+          ? useMythicHarnessSessionStore
               .getState()
               .getWorkspaceState(
                 origin.activeWorkspacePath,
@@ -567,7 +567,7 @@ export function useRootWorkspaceActions({
         activeWorkspacePath,
         activeWorkspaceKey ? { } : undefined,
       );
-    const taskId = useZCodeSessionStore
+    const taskId = useMythicHarnessSessionStore
       .getState()
       .getWorkspaceState(activeWorkspacePath, activeWorkspaceKey ?? undefined).activeTaskId;
     if (activated && taskId) {

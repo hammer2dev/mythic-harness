@@ -1,11 +1,11 @@
-import { completeNewModelSelection } from "@zcode/provider";
+import { completeNewModelSelection } from "@mythic-harness/provider";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   useBaseWorkspaceServices,
   useWorkspaceServicesResolution,
 } from "@/hooks/useWorkspaceServices.js";
 import { useSettings } from "@/hooks/useSettingService.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { persistProviderFamilyConnection } from "@/lib/providerFamilyConnectionTransition.js";
 import {
   chooseConnectionModel,
@@ -13,14 +13,14 @@ import {
   type ComposerConnection,
 } from "@/lib/composerPlanGroups.js";
 import { buildRegistryModelSelectGroups } from "@/lib/modelSelectionGroups.js";
-import { decodeCustomModelValue } from "@/lib/zcodeCustomModelValue.js";
+import { decodeCustomModelValue } from "@/lib/mythicHarnessCustomModelValue.js";
 import { logger } from "@/logger.js";
-import type { ModelSelectionView, ProviderSettingsView } from "@zcode/services";
+import type { ModelSelectionView, ProviderSettingsView } from "@mythic-harness/services";
 import {
   resolveModelProviderFamilySpecByProviderId,
   type ProviderFamilyConnectionSelection,
-  type ZCodeProvider,
-} from "@zcode/shared";
+  type MythicHarnessProvider,
+} from "@mythic-harness/shared";
 
 export function useComposerConnectionSwitch({
   workspacePath,
@@ -37,7 +37,7 @@ export function useComposerConnectionSwitch({
   refreshPresentation,
 }: {
   workspacePath: string;
-  agentProvider: ZCodeProvider;
+  agentProvider: MythicHarnessProvider;
   normalizedValue: string;
   currentReasoningLevel?: string;
   onSelectModel: (value: string, reasoningLevel?: string) => void | Promise<void>;
@@ -56,7 +56,7 @@ export function useComposerConnectionSwitch({
     undefined,
   );
   const { update, refresh: refreshSettings } = useSettings({ services: base });
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const workspaceKey = workspacePath;
   const token = useMemo(() => ({}), [target, base, workspaceKey, scopeId]);
   const owner = useRef({ token, mounted: true });

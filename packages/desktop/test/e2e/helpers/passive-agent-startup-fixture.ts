@@ -43,7 +43,7 @@ export async function seedPassiveAgentStartupWorkspaces(
   const repo = new TaskIndexRepo(
     undefined,
     undefined,
-    resolve(e2eHomeDir, ".zcode", "v2", "tasks-index.sqlite"),
+    resolve(e2eHomeDir, ".mythic-harness", "v2", "tasks-index.sqlite"),
   );
   try {
     const projectRepo = await repo.getProjectRepository();

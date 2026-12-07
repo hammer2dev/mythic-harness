@@ -1,4 +1,4 @@
-import { TID_CHAT_MODEL_SELECT_TRIGGER } from "@zcode/shared/test-ids";
+import { TID_CHAT_MODEL_SELECT_TRIGGER } from "@mythic-harness/shared/test-ids";
 import {
   E2E_BIGMODEL_PLAN_PROVIDER_ID,
   E2E_PLAN_FIRST_MODEL,
@@ -50,8 +50,8 @@ const HIGHSPEED_E2E_CONNECTION = {
 
 declare global {
   interface Window {
-    __zcodeHighspeedEntranceProbe?: HighspeedEntranceProbe;
-    __zcodeHighspeedComposerProbe?: HighspeedComposerProbe;
+    __mythicHarnessHighspeedEntranceProbe?: HighspeedEntranceProbe;
+    __mythicHarnessHighspeedComposerProbe?: HighspeedComposerProbe;
   }
 }
 
@@ -197,7 +197,7 @@ async function forceMotionPreference() {
 export async function startHighspeedEntranceProbe() {
   await forceMotionPreference();
   await browser.execute(() => {
-    window.__zcodeHighspeedEntranceProbe?.observer.disconnect();
+    window.__mythicHarnessHighspeedEntranceProbe?.observer.disconnect();
     const state = { diffusionMounted: false };
     const observer = new MutationObserver((records) => {
       for (const record of records) {
@@ -213,16 +213,16 @@ export async function startHighspeedEntranceProbe() {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    window.__zcodeHighspeedEntranceProbe = { observer, state };
+    window.__mythicHarnessHighspeedEntranceProbe = { observer, state };
   });
 }
 
 /** 停止探针并读取入场快照：入场方式、背景阶段、模型标识是否已呈现，以及期间扩散 Canvas 是否挂载过。 */
 export function takeHighspeedEntranceProbe(): Promise<HighspeedEntranceSnapshot> {
   return browser.execute(() => {
-    const probe = window.__zcodeHighspeedEntranceProbe;
+    const probe = window.__mythicHarnessHighspeedEntranceProbe;
     probe?.observer.disconnect();
-    delete window.__zcodeHighspeedEntranceProbe;
+    delete window.__mythicHarnessHighspeedEntranceProbe;
     const surface = document.querySelector<HTMLElement>('[data-highspeed-composer="true"]');
     return {
       diffusionMounted: probe ? probe.state.diffusionMounted : null,
@@ -243,7 +243,7 @@ export function takeHighspeedEntranceProbe(): Promise<HighspeedEntranceSnapshot>
  */
 export async function startHighspeedComposerProbe() {
   await browser.execute(() => {
-    window.__zcodeHighspeedComposerProbe?.observer.disconnect();
+    window.__mythicHarnessHighspeedComposerProbe?.observer.disconnect();
     const state = {
       highspeedSeen: document.querySelector('[data-highspeed-composer="true"]') !== null,
     };
@@ -256,16 +256,16 @@ export async function startHighspeedComposerProbe() {
       childList: true,
       subtree: true,
     });
-    window.__zcodeHighspeedComposerProbe = { observer, state };
+    window.__mythicHarnessHighspeedComposerProbe = { observer, state };
   });
 }
 
 /** 停止探针；探针缺失时返回 null，调用方用 `toBe(false)` 断言可避免否定断言空转通过。 */
 export function takeHighspeedComposerProbe(): Promise<boolean | null> {
   return browser.execute(() => {
-    const probe = window.__zcodeHighspeedComposerProbe;
+    const probe = window.__mythicHarnessHighspeedComposerProbe;
     probe?.observer.disconnect();
-    delete window.__zcodeHighspeedComposerProbe;
+    delete window.__mythicHarnessHighspeedComposerProbe;
     return probe ? probe.state.highspeedSeen : null;
   });
 }

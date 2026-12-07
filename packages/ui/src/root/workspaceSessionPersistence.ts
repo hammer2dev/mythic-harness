@@ -1,4 +1,4 @@
-import type { AppSettings, LocalWorkspaceSessionEntry } from "@zcode/shared";
+import type { AppSettings, LocalWorkspaceSessionEntry } from "@mythic-harness/shared";
 import { logger } from "@/logger.js";
 import {
   isWorkspaceTab,

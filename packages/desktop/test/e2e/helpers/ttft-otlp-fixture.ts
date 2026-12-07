@@ -36,7 +36,7 @@ export async function prepareTtftOtlpFixture(
   });
   // signal 专属 endpoint/headers 优先于公共值，全部覆盖才能保证真实导出留在隔离接收器。
   const patch = {
-    ZCODE_LOCAL_TTFT_ENABLED: "1",
+    MYTHIC_HARNESS_LOCAL_TTFT_ENABLED: "1",
     OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `${endpoint}/v1/traces`,
     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: `${endpoint}/v1/metrics`,
@@ -82,8 +82,8 @@ async function prepareLocalOnlyTtftFixture(): Promise<() => Promise<void>> {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Expected TTFT fixture TCP port");
   const restoreEnv = applyFixtureEnv({
-    ZCODE_ENDPOINT_ORIGIN: `http://127.0.0.1:${address.port}`,
-    ZCODE_LOCAL_TTFT_ENABLED: "0",
+    MYTHIC_HARNESS_ENDPOINT_ORIGIN: `http://127.0.0.1:${address.port}`,
+    MYTHIC_HARNESS_LOCAL_TTFT_ENABLED: "0",
   });
   return async () => {
     restoreEnv();

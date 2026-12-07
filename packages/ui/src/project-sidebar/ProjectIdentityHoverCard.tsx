@@ -3,7 +3,7 @@ import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import { Anchor, createPopperScope } from "@radix-ui/react-popper";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card.js";
 import { cn } from "@/components/lib/utils.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 const useHoverCardScope = HoverCardPrimitive.createHoverCardScope();
 const usePopperScope = createPopperScope();
@@ -22,7 +22,7 @@ export function ProjectIdentityHoverCard({
   contentClassName?: string;
   children: ReactElement;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const scope = useHoverCardScope(undefined);
   const popperScope = usePopperScope(scope.__scopeHoverCard);
   const trigger = useRef<HTMLAnchorElement>(null);

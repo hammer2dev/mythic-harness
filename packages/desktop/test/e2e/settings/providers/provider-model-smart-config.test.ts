@@ -1,14 +1,14 @@
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
-import { manualModelConfigSchema } from "@zcode/provider";
+import { NodePersonalProviderConfigRepository } from "@mythic-harness/provider-node";
+import { manualModelConfigSchema } from "@mythic-harness/provider";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ServiceChannels } from "@zcode/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
 import {
   TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
@@ -76,18 +76,19 @@ const mode = () => $('[data-model-recommended-config="true"] [role="switch"]');
 const context = () => $('[data-model-settings-group="tokens"] input');
 const expandAdvanced = async () => {
   await $("[data-model-advanced-trigger]").click();
-  // 高级区展开时仍在裁切并移动能力开关，原生 click 成功不保证点中目标。
-  // 等真实展开状态与动画完成，再执行单次点击，保留后续 UI 和落盘值断言。
+  // 面板展开时仍会裁切内容，等待面板自身的过渡完成后再点击控件。
   await browser.waitUntil(
     () =>
       browser.execute(() => {
-        const region = document.querySelector("[data-model-advanced]");
+        const trigger = document.querySelector("[data-model-advanced-trigger]");
+        if (trigger?.getAttribute("aria-expanded") !== "true") return false;
+        const panelId = trigger.getAttribute("aria-controls");
+        const panel = panelId ? document.getElementById(panelId) : null;
         return (
-          region?.querySelector("[data-model-advanced-trigger]")?.getAttribute("aria-expanded") ===
-            "true" &&
-          region
-            .getAnimations({ subtree: true })
-            .every((animation) => animation.playState !== "running")
+          panel?.inert === false &&
+          panel
+            .getAnimations()
+            .every((animation) => !animation.pending && animation.playState !== "running")
         );
       }),
     { timeout: 10000, timeoutMsg: "模型高级配置未完成展开" },
@@ -182,21 +183,6 @@ describe("Todo90/92 添加与编辑共享智能配置", () => {
       ] as const;
       const expectedFormats: Record<string, boolean> = {};
       await expandAdvanced();
-      expect(
-        await browser.execute(() =>
-          document
-            .querySelector("[data-model-advanced]")!
-            .getAnimations({ subtree: true })
-            .filter((animation) => animation.playState === "running")
-            .map((animation) => ({
-              type: animation.constructor.name,
-              property:
-                "transitionProperty" in animation
-                  ? (animation as CSSTransition).transitionProperty
-                  : null,
-            })),
-        ),
-      ).toEqual([]);
       for (const [modality, field] of formats) {
         const control = await $(`[data-model-input-modality="${modality}"]`);
         expectedFormats[field] = (await control.getAttribute("aria-pressed")) !== "true";

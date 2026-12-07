@@ -9,11 +9,10 @@ import {
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_MODEL_PROVIDER_TEMPLATE_ITEM,
   testId,
-} from "@zcode/shared/test-ids";
-import type { ProviderApiType } from "@zcode/provider";
+} from "@mythic-harness/shared/test-ids";
+import type { ProviderApiType } from "@mythic-harness/provider";
 import {
   clickTestIdByDom,
-  clickTestIdByWebDriver,
   readModelProviders,
   setInputValueByTestIdDom,
   waitForTestIdByDom,
@@ -77,22 +76,7 @@ export async function createAndConfigurePersonalProvider({
   }, TID_MODEL_PROVIDER_API_KEY_INPUT);
 
   if (apiFormat) {
-    await clickTestIdByWebDriver(TID_MODEL_PROVIDER_API_FORMAT_TRIGGER, {
-      timeout: 15_000,
-      timeoutMsg: "新供应商 API 格式下拉没有出现",
-    });
-    const itemId = testId(TID_MODEL_PROVIDER_API_FORMAT_ITEM, apiFormat);
-    await waitForTestIdByDom(itemId, { timeout: 15_000 });
-    // Personal overlay 未写 type 时继承 Template，旧 snapshot 的默认协议不是有效配置。
-    // 从实际菜单读取选中状态，避免把继承的模板协议误判为目标协议。
-    if ((await $(`[data-testid="${itemId}"]`).getAttribute("data-state")) === "checked") {
-      await browser.keys("Escape");
-    } else {
-      await clickTestIdByWebDriver(itemId, {
-        timeout: 15_000,
-        timeoutMsg: `新供应商 API 格式选项没有出现: ${apiFormat}`,
-      });
-    }
+    await selectPersonalProviderApiFormat(apiFormat);
   }
 
   await clickTestIdByDom("model-provider-dialog-done", {
@@ -127,4 +111,49 @@ export async function createAndConfigurePersonalProvider({
     timeout: 15_000,
     timeoutMsg: `新建的 Provider 没有进入详情: ${createdProviderId}`,
   });
+}
+
+async function selectPersonalProviderApiFormat(apiFormat: ProviderApiType) {
+  let submittedLabel: string | null = null;
+  const itemId = testId(TID_MODEL_PROVIDER_API_FORMAT_ITEM, apiFormat);
+  await browser.waitUntil(
+    async () => {
+      const result = await browser.execute(
+        (triggerId, optionId, expectedLabel) => {
+          const trigger = document.querySelector<HTMLButtonElement>(`[data-testid="${triggerId}"]`);
+          if (!trigger || trigger.disabled) return { label: expectedLabel, confirmed: false };
+          const expanded = trigger.getAttribute("aria-expanded") === "true";
+          if (expectedLabel !== null) {
+            return {
+              label: expectedLabel,
+              confirmed: !expanded && trigger.textContent?.trim() === expectedLabel,
+            };
+          }
+          if (!expanded) {
+            trigger.focus();
+            trigger.dispatchEvent(
+              new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+            );
+            return { label: null, confirmed: false };
+          }
+          const option = document.querySelector<HTMLElement>(`[data-testid="${optionId}"]`);
+          if (!option) return { label: null, confirmed: false };
+          // 选中项可能继承自模板。关闭菜单可以保留继承状态。
+          const key = option.dataset.state === "checked" ? "Escape" : "Enter";
+          const label = option.textContent?.trim() || null;
+          option.focus();
+          option.dispatchEvent(
+            new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+          );
+          return { label, confirmed: false };
+        },
+        TID_MODEL_PROVIDER_API_FORMAT_TRIGGER,
+        itemId,
+        submittedLabel,
+      );
+      submittedLabel = result.label;
+      return result.confirmed;
+    },
+    { timeout: 15_000, timeoutMsg: `新供应商 API 格式未在弹窗中生效: ${apiFormat}` },
+  );
 }

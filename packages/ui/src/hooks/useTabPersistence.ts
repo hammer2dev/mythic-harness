@@ -6,8 +6,8 @@
  */
 import { useEffect, useRef } from "react";
 import { useState } from "react";
-import type { AppSettings } from "@zcode/shared";
-import type { ISettingService } from "@zcode/services";
+import type { AppSettings } from "@mythic-harness/shared";
+import type { ISettingService } from "@mythic-harness/services";
 import { readPersistedLocalWorkspaceSessionEntries } from "@/root/workspaceSessionPersistence.js";
 import { useTabStoreApi } from "../store/TabStoreProvider.js";
 import { isWorkspaceTab, type RestorableWorkspaceTab, type TabStoreState } from "../store/tabStore.js";

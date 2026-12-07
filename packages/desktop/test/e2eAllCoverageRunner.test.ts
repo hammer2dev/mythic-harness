@@ -17,8 +17,8 @@ describe("all E2E coverage runner", () => {
     expect(plan.command).toBe("pnpm");
     expect(plan.env).toMatchObject({
       KEEP_ME: "1",
-      ZCODE_E2E_COVERAGE: "1",
-      ZCODE_E2E_MANUAL_REVIEW: "1",
+      MYTHIC_HARNESS_E2E_COVERAGE: "1",
+      MYTHIC_HARNESS_E2E_MANUAL_REVIEW: "1",
     });
     expect(plan.args).toEqual([
       "test:e2e",
@@ -60,7 +60,7 @@ describe("all E2E coverage runner", () => {
       "node scripts/run-all-e2e-coverage.mjs",
     );
     expect(rootPackage.scripts["test:e2e:all:coverage"]).toBe(
-      "pnpm --filter @zcode/desktop test:e2e:all:coverage",
+      "pnpm --filter @mythic-harness/desktop test:e2e:all:coverage",
     );
   });
 

@@ -13,7 +13,7 @@ import {
 import { shouldBlockTaskSelectionDuringModelRestart } from "@/lib/taskSwitchGuard.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 import { buildTaskEntityKey, buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 import {
   markTaskQueryCacheScopesStale,
@@ -28,7 +28,7 @@ import { bumpTaskListMembershipVersion } from "@/v4/taskListMembershipVersion.js
 import {
   onTaskNavigationCommitted,
   onTaskNavigationRequested,
-} from "@/store/zcodeSessionStoreNavigation.js";
+} from "@/store/mythicHarnessSessionStoreNavigation.js";
 import { ensureTaskNavigationWorkspace } from "@/app-shell/taskNavigationWorkspace.js";
 import { selectWorkbenchSession } from "@/v4/workbenchSessionPlacement.js";
 
@@ -58,10 +58,10 @@ export function useWorkspaceTaskNavigation({
   // 发起，再由 Host Controller 路由，不能把本地路径送进旧 remote scope。
   const baseServices = useBaseWorkspaceServices();
   const tabStoreApi = useTabStoreApi();
-  const setActiveTaskId = useZCodeSessionStore((s) => s.setActiveTaskId);
-  const taskNavHistory = useZCodeSessionStore((s) => s.taskNavHistory);
-  const taskNavPushAutomations = useZCodeSessionStore((s) => s.taskNavPushAutomations);
-  const taskNavPushPluginStore = useZCodeSessionStore((s) => s.taskNavPushPluginStore);
+  const setActiveTaskId = useMythicHarnessSessionStore((s) => s.setActiveTaskId);
+  const taskNavHistory = useMythicHarnessSessionStore((s) => s.taskNavHistory);
+  const taskNavPushAutomations = useMythicHarnessSessionStore((s) => s.taskNavPushAutomations);
+  const taskNavPushPluginStore = useMythicHarnessSessionStore((s) => s.taskNavPushPluginStore);
   const navigationVersion = useRef(0);
   useEffect(() => {
     const subscription = onTaskNavigationCommitted(() => {
@@ -80,7 +80,7 @@ export function useWorkspaceTaskNavigation({
       targetWorkspaceKeyHint?: string,
       selectedRowUnreadAt?: number,
     ) => {
-      const targetWorkspaceState = useZCodeSessionStore
+      const targetWorkspaceState = useMythicHarnessSessionStore
         .getState()
         .getWorkspaceState(targetWorkspacePath, targetWorkspaceKeyHint);
       if (
@@ -144,7 +144,7 @@ export function useWorkspaceTaskNavigation({
         // 后再 reconcile；期间的旧 membership 刷新也不能把蓝点写回来。
         setTaskQueryCacheUnreadOverlay(targetTask, undefined);
         const targetServices = baseServices;
-        void targetServices.zcodeTaskService
+        void targetServices.mythicHarnessTaskService
           .setTaskUnread({
             ...targetTask,
             unread: false,
@@ -203,7 +203,7 @@ export function useWorkspaceTaskNavigation({
 
   const navigateHistory = useCallback(
     async (direction: "back" | "forward") => {
-      const sessionStore = useZCodeSessionStore.getState();
+      const sessionStore = useMythicHarnessSessionStore.getState();
       const origin = sessionStore.getWorkspaceState(workspaceAbsPath, undefined);
       if (
         shouldBlockTaskSelectionDuringModelRestart(
@@ -218,7 +218,7 @@ export function useWorkspaceTaskNavigation({
       const originalHistory = sessionStore.taskNavHistory;
       const originalTabId = tabStoreApi.getState().activeTabId;
       const isCurrent = () => {
-        const state = useZCodeSessionStore.getState();
+        const state = useMythicHarnessSessionStore.getState();
         const current = state.getWorkspaceState(workspaceAbsPath, undefined);
         return (
           request === navigationVersion.current &&
@@ -235,7 +235,7 @@ export function useWorkspaceTaskNavigation({
           const { entry } = next;
           if (isAutomationsNavEntry(entry) || isPluginStoreNavEntry(entry)) {
             if (!isCurrent()) return;
-            useZCodeSessionStore.setState({ taskNavHistory: next.history });
+            useMythicHarnessSessionStore.setState({ taskNavHistory: next.history });
             activateTabByPath(entry.workspacePath, { });
             if (isAutomationsNavEntry(entry)) onNavigateToAutomations?.(entry);
             else onNavigateToPluginStore?.(entry);
@@ -252,7 +252,7 @@ export function useWorkspaceTaskNavigation({
           const services = baseServices;
           // 侧栏已迁到项目树，旧缓存未命中不代表删除；只信 Host 索引的明确空结果。
           // 查询期间不移动真实游标，新选择、草稿或连接换代会使迟到结果失效。
-          const meta = await services.zcodeTaskService.getTaskMeta({
+          const meta = await services.mythicHarnessTaskService.getTaskMeta({
             workspacePath: entry.workspacePath,
             taskId: entry.taskId,
           });
@@ -265,7 +265,7 @@ export function useWorkspaceTaskNavigation({
             };
             continue;
           }
-          const targetState = useZCodeSessionStore
+          const targetState = useMythicHarnessSessionStore
             .getState()
             .getWorkspaceState(entry.workspacePath, undefined);
           if (
@@ -298,7 +298,7 @@ export function useWorkspaceTaskNavigation({
               sessionId: entry.taskId,
             },
           );
-          useZCodeSessionStore.setState({ taskNavHistory: next.history });
+          useMythicHarnessSessionStore.setState({ taskNavHistory: next.history });
           handleSelectTask(
             entry.workspacePath,
             entry.taskId,
@@ -308,7 +308,7 @@ export function useWorkspaceTaskNavigation({
           return;
         }
         if (isCurrent()) {
-          useZCodeSessionStore.setState({ taskNavHistory: history });
+          useMythicHarnessSessionStore.setState({ taskNavHistory: history });
           toast(
             intl.formatMessage({
               id: direction === "back" ? "taskNav.noMoreBack" : "taskNav.noMoreForward",
@@ -357,7 +357,7 @@ export function useWorkspaceTaskNavigation({
     return () => subscription.dispose();
   }, []);
 
-  const currentWorkspaceState = useZCodeSessionStore.getState().getWorkspaceState(workspaceAbsPath);
+  const currentWorkspaceState = useMythicHarnessSessionStore.getState().getWorkspaceState(workspaceAbsPath);
   const isTaskSwitchLockedByModelRestart = shouldBlockTaskSelectionDuringModelRestart(
     currentWorkspaceState.modelSwitchPending,
     currentWorkspaceState.modelSwitchStage,

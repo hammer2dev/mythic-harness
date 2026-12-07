@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { isZCodeAgentProvider, ZCODE_AGENT_PROVIDER, type ZCodeProvider } from "@zcode/shared";
-import type { IModelSelectionService, ModelSelectionView } from "@zcode/services";
+import { isMythicHarnessAgentProvider, MYTHIC_HARNESS_AGENT_PROVIDER, type MythicHarnessProvider } from "@mythic-harness/shared";
+import type { IModelSelectionService, ModelSelectionView } from "@mythic-harness/services";
 import {
   buildModelConfigMissingUiError,
   type ModelConfigMissingUiError,
@@ -41,14 +41,14 @@ export function resolveModelSelectionReadinessStatus(
  */
 export function useDraftModelReadinessGate(params: {
   workspacePath: string;
-  provider?: ZCodeProvider;
+  provider?: MythicHarnessProvider;
   sessionId: string | null;
   modelSelectionService: Pick<IModelSelectionService, "getView" | "onDidChange">;
 }): DraftModelReadinessGate {
   const { workspacePath, provider, sessionId, modelSelectionService } = params;
   const workspaceKey = workspacePath;
-  const displayProvider = provider ?? ZCODE_AGENT_PROVIDER;
-  const enabled = sessionId === null && isZCodeAgentProvider(displayProvider);
+  const displayProvider = provider ?? MYTHIC_HARNESS_AGENT_PROVIDER;
+  const enabled = sessionId === null && isMythicHarnessAgentProvider(displayProvider);
   const gateKey = `${workspaceKey}\u0000${displayProvider}`;
   const scope = useMemo(() => ({ gateKey }), [enabled, gateKey, modelSelectionService]);
   const [state, setState] = useState<DraftModelReadinessState>(() => ({

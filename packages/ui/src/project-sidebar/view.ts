@@ -7,7 +7,7 @@ import type {
   WindowHostControllerTaskActivity,
 } from "@/project-sidebar/contract.js";
 import { attachTaskListRowActivity } from "@/v4/taskListRowActivity.js";
-import { compareTaskListItemsByTime, compareZCodeTaskListItems } from "@/lib/taskListOrdering.js";
+import { compareTaskListItemsByTime, compareMythicHarnessTaskListItems } from "@/lib/taskListOrdering.js";
 import { buildTaskEntityKey } from "@/lib/taskQueryCache.js";
 import {
   areStabilizedValuesEquivalent,
@@ -69,7 +69,7 @@ export function compareProjectTaskRows(
   return (
     (kind === "timeline" || kind === "unread"
       ? compareTaskListItemsByTime(left, right, "updated")
-      : compareZCodeTaskListItems(left, right, "updated")) ||
+      : compareMythicHarnessTaskListItems(left, right, "updated")) ||
     JSON.stringify([right.hostId, buildTaskEntityKey(right)]).localeCompare(
       JSON.stringify([left.hostId, buildTaskEntityKey(left)]),
     )

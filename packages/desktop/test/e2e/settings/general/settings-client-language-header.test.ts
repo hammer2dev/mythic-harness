@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import type { PersistedSettingsLocaleFields } from "@zcode/shared";
+import type { PersistedSettingsLocaleFields } from "@mythic-harness/shared";
 import {
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_LOCALE_SELECT_ITEM,
@@ -9,7 +9,7 @@ import {
   TID_TASK_NEW_BUTTON,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -35,7 +35,7 @@ const HOST_PRELOAD = fileURLToPath(
   new URL("../../helpers/subagent-host-faults.cjs", import.meta.url),
 );
 
-// spec：docs/zcode-endpoint-client-language-header.md。
+// spec：docs/mythic-harness-endpoint-client-language-header.md。
 // Host 请求经 NodeApiClient，带 x-request-id；Main 请求经 Electron net，不带。以此区分两条链路。
 const isHost = (request: Request) => Boolean(request.headers["x-request-id"]);
 function expectLanguage(requests: Request[], locale: Locale) {
@@ -76,7 +76,7 @@ async function expectPersistedLocale(locale: Locale) {
   expect(last).toEqual(expected);
 }
 
-describe("ZCode endpoint X-Client-Language 跟随界面语言", () => {
+describe("Mythic-Harness endpoint X-Client-Language 跟随界面语言", () => {
   let external: Awaited<ReturnType<typeof browser.electron.mock>>;
   const servers: HelpServer[] = [];
 
@@ -124,8 +124,8 @@ describe("ZCode endpoint X-Client-Language 跟随界面语言", () => {
     const before = server.requests.filter((request) => !isHost(request)).length;
     await browser.execute(async () => {
       await (
-        window as unknown as { zcode: { executeDesktopCommand(command: string): Promise<void> } }
-      ).zcode.executeDesktopCommand("openCommunity");
+        window as unknown as { mythicHarness: { executeDesktopCommand(command: string): Promise<void> } }
+      ).mythicHarness.executeDesktopCommand("openCommunity");
     });
     await browser.waitUntil(
       async () => server.requests.filter((request) => !isHost(request)).length > before,
@@ -165,12 +165,12 @@ describe("ZCode endpoint X-Client-Language 跟随界面语言", () => {
     await skipOccupationOnboardingIfPresent();
     const server = await startServer();
     // 重启测试读取 setting.json，先清除隔离窗口中优先级更高的本地语言偏好。
-    await browser.execute(() => localStorage.removeItem("zcode-locale-preference"));
+    await browser.execute(() => localStorage.removeItem("mythic-harness-locale-preference"));
     await reloadElectronSessionPreservingBrowserProfile(browser, {
       afterElectronProcessExit: async () => {
         await seedSettings({
           ...seed,
-          zcodeEndpointOrigin: server.origin,
+          mythicHarnessEndpointOrigin: server.origin,
           lastActiveWorkspace: {
             kind: "local",
             workspacePath: DEFAULT_WORKSPACE,
@@ -212,7 +212,7 @@ describe("ZCode endpoint X-Client-Language 跟随界面语言", () => {
     const firstHandle = await browser.getWindowHandle();
     // 只让第二个窗口的 Host 写 setting.json 失败；语言由该窗口的设置页切换，持久化必然失败。
     const second = await openFaultInjectedHostWindow(HOST_PRELOAD, {
-      ZCODE_E2E_FS_FAULTS: JSON.stringify([
+      MYTHIC_HARNESS_E2E_FS_FAULTS: JSON.stringify([
         {
           id: "client-language-settings-write",
           code: "EACCES",
@@ -230,7 +230,7 @@ describe("ZCode endpoint X-Client-Language 跟随界面语言", () => {
 
       // 公共配置按 endpoint 缓存 1 小时；换新 endpoint 才会发出新请求。
       const server = await startServer();
-      await seedSettings({ zcodeEndpointOrigin: server.origin });
+      await seedSettings({ mythicHarnessEndpointOrigin: server.origin });
 
       expectLanguage(await readDraftHostRequests(server), SWITCHED);
       await browser.switchToWindow(firstHandle);
@@ -256,7 +256,7 @@ describe("ZCode endpoint X-Client-Language 跟随界面语言", () => {
       await expectPersistedLocale(locale);
       // 公共配置按 endpoint 缓存 1 小时；每种语言换一个新 endpoint，确保请求真实发出。
       const server = await startServer();
-      await seedSettings({ zcodeEndpointOrigin: server.origin });
+      await seedSettings({ mythicHarnessEndpointOrigin: server.origin });
       expectLanguage(await readDraftHostRequests(server), locale);
       expectLanguage(await openCommunityForMainRequests(server), locale);
       // 社群渠道只配中英；非中文界面语言打开英文渠道。

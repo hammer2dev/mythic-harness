@@ -58,9 +58,9 @@ export interface FeedbackDeviceInfo {
   osRelease?: string;
   osVersion?: string;
   osArch?: string;
-  /** 提交反馈时的当前 Agent。单 ZCode Agent 模式下固定为 ZCode Agent。 */
+  /** 提交反馈时的当前 Agent。单 MythicHarness Agent 模式下固定为 MythicHarness Agent。 */
   agentProvider?: string;
-  /** 提交反馈时归一到反馈平台的框架标识，当前固定为 zcode-agent。 */
+  /** 提交反馈时归一到反馈平台的框架标识；外部平台仍认改名前的 zcode-agent。 */
   agentFramework?: FeedbackTicketFramework;
   /** 提交反馈时当前模型配置里的原始选中值。 */
   agentModel?: string;
@@ -213,7 +213,7 @@ export const DEFAULT_FEEDBACK_TICKET_FRAMEWORK: FeedbackTicketFramework = "zcode
 export const FEEDBACK_TICKET_FRAMEWORK_OPTIONS: {
   value: FeedbackTicketFramework;
   label: string;
-}[] = [{ value: "zcode-agent", label: "ZCode Agent" }];
+}[] = [{ value: "zcode-agent", label: "Mythic-Harness Agent" }];
 
 /** 含「未指定」的完整列表，供管理端等场景使用。 */
 export const FEEDBACK_TICKET_FRAMEWORKS: {

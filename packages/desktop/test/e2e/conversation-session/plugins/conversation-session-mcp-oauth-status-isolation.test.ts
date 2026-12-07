@@ -7,7 +7,7 @@ import {
   TID_PLUGIN_MCP_SERVER_ROW,
   TID_SETTINGS_BACK_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -47,15 +47,15 @@ const PROMPT_MARKER = "E2E_MCP_OAUTH_STATUS_ISOLATION";
 const DIRECT_RESULT = `E2E_MCP_DIRECT_PONG:${PROMPT_MARKER}`;
 const PLAIN_HTTP_RESULT = `E2E_MCP_HTTP_PONG:${PROMPT_MARKER}`;
 const E2E_PATHS = getE2EAppDataPaths();
-const CLI_CONFIG_FILE = join(E2E_PATHS.homeDir, ".zcode", "cli", "config.json");
+const CLI_CONFIG_FILE = join(E2E_PATHS.homeDir, ".mythic-harness", "cli", "config.json");
 const INSTALLED_PLUGINS_FILE = join(
   E2E_PATHS.homeDir,
-  ".zcode",
+  ".mythic-harness",
   "cli",
   "plugins",
   "installed_plugins.json",
 );
-const PLUGIN_ROOT = join(E2E_PATHS.homeDir, ".zcode", "cli", "e2e-fixtures", PLUGIN_NAME);
+const PLUGIN_ROOT = join(E2E_PATHS.homeDir, ".mythic-harness", "cli", "e2e-fixtures", PLUGIN_NAME);
 const PLUGIN_MANIFEST_FILE = join(PLUGIN_ROOT, ".zcode-plugin", "plugin.json");
 const CASE_ROOT = join(E2E_PATHS.workspace, "mcp-oauth-status-isolation-e2e");
 const DIRECT_MCP_CALL_LOG = join(CASE_ROOT, "direct-mcp-calls.ndjson");
@@ -312,7 +312,7 @@ async function writeMcpFixtures(mcpUrl: string, plainHttpMcpUrl: string): Promis
   await mkdir(CASE_ROOT, { recursive: true });
   await rm(DIRECT_MCP_CALL_LOG, { force: true });
   await mkdir(join(PLUGIN_ROOT, ".zcode-plugin"), { recursive: true });
-  await mkdir(join(E2E_PATHS.homeDir, ".zcode", "cli", "plugins"), {
+  await mkdir(join(E2E_PATHS.homeDir, ".mythic-harness", "cli", "plugins"), {
     recursive: true,
   });
 
@@ -320,7 +320,7 @@ async function writeMcpFixtures(mcpUrl: string, plainHttpMcpUrl: string): Promis
     PLUGIN_MANIFEST_FILE,
     `${JSON.stringify(
       {
-        author: { name: "ZCode E2E" },
+        author: { name: "Mythic-Harness E2E" },
         description: "E2E fixture plugin with an OAuth-protected MCP server.",
         license: "MIT",
         mcpServers: {
@@ -328,7 +328,7 @@ async function writeMcpFixtures(mcpUrl: string, plainHttpMcpUrl: string): Promis
             // 此夹具只实现 legacy；显式声明以排除 dual-era 探测握手对 OAuth 连接计数的干扰。
             protocolVersion: "legacy",
             oauth: {
-              clientName: "ZCode MCP OAuth E2E",
+              clientName: "Mythic-Harness MCP OAuth E2E",
               scope: "mcp:tools",
               type: "authorization_code",
             },

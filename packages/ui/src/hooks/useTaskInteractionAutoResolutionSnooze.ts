@@ -20,7 +20,7 @@ export function useTaskInteractionAutoResolutionSnooze(
 
   return useCallback(
     async (interactionId: string): Promise<boolean> => {
-      const agentService = services.zcodeAgentService;
+      const agentService = services.mythicHarnessAgentService;
       if (!loggedInteractionIdsRef.current.has(interactionId)) {
         loggedInteractionIdsRef.current.add(interactionId);
         logger.debug("[task-interaction] 用户从侧栏请求暂停自动结束", {
@@ -43,6 +43,6 @@ export function useTaskInteractionAutoResolutionSnooze(
         },
       });
     },
-    [services.zcodeAgentService, target.sessionId, target.workspacePath],
+    [services.mythicHarnessAgentService, target.sessionId, target.workspacePath],
   );
 }

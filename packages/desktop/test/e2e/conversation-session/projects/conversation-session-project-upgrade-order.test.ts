@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { waitForWorkspaceApp, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
+import { TID_TASK_ARCHIVE, testId } from "@mythic-harness/shared/test-ids";
+import { clickTestIdByDom, waitForWorkspaceApp, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import {
   SAVED_PROJECT_NAMES,
   SAVED_TASK_STATES,
@@ -22,11 +23,15 @@ describe("已保存的本地项目与导入会话", () => {
     await $('[data-project-name="empty-saved"]').waitForExist({ timeout: 30_000 });
     expect(await readNames()).toEqual(SAVED_PROJECT_NAMES);
     await expect($(historyTaskSelector)).toHaveText(expect.stringContaining("E2E_ORDER_a-history"));
-    expect(await $('[data-testid="task-item-e2e-order-archived-history"]').isExisting()).toBe(false);
+    expect(await $('[data-testid="task-item-e2e-order-archived-history"]').isExisting()).toBe(
+      false,
+    );
     expect(await $('[data-testid="task-item-e2e-order-deleted-history"]').isExisting()).toBe(false);
 
-    const home = process.env.ZCODE_E2E_HOME_DIR!;
-    const db = new DatabaseSync(join(home, ".zcode/v2/tasks-index.sqlite"), { readOnly: true });
+    const home = process.env.MYTHIC_HARNESS_E2E_HOME_DIR!;
+    const db = new DatabaseSync(join(home, ".mythic-harness/v2/tasks-index.sqlite"), {
+      readOnly: true,
+    });
     try {
       for (const { name, archived, deleted } of SAVED_TASK_STATES) {
         expect(
@@ -37,7 +42,13 @@ describe("已保存的本地项目与导入会话", () => {
             .get(`e2e-order-${name}`),
         ).toEqual({
           project_id: null,
-          workspace_path: join(home, "ZCodeProject", ".zcode-e2e", "project-upgrade-order", name),
+          workspace_path: join(
+            home,
+            "MythicHarnessProject",
+            ".mythic-harness-e2e",
+            "project-upgrade-order",
+            name,
+          ),
           title: `E2E_ORDER_${name}`,
           archived,
           deleted,
@@ -59,7 +70,7 @@ describe("已保存的本地项目与导入会话", () => {
     expect(await readNames()).toEqual(SAVED_PROJECT_NAMES);
     await expect($(historyTaskSelector)).toHaveText(expect.stringContaining("E2E_ORDER_a-history"));
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "project-upgrade-refreshed.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "project-upgrade-refreshed.png"),
     );
   });
 
@@ -70,15 +81,17 @@ describe("已保存的本地项目与导入会话", () => {
     const unpinned = $(
       `[data-testid="conversation-section"] [data-testid="task-item-${CURRENT_IMPORTED_TASK_ID}"]`,
     );
-    await unpinned.waitForExist();
+    await unpinned.waitForDisplayed();
     // 取消置顶会把行移到任务区，需跟随新行 hover 才展示桌面归档操作。
+    await browser.action("pointer").move({ x: 4, y: 4 }).perform();
     await unpinned.moveTo();
-    await unpinned.$('button[data-testid^="task-archive-"]').click();
+    const archiveButtonId = testId(TID_TASK_ARCHIVE, CURRENT_IMPORTED_TASK_ID);
+    await clickTestIdByDom(archiveButtonId, { timeoutMsg: "导入会话的归档按钮未出现" });
     await $(`[data-archive-confirming-task-id="${CURRENT_IMPORTED_TASK_ID}"]`).waitForExist();
-    await unpinned.$('button[data-testid^="task-archive-"]').click();
+    await clickTestIdByDom(archiveButtonId, { timeoutMsg: "导入会话的归档确认按钮未出现" });
     await unpinned.waitForExist({ reverse: true });
     const db = new DatabaseSync(
-      join(process.env.ZCODE_E2E_HOME_DIR!, ".zcode/v2/tasks-index.sqlite"),
+      join(process.env.MYTHIC_HARNESS_E2E_HOME_DIR!, ".mythic-harness/v2/tasks-index.sqlite"),
       { readOnly: true },
     );
     try {

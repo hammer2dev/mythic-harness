@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/select.js";
 import { toast } from "@/components/ui/toast.js";
 import { useAccountGroups } from "@/hooks/useAccountGroups.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import {
   WORKSPACE_PAGE_CONTENT_CLASSNAME,
   WorkspacePageHeader,
@@ -72,7 +72,7 @@ function IconAction({
 }
 
 export function AccountManagementPage() {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const accounts = useAccountGroups();
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [search, setSearch] = useState("");

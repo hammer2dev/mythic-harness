@@ -11,7 +11,7 @@
 默认全量 desktop E2E 不会执行 manual review spec。需要显式打开：
 
 ```bash
-ZCODE_E2E_MANUAL_REVIEW=1 \
+MYTHIC_HARNESS_E2E_MANUAL_REVIEW=1 \
 E2E_PROVIDER_API_KEY=<real-provider-key> \
 pnpm exec wdio run wdio.conf.ts \
   --spec ./test/e2e/conversation-session/goals/conversation-session-goal-run-cases.test.ts
@@ -30,7 +30,7 @@ packages/desktop/.e2e-artifacts/<run-id>/manual-review/goal-run-cases/
 - `*.png`：关键步骤截图。
 - 顶层 DeepSeek capture 文件：`E2E_PROVIDER_CAPTURE_PATH` 指向的网络抓包。
 
-抓包代理默认把 CA 和 capture 文件放在 `packages/desktop/.e2e-network-capture/`。这个目录不能放进 `.e2e-home`，因为 WDIO 每个 session 启动前都会清空 `.e2e-home` 来保证测试隔离；如果 CA 被 reset 删除，agent 子进程读取 `httpProxyCaCertPath` 时会直接报 `ENOENT`。
+抓包文件优先使用 `MYTHIC_HARNESS_E2E_NETWORK_CAPTURE_DIR`。仅指定 `MYTHIC_HARNESS_E2E_ARTIFACT_DIR` 时，抓包文件写到该次运行的 `network-capture/` 子目录。两项均省略时，直接运行 WDIO 使用 `packages/desktop/.e2e-network-capture/`。代理 CA 单独保存在默认的 `.cache/desktop-e2e-network-capture-ca/`，或 `MYTHIC_HARNESS_E2E_CERT_CACHE_DIR` 指定的缓存根目录下。抓包目录和 CA 缓存均在每个 session 启动前清理的 `.e2e-home` 之外。
 
 capture 模式只需要抓真实 DeepSeek provider 请求。默认 `NO_PROXY` 会绕过 `localhost`、`js.stripe.com`、`zcode.z.ai` 和 `cdn.zcode-ai.com`，避免 app 启动期 telemetry/CDN 请求进入 MITM 代理后产生无关证书告警。
 
@@ -96,7 +96,7 @@ prompt 同时明确禁止 `Edit`、`Write`、删除、移动、安装、提交�
 可选日志观察：
 
 ```bash
-tail -f ~/.zcode/cli/log/zcode-$(date +%F).jsonl | rg "target\\.continuation|target\\.completion_verification|turn\\.started|turn\\.completed"
+tail -f ~/.mythic-harness/cli/log/mythic-harness-$(date +%F).jsonl | rg "target\\.continuation|target\\.completion_verification|turn\\.started|turn\\.completed"
 ```
 
 人工观察点：

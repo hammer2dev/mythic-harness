@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { TID_WORKSPACE_MORE_BUTTON } from "@zcode/shared/test-ids";
+import { TID_WORKSPACE_MORE_BUTTON } from "@mythic-harness/shared/test-ids";
 import {
   getUpstreamRequestRecordCount,
   getUpstreamRequestEvidence,
@@ -279,7 +279,7 @@ describe("单任务运行实例重启", () => {
       await $(`[data-testid="${TID_WORKSPACE_MORE_BUTTON}"]`).click();
       await $('[data-testid="task-restart"]').waitForDisplayed();
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `SLR-menu-${theme}.png`),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `SLR-menu-${theme}.png`),
       );
       // 模态菜单会禁用页面命中；通过真实指针点击菜单外关闭，再等待关闭状态。
       await browser.action("pointer").move({ x: 1100, y: 400 }).down().up().perform();
@@ -287,7 +287,7 @@ describe("单任务运行实例重启", () => {
       await setV4ComposerText("/reload");
       await reloadOption.waitForDisplayed();
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `SLR-reload-${theme}.png`),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `SLR-reload-${theme}.png`),
       );
       await browser.keys("Escape");
       await setV4ComposerText("");

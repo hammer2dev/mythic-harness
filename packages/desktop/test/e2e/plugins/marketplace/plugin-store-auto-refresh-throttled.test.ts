@@ -1,8 +1,4 @@
-import {
-  clearAppData,
-  clickTestIdByDom,
-  waitForDefaultWorkspaceReady,
-} from "#e2e/helpers/desktop-app";
+import { clearAppData, clickTestIdByDom } from "#e2e/helpers/desktop-app";
 import {
   PLUGIN_CDN_ZIP_ID,
   PLUGIN_CDN_ZIP_MARKETPLACE_ID,
@@ -39,7 +35,6 @@ describe("PLM-LC-018 Desktop plugin store auto refresh throttled", () => {
   it("官方市场 1 分钟前刷新过，进入与重进商店页都不再刷新", async function () {
     this.timeout(THROTTLED_TIMEOUT_MS);
     requirePluginManualReview();
-    await waitForDefaultWorkspaceReady();
 
     // wdio seed 把官方市场 lastUpdated 写成启动前 1 分钟（命中 10 分钟节流窗口）。
     const seeded = await getPluginOverview();

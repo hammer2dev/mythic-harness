@@ -1,10 +1,10 @@
 import { PreinstalledToolsDialog } from "@/preinstalled-tools/index.js";
 import { useState } from "react";
-import { DesktopCommandIds } from "@zcode/shared";
+import { DesktopCommandIds } from "@mythic-harness/shared";
 import {
   TID_WORKSPACE_HELP_MENU_RESOURCE_MANAGER,
   TID_WORKSPACE_HELP_MENU_TRIGGER,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   ActivityIcon,
   CircleHelpIcon,
@@ -25,12 +25,12 @@ import { cn } from "@/components/lib/utils.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { useDesktopUpdateMenu } from "@/hooks/useDesktopUpdateMenu.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { runExportLogsAction } from "@/lib/exportLogsAction.js";
 import { toast } from "@/components/ui/toast.js";
 
 export function WorkspaceHelpMenuButton({ className }: { className?: string }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const platform = usePlatform();
   const [preinstalledToolsOpen, setPreinstalledToolsOpen] = useState(false);
   const updateMenu = useDesktopUpdateMenu(true);

@@ -1,18 +1,18 @@
 import type {
-  ZCodeTaskListKind,
-  ZCodeTaskListSortBy,
-  ZCodeTaskListWorkspaceScope,
-} from "@zcode/services";
-import type { ZCodeTaskMeta } from "@zcode/shared";
-import { resolveWorkspaceStateKey } from "@/store/zcodeSessionStoreSelectors.js";
+  MythicHarnessTaskListKind,
+  MythicHarnessTaskListSortBy,
+  MythicHarnessTaskListWorkspaceScope,
+} from "@mythic-harness/services";
+import type { MythicHarnessTaskMeta } from "@mythic-harness/shared";
+import { resolveWorkspaceStateKey } from "@/store/mythicHarnessSessionStoreSelectors.js";
 
 export type TaskEntityKey = string;
 export type TaskListCacheKey = string;
-export type TaskListQueryKind = ZCodeTaskListKind | "workspace";
+export type TaskListQueryKind = MythicHarnessTaskListKind | "workspace";
 
 export interface TaskListCacheDescriptor {
   kind: TaskListQueryKind;
-  sortBy: ZCodeTaskListSortBy;
+  sortBy: MythicHarnessTaskListSortBy;
   search: string;
   expanded: boolean;
   visibleLimit: number | null;
@@ -41,14 +41,14 @@ export function buildTaskWorkspaceKey(workspacePath: string, _unused?: string): 
   return resolveWorkspaceStateKey(workspacePath, undefined);
 }
 
-export function buildTaskEntityKey(task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">): TaskEntityKey {
+export function buildTaskEntityKey(task: Pick<MythicHarnessTaskMeta, "taskId" | "workspacePath">): TaskEntityKey {
   return `${buildTaskWorkspaceKey(task.workspacePath, undefined)}::${task.taskId}`;
 }
 
 export function normalizeTaskListWorkspaceScopes(
-  scopes: ZCodeTaskListWorkspaceScope[],
-): ZCodeTaskListWorkspaceScope[] {
-  const uniqueScopes = new Map<string, ZCodeTaskListWorkspaceScope>();
+  scopes: MythicHarnessTaskListWorkspaceScope[],
+): MythicHarnessTaskListWorkspaceScope[] {
+  const uniqueScopes = new Map<string, MythicHarnessTaskListWorkspaceScope>();
 
   for (const scope of scopes) {
     const workspaceKey = buildTaskWorkspaceKey(scope.workspacePath, undefined);
@@ -69,8 +69,8 @@ function normalizeTaskListSearch(search?: string): string {
 
 export function buildTaskListCacheDescriptor(params: {
   kind: TaskListQueryKind;
-  workspaceScopes: ZCodeTaskListWorkspaceScope[];
-  sortBy: ZCodeTaskListSortBy;
+  workspaceScopes: MythicHarnessTaskListWorkspaceScope[];
+  sortBy: MythicHarnessTaskListSortBy;
   search?: string;
   expanded: boolean;
   visibleLimit?: number | null;

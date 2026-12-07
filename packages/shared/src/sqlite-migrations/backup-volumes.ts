@@ -23,7 +23,8 @@ export async function discoverBackupVolumes(): Promise<string[]> {
   const directories = await Promise.all(
     [...new Set(roots)].map(async (root) => {
       const info = await stat(root).catch(() => null);
-      return info?.isDirectory() ? join(root, ".zcode-migration-backups") : null;
+      // 备份写入时负责创建子目录。只登记已存在的目录会跳过有空间的新卷。
+      return info?.isDirectory() ? join(root, ".mythic-harness-migration-backups") : null;
     }),
   );
   return directories.filter((path): path is string => path !== null);

@@ -1,7 +1,7 @@
-import { ensureProjectExpanded } from "#e2e/helpers/project-sidebar";
+import { ensureProjectExpanded, startDraftFromProject } from "#e2e/helpers/project-sidebar";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { TID_TASK_ITEM, testId } from "@zcode/shared/test-ids";
+import { TID_TASK_ITEM, testId } from "@mythic-harness/shared/test-ids";
 import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   DEFAULT_WORKSPACE,
@@ -17,7 +17,6 @@ import {
   prepareV4ConversationE2E,
   selectV4TaskById,
   sendV4Prompt,
-  startNewV4Draft,
   waitForV4ConversationState,
   waitForV4Pane,
   waitForV4QueueCount,
@@ -66,13 +65,24 @@ describe("turn error 后打开历史任务不刷新侧栏修改时间", () => {
     }
     await waitForTaskRow(sessionId);
     await waitForAdmittedQueueInput(sessionId);
-    await startNewV4Draft();
+    const paneSessionKey = `mythic-harness-v4-last-session:v1:${DEFAULT_WORKSPACE}`;
+    const readPersistedPane = () =>
+      browser.execute((key) => localStorage.getItem(key), paneSessionKey);
+    await browser.waitUntil(async () => (await readPersistedPane()) === sessionId, {
+      timeout: 15_000,
+      timeoutMsg: "当前项目的会话选择没有写入恢复状态",
+    });
+    await startDraftFromProject(DEFAULT_WORKSPACE);
+    await browser.waitUntil(async () => (await readPersistedPane()) === null, {
+      timeout: 15_000,
+      timeoutMsg: "当前项目切回草稿后没有清除会话恢复状态",
+    });
 
     // 进程退出后再改时间，避免旧 Host/Agent 的迟到写回覆盖回归样本。
     await reloadElectronSessionSafely(browser, {
       afterElectronProcessExit: async () => {
         agePersistedTask(sessionId);
-        await seedSettings({ zcodeInteractionBehavior: "guide" });
+        await seedSettings({ mythicHarnessInteractionBehavior: "guide" });
       },
     });
     // 全局新任务是重启前最后打开的草稿。从侧栏历史行显式恢复原会话。
@@ -87,7 +97,9 @@ describe("turn error 后打开历史任务不刷新侧栏修改时间", () => {
     expect(await readTaskRowText(sessionId)).toMatch(/\d+(天|d)/);
     // 只观察本次点击后的配置 ACK，避免启动草稿的同步让断言提前通过。
     await browser.execute(() => {
-      (window as Window & { __zcodeV4CommandAcksE2E?: unknown[] }).__zcodeV4CommandAcksE2E = [];
+      (
+        window as Window & { __mythicHarnessV4CommandAcksE2E?: unknown[] }
+      ).__mythicHarnessV4CommandAcksE2E = [];
     });
     await selectV4TaskById(sessionId);
     await waitForV4TimelineContaining(SOURCE_MARKER, 60_000);

@@ -35,7 +35,7 @@ OpenAI 模板继续提供 `gpt-5.4-nano` 和 `gpt-5.3-codex`。两者已进入�
 - 正式文件 SHA-256：`f9d7e7ee02a2954ec829b12ef4e418fec4a6524aa80292aaa92f5dba65021f58`。
 - 测试文件 SHA-256：`f613e8d649618f26babcf36d36925de74283e63ac154c01e988986cc5b17ef09`。hash 针对 Git 内容（LF）；本地 CRLF checkout 需要按仓库换行归一后比较。
 
-清单直接从[正式 JSON](../../config/provider/zcode-builtin.json)提取。下面的启停是模板精确规则，不包含用户覆盖或实际 Key/权益；存在于列表不等于该入口在本轮已真实验证。
+清单直接从[正式 JSON](../../config/provider/mythic-harness-builtin.json)提取。下面的启停是模板精确规则，不包含用户覆盖或实际 Key/权益；存在于列表不等于该入口在本轮已真实验证。
 
 ## 模板摘要
 
@@ -320,7 +320,7 @@ revision 38 的测试与验证结果见[M3.1 Flash 规格](./minimax-m31-flash.m
 ```bash
 node --input-type=module - <<'JS'
 import { readFile } from 'node:fs/promises';
-const release = JSON.parse(await readFile('config/provider/zcode-builtin.json', 'utf8'));
+const release = JSON.parse(await readFile('config/provider/mythic-harness-builtin.json', 'utf8'));
 const rules = release.config.modelConfigRules.templateModelRules;
 for (const template of release.config.providerConfigRules.templateRules) {
   console.log(template.templateId, template.config.api);

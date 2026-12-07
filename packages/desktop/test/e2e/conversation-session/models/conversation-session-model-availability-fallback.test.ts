@@ -4,7 +4,7 @@ import {
   TID_V4_COMPOSER_SEND,
   TID_SETTINGS_PAGE,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { DEFAULT_WORKSPACE, clearAppData, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
 import { openModelProviderSettings } from "#e2e/helpers/settings-model-provider-boundary";
 import {

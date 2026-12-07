@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
+import { NodePersonalProviderConfigRepository } from "@mythic-harness/provider-node";
 import {
   TID_TASK_SETTINGS_BUTTON,
   TID_CHAT_MODEL_SELECT_TRIGGER,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
@@ -25,7 +25,7 @@ import { skipOccupationOnboardingIfPresent } from "#e2e/helpers/occupation-onboa
 
 const CASE_NAME = "conversation-session-composer-provider-identity";
 const evidence = join(
-  process.env.ZCODE_E2E_ARTIFACT_DIR ?? join(process.cwd(), ".e2e-artifacts"),
+  process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? join(process.cwd(), ".e2e-artifacts"),
   CASE_NAME,
 );
 async function settledSnapshot() {
@@ -87,24 +87,35 @@ describe("Composer provider 身份回归", () => {
     const original = await setCurrentElectronRendererContentSize(1600, 760);
     try {
       const trigger = $(`[data-testid="${TID_CHAT_MODEL_SELECT_TRIGGER}"]`);
-      await trigger.click();
-      // composer 模型控件已改为 Popover（62bbe201f4），面板不再是 role=menu；供应商行展示当前 Provider 身份。
-      // 修复原因：点击后 Popover 内容分帧挂载，verify 日志中点击后 10ms 内 getText 返回空串；
-      // 必须等面板里出现 provider 文案，再断言，而不是读一次就判。
-      const panel = $('[data-testid="composer-model-panel"]');
-      let menu = "";
-      await browser.waitUntil(
-        async () => {
-          menu = await panel.getText().catch(() => "");
-          return menu.includes("bigmodel-api");
-        },
-        { timeout: 5000, timeoutMsg: "菜单必须展示无名称 provider 的 ID" },
+      const provider = $(
+        '[data-testid="composer-model-panel"][data-state="open"] [data-testid="composer-provider-trigger"]',
       );
-      assert.ok(menu.includes("bigmodel-api"), "菜单必须展示无名称 provider 的 ID");
+      // 重启后的工作区仍可能恢复会话并收起面板。只在收起时打开，直到读取到当前供应商入口。
+      let expanded: string | null = null;
+      let providerText = "";
+      await browser
+        .waitUntil(
+          async () => {
+            expanded = await trigger.getAttribute("aria-expanded");
+            if (expanded !== "true") {
+              if (await trigger.isClickable()) await trigger.click();
+              return false;
+            }
+            providerText = (await provider.isDisplayed()) ? await provider.getText() : "";
+            return providerText.includes("bigmodel-api");
+          },
+          { timeout: 15000, timeoutMsg: "模型菜单未显示无名称供应商的 ID" },
+        )
+        .catch((cause) => {
+          throw new Error(`模型菜单未显示 bigmodel-api，展开=${expanded}，供应商=${providerText}`, {
+            cause,
+          });
+        });
       await browser.keys("Escape");
       // rolling 动画短暂保留旧标签；等待实际展示收敛，避免读取退场节点。
       await browser.waitUntil(
         async () => {
+          if ((await trigger.getAttribute("aria-expanded")) === "true") return false;
           const current = await settledSnapshot();
           return current.prefix === null && current.title === "GLM-5.3";
         },

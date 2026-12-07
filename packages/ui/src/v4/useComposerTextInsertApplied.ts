@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 
 export function useComposerTextInsertApplied(workspacePath: string, _unused?: string) {
   return useCallback(
@@ -15,18 +15,18 @@ export function useComposerTextInsertApplied(workspacePath: string, _unused?: st
           resolve(applied);
         };
         const handleAbort = () => {
-          const request = useZCodeSessionStore
+          const request = useMythicHarnessSessionStore
             .getState()
             .getWorkspaceState(workspacePath, undefined).composerTextInsertRequest;
           finish(false);
           if (request?.requestId === requestId) {
-            useZCodeSessionStore
+            useMythicHarnessSessionStore
               .getState()
               .clearComposerTextInsertRequest(workspacePath, requestId, undefined);
           }
         };
         const inspect = () => {
-          const state = useZCodeSessionStore
+          const state = useMythicHarnessSessionStore
             .getState()
             .getWorkspaceState(workspacePath, undefined);
           if (state.composerTextInsertVersion > requestId) {
@@ -42,7 +42,7 @@ export function useComposerTextInsertApplied(workspacePath: string, _unused?: st
           resolve(false);
           return;
         }
-        unsubscribe = useZCodeSessionStore.subscribe(inspect);
+        unsubscribe = useMythicHarnessSessionStore.subscribe(inspect);
         signal.addEventListener("abort", handleAbort, { once: true });
         inspect();
       }),

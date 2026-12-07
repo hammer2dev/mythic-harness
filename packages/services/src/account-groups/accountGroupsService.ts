@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { CredentialCipher } from "@zcode/shared/credential-security";
+import type { CredentialCipher } from "@mythic-harness/shared/credential-security";
 import {
   atomicWritePrivateTextFile,
   withCredentialFileMutation,
   withCredentialFileRead,
   withCredentialGeneration,
   withFileLock,
-} from "@zcode/shared/node";
+} from "@mythic-harness/shared/node";
 import { z } from "zod";
 import {
   ACCOUNT_ENTRY_TYPES,

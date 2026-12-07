@@ -261,8 +261,8 @@ export class ProviderSettingsFacade {
     const snapshot = requireSnapshot(this.#source);
     return createProviderSettingsView({
       revision: snapshot.registry.revision,
-      zcodeBuiltinProviders: snapshot.config.zcodeBuiltinProviders,
-      zcodeBuiltinProviderTemplates: snapshot.config.zcodeBuiltinProviderTemplates,
+      mythicHarnessBuiltinProviders: snapshot.config.mythicHarnessBuiltinProviders,
+      mythicHarnessBuiltinProviderTemplates: snapshot.config.mythicHarnessBuiltinProviderTemplates,
       personalProviders: snapshot.config.personalProviders,
       personalModels: snapshot.config.personalModels,
       resolution: snapshot.resolution,
@@ -287,7 +287,7 @@ export class ProviderSettingsFacade {
     const provider = requireEffectiveProvider(snapshot, input.providerId);
     if (!("personalConfig" in input)) {
       const modelRules = ModelConfigRules.composeEffective(
-        snapshot.config.zcodeBuiltinModelRules,
+        snapshot.config.mythicHarnessBuiltinModelRules,
         snapshot.config.personalModels,
       );
       const config = modelRules.resolve({
@@ -307,7 +307,7 @@ export class ProviderSettingsFacade {
     }
 
     const personalConfig = parseModelConfig(input.personalConfig);
-    const inheritedConfig = snapshot.config.zcodeBuiltinModelRules.resolve({
+    const inheritedConfig = snapshot.config.mythicHarnessBuiltinModelRules.resolve({
       providerId: input.providerId,
       templateId: provider.templateId,
       modelId: input.modelId,
@@ -325,7 +325,7 @@ export class ProviderSettingsFacade {
     // 此入口预览智能配置草稿；固定模式不请求推荐，重新开启时不能沿用旧固定标记。
     personalRules = personalRules.setExact(input.providerId, input.modelId, personalConfig, true);
     const config = ModelConfigRules.composeEffective(
-      snapshot.config.zcodeBuiltinModelRules,
+      snapshot.config.mythicHarnessBuiltinModelRules,
       personalRules,
     ).resolve({
       providerId: input.providerId,
@@ -356,7 +356,7 @@ export class ProviderSettingsFacade {
     );
     const providerId = "settings-provider-draft";
     const templateId = draft.templateId?.trim();
-    const templates = snapshot.config.zcodeBuiltinProviderTemplates;
+    const templates = snapshot.config.mythicHarnessBuiltinProviderTemplates;
     const template = templateId ? templates?.get(templateId) : undefined;
     if (templateId && !template) throw new Error(`Provider Template 不存在: ${templateId}`);
     const emptyProviders = ProviderConfigMap.empty();
@@ -376,17 +376,17 @@ export class ProviderSettingsFacade {
       draft.initialModels,
     );
     const resolution = new ProviderConfigResolver().resolve({
-      zcodeBuiltinProviders: emptyProviders,
+      mythicHarnessBuiltinProviders: emptyProviders,
       accountProviders: emptyProviders,
-      zcodeBuiltinProviderTemplates: templates,
-      zcodeBuiltinModelRules: snapshot.config.zcodeBuiltinModelRules,
+      mythicHarnessBuiltinProviderTemplates: templates,
+      mythicHarnessBuiltinModelRules: snapshot.config.mythicHarnessBuiltinModelRules,
       personalProviders,
       personalModels,
     });
     return createProviderSettingsView({
       revision: snapshot.registry.revision,
-      zcodeBuiltinProviders: emptyProviders,
-      zcodeBuiltinProviderTemplates: templates,
+      mythicHarnessBuiltinProviders: emptyProviders,
+      mythicHarnessBuiltinProviderTemplates: templates,
       personalProviders,
       personalModels,
       resolution,
@@ -686,8 +686,8 @@ function requireEffectiveProvider(
 
 function createProviderSettingsView(input: {
   revision: number;
-  zcodeBuiltinProviders: ProviderRegistryServiceSnapshot["config"]["zcodeBuiltinProviders"];
-  zcodeBuiltinProviderTemplates: ProviderRegistryServiceSnapshot["config"]["zcodeBuiltinProviderTemplates"];
+  mythicHarnessBuiltinProviders: ProviderRegistryServiceSnapshot["config"]["mythicHarnessBuiltinProviders"];
+  mythicHarnessBuiltinProviderTemplates: ProviderRegistryServiceSnapshot["config"]["mythicHarnessBuiltinProviderTemplates"];
   personalProviders: ProviderRegistryServiceSnapshot["config"]["personalProviders"];
   personalModels: ProviderRegistryServiceSnapshot["config"]["personalModels"];
   resolution: ProviderConfigResolution;
@@ -750,7 +750,7 @@ function createProviderSettingsView(input: {
   return Object.freeze({
     revision: input.revision,
     providerTemplates: Object.freeze(
-      (input.zcodeBuiltinProviderTemplates ?? ProviderTemplateMap.empty())
+      (input.mythicHarnessBuiltinProviderTemplates ?? ProviderTemplateMap.empty())
         .entries()
         .map(([templateId, template]) =>
           Object.freeze({

@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ServiceChannels } from "@zcode/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
 import { DEFAULT_WORKSPACE, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
 import { resolveE2ERuntimePath } from "#e2e/helpers/e2e-runtime-paths";
 import { selectNativeProjectDirectories } from "#e2e/helpers/project-sidebar";
@@ -84,7 +84,7 @@ export async function verifyNewProjectOrderOnDesktop(): Promise<void> {
   const afterReload = await readProjectOrder();
   expect(afterReload).toEqual(expected);
 
-  const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+  const artifactDir = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
   await writeFile(
     join(artifactDir, "PRO02-new-project-order.json"),
     JSON.stringify({ expected, desktop, afterReload }, null, 2),

@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@mythic-harness/shared";
 import {
   TID_TASK_SETTINGS_BUTTON,
   TID_MODEL_PROVIDER_NAV_ITEM,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clickTestIdByDom,
   clearAppData,

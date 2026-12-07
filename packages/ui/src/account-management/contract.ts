@@ -9,4 +9,4 @@ export {
   type AccountGroup,
   type AccountGroupInput,
   type IAccountGroupsService,
-} from "@zcode/services";
+} from "@mythic-harness/services";

@@ -64,7 +64,8 @@ describe("ToolSearch provider、续写和历史生命周期", () => {
   it("TS09: 默认关闭时三次 Continue 与冷恢复均不新增工具公告", async function () {
     this.timeout(120_000);
     await newToolSearchTask();
-    const requests = await toolSearchTurn("E2E_TOOLSEARCH_CONTINUE 分三次续写后结束。");
+    // 界面结束时代理的网络记录可能仍在落盘，先等初始请求和三条续写记录。
+    const requests = await toolSearchTurn("E2E_TOOLSEARCH_CONTINUE 分三次续写后结束。", 4);
     expect(requests).toHaveLength(4);
     for (const request of requests) expectToolSearchDisabled(request);
     const [next] = await toolSearchTurn("E2E_TOOLSEARCH_AFTER_CONTINUE 正常下一轮。");
@@ -143,14 +144,17 @@ describe("ToolSearch provider、续写和历史生命周期", () => {
     this.timeout(120_000);
     await newToolSearchTask();
     await toolSearchTurn("E2E_TOOLSEARCH_INITIAL 原始搜索轮。");
-    const before = (await readToolSearchRequests()).length;
+    const editedMarker = "E2E_TOOLSEARCH_EDITED";
+    const before = (await readToolSearchRequests(editedMarker)).length;
     await waitForV4Edit();
-    await editFirstV4UserQuery("E2E_TOOLSEARCH_EDITED 不搜索的新分支。");
-    await browser.waitUntil(async () => (await readToolSearchRequests()).length > before, {
+    await editFirstV4UserQuery(`${editedMarker} 不搜索的新分支。`);
+    // 原始回合的续写也会增加请求数。按编辑后的提示定位这次重跑。
+    await browser.waitUntil(async () => (await readToolSearchRequests(editedMarker)).length > before, {
       timeout: 45_000,
+      timeoutMsg: "没有捕获编辑后提示词的模型请求",
     });
     await waitForV4Pane((s) => !s.canStop, "编辑重跑未结束", 30_000);
-    const edited = (await readToolSearchRequests())[before]!;
+    const edited = (await readToolSearchRequests(editedMarker))[before]!;
     expectToolSearchDisabled(edited);
     expect(JSON.stringify(edited.requestJson.messages)).not.toContain(TOOLSEARCH_TODO_CALL_ID);
     expect(JSON.stringify(edited.requestJson.messages)).not.toContain(TOOLSEARCH_NOTICE);

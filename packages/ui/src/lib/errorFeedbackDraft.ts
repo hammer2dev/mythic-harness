@@ -1,4 +1,4 @@
-import { redactFeedbackText } from "@zcode/shared";
+import { redactFeedbackText } from "@mythic-harness/shared";
 export function buildErrorFeedbackDescription({
   message,
   detail,

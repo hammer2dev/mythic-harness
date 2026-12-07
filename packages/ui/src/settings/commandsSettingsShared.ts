@@ -1,25 +1,25 @@
 import {
-  ZCODE_AGENT_PROVIDER,
-  ZCODE_COMMAND_AGENT_SOURCES,
-  type ZCodeProvider,
+  MYTHIC_HARNESS_AGENT_PROVIDER,
+  MYTHIC_HARNESS_COMMAND_AGENT_SOURCES,
+  type MythicHarnessProvider,
   type CommandAgentSource,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 
 export const COMMAND_AGENT_SOURCES = [
-  ...ZCODE_COMMAND_AGENT_SOURCES,
+  ...MYTHIC_HARNESS_COMMAND_AGENT_SOURCES,
 ] as const satisfies readonly CommandAgentSource[];
 
 export const COMMAND_AGENT_SOURCE_META: Record<
   CommandAgentSource,
   {
     labelId: string;
-    provider: ZCodeProvider;
+    provider: MythicHarnessProvider;
     pathHint: string;
   }
 > = {
-  zcodeAgent: {
-    labelId: "settings.commands.source.zcodeAgent",
-    pathHint: "~/.zcode/commands",
-    provider: ZCODE_AGENT_PROVIDER,
+  mythicHarnessAgent: {
+    labelId: "settings.commands.source.mythicHarnessAgent",
+    pathHint: "~/.mythic-harness/commands",
+    provider: MYTHIC_HARNESS_AGENT_PROVIDER,
   },
 };

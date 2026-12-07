@@ -1,5 +1,5 @@
-import type { IProviderSettingsService, ProviderSettingsView } from "@zcode/services";
-import { isApiKeyAccess } from "@zcode/provider";
+import type { IProviderSettingsService, ProviderSettingsView } from "@mythic-harness/services";
+import { isApiKeyAccess } from "@mythic-harness/provider";
 
 type ProviderSettingsApiKeyService = Pick<
   IProviderSettingsService,

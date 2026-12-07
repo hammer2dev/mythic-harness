@@ -6,7 +6,7 @@
  * 选择选项，不按显示文案或位置推断归属。
  */
 
-import { TID_SETTINGS_PAGE } from "@zcode/shared/test-ids";
+import { TID_SETTINGS_PAGE } from "@mythic-harness/shared/test-ids";
 import { clickTestIdByDom } from "#e2e/helpers/desktop-app";
 
 const PROJECTS_TRIGGER = '[data-scope-projects-trigger="true"]';

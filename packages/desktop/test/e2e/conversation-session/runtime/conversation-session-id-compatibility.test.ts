@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { CommandEnvelope } from "@zcode/shared/zcode-protocol-v4";
+import type { CommandEnvelope } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import { admitCreateBeforeExit } from "#e2e/helpers/session-creation-resend";
 import { startE2ENetworkCaptureProxy } from "#e2e/helpers/network-capture-proxy";
 import { verifySessionCreationRetries } from "#e2e/helpers/session-creation-retries";
@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import {
   TID_V4_COMPOSER_INPUT,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
@@ -44,7 +44,7 @@ const LEGACY_IDS = [
   "session_12345678-1234-4234-8234-123456789abc",
 ];
 const paths = getE2EAppDataPaths();
-const artifactDir = resolve(process.env.ZCODE_E2E_ARTIFACT_DIR ?? `.e2e-artifacts/${CASE_NAME}`);
+const artifactDir = resolve(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? `.e2e-artifacts/${CASE_NAME}`);
 let replay: Awaited<ReturnType<typeof startConversationModelProviderReplayServer>>;
 const facts: Record<string, unknown> = {};
 
@@ -132,7 +132,7 @@ describe("SID01–SID03、SID05: 会话 ID 创建、历史引用和完整重启�
         {
           includes: [
             `E2E_SID_REFERENCE_${index}`,
-            "The user referenced prior ZCode session(s)",
+            "The user referenced prior Mythic-Harness session(s)",
             id,
           ],
           excludes: ["Generate a concise title"],
@@ -179,7 +179,7 @@ describe("SID01–SID03、SID05: 会话 ID 创建、历史引用和完整重启�
         {
           prepareHome: (homeDir) =>
             seedReplayProvider({
-              configFile: join(homeDir, ".zcode", "v2", "provider_config.json"),
+              configFile: join(homeDir, ".mythic-harness", "v2", "provider_config.json"),
               id: UPSTREAM_PROVIDER_ID,
               name: UPSTREAM_PROVIDER_NAME,
               apiFormat: "anthropic-messages",
@@ -221,7 +221,7 @@ describe("SID01–SID03、SID05: 会话 ID 创建、历史引用和完整重启�
     };
     // 模拟 ACK 丢失窗口已有的 renderer ledger；首发 admission 由真实 Host/CLI 完成。
     await browser.execute((entry) => {
-      localStorage.setItem("zcode-v4-pending-commands:v1", JSON.stringify([entry]));
+      localStorage.setItem("mythic-harness-v4-pending-commands:v1", JSON.stringify([entry]));
     }, pendingCreateEntry(command));
     await withRetryProxy(async () => {
       await restartIntoWorkspacePreservingProfile(DEFAULT_WORKSPACE, {
@@ -238,7 +238,7 @@ describe("SID01–SID03、SID05: 会话 ID 创建、历史引用和完整重启�
       async () =>
         browser.execute(() => {
           const entries = JSON.parse(
-            localStorage.getItem("zcode-v4-pending-commands:v1") ?? "[]",
+            localStorage.getItem("mythic-harness-v4-pending-commands:v1") ?? "[]",
           );
           return entries.some(
             (entry: { recovery?: string }) => entry.recovery === "discarded",
@@ -257,8 +257,8 @@ describe("SID01–SID03、SID05: 会话 ID 创建、历史引用和完整重启�
         browser.execute(() =>
           Boolean(
             (
-              window as unknown as { __zcodeV4CommandAcksE2E?: Array<{ type: string }> }
-            ).__zcodeV4CommandAcksE2E?.some((ack) => ack.type === "createSession"),
+              window as unknown as { __mythicHarnessV4CommandAcksE2E?: Array<{ type: string }> }
+            ).__mythicHarnessV4CommandAcksE2E?.some((ack) => ack.type === "createSession"),
           ),
         ),
       { timeout: 30000, timeoutMsg: "重发没有收到 createSession ACK" },
@@ -267,13 +267,13 @@ describe("SID01–SID03、SID05: 会话 ID 创建、历史引用和完整重启�
       () =>
         (
           window as unknown as {
-            __zcodeV4CommandAcksE2E: Array<{
+            __mythicHarnessV4CommandAcksE2E: Array<{
               type: string;
               status: string;
               reasonCode?: string;
             }>;
           }
-        ).__zcodeV4CommandAcksE2E,
+        ).__mythicHarnessV4CommandAcksE2E,
     );
     facts["resendAcks-desktop"] = acks;
     expect(acks.filter((ack) => ack.type === "createSession").at(-1)?.status).toBe(
@@ -411,7 +411,7 @@ function seedLegacySessions(sourceId: string) {
       const user = {
         role: "user",
         time: { created: now },
-        agent: "zcode-agent",
+        agent: "mythic-harness-agent",
         model: { providerID: UPSTREAM_PROVIDER_ID, modelID: UPSTREAM_MODEL },
       };
       const assistant = {
@@ -421,7 +421,7 @@ function seedLegacySessions(sourceId: string) {
         modelID: UPSTREAM_MODEL,
         providerID: UPSTREAM_PROVIDER_ID,
         mode: "build",
-        agent: "zcode-agent",
+        agent: "mythic-harness-agent",
         path: { cwd: DEFAULT_WORKSPACE, root: DEFAULT_WORKSPACE },
         cost: 0,
         tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },

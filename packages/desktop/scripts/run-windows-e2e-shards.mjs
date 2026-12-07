@@ -39,7 +39,7 @@ function splitRunnerArgs(args) {
 }
 
 function isTargetedRun(args, env) {
-  const requestedSpec = env.ZCODE_E2E_SPEC?.trim();
+  const requestedSpec = env.MYTHIC_HARNESS_E2E_SPEC?.trim();
   return (
     Boolean(requestedSpec) ||
     args.some(
@@ -53,8 +53,8 @@ function isTargetedRun(args, env) {
 
 function isManualReviewRun(args, env) {
   return (
-    env.ZCODE_E2E_MANUAL_REVIEW?.trim() === "1" ||
-    args.concat(env.ZCODE_E2E_SPEC ?? "").some((arg) => arg.includes("/manual-review/"))
+    env.MYTHIC_HARNESS_E2E_MANUAL_REVIEW?.trim() === "1" ||
+    args.concat(env.MYTHIC_HARNESS_E2E_SPEC ?? "").some((arg) => arg.includes("/manual-review/"))
   );
 }
 
@@ -78,9 +78,9 @@ export function resolveWindowsE2EShardTotal({
     return explicitShardTotal;
   }
 
-  const envShardTotal = env.ZCODE_E2E_SHARD_TOTAL?.trim();
+  const envShardTotal = env.MYTHIC_HARNESS_E2E_SHARD_TOTAL?.trim();
   if (envShardTotal) {
-    return readPositiveInteger(envShardTotal, "ZCODE_E2E_SHARD_TOTAL");
+    return readPositiveInteger(envShardTotal, "MYTHIC_HARNESS_E2E_SHARD_TOTAL");
   }
 
   // 修复原因：按机器资源自动启用多 shard 会让无参数命令产生隐式并发，既不便于
@@ -170,15 +170,15 @@ function createWindowsE2EHomeDir(tempRoot, desktopDir, runId, shardName) {
 
 function createBuildEnv(env) {
   const { NODE_OPTIONS: _nodeOptions, ...buildEnv } = env;
-  // 修复原因：从 ZCode 客户端 shell 运行时，构建会继承 ZCODE_ENV=production / ZCODE_BASE_URL，
+  // 修复原因：从 MythicHarness 客户端 shell 运行时，构建会继承 MYTHIC_HARNESS_ENV=production / MYTHIC_HARNESS_BASE_URL，
   // 把它们固化进 agent 与桌面包，导致 E2E 打生产域、fixture endpoint 失效。
   return normalizeE2EDesktopBuildEnv({
     ...buildEnv,
     PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false",
-    VITE_ZCODE_E2E_STORE_BRIDGE: "1",
+    VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE: "1",
     // Windows full E2E 反复执行时复用 Turbo 内容缓存；冷缓存仍按依赖图构建，
     // targeted/non-Windows 路径不会经过父 runner 的 sharded build env。
-    ZCODE_DESKTOP_AGENT_BUILD_MODE: env.ZCODE_DESKTOP_AGENT_BUILD_MODE ?? "turbo",
+    MYTHIC_HARNESS_DESKTOP_AGENT_BUILD_MODE: env.MYTHIC_HARNESS_DESKTOP_AGENT_BUILD_MODE ?? "turbo",
   });
 }
 
@@ -198,16 +198,16 @@ export function createWindowsE2EShardPlan({
   // 修复原因：只有 ISO 毫秒的自动 ID 会让同毫秒启动的 runner 共享 HOME/artifact/network。
   // 显式 ID 保持原语义；自动 ID 同时加入 PID 和随机熵，测试可注入固定值稳定验证。
   const runId =
-    env.ZCODE_E2E_RUN_ID?.trim() ||
+    env.MYTHIC_HARNESS_E2E_RUN_ID?.trim() ||
     createWindowsE2ERunId({
       entropy: runIdEntropy ?? randomBytes(8).toString("hex"),
       processId,
       timestamp: runIdTimestamp,
     });
   const artifactRoot = resolve(
-    env.ZCODE_E2E_ARTIFACT_DIR?.trim() || join(desktopDir, ".e2e-artifacts", runId),
+    env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR?.trim() || join(desktopDir, ".e2e-artifacts", runId),
   );
-  const explicitHome = env.ZCODE_E2E_HOME_DIR?.trim();
+  const explicitHome = env.MYTHIC_HARNESS_E2E_HOME_DIR?.trim();
   const homeRoot = explicitHome ? resolve(explicitHome) : undefined;
   // Windows 的 TEMP 可能是 8.3 短别名，Node 文件监听需要对应的真实目录。
   const windowsTempRoot = !homeRoot && platform === "win32" ? realpathSync.native(tmpdir()) : undefined;
@@ -278,22 +278,22 @@ export function createWindowsE2EShardPlan({
           : join(desktopDir, `.e2e-home-${runId}`);
     const childEnv = {
       ...env,
-      ZCODE_E2E_HOME_DIR: childHomeDir,
-      ZCODE_E2E_RUN_ID: childRunId,
-      ZCODE_E2E_ARTIFACT_DIR: artifactDir,
-      ZCODE_E2E_NETWORK_CAPTURE_DIR: sharded
+      MYTHIC_HARNESS_E2E_HOME_DIR: childHomeDir,
+      MYTHIC_HARNESS_E2E_RUN_ID: childRunId,
+      MYTHIC_HARNESS_E2E_ARTIFACT_DIR: artifactDir,
+      MYTHIC_HARNESS_E2E_NETWORK_CAPTURE_DIR: sharded
         ? join(artifactDir, "network-capture")
         : resolve(
-            env.ZCODE_E2E_NETWORK_CAPTURE_DIR?.trim() || join(artifactDir, "network-capture"),
+            env.MYTHIC_HARNESS_E2E_NETWORK_CAPTURE_DIR?.trim() || join(artifactDir, "network-capture"),
           ),
       ...(sharded
         ? {
-            ZCODE_E2E_SKIP_BUILD: "1",
-            ZCODE_E2E_SKIP_AGENT_BUILD: "1",
+            MYTHIC_HARNESS_E2E_SKIP_BUILD: "1",
+            MYTHIC_HARNESS_E2E_SKIP_AGENT_BUILD: "1",
           }
         : {}),
       ...(useWeightedSpecBuckets
-        ? { ZCODE_E2E_SPEC: weightedSpecBuckets[offset].specs.join(",") }
+        ? { MYTHIC_HARNESS_E2E_SPEC: weightedSpecBuckets[offset].specs.join(",") }
         : {}),
     };
 

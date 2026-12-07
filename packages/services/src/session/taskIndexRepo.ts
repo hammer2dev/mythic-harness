@@ -5,32 +5,32 @@ import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import {
-  normalizeAgentProviderToZCodeAgent,
-  zcodeTaskMetaSchema,
+  normalizeAgentProviderToMythicHarnessAgent,
+  mythicHarnessTaskMetaSchema,
   resolveWorkspaceKey,
-  type ZCodeProvider,
-  type ZCodeTaskMeta,
-} from "@zcode/shared";
+  type MythicHarnessProvider,
+  type MythicHarnessTaskMeta,
+} from "@mythic-harness/shared";
 import type {
-  ZCodeTaskListQuery,
-  ZCodeTaskListResult,
-  ZCodeTaskListItem,
-} from "#src/session/zcodeTaskListTypes.js";
+  MythicHarnessTaskListQuery,
+  MythicHarnessTaskListResult,
+  MythicHarnessTaskListItem,
+} from "#src/session/mythicHarnessTaskListTypes.js";
 
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
-import { getTasksIndexDatabasePath, getZCodeDataRootDir } from "#src/paths.js";
+import { getTasksIndexDatabasePath, getMythicHarnessDataRootDir } from "#src/paths.js";
 import { projectStorage, type ProjectMigrationContext } from "#src/project-storage/index.js";
 import { runTasksDatabaseMigrations } from "#src/session/tasksDatabase/migrations.js";
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
 
-function appendZCodeAgentIndexedProviderFilter(
+function appendMythicHarnessAgentIndexedProviderFilter(
   where: string[],
   args: Array<string | number>,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
 ): void {
-  // Bugfix: ZCode Agent 列表入口只展示当前 glm runtime 产生的 task。
+  // Bugfix: MythicHarness Agent 列表入口只展示当前 glm runtime 产生的 task。
   // 旧 Claude Code 导入也不再例外，否则非 glm 历史数据仍会混入项目树与任务区。
   where.push("provider = ?");
   args.push(provider);
@@ -80,7 +80,7 @@ interface LegacyAcpTaskIndexRow extends TaskIndexRow {
 }
 
 interface TaskIndexWriteRecord {
-  meta: ZCodeTaskMeta;
+  meta: MythicHarnessTaskMeta;
   pinned: boolean;
   archived: boolean;
   deleted: boolean;
@@ -106,7 +106,7 @@ function workspaceKey(params: { workspacePath: string; }): string {
 }
 
 /** worktree 任务的 cwd 与根目录只来自列（唯一数据源），不写进 meta_json。 */
-function readWorktreePlacement(row: TaskIndexRow): Pick<ZCodeTaskMeta, "worktreeRoot" | "cwd"> {
+function readWorktreePlacement(row: TaskIndexRow): Pick<MythicHarnessTaskMeta, "worktreeRoot" | "cwd"> {
   const worktreeRoot = row.worktree_root ?? undefined;
   const cwd = row.root_path && row.root_path !== row.workspace_path ? row.root_path : undefined;
   return {
@@ -115,7 +115,7 @@ function readWorktreePlacement(row: TaskIndexRow): Pick<ZCodeTaskMeta, "worktree
   };
 }
 
-function rowToMeta(row: TaskIndexRow): ZCodeTaskMeta {
+function rowToMeta(row: TaskIndexRow): MythicHarnessTaskMeta {
   const meta = readPresentation(row);
   return {
     ...meta,
@@ -129,12 +129,12 @@ function rowToMeta(row: TaskIndexRow): ZCodeTaskMeta {
   };
 }
 
-function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
+function readPresentation(row: TaskIndexRow): MythicHarnessTaskMeta {
   try {
-    const parsed = zcodeTaskMetaSchema.safeParse(JSON.parse(row.meta_json));
+    const parsed = mythicHarnessTaskMetaSchema.safeParse(JSON.parse(row.meta_json));
     if (parsed.success) {
       return {
-        ...(parsed.data as ZCodeTaskMeta),
+        ...(parsed.data as MythicHarnessTaskMeta),
         // SQLite 使用这些字段查询并隔离实体，旧 meta_json 里的 identity
         // 可能缺失或属于旧远端。读取时必须与行主键投影一致，sessions-index 才能
         // 按 workspaceKey + taskId 附加 running activity。
@@ -161,19 +161,19 @@ function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
 
   return {
     taskId: row.task_id,
-    traceId: `zcode-${row.task_id}`,
+    traceId: `mythic-harness-${row.task_id}`,
     title: "",
     titleOverridden: row.title_overridden === 1,
     workspacePath: row.workspace_path,
     createdAt: 0,
     updatedAt: 0,
-    mode: row.mode as ZCodeTaskMeta["mode"],
+    mode: row.mode as MythicHarnessTaskMeta["mode"],
     model: row.model ?? undefined,
     // 旧行 provider 列可能残留三方 CLI 值；meta 回退投影时统一归一为 glm。
     provider: row.provider
-      ? normalizeAgentProviderToZCodeAgent(row.provider as ZCodeTaskMeta["provider"])
+      ? normalizeAgentProviderToMythicHarnessAgent(row.provider as MythicHarnessTaskMeta["provider"])
       : undefined,
-    migrationSource: (row.migration_source as ZCodeTaskMeta["migrationSource"]) ?? undefined,
+    migrationSource: (row.migration_source as MythicHarnessTaskMeta["migrationSource"]) ?? undefined,
     forkedFromTaskId: row.forked_from_task_id ?? undefined,
     cronAutomationId: row.cron_automation_id ?? undefined,
     offPeakTaskId: row.off_peak_task_id ?? undefined,
@@ -182,7 +182,7 @@ function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
 }
 
 /** 序列化 meta 到 meta_json。cron 身份随 meta 一起写入（单一来源），另在 writeRecord 投影到 cron_automation_id 索引列。 */
-function serializeMetaJson(meta: ZCodeTaskMeta): string {
+function serializeMetaJson(meta: MythicHarnessTaskMeta): string {
   // worktreeRoot / cwd 是列投影，写回 meta_json 会形成第二份数据源。
   const { worktreeRoot: _worktreeRoot, cwd: _cwd, ...persisted } = meta;
   return JSON.stringify(persisted);
@@ -256,7 +256,7 @@ function buildSearchSnippets(searchableText: string, search: string | null): str
   return snippets;
 }
 
-function rowToTaskListItem(row: TaskIndexRow, search: string | null): ZCodeTaskListItem {
+function rowToTaskListItem(row: TaskIndexRow, search: string | null): MythicHarnessTaskListItem {
   const meta = rowToMeta(row);
   const snippets = buildSearchSnippets(row.searchable_text, search);
   if (snippets.length === 0) {
@@ -276,9 +276,9 @@ function migrateLegacyTaskMetaJson(
     mode: string;
     provider?: string;
     model?: string;
-    status?: ZCodeTaskMeta["status"];
+    status?: MythicHarnessTaskMeta["status"];
   },
-): ZCodeTaskMeta {
+): MythicHarnessTaskMeta {
   let parsed: Record<string, unknown> = {};
   try {
     const raw = JSON.parse(rawMetaJson) as unknown;
@@ -294,7 +294,7 @@ function migrateLegacyTaskMetaJson(
     traceId:
       typeof parsed.traceId === "string" && parsed.traceId
         ? parsed.traceId
-        : `zcode-${fallback.taskId}`,
+        : `mythic-harness-${fallback.taskId}`,
     title: fallback.title,
     workspacePath: fallback.workspacePath,
     createdAt: typeof parsed.createdAt === "number" ? parsed.createdAt : fallback.createdAt,
@@ -305,7 +305,7 @@ function migrateLegacyTaskMetaJson(
     status: typeof parsed.status === "string" ? parsed.status : fallback.status,
     migrationSource: undefined,
   };
-  return zcodeTaskMetaSchema.parse(meta) as ZCodeTaskMeta;
+  return mythicHarnessTaskMetaSchema.parse(meta) as MythicHarnessTaskMeta;
 }
 
 export class TaskIndexRepo {
@@ -324,7 +324,7 @@ export class TaskIndexRepo {
   ) {}
 
   /** Host 装配层共用迁移后的组织库；UI 只能通过 project/remote-projects 服务访问。 */
-  private admitTaskGroup(meta: ZCodeTaskMeta, archived: boolean, deleted: boolean) {
+  private admitTaskGroup(meta: MythicHarnessTaskMeta, archived: boolean, deleted: boolean) {
     if (this.storageHostId && this.storageHostId !== "local") return;
     // 本机只登记本机事实；远程成员由控制端服务验证远端投影后写入。
     new TaskGroupRepository(this.getDatabase()).admit([
@@ -387,11 +387,11 @@ export class TaskIndexRepo {
     const migration = await projectStorage.migrate(this.getDatabase(), {
       settings: this.migrationSettings,
       hostId: this.storageHostId,
-      backupDirectories: [join(getZCodeDataRootDir(), "backup")],
+      backupDirectories: [join(getMythicHarnessDataRootDir(), "backup")],
       warn: (message, details) => createServiceLogger("project-migration").warn(message, details),
     });
     this.migrationBackupSkipped = taskMigration.backupSkipped || migration.backupSkipped;
-    // Bugfix: z-code-2 早期列表 task_id 是 wrapper id，真实 ZCode session id 在旧列
+    // Bugfix: mythic-harness-2 早期列表 task_id 是 wrapper id，真实 MythicHarness session id 在旧列
     // acp_session_id。直接运行时映射会让 read/send/subscribe 到处变成双 ID 兜底；
     // 初始化时把索引行迁到真实 session id，后续统一走新协议正常路径。
     this.migrateLegacyAcpTaskIds();
@@ -537,7 +537,7 @@ export class TaskIndexRepo {
       }
       db.exec("COMMIT");
       if (migrated > 0) {
-        logger.info(undefined, `已迁移 legacy ACP task_id 到 ZCode session id 数量=${migrated}`);
+        logger.info(undefined, `已迁移 legacy ACP task_id 到 Mythic-Harness session id 数量=${migrated}`);
       }
     } catch (error) {
       db.exec("ROLLBACK");
@@ -559,7 +559,7 @@ export class TaskIndexRepo {
       mode: source.mode,
       provider: source.provider ?? undefined,
       model: source.model ?? undefined,
-      status: source.task_status ? (source.task_status as ZCodeTaskMeta["status"]) : undefined,
+      status: source.task_status ? (source.task_status as MythicHarnessTaskMeta["status"]) : undefined,
     });
     if (!target) {
       return {
@@ -596,9 +596,9 @@ export class TaskIndexRepo {
       provider: target.provider ?? source.provider ?? undefined,
       model: target.model ?? source.model ?? undefined,
       status: target.task_status
-        ? (target.task_status as ZCodeTaskMeta["status"])
+        ? (target.task_status as MythicHarnessTaskMeta["status"])
         : source.task_status
-          ? (source.task_status as ZCodeTaskMeta["status"])
+          ? (source.task_status as MythicHarnessTaskMeta["status"])
           : undefined,
     });
     const title = source.title_overridden === 1 ? source.title : target.title || source.title;
@@ -706,7 +706,7 @@ export class TaskIndexRepo {
     return row ?? null;
   }
 
-  private writeRecord(record: TaskIndexWriteRecord): ZCodeTaskMeta {
+  private writeRecord(record: TaskIndexWriteRecord): MythicHarnessTaskMeta {
     const database = this.getDatabase();
     const ownTransaction = !database.isTransaction;
     if (ownTransaction) database.exec("BEGIN IMMEDIATE");
@@ -838,7 +838,7 @@ export class TaskIndexRepo {
 
   async listReconciliationRows(target: {
     workspacePath: string;
-  }): Promise<Array<{ meta: ZCodeTaskMeta; handoffPending: number }>> {
+  }): Promise<Array<{ meta: MythicHarnessTaskMeta; handoffPending: number }>> {
     await this.ensureReady();
     const rows = this.getDatabase()
       .prepare("SELECT * FROM tasks WHERE workspace_key=?")
@@ -898,11 +898,11 @@ export class TaskIndexRepo {
 
   /** 仅 syncer 调用：CLI 事实是唯一来源，组织态写者不得合成这些值。 */
   async applyCliFacts(params: {
-    meta: ZCodeTaskMeta;
+    meta: MythicHarnessTaskMeta;
     titleSource?: string;
     lastOutcome?: "completed" | "interrupted" | "error";
     deleted?: boolean;
-  }): Promise<ZCodeTaskMeta> {
+  }): Promise<MythicHarnessTaskMeta> {
     await this.ensureReady();
     return this.enqueueWrite(params.meta, () => {
       const db = this.getDatabase();
@@ -981,7 +981,7 @@ export class TaskIndexRepo {
     workspacePath: string;
     taskId: string;
     expectedUnreadAt: number;
-  }): Promise<{ meta: ZCodeTaskMeta; cleared: boolean }> {
+  }): Promise<{ meta: MythicHarnessTaskMeta; cleared: boolean }> {
     await this.ensureReady();
     return this.enqueueWrite(params, () => {
       const db = this.getDatabase();
@@ -1008,7 +1008,7 @@ export class TaskIndexRepo {
   async deleteArchivedTask(params: {
     workspacePath: string;
     taskId: string;
-  }): Promise<ZCodeTaskMeta | null> {
+  }): Promise<MythicHarnessTaskMeta | null> {
     await this.ensureReady();
     return this.enqueueWrite(params, () => {
       const database = this.getDatabase();
@@ -1047,7 +1047,7 @@ export class TaskIndexRepo {
     workspacePath: string;
     taskId: string;
     patch: TaskIndexStatePatch;
-  }): Promise<ZCodeTaskMeta> {
+  }): Promise<MythicHarnessTaskMeta> {
     await this.ensureReady();
     return this.enqueueWrite(params, () => {
       const db = this.getDatabase();
@@ -1093,7 +1093,7 @@ export class TaskIndexRepo {
     taskId: string;
     presentation: Partial<
       Pick<
-        ZCodeTaskMeta,
+        MythicHarnessTaskMeta,
         | "mode"
         | "model"
         | "thoughtLevel"
@@ -1105,7 +1105,7 @@ export class TaskIndexRepo {
       >
     >;
     searchableText?: string;
-  }): Promise<ZCodeTaskMeta | null> {
+  }): Promise<MythicHarnessTaskMeta | null> {
     await this.ensureReady();
     return this.enqueueWrite(params, () => {
       const db = this.getDatabase();
@@ -1145,11 +1145,11 @@ export class TaskIndexRepo {
 
   async listTaskMetas(params: {
     workspacePath?: string;
-    provider?: ZCodeProvider;
+    provider?: MythicHarnessProvider;
     pinned?: boolean;
     archived?: boolean;
     includeDeleted?: boolean;
-  }): Promise<ZCodeTaskMeta[]> {
+  }): Promise<MythicHarnessTaskMeta[]> {
     await this.ensureReady();
     // listTaskMetas 支持不传 workspacePath 查询全部任务，但 workspaceKey 只接受必填路径。
     // 先把可选入参收窄成明确的 workspace target，避免类型层把全量查询和 workspace 查询混在一起。
@@ -1186,7 +1186,7 @@ export class TaskIndexRepo {
         WHERE (@workspace_key IS NULL OR workspace_key = @workspace_key)
           AND cli_created_at IS NOT NULL
           AND (@include_deleted = 1 OR (deleted = 0 AND coalesce(cli_deleted,0) = 0))
-          -- Bugfix: ZCode Agent 列表只接受当前 glm provider；Claude Code 导入也属于非 glm 历史数据。
+          -- Bugfix: Mythic-Harness Agent 列表只接受当前 glm provider；Claude Code 导入也属于非 glm 历史数据。
           AND (@provider IS NULL OR provider = @provider)
           AND (@pinned IS NULL OR pinned = @pinned)
           AND (@archived IS NULL OR archived = @archived)
@@ -1210,7 +1210,7 @@ export class TaskIndexRepo {
    */
   async listDeletedTaskIds(params: {
     workspacePath: string;
-    provider?: ZCodeProvider;
+    provider?: MythicHarnessProvider;
   }): Promise<string[]> {
     await this.ensureReady();
     const workspaceKeyValue = workspaceKey({
@@ -1234,8 +1234,8 @@ export class TaskIndexRepo {
   }
 
   async queryTaskList(
-    params: ZCodeTaskListQuery & { provider?: ZCodeProvider },
-  ): Promise<ZCodeTaskListResult> {
+    params: MythicHarnessTaskListQuery & { provider?: MythicHarnessProvider },
+  ): Promise<MythicHarnessTaskListResult> {
     await this.ensureReady();
     const scopes = params.workspaceScopes === "host" ? [] : params.workspaceScopes;
     const workspaceKeys = normalizeWorkspaceKeys(scopes);
@@ -1258,7 +1258,7 @@ export class TaskIndexRepo {
       args.push(...workspaceKeys);
     }
     if (params.provider) {
-      appendZCodeAgentIndexedProviderFilter(where, args, params.provider);
+      appendMythicHarnessAgentIndexedProviderFilter(where, args, params.provider);
     }
     if (params.taskIds) {
       if (params.taskIds.length === 0) return { items: [], total: 0, hasMore: false };
@@ -1432,7 +1432,7 @@ export class TaskIndexRepo {
   async getTaskMeta(params: {
     workspacePath: string;
     taskId: string;
-  }): Promise<ZCodeTaskMeta | null> {
+  }): Promise<MythicHarnessTaskMeta | null> {
     await this.ensureReady();
     const row = this.getTaskRow(params);
     if (!row || row.deleted === 1) {

@@ -11,13 +11,13 @@ if (mode !== "test" && mode !== "mock") {
 const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const env = {
   ...process.env,
-  ZCODE_ENV: "test",
-  VITE_ZCODE_BASE_URL: TEST_SHARE_ENDPOINT_ORIGIN,
+  MYTHIC_HARNESS_ENV: "test",
+  VITE_MYTHIC_HARNESS_BASE_URL: TEST_SHARE_ENDPOINT_ORIGIN,
   VITE_CONVERSATION_SHARE_PREVIEW_MOCK: mode === "mock" ? "true" : "false",
 };
 const args = [
   "--filter",
-  "@zcode/web-share",
+  "@mythic-harness/web-share",
   "exec",
   "vite",
   "dev",

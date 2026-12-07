@@ -16,7 +16,7 @@
 | 约束项 | 说明 |
 |--------|------|
 | 部署域名 | `https://zcode.z.ai`（已在 ZAI OAuth 白名单内） |
-| OAuth 提供方 | ZAI（`chat.z.ai/auth`），**不走桌面端 deep-link `zcode://`** |
+| OAuth 提供方 | ZAI（`chat.z.ai/auth`），**不走桌面端 deep-link `mythic-harness://`** |
 | Token 存储 | Web 的 `localStorage`，核心 key 与桌面端保持一致：`zcodejwttoken`、`oauth:zai:access_token`、`oauth:zai:user_info`、`oauth:active_provider` |
 | 生产态同域 | 远控页面部署在 `zcode.z.ai` 下，调用 `zcode.z.ai/api/v1/oauth/token` 同源，无 CORS 问题 |
 | 开发态 | 通过环境变量注入本地 origin，ZAI 回调先回到生产域名再转发回局域网 IP；本地 token 交换必须走 Vite proxy 或后端 CORS 白名单，不能假设本地 Vite origin 天然拥有 `/api/v1/oauth/token` |
@@ -269,13 +269,13 @@ Service 模块，对应桌面端 `OAuthService` 在 Web runtime 的等价物，�
 
 ### `packages/web/src/auth/WebLoginPage.tsx`
 
-全屏登录 UI 组件，显示 ZCode logo 和“用 ZAI 登录”按钮。
+全屏登录 UI 组件，显示 Mythic-Harness logo 和“用 ZAI 登录”按钮。
 
 UI 约束：
 
 - 修改或新增 UI 前必须遵守根目录 `DESIGN.md`。
 - 使用语义颜色 token（如 `bg-background`、`text-foreground`、`bg-card`、`border-border`），兼容由 Zai 接管的 Light Theme / Dark Theme。
-- 文案必须兼容 `zh-CN` / `en-US`；因为登录页发生在完整 `ZCodeIntlProvider` 之前，需要提供轻量 locale resolver 或复用已有 i18n 字典。
+- 文案必须兼容 `zh-CN` / `en-US`；因为登录页发生在完整 `MythicHarnessIntlProvider` 之前，需要提供轻量 locale resolver 或复用已有 i18n 字典。
 - 按现有按钮体系实现主按钮，不写死临时颜色、圆角、字号。
 - 布局需要适配手机竖屏、桌面宽屏和较长英文文案。
 
@@ -379,7 +379,7 @@ async function bootstrapWebApp() {
 |--------------------|-----|------|
 | `oauth_pending_nonce` | UUID | CSRF 防护 |
 
-> 存储 key 与 `OAuthCredentialRepo` 现有命名一致。前端展示使用 `@zcode/shared` 的 `UserInfo` 类型，不从 `@zcode/ui` 反向导入类型。
+> 存储 key 与 `OAuthCredentialRepo` 现有命名一致。前端展示使用 `@mythic-harness/shared` 的 `UserInfo` 类型，不从 `@mythic-harness/ui` 反向导入类型。
 
 ## Token 交换接口
 

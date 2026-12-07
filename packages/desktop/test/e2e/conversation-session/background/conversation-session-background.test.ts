@@ -3,8 +3,9 @@ import {
   assertTaskNotificationContents,
 } from "#e2e/helpers/incoming-message-evidence";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { atomicWritePrivateTextFile } from "@zcode/shared/node";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { atomicWritePrivateTextFile } from "@mythic-harness/shared/node";
 import {
   TID_CHAT_ASSISTANT_HISTORY_CONTENT,
   TID_CHAT_ASSISTANT_HISTORY_TRIGGER,
@@ -16,7 +17,7 @@ import {
   TID_V4_SESSION_PANE,
   TID_V4_TURN_NAVIGATOR_ITEM,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import { assertForkAfterBackgroundNotification } from "#e2e/helpers/fork-background-history";
 import { clearAppData, seedSettings } from "#e2e/helpers/desktop-app";
@@ -74,6 +75,11 @@ import {
 
 const BACKGROUND_E2E_TIMEOUT_MS = 240000;
 const BACKGROUND_RUNTIME_ROOT = resolveE2ERuntimePath("conversation-session-background");
+const BG06_BASH_TOOL_CALL_ID = "toolu_e2e_background_nested_child_bash";
+const BG06_RELEASE_FILE = resolveE2ERuntimePath(
+  "conversation-session-background",
+  "bg06-bash-release",
+);
 const BG14_PREVIEW_RELEASE_FILE = resolveE2ERuntimePath(
   "conversation-session-background",
   "bg14-preview-release",
@@ -287,9 +293,10 @@ describe("会话区 Background Runtime Task E2E", () => {
   });
 
   afterEach(async () => {
-    // BG21 / send-now 的 child Bash 使用文件 barrier；失败收尾也要先释放，
+    // 这些 child Bash 使用文件控制结束时机；失败收尾也要先释放，
     // 避免遗留后台进程。
     await Promise.all([
+      writeFile(BG06_RELEASE_FILE, "release\n", "utf-8").catch(() => undefined),
       writeFile(BG37_RELEASE_FILE, "release\n", "utf-8").catch(() => undefined),
       writeFile(BG21_RELEASE_FILE, "release\n", "utf-8").catch(() => undefined),
       writeFile(BACKGROUND_SEND_NOW_QUEUE_RELEASE_FILE, "release\n", "utf-8").catch(
@@ -1118,9 +1125,9 @@ describe("会话区 Background Runtime Task E2E", () => {
           "Successfully stopped task:",
           "<task-notification>",
           "<tool-use-id>toolu_e2e_background_taskstop_agent</tool-use-id>",
-          // 模型用 TaskStop 停止：summary 写明是 ZCode 停止的。
+          // 模型用 TaskStop 停止：summary 写明是 Mythic-Harness 停止的。
           "<status>killed</status>",
-          "was stopped by ZCode</summary>",
+          "was stopped by Mythic-Harness</summary>",
         ],
         lastUserMessageIncludes: ["<task-notification>"],
       },
@@ -2098,6 +2105,7 @@ describe("会话区 Background Runtime Task E2E", () => {
     const prompt =
       "E2E_BACKGROUND_NESTED_BASH: Launch a background agent that starts a background Bash command and then finishes.";
     const requestCountBefore = await getUpstreamRequestRecordCount();
+    await rm(BG06_RELEASE_FILE, { force: true });
     await sendV4Prompt(prompt);
     await waitForV4ComposerText("", "nested background Bash prompt 发送后输入框没有清空");
     await waitForV4UserMessageContaining("E2E_BACKGROUND_NESTED_BASH");
@@ -2121,15 +2129,20 @@ describe("会话区 Background Runtime Task E2E", () => {
 
     expect(notificationIndex).toBeGreaterThan(launchIndex);
     await waitForV4AssistantMessageContaining("background-nested-bash-notification-consumed-ok");
-    await waitForIdle("nested background Agent notification 后会话没有回到 idle");
-    await browser.pause(2500);
+    const { sessionId } = await waitForIdle(
+      "nested background Agent notification 后会话没有回到 idle",
+    );
+    if (!sessionId) throw new Error("BG06 缺少父会话 ID");
+    // 父会话消费 Agent 完成通知时，child 已停止接收后台通知。现在让 Bash 正常退出。
+    await writeFile(BG06_RELEASE_FILE, "release\n", "utf-8");
+    await waitForSuppressedNestedBashNotification(sessionId);
     // Bug 根因：TaskOutput 的工具 description 本身包含 `<task-notification>`；旧断言扫描
     // 整条 model-io JSONL，会把正常 child 首次请求里的工具 schema 与 Bash tool call ID
     // 拼成一次伪 wake。这里改查 provider 实际请求，并把通知限定在 latest user message；
     // 唯一 Bash tool call ID 与时间边界仍保留，真实的 sealed-child wake 仍会被准确捕获。
     const unexpectedChildWakeCount = await countUpstreamRequests(
       {
-        includes: ["toolu_e2e_background_nested_child_bash"],
+        includes: [BG06_BASH_TOOL_CALL_ID],
         lastUserMessageIncludes: ["<task-notification>"],
       },
       { afterIndex: launchIndex },
@@ -2457,6 +2470,34 @@ async function waitForFirstRequestIndex(
   return index;
 }
 
+async function waitForSuppressedNestedBashNotification(parentSessionId: string): Promise<void> {
+  const logDir = process.env.MYTHIC_HARNESS_LOG_DIR;
+  if (!logDir) throw new Error("BG06 缺少 Agent 日志目录");
+  const event = "background_task.notification.suppressed";
+  await browser.waitUntil(
+    async () => {
+      const files = (await readdir(logDir)).filter((name) => name.endsWith(".jsonl"));
+      const contents = await Promise.all(files.map((file) => readFile(join(logDir, file), "utf8")));
+      return contents.some((content) =>
+        content
+          .split("\n")
+          .slice(0, -1)
+          .some((line) => {
+            if (!line.includes(event) || !line.includes(BG06_BASH_TOOL_CALL_ID)) return false;
+            const record = JSON.parse(line);
+            return (
+              record.event === event &&
+              record.toolCallId === BG06_BASH_TOOL_CALL_ID &&
+              record.context?.parentSessionId === parentSessionId &&
+              record.context?.taskStatus === "completed"
+            );
+          }),
+      );
+    },
+    { timeout: 30000, timeoutMsg: "BG06 未观察到 child 封口后的 Bash 正常退出与通知抑制" },
+  );
+}
+
 async function waitForRunningPidFile(path: string, label: string): Promise<number> {
   let recordedPid: number | null = null;
   await browser.waitUntil(
@@ -2575,10 +2616,10 @@ async function startVisibleUserMessageSampler() {
         samples: VisibleUserMessageSample[];
       };
       const sampleWindow = window as typeof window & {
-        __zcodeBg17UserMessageSampler?: SamplerState;
+        __mythicHarnessBg17UserMessageSampler?: SamplerState;
       };
-      if (sampleWindow.__zcodeBg17UserMessageSampler) {
-        clearInterval(sampleWindow.__zcodeBg17UserMessageSampler.intervalId);
+      if (sampleWindow.__mythicHarnessBg17UserMessageSampler) {
+        clearInterval(sampleWindow.__mythicHarnessBg17UserMessageSampler.intervalId);
       }
       const collect = () => {
         const root = document.querySelector<HTMLElement>(`[data-testid="${messagesTestId}"]`);
@@ -2588,12 +2629,12 @@ async function startVisibleUserMessageSampler() {
           id: element.getAttribute("data-message-id"),
           text: element.innerText.replace(/\u00a0/g, " ").trim(),
         }));
-        sampleWindow.__zcodeBg17UserMessageSampler?.samples.push({
+        sampleWindow.__mythicHarnessBg17UserMessageSampler?.samples.push({
           at: Date.now(),
           messages,
         });
       };
-      sampleWindow.__zcodeBg17UserMessageSampler = {
+      sampleWindow.__mythicHarnessBg17UserMessageSampler = {
         intervalId: setInterval(collect, 50),
         samples: [],
       };
@@ -2607,17 +2648,17 @@ async function startVisibleUserMessageSampler() {
 async function stopVisibleUserMessageSampler() {
   return await browser.execute(() => {
     const sampleWindow = window as typeof window & {
-      __zcodeBg17UserMessageSampler?: {
+      __mythicHarnessBg17UserMessageSampler?: {
         intervalId: ReturnType<typeof setInterval>;
         samples: VisibleUserMessageSample[];
       };
     };
-    const sampler = sampleWindow.__zcodeBg17UserMessageSampler;
+    const sampler = sampleWindow.__mythicHarnessBg17UserMessageSampler;
     if (!sampler) {
       return [] satisfies VisibleUserMessageSample[];
     }
     clearInterval(sampler.intervalId);
-    delete sampleWindow.__zcodeBg17UserMessageSampler;
+    delete sampleWindow.__mythicHarnessBg17UserMessageSampler;
     return sampler.samples;
   });
 }
@@ -2853,9 +2894,9 @@ async function startBackgroundTaskControlPresenceProbe(
   await openV4ComposerRunningBackgroundWorks();
   await browser.execute(
     (expectedKind, expectedText, expectedTaskId, v4SessionPanePrefix) => {
-      const probeKey = "__zcodeBackgroundTaskControlPresenceProbe";
+      const probeKey = "__mythicHarnessBackgroundTaskControlPresenceProbe";
       const probeWindow = window as typeof window & {
-        __zcodeBackgroundTaskControlPresenceProbe?: {
+        __mythicHarnessBackgroundTaskControlPresenceProbe?: {
           intervalId: number;
           missingTransitions: Array<{
             atMs: number;
@@ -2918,7 +2959,7 @@ async function startBackgroundTaskControlPresenceProbe(
         if (state.hasReturnedToTask && state.wasPresent === true && !present) {
           const store = (
             window as typeof window & {
-              __zcodeSessionStoreE2E?: {
+              __mythicHarnessSessionStoreE2E?: {
                 getState: () => {
                   workspaces: Record<
                     string,
@@ -2938,7 +2979,7 @@ async function startBackgroundTaskControlPresenceProbe(
                 };
               };
             }
-          ).__zcodeSessionStoreE2E;
+          ).__mythicHarnessSessionStoreE2E;
           const taskRuntime = Object.values(store?.getState().workspaces ?? {})
             .map((workspace) => workspace.taskRuntimeByTaskId?.[expectedTaskId])
             .find(Boolean);
@@ -2969,9 +3010,9 @@ async function startBackgroundTaskControlPresenceProbe(
 
 async function stopBackgroundTaskControlPresenceProbe(): Promise<BackgroundTaskControlPresenceProbeResult> {
   return browser.execute(() => {
-    const probeKey = "__zcodeBackgroundTaskControlPresenceProbe";
+    const probeKey = "__mythicHarnessBackgroundTaskControlPresenceProbe";
     const probeWindow = window as typeof window & {
-      __zcodeBackgroundTaskControlPresenceProbe?: {
+      __mythicHarnessBackgroundTaskControlPresenceProbe?: {
         intervalId: number;
         missingTransitions: BackgroundTaskControlPresenceProbeResult["missingTransitions"];
         observedPresent: boolean;

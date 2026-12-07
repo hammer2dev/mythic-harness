@@ -1,13 +1,13 @@
-import { ModelConfig, ModelPropertiesConfig } from "@zcode/provider";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
-import { withFileLock } from "@zcode/shared/node";
+import { ModelConfig, ModelPropertiesConfig } from "@mythic-harness/provider";
+import { NodePersonalProviderConfigRepository } from "@mythic-harness/provider-node";
+import { withFileLock } from "@mythic-harness/shared/node";
 import {
   TID_MODEL_PROVIDER_API_KEY_INPUT,
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,

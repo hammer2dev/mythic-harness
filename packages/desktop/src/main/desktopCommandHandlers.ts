@@ -1,23 +1,21 @@
 import { getPluginSandboxHost } from "./pluginSandbox/index.js";
 /* eslint-disable max-lines -- 桌面命令分发需要共享窗口与平台上下文，集中维护更便于一致性 */
-import { readZCodeStdioTapDevState, setZCodeStdioTapDevEnabled } from "@zcode/services/node";
+import { readMythicHarnessStdioTapDevState, setMythicHarnessStdioTapDevEnabled } from "@mythic-harness/services/node";
 import {
-  buildZCodeEndpointUrls,
-  DEFAULT_ZCODE_ENDPOINT_ORIGIN,
+  DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
   DesktopCommandIds,
-  TEST_ZCODE_ENDPOINT_ORIGIN,
+  TEST_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
   getCommunityUrlFromConfigs,
   getFeedbackUrlFromConfig,
-  normalizeZCodeEndpointOrigin,
+  normalizeMythicHarnessEndpointOrigin,
   PlatformChannels,
   resolveHelpAppConfig,
-  resolveZCodeEndpointOrigin,
-  ZCODE_ENV,
-  ZCODE_PRODUCT_FLAVOR,
+  MYTHIC_HARNESS_ENV,
+  MYTHIC_HARNESS_AUTO_UPDATE_ENABLED,
   type AppSettings,
   type DesktopCommandId,
   type Locale,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import type { MessageBoxOptions } from "electron";
 import { app, BrowserWindow, dialog, session, shell } from "electron";
 import { readFile } from "node:fs/promises";
@@ -39,10 +37,10 @@ import { exportLogs } from "./exportLogs.js";
 import { openResourceManager } from "./resourceManagerWindow.js";
 
 export const HELP_TOGGLE_DEV_TOOLS_MENU_ID = "help.toggle-dev-tools";
-export const HELP_TOGGLE_ZCODE_STDIO_TAP_MENU_ID = "help.toggle-zcode-stdio-tap";
-const ZCODE_ENDPOINT_PROMPT_WIDTH = 460;
-const ZCODE_ENDPOINT_PROMPT_HEIGHT = 210;
-const CODING_PLAN_WEBVIEW_PARTITION = "persist:zcode-coding-plan";
+export const HELP_TOGGLE_MYTHIC_HARNESS_STDIO_TAP_MENU_ID = "help.toggle-mythic-harness-stdio-tap";
+const MYTHIC_HARNESS_ENDPOINT_PROMPT_WIDTH = 460;
+const MYTHIC_HARNESS_ENDPOINT_PROMPT_HEIGHT = 210;
+const CODING_PLAN_WEBVIEW_PARTITION = "persist:mythic-harness-coding-plan";
 
 let crashRestartRequested = false;
 let crashRecoveryDialogOpen = false;
@@ -53,34 +51,34 @@ const CRASH_RECOVERY_MESSAGES: Record<
 > = {
   "zh-CN": {
     message: "应用界面已崩溃",
-    detail: "可以重启 ZCode 继续使用。所有应用窗口将关闭，未保存的内容可能丢失。",
+    detail: "可以重启 Mythic-Harness 继续使用。所有应用窗口将关闭，未保存的内容可能丢失。",
     restart: "重启应用",
     later: "稍后",
   },
   "en-US": {
     message: "The app window has crashed",
-    detail: "Restart ZCode to continue. All app windows will close. Unsaved changes may be lost.",
+    detail: "Restart Mythic-Harness to continue. All app windows will close. Unsaved changes may be lost.",
     restart: "Restart app",
     later: "Later",
   },
   "ja-JP": {
     message: "アプリ画面がクラッシュしました",
     detail:
-      "ZCode を再起動して続行できます。すべてのアプリウィンドウが閉じ、未保存の内容が失われる場合があります。",
+      "Mythic-Harness を再起動して続行できます。すべてのアプリウィンドウが閉じ、未保存の内容が失われる場合があります。",
     restart: "アプリを再起動",
     later: "後で",
   },
   "ru-RU": {
     message: "Окно приложения аварийно завершило работу",
     detail:
-      "Перезапустите ZCode, чтобы продолжить. Все окна приложения будут закрыты. Несохранённые изменения могут быть потеряны.",
+      "Перезапустите Mythic-Harness, чтобы продолжить. Все окна приложения будут закрыты. Несохранённые изменения могут быть потеряны.",
     restart: "Перезапустить приложение",
     later: "Позже",
   },
   "ko-KR": {
     message: "앱 화면이 비정상 종료되었습니다",
     detail:
-      "ZCode를 다시 시작하여 계속할 수 있습니다. 모든 앱 창이 닫히며 저장하지 않은 내용이 손실될 수 있습니다.",
+      "Mythic-Harness를 다시 시작하여 계속할 수 있습니다. 모든 앱 창이 닫히며 저장하지 않은 내용이 손실될 수 있습니다.",
     restart: "앱 다시 시작",
     later: "나중에",
   },
@@ -117,7 +115,7 @@ export async function showRendererCrashDialog(options: {
     win.show();
     const result = await dialog.showMessageBox(win, {
       type: "error",
-      title: "ZCode",
+      title: "Mythic-Harness",
       message: messages.message,
       detail: messages.detail,
       buttons: [messages.restart, messages.later],
@@ -191,8 +189,7 @@ async function clearAllDataAndRelaunch(options: {
     cancelId: 0,
     title: "Clear All Data",
     message: "确定要清除所有数据吗？",
-    detail:
-      "将删除 ~/.zcode/v2（配置、凭据、日志）和浏览器缓存（localStorage）。操作不可恢复，清除后应用将自动重启。",
+    detail: `将删除 ${options.credentialsDir}（配置、凭据、日志）和浏览器缓存（localStorage）。操作不可恢复，清除后应用将自动重启。`,
   });
   if (response !== 1) {
     return;
@@ -204,9 +201,9 @@ async function clearAllDataAndRelaunch(options: {
   const { rm } = await import("node:fs/promises");
   try {
     await rm(options.credentialsDir, { recursive: true, force: true });
-    options.logger.info("[clear-all-data] deleted ~/.zcode/v2");
+    options.logger.info("[clear-all-data] deleted", options.credentialsDir);
   } catch (error) {
-    options.logger.error("[clear-all-data] failed to delete ~/.zcode/v2:", error);
+    options.logger.error("[clear-all-data] failed to delete", options.credentialsDir, error);
   }
 
   for (const win of BrowserWindow.getAllWindows()) {
@@ -386,11 +383,11 @@ async function openCommunity(
   await shell.openExternal(communityUrl);
 }
 
-async function promptCustomZCodeEndpoint(
+async function promptCustomMythicHarnessEndpoint(
   targetWindow: BrowserWindow | null | undefined,
   currentValue: string,
 ): Promise<string | undefined> {
-  return showZCodeEndpointPromptWindow({
+  return showMythicHarnessEndpointPromptWindow({
     currentValue,
     parentWindow: targetWindow && !targetWindow.isDestroyed() ? targetWindow : undefined,
   });
@@ -404,13 +401,13 @@ function escapeHtmlAttribute(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
-function buildZCodeEndpointPromptHtml(currentValue: string): string {
+function buildMythicHarnessEndpointPromptHtml(currentValue: string): string {
   const value = escapeHtmlAttribute(currentValue);
   return `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>ZCode Endpoint</title>
+    <title>Mythic-Harness Endpoint</title>
     <style>
       :root { color-scheme: light dark; }
       body { margin: 0; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
@@ -423,7 +420,7 @@ function buildZCodeEndpointPromptHtml(currentValue: string): string {
   </head>
   <body>
     <form id="form">
-      <label for="endpoint">ZCode endpoint origin</label>
+      <label for="endpoint">Mythic-Harness endpoint origin</label>
       <input id="endpoint" value="${value}" placeholder="https://zcode.z.ai" spellcheck="false" />
       <div class="hint">Use an http or https origin, for example https://zcode.z.ai.</div>
       <div class="actions">
@@ -433,13 +430,13 @@ function buildZCodeEndpointPromptHtml(currentValue: string): string {
     </form>
     <script>
       const input = document.getElementById("endpoint");
-      const submit = (value) => { document.title = "zcode-endpoint-submit:" + encodeURIComponent(value); };
+      const submit = (value) => { document.title = "mythic-harness-endpoint-submit:" + encodeURIComponent(value); };
       document.getElementById("form").addEventListener("submit", (event) => {
         event.preventDefault();
         submit(input.value);
       });
       document.getElementById("cancel").addEventListener("click", () => {
-        document.title = "zcode-endpoint-cancel";
+        document.title = "mythic-harness-endpoint-cancel";
       });
       input.focus();
       input.select();
@@ -448,21 +445,21 @@ function buildZCodeEndpointPromptHtml(currentValue: string): string {
 </html>`;
 }
 
-function showZCodeEndpointPromptWindow(options: {
+function showMythicHarnessEndpointPromptWindow(options: {
   currentValue: string;
   parentWindow?: BrowserWindow;
 }): Promise<string | undefined> {
   return new Promise((resolve) => {
     let settled = false;
     const promptWindow = new BrowserWindow({
-      width: ZCODE_ENDPOINT_PROMPT_WIDTH,
-      height: ZCODE_ENDPOINT_PROMPT_HEIGHT,
+      width: MYTHIC_HARNESS_ENDPOINT_PROMPT_WIDTH,
+      height: MYTHIC_HARNESS_ENDPOINT_PROMPT_HEIGHT,
       parent: options.parentWindow,
       modal: Boolean(options.parentWindow),
       resizable: false,
       minimizable: false,
       maximizable: false,
-      title: "ZCode Endpoint",
+      title: "Mythic-Harness Endpoint",
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
@@ -483,40 +480,40 @@ function showZCodeEndpointPromptWindow(options: {
 
     promptWindow.on("closed", () => finish(undefined));
     promptWindow.on("page-title-updated", (event, title) => {
-      if (title === "zcode-endpoint-cancel") {
+      if (title === "mythic-harness-endpoint-cancel") {
         event.preventDefault();
         finish(undefined);
         return;
       }
-      if (!title.startsWith("zcode-endpoint-submit:")) {
+      if (!title.startsWith("mythic-harness-endpoint-submit:")) {
         return;
       }
       event.preventDefault();
-      finish(decodeURIComponent(title.slice("zcode-endpoint-submit:".length)));
+      finish(decodeURIComponent(title.slice("mythic-harness-endpoint-submit:".length)));
     });
 
     // Electron 菜单命令在主进程触发，调用 renderer 的 window.prompt 可能被禁用或没有焦点，表现为点击无反应。
     // 这里改为主进程创建受控 modal 输入窗，确保 Custom... 始终有可见交互入口。
     void promptWindow.loadURL(
       `data:text/html;charset=utf-8,${encodeURIComponent(
-        buildZCodeEndpointPromptHtml(options.currentValue),
+        buildMythicHarnessEndpointPromptHtml(options.currentValue),
       )}`,
     );
   });
 }
 
-async function setZCodeEndpointOverride(options: {
+async function setMythicHarnessEndpointOverride(options: {
   value: string | undefined;
-  settingService: { update(patch: { zcodeEndpointOrigin?: string | undefined }): Promise<void> };
-  onZCodeEndpointChanged: () => Promise<void> | void;
+  settingService: { update(patch: { mythicHarnessEndpointOrigin?: string | undefined }): Promise<void> };
+  onMythicHarnessEndpointChanged: () => Promise<void> | void;
   logger: { warn: (...args: unknown[]) => void };
 }) {
-  if (ZCODE_ENV === "production") {
+  if (MYTHIC_HARNESS_ENV === "production") {
     return;
   }
-  const normalized = options.value ? normalizeZCodeEndpointOrigin(options.value) : undefined;
-  await options.settingService.update({ zcodeEndpointOrigin: normalized });
-  await options.onZCodeEndpointChanged();
+  const normalized = options.value ? normalizeMythicHarnessEndpointOrigin(options.value) : undefined;
+  await options.settingService.update({ mythicHarnessEndpointOrigin: normalized });
+  await options.onMythicHarnessEndpointChanged();
 }
 
 async function persistDesktopZoomLevel(options: {
@@ -533,46 +530,17 @@ async function persistDesktopZoomLevel(options: {
   }
 }
 
-function toggleZCodeStdioTapDevProxy(options: {
+function toggleMythicHarnessStdioTapDevProxy(options: {
   logger: { info: (...args: unknown[]) => void };
-  updateZCodeStdioTapDevMenuState: () => void;
+  updateMythicHarnessStdioTapDevMenuState: () => void;
 }) {
-  const current = readZCodeStdioTapDevState();
-  const next = setZCodeStdioTapDevEnabled(!current.enabled);
-  options.updateZCodeStdioTapDevMenuState();
+  const current = readMythicHarnessStdioTapDevState();
+  const next = setMythicHarnessStdioTapDevEnabled(!current.enabled);
+  options.updateMythicHarnessStdioTapDevMenuState();
   options.logger.info("[stdio-tap] dev proxy toggled", {
     enabled: next.enabled,
     visible: next.visible,
     logDir: next.logDir,
-  });
-}
-
-function resolveChangelogUrl(
-  locale: Locale,
-  endpointOrigin = DEFAULT_ZCODE_ENDPOINT_ORIGIN,
-): string {
-  // 帮助菜单里的外链以前只有固定英文地址，切到中文界面后仍会落到英文 changelog。
-  // 这里统一收口到主进程按当前应用语言分流，避免菜单模板里手写分支后续再出现多处不一致。
-  const origin = buildZCodeEndpointUrls(endpointOrigin).origin;
-  return locale === "zh-CN" ? `${origin}/cn/changelog` : `${origin}/en/changelog`;
-}
-
-export async function openChangelog(
-  locale: Locale,
-  endpointOrigin = DEFAULT_ZCODE_ENDPOINT_ORIGIN,
-) {
-  await shell.openExternal(resolveChangelogUrl(locale, endpointOrigin));
-}
-
-async function resolveCurrentZCodeEndpointOrigin(settingService: {
-  get(): Promise<{ zcodeEndpointOrigin?: string }>;
-  envBaseOrigin?: string | null;
-}): Promise<string> {
-  const settings = await settingService.get();
-  return resolveZCodeEndpointOrigin({
-    env: ZCODE_ENV,
-    envBaseOrigin: settingService.envBaseOrigin,
-    overrideOrigin: settings.zcodeEndpointOrigin,
   });
 }
 
@@ -585,18 +553,17 @@ export async function executeDesktopCommand(options: {
     warn: (...args: unknown[]) => void;
     error: (...args: unknown[]) => void;
   };
-  updateZCodeStdioTapDevMenuState: () => void;
+  updateMythicHarnessStdioTapDevMenuState: () => void;
   onDesktopZoomChanged?: (zoomLevel: number) => Promise<void> | void;
-  onZCodeEndpointChanged: () => Promise<void> | void;
+  onMythicHarnessEndpointChanged: () => Promise<void> | void;
   onRelaunchApp: () => Promise<void>;
   beforeClearAllData: () => Promise<void>;
   settingService: {
-    get(): Promise<Pick<AppSettings, "zcodeEndpointOrigin" | "desktopZoomLevel">>;
+    get(): Promise<Pick<AppSettings, "mythicHarnessEndpointOrigin" | "desktopZoomLevel">>;
     update(
-      patch: Partial<Pick<AppSettings, "zcodeEndpointOrigin" | "desktopZoomLevel">>,
+      patch: Partial<Pick<AppSettings, "mythicHarnessEndpointOrigin" | "desktopZoomLevel">>,
     ): Promise<void>;
   };
-  zcodeEndpointEnvBaseOrigin?: string | null;
   credentialsDir: string;
   currentApplicationLocale: Locale;
   /** 远控诊断：向已配对手机拉取日志并导出（窗口 id 为命令来源窗口）。 */
@@ -683,21 +650,9 @@ export async function executeDesktopCommand(options: {
     case DesktopCommandIds.ShowAbout:
       await showAboutDialog(targetWindow ?? undefined, options.currentApplicationLocale);
       return;
-    case DesktopCommandIds.OpenChangelog:
-      await openChangelog(
-        options.currentApplicationLocale,
-        await resolveCurrentZCodeEndpointOrigin({
-          ...options.settingService,
-          envBaseOrigin: options.zcodeEndpointEnvBaseOrigin,
-        }),
-      );
-      return;
     case DesktopCommandIds.CheckForUpdates:
-      // 按产品身份而不是后端环境放行：生产后端的 Preview 同样没有更新器。
-      if (ZCODE_PRODUCT_FLAVOR === "production") {
+      if (MYTHIC_HARNESS_AUTO_UPDATE_ENABLED) {
         checkForUpdateMenuClick(targetWindow);
-      } else {
-        options.logger.info("[auto-update] Preview 已禁用手动更新检查");
       }
       return;
     case DesktopCommandIds.RelaunchApp:
@@ -725,57 +680,57 @@ export async function executeDesktopCommand(options: {
     case DesktopCommandIds.OpenResourceManager:
       openResourceManager();
       return;
-    case DesktopCommandIds.ToggleZCodeStdioTapDevProxy:
-      toggleZCodeStdioTapDevProxy({
+    case DesktopCommandIds.ToggleMythicHarnessStdioTapDevProxy:
+      toggleMythicHarnessStdioTapDevProxy({
         logger: options.logger,
-        updateZCodeStdioTapDevMenuState: options.updateZCodeStdioTapDevMenuState,
+        updateMythicHarnessStdioTapDevMenuState: options.updateMythicHarnessStdioTapDevMenuState,
       });
       return;
-    case DesktopCommandIds.SetZCodeEndpointProduction:
-      await setZCodeEndpointOverride({
-        value: DEFAULT_ZCODE_ENDPOINT_ORIGIN,
+    case DesktopCommandIds.SetMythicHarnessEndpointProduction:
+      await setMythicHarnessEndpointOverride({
+        value: DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
         settingService: options.settingService,
-        onZCodeEndpointChanged: options.onZCodeEndpointChanged,
+        onMythicHarnessEndpointChanged: options.onMythicHarnessEndpointChanged,
         logger: options.logger,
       });
       return;
-    case DesktopCommandIds.SetZCodeEndpointTest:
-      await setZCodeEndpointOverride({
-        value: TEST_ZCODE_ENDPOINT_ORIGIN,
+    case DesktopCommandIds.SetMythicHarnessEndpointTest:
+      await setMythicHarnessEndpointOverride({
+        value: TEST_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
         settingService: options.settingService,
-        onZCodeEndpointChanged: options.onZCodeEndpointChanged,
+        onMythicHarnessEndpointChanged: options.onMythicHarnessEndpointChanged,
         logger: options.logger,
       });
       return;
-    case DesktopCommandIds.SetZCodeEndpointCustom: {
+    case DesktopCommandIds.SetMythicHarnessEndpointCustom: {
       const current =
-        (await options.settingService.get()).zcodeEndpointOrigin ?? DEFAULT_ZCODE_ENDPOINT_ORIGIN;
-      const value = await promptCustomZCodeEndpoint(targetWindow, current);
+        (await options.settingService.get()).mythicHarnessEndpointOrigin ?? DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN;
+      const value = await promptCustomMythicHarnessEndpoint(targetWindow, current);
       if (!value) {
         return;
       }
       try {
-        await setZCodeEndpointOverride({
+        await setMythicHarnessEndpointOverride({
           value,
           settingService: options.settingService,
-          onZCodeEndpointChanged: options.onZCodeEndpointChanged,
+          onMythicHarnessEndpointChanged: options.onMythicHarnessEndpointChanged,
           logger: options.logger,
         });
       } catch (error) {
         await showMessageBoxWithOptionalParent(targetWindow, {
           type: "error",
-          title: "ZCode Endpoint",
+          title: "Mythic-Harness Endpoint",
           message: "Endpoint 无效",
           detail: error instanceof Error ? error.message : String(error),
         });
       }
       return;
     }
-    case DesktopCommandIds.ResetZCodeEndpoint:
-      await setZCodeEndpointOverride({
+    case DesktopCommandIds.ResetMythicHarnessEndpoint:
+      await setMythicHarnessEndpointOverride({
         value: undefined,
         settingService: options.settingService,
-        onZCodeEndpointChanged: options.onZCodeEndpointChanged,
+        onMythicHarnessEndpointChanged: options.onMythicHarnessEndpointChanged,
         logger: options.logger,
       });
       return;

@@ -12,6 +12,8 @@ export const PRIVATE_BUILD_DEFAULTS_PATH = resolve(
 );
 
 const ENABLED_VALUES = new Set(["1", "true", "yes"]);
+// The default feed currently serves ZCode releases. Lift the pause once Mythic-Harness has a release feed.
+const DESKTOP_AUTO_UPDATE_PAUSED = true;
 
 async function readPrivateDefaults(path) {
   try {
@@ -39,18 +41,18 @@ export async function resolveBuildTimeConfig(
 ) {
   const defaults = await readPrivateDefaults(defaultsPath);
   return {
-    armsRumEndpoint: pickValue(env, defaults, "ZCODE_ARMS_RUM_ENDPOINT"),
-    telemetryReportEndpoint: pickValue(env, defaults, "ZCODE_TELEMETRY_REPORT_ENDPOINT"),
-    autoUpdateEnabled: ENABLED_VALUES.has(
-      pickValue(env, defaults, "ZCODE_AUTO_UPDATE").toLowerCase(),
-    ),
+    armsRumEndpoint: pickValue(env, defaults, "MYTHIC_HARNESS_ARMS_RUM_ENDPOINT"),
+    telemetryReportEndpoint: pickValue(env, defaults, "MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT"),
+    autoUpdateEnabled:
+      !DESKTOP_AUTO_UPDATE_PAUSED &&
+      ENABLED_VALUES.has(pickValue(env, defaults, "MYTHIC_HARNESS_AUTO_UPDATE").toLowerCase()),
   };
 }
 
 export function createBuildTimeConfigDefines(config) {
   return {
-    __ZCODE_ARMS_RUM_ENDPOINT__: JSON.stringify(config.armsRumEndpoint),
-    __ZCODE_TELEMETRY_REPORT_ENDPOINT__: JSON.stringify(config.telemetryReportEndpoint),
-    __ZCODE_AUTO_UPDATE_ENABLED__: JSON.stringify(config.autoUpdateEnabled),
+    __MYTHIC_HARNESS_ARMS_RUM_ENDPOINT__: JSON.stringify(config.armsRumEndpoint),
+    __MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT__: JSON.stringify(config.telemetryReportEndpoint),
+    __MYTHIC_HARNESS_AUTO_UPDATE_ENABLED__: JSON.stringify(config.autoUpdateEnabled),
   };
 }

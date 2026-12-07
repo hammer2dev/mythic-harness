@@ -1,4 +1,4 @@
-import type { Event } from "@zcode/rpc";
+import type { Event } from "@mythic-harness/rpc";
 import type {
   ManagedWorktreeCreation,
   ManagedWorktreeCreationSettlement,
@@ -6,9 +6,9 @@ import type {
   ManagedWorktreeError,
   ManagedWorktreeStartRefs,
   RemoveManagedWorktreeResult,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
-import type { CommandEnvelope } from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
+import type { CommandEnvelope } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 export interface ManagedWorktreeGroup {

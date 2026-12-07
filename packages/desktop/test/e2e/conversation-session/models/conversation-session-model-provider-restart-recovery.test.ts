@@ -1,4 +1,4 @@
-import { TID_V4_COMPOSER_INPUT, TID_V4_COMPOSER_SEND } from "@zcode/shared/test-ids";
+import { TID_V4_COMPOSER_INPUT, TID_V4_COMPOSER_SEND } from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   setInputValueByTestIdDom,

@@ -2,7 +2,7 @@ import { openStatusCapsule } from "#e2e/helpers/status-capsule";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setRendererViewport, clearRendererViewport } from "#e2e/helpers/renderer-viewport";
-import { TID_TASK_NEW_BUTTON } from "@zcode/shared/test-ids";
+import { TID_TASK_NEW_BUTTON } from "@mythic-harness/shared/test-ids";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   E2E_REPLY_TOKEN,
@@ -15,7 +15,7 @@ import {
   waitForV4ConversationState,
 } from "#e2e/helpers/v4-conversation";
 
-const artifactDir = resolve(process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/composer-width");
+const artifactDir = resolve(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/composer-width");
 let completedTaskId: string;
 
 const WIDE_VIEWPORT = { width: 1800, height: 1000 };

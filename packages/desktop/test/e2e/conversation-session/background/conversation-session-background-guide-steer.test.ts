@@ -1,4 +1,4 @@
-import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import { TID_V4_COMPOSER_INPUT } from "@mythic-harness/shared/test-ids";
 import { clearAppData, readSettings } from "#e2e/helpers/desktop-app";
 import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
@@ -38,7 +38,7 @@ describe("会话区 Background Guide Steer E2E", () => {
     this.timeout(BACKGROUND_GUIDE_STEER_TIMEOUT_MS);
 
     await prepareV4ConversationE2E();
-    expect((await readSettings()).zcodeInteractionBehavior).toBe("guide");
+    expect((await readSettings()).mythicHarnessInteractionBehavior).toBe("guide");
     await startNewV4Draft();
 
     const runId = Date.now();

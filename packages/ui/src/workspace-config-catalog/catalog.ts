@@ -1,6 +1,6 @@
 import type { ConfigCatalogSnapshot, ConfigWorkspaceTarget } from "@/workspace-config-catalog/contract.js";
 
-export { readProjectCatalog as readConfigCatalog } from "@zcode/services";
+export { readProjectCatalog as readConfigCatalog } from "@mythic-harness/services";
 
 export function projectConfigTargets(
   snapshot: ConfigCatalogSnapshot,

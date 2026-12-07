@@ -17,6 +17,14 @@
       "syntheticReason": "标题不属于运行时 scope 边界，只需与父/child 请求隔离。"
     },
     {
+      "id": "browser-subagent-parent-wait",
+      "description": "首次请求中 Node REPL 仍在连接时，等待实际 MCP server 就绪。",
+      "kind": "main",
+      "source": "synthetic",
+      "timingPolicy": "fast-text",
+      "syntheticReason": "复用实际 WaitForMcpServers 行为，使慢启动的 Node REPL 在打开真实浏览器 Tab 前完成加载。"
+    },
+    {
       "id": "browser-subagent-parent-init",
       "description": "主 Agent 初始化 Browser runtime、打开自己的 Tab 并写入 parent-before。",
       "kind": "main",

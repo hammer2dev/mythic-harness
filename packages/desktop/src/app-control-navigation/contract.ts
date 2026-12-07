@@ -1,7 +1,7 @@
-import type { AppControlNavigationPort } from "@zcode/services/node";
+import type { AppControlNavigationPort } from "@mythic-harness/services/node";
 import { z } from "zod";
 
-export const APP_NAVIGATION_IPC = "zcode:app-control-navigation";
+export const APP_NAVIGATION_IPC = "mythic-harness:app-control-navigation";
 const identifier = z.string().min(1).max(4096);
 const targetSchema = z.strictObject({
   workspacePath: identifier,
@@ -48,8 +48,8 @@ export const appNavigationRendererIpcSchema = z.discriminatedUnion("type", [
 
 export type AppNavigationOpenInput = Parameters<AppControlNavigationPort["openSession"]>[0];
 export type AppNavigationResult = Awaited<ReturnType<AppControlNavigationPort["openSession"]>>;
-import type { AppNavigationTarget } from "@zcode/shared";
-export type { AppNavigationTarget } from "@zcode/shared";
+import type { AppNavigationTarget } from "@mythic-harness/shared";
+export type { AppNavigationTarget } from "@mythic-harness/shared";
 export type AppNavigationHostMessage =
   | {
       type: "app-navigation-open";

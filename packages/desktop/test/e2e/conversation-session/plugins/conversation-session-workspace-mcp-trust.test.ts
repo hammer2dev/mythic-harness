@@ -13,7 +13,7 @@ import {
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_PAGE,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -29,7 +29,7 @@ import { setPluginPresentation } from "#e2e/helpers/plugin-management-lifecycle"
 const paths = getE2EAppDataPaths();
 const name = "e2e_workspace_mcp_trust";
 const marker = join(paths.workspace, ".mcp-trust-wire.ndjson");
-const configPath = join(paths.workspace, ".zcode", "config.json");
+const configPath = join(paths.workspace, ".mythic-harness", "config.json");
 const trustPath = join(paths.storageRoot, "security", "workspace-mcp-trust-v1.json");
 const rowId = testId(TID_MCP_SERVER_ROW, name);
 const pendingTriggerId = "v4-workspace-mcp-pending-trigger";
@@ -150,7 +150,7 @@ async function reviewTrustCode() {
 
 describe("WMT-01 workspace MCP manual trust", () => {
   afterEach(async function () {
-    const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
+    const artifactDir = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR;
     if (artifactDir && this.currentTest?.state === "failed") {
       const caseMarker = this.currentTest.title.match(/^WMT-\d+/u)?.[0] ?? "WMT-01";
       await browser.saveScreenshot(join(artifactDir, `${caseMarker}-desktop-failure.png`));
@@ -191,7 +191,7 @@ describe("WMT-01 workspace MCP manual trust", () => {
       },
     };
     await writeFile(configPath, JSON.stringify(config));
-    const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
+    const artifactDir = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR;
     if (!artifactDir) throw new Error("isolated artifact directory required");
     await setPluginPresentation({ locale: "zh-CN", theme: "zai-light", width: 1280, height: 660 });
     // 录屏只是证据；无 ffmpeg 的 runner 上不能把编码失败记成行为失败。
@@ -352,7 +352,7 @@ describe("WMT-01 workspace MCP manual trust", () => {
   });
   it("WMT-03: deleting the final project entry exposes a trustable fallback beside invalid config", async function () {
     this.timeout(180_000);
-    const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
+    const artifactDir = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR;
     if (!artifactDir) throw new Error("isolated artifact directory required");
     const fallbackName = "e2e_workspace_mcp_fallback";
     const fallbackRowId = testId(TID_MCP_SERVER_ROW, fallbackName);

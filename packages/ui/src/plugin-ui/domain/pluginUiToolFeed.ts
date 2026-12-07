@@ -1,6 +1,6 @@
-import type { McpAppsToolResultPayload } from "@zcode/shared/mcp-apps";
-import { MCP_APPS_TRUNCATED_META_KEY } from "@zcode/shared/mcp-apps";
-import type { ConversationRow, ToolCallRow } from "@zcode/shared/zcode-protocol-v4";
+import type { McpAppsToolResultPayload } from "@mythic-harness/shared/mcp-apps";
+import { MCP_APPS_LEGACY_TRUNCATED_META_KEY, MCP_APPS_TRUNCATED_META_KEY } from "@mythic-harness/shared/mcp-apps";
+import type { ConversationRow, ToolCallRow } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import type { PluginUiPresentation } from "../contract.js";
 import { parseJsonText, readPluginUiPresentation } from "./readPluginUiPresentation.js";
 
@@ -51,9 +51,15 @@ export function buildPluginUiToolResult(
       : [];
   const baseMeta =
     typeof meta === "object" && meta !== null ? (meta as Record<string, unknown>) : {};
-  // H12：超限字段已被 agent 省略；页面从 _meta["zcode/truncated"].bytes 得知并可用 tools/call 重取。
+  // H12：超限字段已被 agent 省略；页面从 _meta 的截断标记得知并可用 tools/call 重取。
+  // 旧版插件仍读改名前的键，这里同时写入两套键。
+  const truncatedMeta = { bytes: presentation.truncatedBytes ?? 0 };
   const mergedMeta = presentation.truncated
-    ? { ...baseMeta, [MCP_APPS_TRUNCATED_META_KEY]: { bytes: presentation.truncatedBytes ?? 0 } }
+    ? {
+        ...baseMeta,
+        [MCP_APPS_TRUNCATED_META_KEY]: truncatedMeta,
+        [MCP_APPS_LEGACY_TRUNCATED_META_KEY]: truncatedMeta,
+      }
     : baseMeta;
   return {
     content,

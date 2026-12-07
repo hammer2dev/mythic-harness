@@ -12,7 +12,7 @@ import { stageE2EAppOutput } from "./e2e-app-output-stage.js";
  * 官方插件模板用于各运行 HOME 的缓存准备。
  */
 
-const COMPLETE_MARKER = ".zcode-e2e-snapshot-complete";
+const COMPLETE_MARKER = ".mythic-harness-e2e-snapshot-complete";
 const KEEP_SNAPSHOTS = 3;
 
 /** 目录内容签名：相对路径 + 大小 + 修改时间。不读文件内容，Windows 上 6700 个文件约 0.3s */

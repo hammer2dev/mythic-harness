@@ -33,7 +33,7 @@ const spawnArgsSource = `module.exports = options => {
 `;
 
 async function makeRoot(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "zcode-bundled-npm-"));
+  const root = await mkdtemp(join(tmpdir(), "mythic-harness-bundled-npm-"));
   roots.push(root);
   return root;
 }
@@ -63,8 +63,9 @@ async function createFakeNpmTarball(
   await writeFile(join(packageRoot, "node_modules", "dep", "index.js"), "// dep");
   await mkdir(join(packageRoot, ...spawnArgsSegments.slice(0, -1)), { recursive: true });
   await writeFile(join(packageRoot, ...spawnArgsSegments), options.spawnSource ?? spawnArgsSource);
-  const tarballPath = join(root, "npm.tgz");
-  await execFileAsync("tar", ["-czf", tarballPath, "-C", sourceRoot, "package"]);
+  const tarballName = "npm.tgz";
+  const tarballPath = join(root, tarballName);
+  await execFileAsync("tar", ["-czf", tarballName, "-C", "source", "package"], { cwd: root });
   const integrity = `sha512-${createHash("sha512")
     .update(await readFile(tarballPath))
     .digest("base64")}`;

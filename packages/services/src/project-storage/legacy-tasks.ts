@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { resolveWorkspaceKey } from "@zcode/shared";
+import { resolveWorkspaceKey } from "@mythic-harness/shared";
 import { tableExists } from "#src/project-storage/schema.js";
 
 export const HANDOFF_DELETE = 1;

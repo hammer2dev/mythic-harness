@@ -34,7 +34,7 @@ describe("GUC Gen UI input context", () => {
   before(async () => {
     server = await startUpstreamReplayServer({
       artifactPath: resolve(
-        process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts",
+        process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? ".e2e-artifacts",
         "gen-ui-provider.json",
       ),
       fixturePaths: [resolve(`test/e2e/fixtures/upstream/conversation-session/${NAME}.json`)],
@@ -93,7 +93,7 @@ describe("GUC Gen UI input context", () => {
     expect(queueText).not.toContain("untrusted_gen_ui_state");
     expect(queueText).not.toContain("GEN_UI_QUEUED");
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts", "gen-ui-queue.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? ".e2e-artifacts", "gen-ui-queue.png"),
     );
     await clickPageState("later", "GEN_UI_LATER");
     await releaseControlledReplay("gen-ui-hold");

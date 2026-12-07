@@ -1,10 +1,10 @@
-import type { ModelConfigObject, ProviderSettingsCreateInput } from "@zcode/provider";
+import type { ModelConfigObject, ProviderSettingsCreateInput } from "@mythic-harness/provider";
 import {
   TID_MODEL_PROVIDER_ADD_PROVIDER_BUTTON,
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_MODEL_PROVIDER_TEMPLATE_BACK_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   ArrowLeft,
   LoaderCircle,
@@ -35,7 +35,7 @@ import {
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
 import { useModelProviders } from "@/hooks/useModelProviders.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import {
   getProviderFormLabel,
   type ProviderSettingsFormModel,
@@ -82,7 +82,7 @@ function ModelProviderSectionContent({
   onConsumePendingModelProviderTarget,
   ...target
 }: ModelProviderSectionProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const { dismissFeedback, showFeedback } = useProviderDetailFeedback();
   const connection = useModelProviders(target);
   const { previewPersonalProvider, saveProvider } = connection;
@@ -589,7 +589,7 @@ function ProviderDirectory({
   onDelete(provider: ProviderSettingsFormProvider): void;
   onToggle(provider: ProviderSettingsFormProvider, enabled: boolean): void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   if (!providers.length) {
     return (
       <p className="py-8 text-center text-ui-base text-foreground-subtle">

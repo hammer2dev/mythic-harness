@@ -33,22 +33,22 @@
       "id": "upstream-background-notification-batch-child-one",
       "kind": "subagent",
       "source": "synthetic",
-      "timingPolicy": "delayed-text",
-      "syntheticReason": "六秒延迟为父 launch turn terminal 后的 provider child request admission + V4 canStop=false 稳定采样留出可观测窗口，同时让第一条 notification 明确先于其余两条完成。"
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "主会话回到空闲、三个后台请求均已开始后，由测试放行第一条后台响应。"
     },
     {
       "id": "upstream-background-notification-batch-child-two",
       "kind": "subagent",
       "source": "synthetic",
-      "timingPolicy": "delayed-text",
-      "syntheticReason": "八秒延迟把第二条 notification 放进第一条 provider request 的 in-flight 窗口。"
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "首条通知的模型请求等待放行时完成第二个后台任务。"
     },
     {
       "id": "upstream-background-notification-batch-child-three",
       "kind": "subagent",
       "source": "synthetic",
-      "timingPolicy": "delayed-text",
-      "syntheticReason": "八点五秒延迟让第三条 notification 同样进入 in-flight 窗口，并晚于第二条 admission。"
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "首条通知的模型请求等待放行时完成第三个后台任务。"
     },
     {
       "id": "upstream-background-notification-batch-auto-compact",
@@ -61,8 +61,8 @@
       "id": "upstream-background-notification-batch-first-consumed",
       "kind": "main",
       "source": "synthetic",
-      "timingPolicy": "delayed-text",
-      "syntheticReason": "五秒受控延迟让第二、三条 child completion 在该 request 处理中进入 pending queue。 验证来源提示及非用户授权边界。 每条新轮通知各包一对 system-reminder，MCS 开关下均保持 user。 CLI 实际统计的 Messages 字符增量包含通知全文且只计一次，静态上下文分类保持不变，并核对 V4 面板中的 Messages 占比。"
+      "timingPolicy": "controlled-stream",
+      "syntheticReason": "等另外两个后台任务均显示完成后放行首条通知响应，下一轮应合并消费两条通知。"
     },
     {
       "id": "upstream-background-notification-batch-post-first-compact",

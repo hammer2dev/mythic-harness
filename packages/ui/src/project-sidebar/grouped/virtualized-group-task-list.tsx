@@ -1,5 +1,5 @@
 import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
-import type { ProjectTask as ZCodeTaskMeta } from "@/project-sidebar/contract.js";
+import type { ProjectTask as MythicHarnessTaskMeta } from "@/project-sidebar/contract.js";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
@@ -62,23 +62,23 @@ export function VirtualizedGroupedTaskList({
   activeDragTaskKey,
   tooltipsDisabled,
 }: {
-  tasks: ZCodeTaskMeta[];
+  tasks: MythicHarnessTaskMeta[];
   groupId: string;
   groups: TaskGroupMenuItem[];
   activeWorkspacePath: string;
   activeWorkspaceKey?: string;
   activeTaskId: string | null;
-  getTaskAttachmentSessionId: (task: ZCodeTaskMeta) => string | undefined;
-  getTaskWorkspaceLabel: (task: ZCodeTaskMeta) => string;
+  getTaskAttachmentSessionId: (task: MythicHarnessTaskMeta) => string | undefined;
+  getTaskWorkspaceLabel: (task: MythicHarnessTaskMeta) => string;
   onSelectTask: (workspacePath: string, taskId: string, _unused?: string) => void;
-  onCloseTask: (task: ZCodeTaskMeta) => void;
-  onOpenFileTree?: (task: ZCodeTaskMeta) => void;
-  onMoveTaskToGroup: (task: ZCodeTaskMeta, groupId: string | null) => void;
-  onMoveTaskToTop: (task: ZCodeTaskMeta) => void;
-  onTogglePinTask: (task: ZCodeTaskMeta) => void;
-  onStartRenameTask: (task: ZCodeTaskMeta) => void;
-  onArchiveTask: (task: ZCodeTaskMeta) => void;
-  onMarkTaskAsUnread: (task: ZCodeTaskMeta) => void;
+  onCloseTask: (task: MythicHarnessTaskMeta) => void;
+  onOpenFileTree?: (task: MythicHarnessTaskMeta) => void;
+  onMoveTaskToGroup: (task: MythicHarnessTaskMeta, groupId: string | null) => void;
+  onMoveTaskToTop: (task: MythicHarnessTaskMeta) => void;
+  onTogglePinTask: (task: MythicHarnessTaskMeta) => void;
+  onStartRenameTask: (task: MythicHarnessTaskMeta) => void;
+  onArchiveTask: (task: MythicHarnessTaskMeta) => void;
+  onMarkTaskAsUnread: (task: MythicHarnessTaskMeta) => void;
   activeDragTaskKey?: string | null;
   tooltipsDisabled?: boolean;
 }) {
@@ -153,7 +153,7 @@ export function VirtualizedGroupedTaskList({
   const measureElement = rowVirtualizer.measureElement;
 
   const renderTask = useCallback(
-    (task: ZCodeTaskMeta) => (
+    (task: MythicHarnessTaskMeta) => (
       <GroupedTaskItem
         key={taskKey(task)}
         task={task}

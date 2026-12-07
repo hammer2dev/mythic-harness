@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import type { DynamicWorkflowClientConfig } from "@zcode/shared";
-import type { ICodingPlanSubscriptionService } from "@zcode/services";
+import type { DynamicWorkflowClientConfig } from "@mythic-harness/shared";
+import type { ICodingPlanSubscriptionService } from "@mythic-harness/services";
 import { logger } from "@/logger.js";
 
 // ============================================================

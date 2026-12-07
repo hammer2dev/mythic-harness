@@ -1,6 +1,6 @@
-import type { ZCodeTaskMeta } from "@zcode/shared";
-import { getTaskMeta, useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
-import { mergeTaskMetaCandidates } from "@/lib/zcodeTaskMetaMerge.js";
+import type { MythicHarnessTaskMeta } from "@mythic-harness/shared";
+import { getTaskMeta, useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
+import { mergeTaskMetaCandidates } from "@/lib/mythicHarnessTaskMetaMerge.js";
 import {
   applyTaskQueryCacheMutation,
   updateTaskQueryCacheTaskMetaPreservingMembership,
@@ -15,7 +15,7 @@ const ABSENT_MEMBERSHIP: TaskListMembershipState = {
   archived: true,
 };
 
-function sortTasksByUpdatedAt(tasks: readonly ZCodeTaskMeta[]): ZCodeTaskMeta[] {
+function sortTasksByUpdatedAt(tasks: readonly MythicHarnessTaskMeta[]): MythicHarnessTaskMeta[] {
   return [...tasks].sort((left, right) => {
     if (right.updatedAt !== left.updatedAt) {
       return right.updatedAt - left.updatedAt;
@@ -29,14 +29,14 @@ function sortTasksByUpdatedAt(tasks: readonly ZCodeTaskMeta[]): ZCodeTaskMeta[] 
 
 export function syncTaskMetaToTaskCaches(params: {
   workspacePath: string;
-  task: ZCodeTaskMeta;
+  task: MythicHarnessTaskMeta;
   membership?: TaskListMembershipState;
   forceInsertMembership?: boolean;
   ensureInWorkspaceTaskCache?: boolean;
   preserveListMembership?: boolean;
   applyQueryCacheMutation?: boolean;
 }): void {
-  const store = useZCodeSessionStore.getState();
+  const store = useMythicHarnessSessionStore.getState();
   const workspaceState = store.getWorkspaceState(params.workspacePath, undefined);
   const previousTask = getTaskMeta(workspaceState, params.task.taskId);
   const queryTask =
@@ -102,7 +102,7 @@ export function syncTaskMetaToTaskCaches(params: {
 
 export function insertTaskIntoTaskCaches(params: {
   workspacePath: string;
-  task: ZCodeTaskMeta;
+  task: MythicHarnessTaskMeta;
   membership: TaskListMembershipState;
 }): void {
   // Bugfix: 新建/fork/远控 shared-host 创建 task 都应走同一条“无 -> 有”成员变更。

@@ -4,7 +4,7 @@ Host projectService 的 readTree 决定任务行集合、项目归属和 CLI 事
 
 `ProjectDirectoryProvider` 是工作区内项目树和排序偏好的唯一 UI owner。设置页、输入框和侧栏共用该目录。session 标题只订阅项目选择所需的投影，顶部导航与列表标题不订阅项目展开偏好或任务活动。无 Provider 的嵌入场景返回 null。
 
-SCT03 显式 App 导航通过桌面平台的单窗口请求进入 `useProjectTaskNavigation`，复用任务行的选择入口和已读规则。观察到导航提交且活动工作区路径、任务 ID 与目标一致后，才返回 `opened`。取消、卸载、请求被替换或选择未提交返回 `unavailable`。当前目录缺少任务时返回 `project.task-not-found`。见 [App 控制设计](../../../../docs/architecture/zcode-app-control-design.md)。
+SCT03 显式 App 导航通过桌面平台的单窗口请求进入 `useProjectTaskNavigation`，复用任务行的选择入口和已读规则。观察到导航提交且活动工作区路径、任务 ID 与目标一致后，才返回 `opened`。取消、卸载、请求被替换或选择未提交返回 `unavailable`。当前目录缺少任务时返回 `project.task-not-found`。见 [App 控制设计](../../../../docs/architecture/mythic-harness-app-control-design.md)。
 
 自动未读由项目目录 owner 处理。后台完成事件来自 Window Controller，未提供该能力时订阅工作区任务事件。前台查看以已提交的工作区路径和任务 ID 为准。离开前台时补写未读，重新查看时按写回的 `unreadAt` 做条件清除。见 [任务未读](../../../../docs/ui/task-unread-state.md)。
 
@@ -63,6 +63,6 @@ Composer 头部通过 `ProjectComposerMenu.showEditProject` 启用当前项目�
 
 工作区和设置页共用一级导航栏。侧栏提供入口展示、选中态和导航意图，当前模块由工作区或设置页各自的路由状态决定。自定义分区的归属、顺序和折叠偏好由侧栏状态统一保存。
 
-## Mythic Harness 4.0 项目表单和分区
+## Mythic-Harness 4.0 项目表单和分区
 
 项目编辑要求主目录，保存前可增删附加目录和更换主目录。自定义分区只影响项目列表。分区归属按项目键保存，取消置顶时恢复原归属。

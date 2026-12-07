@@ -1,8 +1,8 @@
-import { resolvePreinstalledToolsRelease } from "@zcode/shared/preinstalled-tools";
-import { resolvePreinstalledToolsBinDir } from "@zcode/shared/preinstalled-tools/node";
-import { ZCODE_PRODUCT_FLAVOR, resolveZCodeRuntimeEnv } from "@zcode/shared";
-import { createCredentialCipherBridge } from "@zcode/shared/credential-security";
-import { createAgentApplications } from "@zcode/services/agent-applications/node";
+import { resolvePreinstalledToolsRelease } from "@mythic-harness/shared/preinstalled-tools";
+import { resolvePreinstalledToolsBinDir } from "@mythic-harness/shared/preinstalled-tools/node";
+import { MYTHIC_HARNESS_PRODUCT_FLAVOR, resolveMythicHarnessRuntimeEnv } from "@mythic-harness/shared";
+import { createCredentialCipherBridge } from "@mythic-harness/shared/credential-security";
+import { createAgentApplications } from "@mythic-harness/services/agent-applications/node";
 import { join } from "node:path";
 /* eslint-disable max-lines -- Host 入口集中维护窗口 Host 初始化、消息处理和资源回收，拆分会扩大启动/关闭回归面。 */
 /**
@@ -28,7 +28,7 @@ import {
   type IChannelServer,
   LoggingChannelServer,
   NetworkTelemetryChannelServer,
-} from "@zcode/rpc";
+} from "@mythic-harness/rpc";
 import { registerHostNetworkTelemetry, stopHostNetworkTelemetry } from "./hostNetworkTelemetry.js";
 import { registerHostServiceResourceTelemetry } from "./hostServiceResourceTelemetry.js";
 import { reportHostSessionCreate } from "./hostSessionCreateTelemetry.js";
@@ -38,8 +38,8 @@ import {
   appNavigationResultMessageSchema,
 } from "#src/app-control-navigation/host.js";
 import { materializeBrowserRecordingArtifact } from "./browserRecordingArtifactMaterializer.js";
-import { mainToExtensionWindowMessageSchema } from "@zcode/shared/extension-host";
-import { ServiceCollection, IBotsService, IProjectService, IModelSelectionService, IExtensionsService, IExtensionViewsService, IExtensionGrantsService, IPluginManagementService, IWindowControllerService, IZCodeAgentService, IZCodeTaskService, IZCodeSessionService, ICuaPipSessionService, createZCodeAgentConnectionScope, collectServiceMemoryDiagnostics } from "@zcode/services";
+import { mainToExtensionWindowMessageSchema } from "@mythic-harness/shared/extension-host";
+import { ServiceCollection, IBotsService, IProjectService, IModelSelectionService, IExtensionsService, IExtensionViewsService, IExtensionGrantsService, IPluginManagementService, IWindowControllerService, IMythicHarnessAgentService, IMythicHarnessTaskService, IMythicHarnessSessionService, ICuaPipSessionService, createMythicHarnessAgentConnectionScope, collectServiceMemoryDiagnostics } from "@mythic-harness/services";
 import {
   createLocalServices,
   createAccountGroupsService,
@@ -56,33 +56,33 @@ import {
   type WindowHostExtensions,
   getAppConfigDir,
   getCredentialsFilePath,
-  getZCodeDataRootDir,
+  getMythicHarnessDataRootDir,
   type HostApiNetworkTransport,
-} from "@zcode/services/node";
+} from "@mythic-harness/services/node";
 import { createHostResourceUsageResponder } from "./hostResourceUsage.js";
 import {
   CREDENTIAL_KEY_SHARE_UNAVAILABLE_ERROR_CODE,
   HostMessageTypes,
   HostResponseTypes,
   formatLogPrefix,
-  formatZCodeHostProcessName,
+  formatMythicHarnessHostProcessName,
   formatZodError,
   resolveWorkspaceKey,
   formatModelPickerValue,
-  type ZCodeTaskMeta,
+  type MythicHarnessTaskMeta,
   type TraceId,
-  type ZCodeTaskMode,
+  type MythicHarnessTaskMode,
   type WindowHostAttachmentScope,
-  type ZCodeAutomation,
-  type ZCodeAutomationRun,
-  type ZCodeAutomationRunOutcome,
+  type MythicHarnessAutomation,
+  type MythicHarnessAutomationRun,
+  type MythicHarnessAutomationRunOutcome,
   type ModelSelection,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import {
   parseHostIncomingMessageEvent,
   rejectUnavailableAttachedServicePort,
 } from "./hostMessagePortGuard.js";
-import type { Locale } from "@zcode/shared";
+import type { Locale } from "@mythic-harness/shared";
 import { wrapElectronPort } from "./electronPort.js";
 import { createTaskRealtimeBridgeForHostInit } from "./taskRealtimeBridge.js";
 import { resolveRpcLogLevel } from "./rpcLogLevel.js";
@@ -122,8 +122,8 @@ let windowHostAgentApplications: ReturnType<typeof createAgentApplications> | un
 const hostNetworkCapture = createHostNetworkCapture(parentPort);
 
 // 进程检索体验优化：host 由 utilityProcess 拉起时外壳仍是 Electron Helper，
-// 这里根据 main 传入的窗口 label 补一层稳定的 zcode-* title，方便系统进程列表过滤。
-process.title = formatZCodeHostProcessName(process.env["ZCODE_PROCESS_LABEL"]);
+// 这里根据 main 传入的窗口 label 补一层稳定的 mythic-harness-* title，方便系统进程列表过滤。
+process.title = formatMythicHarnessHostProcessName(process.env["MYTHIC_HARNESS_PROCESS_LABEL"]);
 
 type HostLogLevel = "info" | "warn" | "error";
 
@@ -229,7 +229,7 @@ let activeServices: ServiceCollection | null = null;
 let windowHostExtensions: WindowHostExtensions | null = null;
 
 /**
- * Main 推送的实时界面语言，供 ZCode endpoint 请求的 X-Client-Language。
+ * Main 推送的实时界面语言，供 MythicHarness endpoint 请求的 X-Client-Language。
  * setting.json 写入可能滞后或失败，也不能代表当前界面，所以只认 Main 的 InitLocal 初值与变更。
  */
 let applicationLocale: Locale | undefined;
@@ -285,7 +285,7 @@ console.error = (...args: unknown[]) => {
 };
 
 function writeHostLog(level: HostLogLevel, ...args: unknown[]): void {
-  const prefix = formatLogPrefix("zcode-host", process.pid);
+  const prefix = formatLogPrefix("mythic-harness-host", process.pid);
   const consoleFn =
     level === "error" ? rawConsole.error : level === "warn" ? rawConsole.warn : rawConsole.log;
   consoleFn(prefix, ...args);
@@ -308,7 +308,7 @@ function createFullFeedbackLogArchiveViaMain(
       onProgress: options?.onProgress,
     });
     // 问题反馈以前在 host service 内走 compactLogArchive 的 full fallback，
-    // 收集范围和“导出日志”不一致，缺少 zcode-cli 日志、rollout/debug 以及导出链路脱敏。
+    // 收集范围和“导出日志”不一致，缺少 mythic-harness-cli 日志、rollout/debug 以及导出链路脱敏。
     // 这里把完整日志打包委托给 main process 的导出日志同源逻辑，host 只拿 zip 路径继续上传。
     try {
       parentPort.postMessage({
@@ -338,7 +338,7 @@ interface CronRunDispatchRequest {
   prompt: string;
   targetTaskId?: string;
   modelSelection?: ModelSelection;
-  mode?: ZCodeTaskMode;
+  mode?: MythicHarnessTaskMode;
   workspacePath: string;
   projectId?: string | null;
   hostId?: string;
@@ -371,7 +371,7 @@ function markCronRunOutcome(params: {
   workspaceKey: string;
   scheduledAt: number | null;
   trigger: "schedule" | "manual";
-  outcome: ZCodeAutomationRunOutcome;
+  outcome: MythicHarnessAutomationRunOutcome;
   error?: string;
 }): void {
   void recordCronRunOutcomeBestEffort({
@@ -389,7 +389,7 @@ function disposeCronRunSubscription(key: string): void {
 }
 
 async function applyCronRunConfigToExistingTask(params: {
-  zcodeTaskService: IZCodeTaskService;
+  mythicHarnessTaskService: IMythicHarnessTaskService;
   taskId: string;
   traceId: TraceId;
   modelSelection?: ModelSelection;
@@ -398,18 +398,18 @@ async function applyCronRunConfigToExistingTask(params: {
   let thoughtAppliedWithModel = false;
   let modeAppliedWithModel = false;
   if (params.modelSelection) {
-    await params.zcodeTaskService.setAutomationSessionConfig({
+    await params.mythicHarnessTaskService.setAutomationSessionConfig({
       taskId: params.taskId,
       traceId: params.traceId,
       modelSelection: params.modelSelection,
       thoughtLevel: params.modelSelection.options?.reasoningLevel,
-      mode: params.mode?.trim() as ZCodeTaskMode | undefined,
+      mode: params.mode?.trim() as MythicHarnessTaskMode | undefined,
     });
     thoughtAppliedWithModel = true;
     modeAppliedWithModel = true;
   }
   if (!modeAppliedWithModel && params.mode?.trim()) {
-    await params.zcodeTaskService.setConfigOption({
+    await params.mythicHarnessTaskService.setConfigOption({
       taskId: params.taskId,
       traceId: params.traceId,
       configId: "mode",
@@ -417,7 +417,7 @@ async function applyCronRunConfigToExistingTask(params: {
     });
   }
   if (!thoughtAppliedWithModel && params.modelSelection?.options?.reasoningLevel) {
-    await params.zcodeTaskService.setConfigOption({
+    await params.mythicHarnessTaskService.setConfigOption({
       taskId: params.taskId,
       traceId: params.traceId,
       configId: "thought_level",
@@ -427,7 +427,7 @@ async function applyCronRunConfigToExistingTask(params: {
 }
 
 function trackCronRunOutcome(params: {
-  zcodeTaskService: IZCodeTaskService;
+  mythicHarnessTaskService: IMythicHarnessTaskService;
   taskId: string;
   traceId: TraceId;
   workspacePath: string;
@@ -440,7 +440,7 @@ function trackCronRunOutcome(params: {
   const key = cronRunSubscriptionKey(params.taskId, params.traceId);
   disposeCronRunSubscription(key);
   markCronRunOutcome({ ...params, outcome: "running" });
-  const disposable = params.zcodeTaskService.onDynamicTaskTerminalOutcome(params.taskId)(
+  const disposable = params.mythicHarnessTaskService.onDynamicTaskTerminalOutcome(params.taskId)(
     (result) => {
       if (result.inputId !== params.traceId) return;
       void settleCronRunTerminalOutcome({
@@ -451,7 +451,7 @@ function trackCronRunOutcome(params: {
         logWarn: (message, error) => logger.warn(message, error),
       });
       // 定时任务在后台完成后统一置为未读，真正打开 task 时再由导航链路清除。
-      void params.zcodeTaskService.setTaskUnread({
+      void params.mythicHarnessTaskService.setTaskUnread({
         taskId: params.taskId,
         workspacePath: params.workspacePath,
         unread: true,
@@ -484,9 +484,9 @@ async function dispatchCronRun(request: CronRunDispatchRequest): Promise<{
   sessionId: string;
 }> {
   const targetServices = resolveAutomationTargetServices(request);
-  const zcodeTaskService = targetServices.getOptional(IZCodeTaskService);
-  if (!zcodeTaskService) {
-    throw new Error("ZCode task service is not initialized.");
+  const mythicHarnessTaskService = targetServices.getOptional(IMythicHarnessTaskService);
+  if (!mythicHarnessTaskService) {
+    throw new Error("Mythic-Harness task service is not initialized.");
   }
   const modelSelectionService = targetServices.getOptional(IModelSelectionService);
   if (!modelSelectionService) {
@@ -518,7 +518,7 @@ async function dispatchCronRun(request: CronRunDispatchRequest): Promise<{
   try {
     const task = request.targetTaskId
       ? { taskId: request.targetTaskId }
-      : await zcodeTaskService.createTask({
+      : await mythicHarnessTaskService.createTask({
           projectId: request.projectId,
           workspacePath: request.workspacePath,
           additionalDirectories: request.additionalDirectories,
@@ -534,7 +534,7 @@ async function dispatchCronRun(request: CronRunDispatchRequest): Promise<{
     if (request.targetTaskId) {
       // 绑定会话在 app 重启或切换 workspace 后通常不处于 active；旧实现直接
       // setConfig/sendPrompt 会立即报 Session is not active，看起来像「立即运行」没有触发。
-      await zcodeTaskService.resumeTask({
+      await mythicHarnessTaskService.resumeTask({
         taskId: task.taskId,
         workspacePath: request.workspacePath,
         additionalDirectories: request.additionalDirectories,
@@ -543,7 +543,7 @@ async function dispatchCronRun(request: CronRunDispatchRequest): Promise<{
         automationId: request.automationId,
       });
       await applyCronRunConfigToExistingTask({
-        zcodeTaskService,
+        mythicHarnessTaskService,
         taskId: task.taskId,
         traceId: promptTraceId,
         modelSelection: submissionModelSelection,
@@ -572,7 +572,7 @@ async function dispatchCronRun(request: CronRunDispatchRequest): Promise<{
     }
     trackedKey = cronRunSubscriptionKey(task.taskId, promptTraceId);
     trackCronRunOutcome({
-      zcodeTaskService,
+      mythicHarnessTaskService,
       taskId: task.taskId,
       traceId: promptTraceId,
       workspacePath: request.workspacePath,
@@ -582,7 +582,7 @@ async function dispatchCronRun(request: CronRunDispatchRequest): Promise<{
       scheduledAt,
       trigger,
     });
-    await zcodeTaskService.sendPrompt({
+    await mythicHarnessTaskService.sendPrompt({
       taskId: task.taskId,
       traceId: promptTraceId,
       content: request.prompt,
@@ -615,8 +615,8 @@ async function dispatchCronRun(request: CronRunDispatchRequest): Promise<{
 }
 
 async function dispatchManualAutomationRun(params: {
-  automation: ZCodeAutomation;
-  run: ZCodeAutomationRun;
+  automation: MythicHarnessAutomation;
+  run: MythicHarnessAutomationRun;
 }): Promise<void> {
   logger.info(
     `direct manual automation dispatch started automation=${params.automation.automationId} runId=${params.run.runId}`,
@@ -785,7 +785,7 @@ const workspaceTaskTracker = createHostWorkspaceTaskTracker((event) => {
   reportHostRunningTaskCount();
 });
 
-function warmUpZCodeAgent(
+function warmUpMythicHarnessAgent(
   services: ServiceCollection,
   context: { workspacePath?: string; },
   reason: string,
@@ -794,11 +794,11 @@ function warmUpZCodeAgent(
     return;
   }
   const workspacePath = context.workspacePath;
-  const zcodeSessionService = services.getOptional(IZCodeSessionService);
-  if (!zcodeSessionService) {
+  const mythicHarnessSessionService = services.getOptional(IMythicHarnessSessionService);
+  if (!mythicHarnessSessionService) {
     return;
   }
-  void zcodeSessionService
+  void mythicHarnessSessionService
     .initializeWorkspace({
       workspacePath,
     })
@@ -806,12 +806,12 @@ function warmUpZCodeAgent(
       if (!result.available) {
         if (result.reasonCode === "provider_not_ready") {
           logger.info(
-            `ZCode agent warmup waiting for provider/model (${reason}) workspace=${workspacePath}`,
+            `Mythic-Harness agent warmup waiting for provider/model (${reason}) workspace=${workspacePath}`,
           );
           return;
         }
         logger.warn(
-          `ZCode agent warmup unavailable (${reason}) workspace=${workspacePath} reason=${result.reason ?? "unknown"}`,
+          `Mythic-Harness agent warmup unavailable (${reason}) workspace=${workspacePath} reason=${result.reason ?? "unknown"}`,
         );
         return;
       }
@@ -819,11 +819,11 @@ function warmUpZCodeAgent(
       // presentation 只剩 mode 与 slash commands。预热不能为读取 presentation 额外创建
       // Agent App，否则其 MCP close 会占住协议通道并阻塞真正的 Session 初始化。
       logger.info(
-        `ZCode agent warmup ready (${reason}) workspace=${workspacePath} transport=${result.transportKind ?? "unknown"}`,
+        `Mythic-Harness agent warmup ready (${reason}) workspace=${workspacePath} transport=${result.transportKind ?? "unknown"}`,
       );
     })
     .catch((error) => {
-      logger.warn(`ZCode agent warmup failed (${reason}) workspace=${workspacePath}:`, error);
+      logger.warn(`Mythic-Harness agent warmup failed (${reason}) workspace=${workspacePath}:`, error);
     });
 }
 
@@ -843,7 +843,7 @@ function logRpc(message: string, ...args: unknown[]): void {
 let activeLocalResourceTelemetry: IDisposable | null = null;
 // 资源管理器采样只在 main 请求时执行一次，Host 不维护任何周期定时器。
 const hostResourceUsageResponder = createHostResourceUsageResponder({
-  getAgentService: () => activeServices?.getOptional(IZCodeAgentService),
+  getAgentService: () => activeServices?.getOptional(IMythicHarnessAgentService),
   postMessage: (message) => parentPort?.postMessage(message),
 });
 let activeSessionRealtimePort: ReturnType<typeof createTaskRealtimeBridgeForHostInit> = null;
@@ -856,7 +856,7 @@ const windowHostControllerRuntime = createWindowHostControllerRuntime({
   createId: randomUUID,
   readHostTaskList: (query) => {
     if (!activeServices) throw new Error("Window Host services unavailable");
-    return activeServices.get(IZCodeTaskService).listTaskList(query);
+    return activeServices.get(IMythicHarnessTaskService).listTaskList(query);
   },
   onSourceError: (scope, operation, error) => {
     logger.warn(
@@ -889,7 +889,7 @@ const windowHostControllerRuntime = createWindowHostControllerRuntime({
     }
   },
   resolveSource: (scope) => {
-    const taskService = activeServices?.getOptional(IZCodeTaskService);
+    const taskService = activeServices?.getOptional(IMythicHarnessTaskService);
     if (!taskService) {
       return null;
     }
@@ -899,7 +899,7 @@ const windowHostControllerRuntime = createWindowHostControllerRuntime({
         workspacePath: scope.workspacePath,
       },
       taskService,
-      agentService: activeServices?.getOptional(IZCodeAgentService),
+      agentService: activeServices?.getOptional(IMythicHarnessAgentService),
       sourceAvailability: "online" as const,
     };
   },
@@ -931,9 +931,9 @@ type ExposedServicePortHandle = {
 };
 
 function createControllerRoutedTaskService(
-  base: IZCodeTaskService,
+  base: IMythicHarnessTaskService,
   attachmentScope: WindowHostAttachmentScope,
-): IZCodeTaskService {
+): IMythicHarnessTaskService {
   const route = async (
     params: {
       taskId: string;
@@ -958,7 +958,7 @@ function createControllerRoutedTaskService(
   return new Proxy(base, {
     get(target, property, receiver) {
       if (property === "setTaskPinned") {
-        return async (params: Parameters<IZCodeTaskService["setTaskPinned"]>[0]) => {
+        return async (params: Parameters<IMythicHarnessTaskService["setTaskPinned"]>[0]) => {
           const meta = await route(params, {
             kind: "pin",
             pinned: params.pinned,
@@ -970,8 +970,8 @@ function createControllerRoutedTaskService(
       if (property === "archiveTask" || property === "unarchiveTask") {
         return async (
           params:
-            | Parameters<IZCodeTaskService["archiveTask"]>[0]
-            | Parameters<IZCodeTaskService["unarchiveTask"]>[0],
+            | Parameters<IMythicHarnessTaskService["archiveTask"]>[0]
+            | Parameters<IMythicHarnessTaskService["unarchiveTask"]>[0],
         ) => {
           const meta = await route(params, {
             kind: "archive",
@@ -982,12 +982,12 @@ function createControllerRoutedTaskService(
         };
       }
       if (property === "deleteTask") {
-        return async (params: Parameters<IZCodeTaskService["deleteTask"]>[0]) => {
+        return async (params: Parameters<IMythicHarnessTaskService["deleteTask"]>[0]) => {
           await route(params, { kind: "delete" });
         };
       }
       if (property === "deleteArchivedTasks") {
-        return async (params: Parameters<IZCodeTaskService["deleteArchivedTasks"]>[0]) => {
+        return async (params: Parameters<IMythicHarnessTaskService["deleteArchivedTasks"]>[0]) => {
           if (params.taskIds.length === 0) {
             return { deletedTaskIds: [], skippedTaskIds: [], failedTaskIds: [] };
           }
@@ -1003,7 +1003,7 @@ function createControllerRoutedTaskService(
         };
       }
       if (property === "deleteArchivedTask") {
-        return async (params: Parameters<IZCodeTaskService["deleteArchivedTask"]>[0]) =>
+        return async (params: Parameters<IMythicHarnessTaskService["deleteArchivedTask"]>[0]) =>
           windowHostControllerRuntime.service.deleteArchivedTask({
             address: await windowHostControllerRuntime.resolveTaskAddress({
               ...params,
@@ -1013,7 +1013,7 @@ function createControllerRoutedTaskService(
           });
       }
       if (property === "setTaskUnread") {
-        return async (params: Parameters<IZCodeTaskService["setTaskUnread"]>[0]) => {
+        return async (params: Parameters<IMythicHarnessTaskService["setTaskUnread"]>[0]) => {
           const meta = await route(
             params,
             params.unread
@@ -1058,25 +1058,25 @@ function exposeServicesOnMessagePort(
   const rawServer = new ChannelServer(protocol, "host", 1000);
   const loggedServer = new LoggingChannelServer(rawServer, logRpc);
   const server = new NetworkTelemetryChannelServer(loggedServer);
-  const agentService = services.getOptional(IZCodeAgentService);
+  const agentService = services.getOptional(IMythicHarnessAgentService);
   const connectionContext = { connectionId: `host-rpc-${randomUUID()}`, clientMode };
   const connectionScope = agentService
-    ? createZCodeAgentConnectionScope(agentService, connectionContext)
+    ? createMythicHarnessAgentConnectionScope(agentService, connectionContext)
     : undefined;
   services.register(IWindowControllerService, windowHostControllerRuntime.service);
   const controllerAttachment = windowHostControllerRuntime.createAttachmentService();
   const overrides = new Map<string, unknown>([
     [IWindowControllerService.channelName, controllerAttachment],
   ]);
-  const taskService = services.getOptional(IZCodeTaskService);
+  const taskService = services.getOptional(IMythicHarnessTaskService);
   if (taskService) {
     overrides.set(
-      IZCodeTaskService.channelName,
+      IMythicHarnessTaskService.channelName,
       createControllerRoutedTaskService(taskService, attachmentScope),
     );
   }
   if (connectionScope) {
-    overrides.set(IZCodeAgentService.channelName, connectionScope.service);
+    overrides.set(IMythicHarnessAgentService.channelName, connectionScope.service);
   }
   exposeWindowHostAttachmentServices({
     server,
@@ -1526,7 +1526,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
       try {
         const dispatchResult = await dispatchCronRun({
           ...msg,
-          mode: msg.mode as ZCodeTaskMode | undefined,
+          mode: msg.mode as MythicHarnessTaskMode | undefined,
         });
         parentPort.postMessage({
           type: HostResponseTypes.CronRunResult,
@@ -1570,12 +1570,12 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
   }
 
   if (msg.type === HostMessageTypes.SessionMessageDeliver) {
-    const zcodeTaskService = activeServices?.getOptional(IZCodeTaskService);
-    if (!zcodeTaskService) {
+    const mythicHarnessTaskService = activeServices?.getOptional(IMythicHarnessTaskService);
+    if (!mythicHarnessTaskService) {
       parentPort.postMessage({
         type: HostResponseTypes.SessionMessageDeliverResult,
         result: {
-          error: "ZCode task service is not initialized.",
+          error: "Mythic-Harness task service is not initialized.",
           messageId: msg.request.messageId,
           requestId: msg.request.requestId,
           sessionId: msg.request.fromSessionId,
@@ -1585,7 +1585,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
       return;
     }
 
-    void zcodeTaskService
+    void mythicHarnessTaskService
       .deliverSessionMessage(msg.request)
       .then((deliveryResult) => {
         parentPort.postMessage({
@@ -1609,12 +1609,12 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
   }
 
   if (msg.type === HostMessageTypes.SessionMessageDeliveryResult) {
-    const zcodeTaskService = activeServices?.getOptional(IZCodeTaskService);
-    if (!zcodeTaskService) {
-      logger.warn("session message delivery result received before ZCode task service initialized");
+    const mythicHarnessTaskService = activeServices?.getOptional(IMythicHarnessTaskService);
+    if (!mythicHarnessTaskService) {
+      logger.warn("session message delivery result received before Mythic-Harness task service initialized");
       return;
     }
-    void zcodeTaskService.sendSessionMessageDeliveryResult(msg.result).catch((error) => {
+    void mythicHarnessTaskService.sendSessionMessageDeliveryResult(msg.result).catch((error) => {
       logger.warn("failed to forward session message delivery result:", error);
     });
     return;
@@ -1734,10 +1734,10 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
             const initializedServices = createLocalServices({
               // 固定目录与发布目标无关；准备完成后，既有会话下一条命令即可找到入口。
               preinstalledToolsBinDir: resolvePreinstalledToolsBinDir({
-                dataRoot: getZCodeDataRootDir(),
+                dataRoot: getMythicHarnessDataRootDir(),
                 release: resolvePreinstalledToolsRelease({
-                  runtimeEnv: resolveZCodeRuntimeEnv(process.env),
-                  productFlavor: ZCODE_PRODUCT_FLAVOR,
+                  runtimeEnv: resolveMythicHarnessRuntimeEnv(process.env),
+                  productFlavor: MYTHIC_HARNESS_PRODUCT_FLAVOR,
                 }),
               }),
               onAppControlServiceCreated: (handle) => {
@@ -1774,8 +1774,8 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
                 runtimeSurface: "desktop_local_host",
               },
               serviceAuthorityMode: "desktop-local",
-              zcodeAgentSpawnFallbackCwd: msg.agentSpawnFallbackCwd,
-              zcodeBuiltinProviderConfigFilePath: msg.zcodeBuiltinProviderConfigFilePath,
+              mythicHarnessAgentSpawnFallbackCwd: msg.agentSpawnFallbackCwd,
+              mythicHarnessBuiltinProviderConfigFilePath: msg.mythicHarnessBuiltinProviderConfigFilePath,
               processLifecycleReporter: runtimeProcessLifecycleReporter,
               taskRuntimeReporter: runtimeTaskReporter,
               quitBlockerReporter,
@@ -1790,7 +1790,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
                 });
               },
               onAutomationManualRunRequested: dispatchManualAutomationRun,
-              // browser-use：agent 的 interaction/browserExecute 经 zcodeAgentService 转到这个 executor，
+              // browser-use：agent 的 interaction/browserExecute 经 mythicHarnessAgentService 转到这个 executor，
               // 再经 parentPort 到 main 的 WebContentsView+CDP 执行。
               browserControlExecutor: browserControlMainBridge,
               appControlNavigation,
@@ -1810,7 +1810,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
         windowHostExtensions = createWindowHostExtensions({
           pluginManagement: services.get(IPluginManagementService),
           // context 组成与生成速率的数据泵（docs/plugins/extension-host.md §9、§10），也是会话读连接的底座（§17.5）。
-          agent: services.get(IZCodeAgentService),
+          agent: services.get(IMythicHarnessAgentService),
           // 会话列表泵（§17.5）：与侧栏、手机同一份控制器投影，只在本进程内交给扩展门面。
           taskRows: {
             read: () => windowHostControllerRuntime.readTaskRows(),
@@ -1826,7 +1826,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
           projects: services.get(IProjectService),
           // 能力 models.list（§18.1 H9）：与输入框模型选择器同一份视图。
           modelSelection: services.get(IModelSelectionService),
-          // 授权记录与审计（§17.7、§17.8）：~/.zcode/v2/extensions，只由扩展门面读写。
+          // 授权记录与审计（§17.7、§17.8）：~/.mythic-harness/v2/extensions，只由扩展门面读写。
           dataDir: join(getAppConfigDir(), "extensions"),
           postToMain: (message) => parentPort.postMessage(message),
         });
@@ -1849,7 +1849,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
         // Main 已把启动预热限制为 active workspace 1 个；Host 必须显式消费这份固定名单，
         // 不能让后续 task-list observer 再隐式扩大，也不能因失败扫描补位。
         agentWarmupTargets.forEach((target, index) => {
-          warmUpZCodeAgent(
+          warmUpMythicHarnessAgent(
             services,
             target,
             `local host init (${index + 1}/${agentWarmupTargets.length})`,

@@ -30,8 +30,8 @@ import type {
   V4ConversationWorkflowRunsParams,
   V4ConversationWorkflowRunEventsResult,
   V4ConversationWorkflowRunsResult,
-} from "@zcode/shared/zcode-protocol-v4";
-import type { IServiceAccessor } from "@zcode/services";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
+import type { IServiceAccessor } from "@mythic-harness/services";
 import { ServiceProvider } from "@/hooks/useServices.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import {
@@ -156,13 +156,13 @@ function ReadyV4ConversationProvider({
   services: IServiceAccessor;
   attachmentSessionId: string | null;
 }) {
-  const { zcodeAgentService } = services;
+  const { mythicHarnessAgentService } = services;
   const platform = usePlatform();
   const bundle = useMemo(() => {
-    const transport = createAgentConversationTransport(zcodeAgentService, {
+    const transport = createAgentConversationTransport(mythicHarnessAgentService, {
       workspacePath,
       // 主 workspace resolver 已识别远端 endpoint，但这里曾丢弃
-      // attachmentSessionId，导致远端绝对路径被交给本机 zcode-media。仅本地 endpoint 注入转换器。
+      // attachmentSessionId，导致远端绝对路径被交给本机 mythic-harness-media。仅本地 endpoint 注入转换器。
       ...(attachmentSessionId === null && platform.createLocalMediaPreviewUrl
         ? { createLocalMediaPreviewUrl: platform.createLocalMediaPreviewUrl }
         : {}),
@@ -204,7 +204,7 @@ function ReadyV4ConversationProvider({
     platform.createLocalMediaPreviewUrl,
     attachmentSessionId,
     workspacePath,
-    zcodeAgentService,
+    mythicHarnessAgentService,
   ]);
 
   useEffect(() => {
@@ -331,7 +331,7 @@ function ReadyV4PaneConversationProvider({
 }: Pick<V4PaneConversationProviderProps, "scope" | "children"> & {
   services: IServiceAccessor;
 }) {
-  const agentService = services.zcodeAgentService;
+  const agentService = services.mythicHarnessAgentService;
   const platform = usePlatform();
 
   // 与 V4ConversationProvider 相同的 useMemo 同步建连模式（renderer 无 StrictMode，

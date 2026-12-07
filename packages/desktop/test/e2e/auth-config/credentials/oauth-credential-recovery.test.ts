@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { readE2ECredentialValue } from "#e2e/helpers/desktop-app";
-import { BIGMODEL_PROVIDER_ID, ZAI_PROVIDER_ID } from "@zcode/shared";
+import { BIGMODEL_PROVIDER_ID, ZAI_PROVIDER_ID } from "@mythic-harness/shared";
 import {
   TID_LOGIN_REGION_SWITCH,
   TID_LOGIN_TRIGGER,
@@ -9,7 +9,7 @@ import {
   TID_LOGIN_API_KEY_SKIP_BUTTON,
   TID_OAUTH_ERROR,
   TID_OAUTH_LOGIN_BUTTON,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -25,7 +25,7 @@ const OAUTH_CREDENTIAL_KEYS = [
   `oauth:${BIGMODEL_PROVIDER_ID}:access_token`,
   `oauth:${BIGMODEL_PROVIDER_ID}:refresh_token`,
   `oauth:${BIGMODEL_PROVIDER_ID}:user_info`,
-  "zcodejwttoken",
+  "mythicHarnessJwtToken",
 ] as const;
 
 // 第一方账号功能已下线，本套用例保留历史场景。

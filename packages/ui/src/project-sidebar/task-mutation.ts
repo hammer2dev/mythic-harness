@@ -1,8 +1,8 @@
-import type { V4SessionDeletionPreviewBatchItem } from "@zcode/shared/zcode-protocol-v4";
+import type { V4SessionDeletionPreviewBatchItem } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import { isArchivedTaskDeletionBatchUnsupported } from "@/project-sidebar/contract.js";
 import type {
   ProjectTaskRef,
-  IZCodeTaskService,
+  IMythicHarnessTaskService,
   IWindowControllerService,
   WindowHostControllerMutation,
   WindowHostTaskAddress,
@@ -12,7 +12,7 @@ export type ProjectTaskMutation = Exclude<
   { kind: "open" | "resume" }
 >;
 interface ProjectTaskPorts {
-  service: IZCodeTaskService;
+  service: IMythicHarnessTaskService;
   controller?: IWindowControllerService;
 }
 function taskAddress(task: ProjectTaskRef, attachmentSessionId?: string | null): WindowHostTaskAddress {

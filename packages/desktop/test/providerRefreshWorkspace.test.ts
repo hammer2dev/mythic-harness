@@ -4,7 +4,7 @@ import { refreshSeededOpenAIProvidersThroughSettings } from "#e2e/helpers/custom
 import { waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
 
 vi.mock("#e2e/helpers/desktop-app", () => ({
-  DEFAULT_WORKSPACE: "/fixture/ZCodeProject",
+  DEFAULT_WORKSPACE: "/fixture/MythicHarnessProject",
   clickTestIdByDom: vi.fn(),
   waitForWorkspaceApp: vi.fn(),
 }));
@@ -36,7 +36,7 @@ function install() {
     ],
   };
   const window = {
-    __zcodeTabStoreE2E: { getState: () => ({ activeWorkspacePath: "/fixture/unclassified" }) },
+    __mythicHarnessTabStoreE2E: { getState: () => ({ activeWorkspacePath: "/fixture/unclassified" }) },
   };
   vi.stubGlobal("$", () => ({
     waitForDisplayed: vi.fn(),

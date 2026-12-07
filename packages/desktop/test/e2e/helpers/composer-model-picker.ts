@@ -1,4 +1,4 @@
-import { TID_CHAT_MODEL_SELECT_TRIGGER, TID_V4_MODEL_CONFIG } from "@zcode/shared/test-ids";
+import { TID_CHAT_MODEL_SELECT_TRIGGER, TID_V4_MODEL_CONFIG } from "@mythic-harness/shared/test-ids";
 
 /** 合并入口与开关由真实点击驱动，滑杆由键盘驱动，不用 DOM 值覆盖伪造 React 状态。 */
 export async function selectCombinedComposerThoughtLevel(value: string): Promise<boolean> {
@@ -44,8 +44,11 @@ export async function selectCombinedComposerThoughtLevel(value: string): Promise
   const index = levels.indexOf(value);
   if (index < 0) throw new Error(`合并菜单不支持思考档位 ${value}: ${levels.join(",")}`);
   if (Number(await slider.getValue()) !== index) {
-    if ((await slider.getAttribute("aria-disabled")) === "true")
-      throw new Error(`思考滑杆不可调整: ${value}`);
+    // 重选当前模型时，config.model 已满足断言，模型目录仍在刷新。
+    await browser.waitUntil(async () => (await slider.getAttribute("aria-disabled")) === "false", {
+      timeout: 15000,
+      timeoutMsg: `思考滑杆不可调整: ${value}`,
+    });
     await browser.execute(() =>
       document.querySelector<HTMLInputElement>('[data-testid="composer-thought-slider"]')?.focus(),
     );

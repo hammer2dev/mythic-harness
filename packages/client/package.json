@@ -1,5 +1,5 @@
 {
-  "name": "@zcode/client",
+  "name": "@mythic-harness/client",
   "private": true,
   "type": "module",
   "exports": {
@@ -11,9 +11,9 @@
     "lint:fix": "oxlint --fix"
   },
   "dependencies": {
-    "@zcode/rpc": "workspace:*",
-    "@zcode/services": "workspace:*",
-    "@zcode/shared": "workspace:*"
+    "@mythic-harness/rpc": "workspace:*",
+    "@mythic-harness/services": "workspace:*",
+    "@mythic-harness/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.2"

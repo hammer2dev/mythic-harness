@@ -16,9 +16,9 @@
 | `SS` | `retired:packages/services/test/subagentsService.test.ts`                                                                              |
 | `SU` | `retired:packages/ui/test/subagentsSection.test.ts`                                                                                    |
 | `TC` | `retired:packages/ui/test/thoughtLevelCycleControlSelectionValue.test.ts`                                                              |
-| `SC` | `apps/zcode-cli/packages/core/tests/subagent-explore.test.ts`、`apps/zcode-cli/packages/core/tests/subagent-profile.test.ts`           |
-| `BT` | `apps/zcode-cli/packages/bootstrap/tests/subagents.test.ts`、`apps/zcode-cli/packages/bootstrap/tests/runtime-config.test.ts`          |
-| `RM` | `apps/zcode-cli/packages/bootstrap/tests/runtime-model-metadata.test.ts`                                                               |
+| `SC` | `apps/mythic-harness-cli/packages/core/tests/subagent-explore.test.ts`、`apps/mythic-harness-cli/packages/core/tests/subagent-profile.test.ts`           |
+| `BT` | `apps/mythic-harness-cli/packages/bootstrap/tests/subagents.test.ts`、`apps/mythic-harness-cli/packages/bootstrap/tests/runtime-config.test.ts`          |
+| `RM` | `apps/mythic-harness-cli/packages/bootstrap/tests/runtime-model-metadata.test.ts`                                                               |
 
 ## 覆盖清单
 

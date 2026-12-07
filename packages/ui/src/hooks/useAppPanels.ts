@@ -1,13 +1,13 @@
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 import { clearBrowserRecentVisitsForTask } from "@/store/browserRecentVisitsStore.js";
 
 import { forgetWorkspaceConversation } from "@/v4/workspaceConnectionRegistry.js";
-import type { IDisposable } from "@zcode/rpc";
+import type { IDisposable } from "@mythic-harness/rpc";
 import type {
   IWindowControllerService,
-  IZCodeTaskService,
+  IMythicHarnessTaskService,
   WindowHostTasksRemovedSignal,
-} from "@zcode/services";
+} from "@mythic-harness/services";
 import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
 import {
   openFileManagerSidePane,
@@ -16,8 +16,8 @@ import {
 } from "@/lib/workspaceSidePane.js";
 /* eslint-disable max-lines */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BROWSER_VIEW_DRAFT_SESSION_ID, createUuid } from "@zcode/shared";
-import type { EmbeddedBrowserOpenUrlRequest, IPlatformService } from "@zcode/shared";
+import { BROWSER_VIEW_DRAFT_SESSION_ID, createUuid } from "@mythic-harness/shared";
+import type { EmbeddedBrowserOpenUrlRequest, IPlatformService } from "@mythic-harness/shared";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 // 保活：side pane terminal 跨 workspace 会话上移到模块级 registry。
 // 关闭 terminal tab 时必须显式 release，杀掉 PTY，避免常驻 registry 造成孤儿进程。
@@ -133,7 +133,7 @@ import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 function subscribeTasksRemoved(
   params: {
     windowControllerService?: IWindowControllerService;
-    zcodeTaskService?: IZCodeTaskService;
+    mythicHarnessTaskService?: IMythicHarnessTaskService;
     workspacePath: string;
   },
   listener: (signal: WindowHostTasksRemovedSignal) => void,
@@ -141,7 +141,7 @@ function subscribeTasksRemoved(
   if (params.windowControllerService) {
     return params.windowControllerService.onDynamicTasksRemovedSignal()(listener);
   }
-  return params.zcodeTaskService?.onDynamicWorkspaceEvent({
+  return params.mythicHarnessTaskService?.onDynamicWorkspaceEvent({
     workspacePath: params.workspacePath,
   })((event) => {
     if (
@@ -258,13 +258,13 @@ export function useAppPanels(options: {
   });
   pluginUiScopeRef.current = { pluginUiSessionId: pluginUiTarget.sessionId, pluginUiWorkspaceKey };
   const services = useServices();
-  const { zcodeAgentService, zcodeSessionService } = services;
+  const { mythicHarnessAgentService, mythicHarnessSessionService } = services;
   // 插件声明的文件查看器（file.viewer）：只在调用时读静态表，不随贡献表增量重渲染。
   const routeFileViewer = useFileViewerRouter({
     workspacePath: workspaceAbsPath,
   });
   const optionalPlatform = useOptionalPlatform();
-  const { windowControllerService, zcodeTaskService } = useBaseWorkspaceServices();
+  const { windowControllerService, mythicHarnessTaskService } = useBaseWorkspaceServices();
   const isOfficeMode = useIsOfficeMode();
   const sidePaneMemoryKey = useMemo(
     () =>
@@ -1617,7 +1617,7 @@ export function useAppPanels(options: {
         try {
           // 判据已经保证是本地 workspace（无 workspacePath / attachmentSessionId），
           // 这里只带 workspacePath。
-          const result = await zcodeAgentService.conversationWorkflowRunArtifactsV4({
+          const result = await mythicHarnessAgentService.conversationWorkflowRunArtifactsV4({
             workspacePath: request.workspacePath,
             sessionId: request.parentSessionId,
             runId: request.runId,
@@ -1648,14 +1648,14 @@ export function useAppPanels(options: {
       commitOpenedSidePaneState,
       openFileUrlInBrowserSidePane,
       supportsEmbeddedBrowser,
-      zcodeAgentService,
+      mythicHarnessAgentService,
     ],
   );
 
   const closeSelectionSideChatRuntime = useCallback(
     (
       tab: Extract<WorkspaceSidePaneTab, { type: "selection-side-chat" }>,
-      sessionService = zcodeSessionService,
+      sessionService = mythicHarnessSessionService,
     ) => {
       clearSelectionSideChat(tab.childSessionId);
       clearConversationSelectionReferenceScope(tab.childSessionId, tab.workspaceKey);
@@ -1672,14 +1672,14 @@ export function useAppPanels(options: {
           });
         });
     },
-    [zcodeSessionService],
+    [mythicHarnessSessionService],
   );
 
   useEffect(() => {
     const subscription = subscribeTasksRemoved(
       {
         windowControllerService,
-        zcodeTaskService,
+        mythicHarnessTaskService,
         workspacePath: workspaceAbsPath,
       },
       (signal) => {
@@ -1694,7 +1694,7 @@ export function useAppPanels(options: {
                 taskId,
               );
             }
-            useZCodeSessionStore
+            useMythicHarnessSessionStore
               .getState()
               .removeTaskState(signal.workspacePath, taskId, undefined);
             forgetWorkspaceConversation(signal, taskId);
@@ -1709,7 +1709,7 @@ export function useAppPanels(options: {
           signal.taskIds.some((taskId) => isSidePaneTabOwnedByTask(tab, workspaceKey, taskId));
         // Bug 根因：信号覆盖窗口内所有工作区，当前 Provider 的 session service 属于正在显示的工作区；
         // 用它关闭其他工作区（可能在远端 Host）的侧边聊天子 session 会发错 Host，runtime 泄漏。按信号的工作区解析。
-        const signalSessionService = services.zcodeSessionService;
+        const signalSessionService = services.mythicHarnessSessionService;
         const releaseRuntimes = (tabs: WorkspaceSidePaneTab[]) => {
           for (const tab of tabs) {
             if (tab.type === "selection-side-chat") {
@@ -1758,7 +1758,7 @@ export function useAppPanels(options: {
     services,
     windowControllerService,
     workspaceAbsPath,
-    zcodeTaskService,
+    mythicHarnessTaskService,
   ]);
 
   // 订阅“打开模型调用轨迹”请求：菜单深处通过单例 store 发起，这里按 workspaceKey 匹配后消费。

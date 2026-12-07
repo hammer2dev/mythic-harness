@@ -6,15 +6,15 @@ import type {
   SettingsSyncImportResult,
   SettingsSyncProgressEvent,
   SettingsSyncSelection,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
+} from "@mythic-harness/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface ISettingsSyncService {
   getClaudeAgentsFileMigrationStatus(request: {
     workspacePath?: string;
   }): Promise<SettingsSyncClaudeAgentsFileMigrationStatus>;
-  copyClaudeAgentsFileToZcodeAgentsFile(request?: {
+  copyClaudeAgentsFileToMythicHarnessAgentsFile(request?: {
     workspacePath?: string;
     overwrite?: boolean;
   }): Promise<SettingsSyncClaudeAgentsFileCopyResult>;

@@ -1,4 +1,4 @@
-import type { ProviderSettingsProviderView, ProviderSettingsView } from "@zcode/services";
+import type { ProviderSettingsProviderView, ProviderSettingsView } from "@mythic-harness/services";
 import type { ProviderSettingsFormProvider } from "@/lib/providerSettingsFormTypes.js";
 import type { ProviderOrderView } from "@/lib/modelProviderOrdering.js";
 

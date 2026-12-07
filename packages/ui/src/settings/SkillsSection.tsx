@@ -14,23 +14,23 @@ import { Button } from "@/components/ui/button.js";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog.js";
 import { Switch } from "@/components/ui/switch.js";
 import type {
-  ZCodeProvider,
+  MythicHarnessProvider,
   SkillDiagnostic,
   SkillDiagnosticCode,
   SkillSummary,
   SkillsCapability,
-} from "@zcode/shared";
-import type { IServiceAccessor } from "@zcode/services";
-import { ZCODE_AGENT_PROVIDER } from "@zcode/shared";
+} from "@mythic-harness/shared";
+import type { IServiceAccessor } from "@mythic-harness/services";
+import { MYTHIC_HARNESS_AGENT_PROVIDER } from "@mythic-harness/shared";
 import type { CreateTaskRequest } from "@/app-shell/types.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { toast } from "@/components/ui/toast.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useConfigWorkspaceServicesResolution as useWorkspaceServicesResolution } from "@/workspace-config-catalog/index.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { buildSkillMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { filterSkillsForProvider } from "@/lib/skillSourceFilter.js";
-import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/zcodeDraftSkillInvalidation.js";
+import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/mythicHarnessDraftSkillInvalidation.js";
 import { PluginStoreAvatar } from "@/settings/PluginStoreAvatar.js";
 import { SettingsResourceHeaderActions } from "@/settings/SettingsResourceHeaderActions.js";
 import {
@@ -162,7 +162,7 @@ export function SkillsSection({
   unscopedServices,
   cacheAuthorityKey,
 }: SkillsSectionProps) {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   const platform = usePlatform();
   const plugins = usePluginManagementStore((state) => state.plugins);
   const installedPlugins = usePluginManagementStore((state) => state.installedPlugins);
@@ -245,6 +245,7 @@ export function SkillsSection({
           return skill.pluginName?.trim()
             ? resolvePluginDisplayName(
                 {
+                  id: skill.pluginId,
                   name: skill.pluginName,
                   listing:
                     (skill.pluginId ? pluginListingById.get(skill.pluginId) : undefined) ??
@@ -289,7 +290,7 @@ export function SkillsSection({
       try {
         const result = await skillsService.list({
           workspacePath: activeWorkspacePath,
-          provider: ZCODE_AGENT_PROVIDER,
+          provider: MYTHIC_HARNESS_AGENT_PROVIDER,
         });
         if (requestId !== latestRequestIdRef.current) {
           return;
@@ -346,9 +347,9 @@ export function SkillsSection({
       if (!activeWorkspacePath) {
         return;
       }
-      // 移除三方来源后，技能状态统一写入 ZCode Agent 上下文，避免旧 provider 前缀带来分桶漂移。
+      // 移除三方来源后，技能状态统一写入 MythicHarness Agent 上下文，避免旧 provider 前缀带来分桶漂移。
       const targetSkill = skills.find((skill) => skill.id === skillId);
-      const effectiveProvider: ZCodeProvider = ZCODE_AGENT_PROVIDER;
+      const effectiveProvider: MythicHarnessProvider = MYTHIC_HARNESS_AGENT_PROVIDER;
       try {
         await skillsService.setEnabled({
           workspacePath: activeWorkspacePath,
@@ -426,7 +427,7 @@ export function SkillsSection({
   );
 
   const scopedProviderSkills = useMemo(() => {
-    const allProviderSkills = filterSkillsForProvider(skills, ZCODE_AGENT_PROVIDER);
+    const allProviderSkills = filterSkillsForProvider(skills, MYTHIC_HARNESS_AGENT_PROVIDER);
     const pluginStoreMatchesTarget =
       (pluginWorkspacePath || "") === (activeWorkspacePath || "") &&
       pluginConfigScope === scopeFilter;
@@ -480,7 +481,7 @@ export function SkillsSection({
     if (!activeWorkspacePath || !onCreateTask) {
       return;
     }
-    const effectiveProvider: ZCodeProvider = ZCODE_AGENT_PROVIDER;
+    const effectiveProvider: MythicHarnessProvider = MYTHIC_HARNESS_AGENT_PROVIDER;
     const skillCreator = filterSkillsForProvider(skills, effectiveProvider).find(
       (skill) => skill.name === "skill-creator",
     );
@@ -800,6 +801,7 @@ export function SkillsSection({
                   count={group.skills.length}
                   title={resolvePluginDisplayName(
                     {
+                      id: group.pluginId,
                       name: group.label,
                       listing:
                         (group.pluginId ? pluginListingById.get(group.pluginId) : undefined) ??

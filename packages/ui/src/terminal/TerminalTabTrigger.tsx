@@ -1,7 +1,7 @@
 import { SquareTerminal, X } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { formatTerminalTabTitle } from "@/terminal/terminalPanelState.js";
 
 export function TerminalTabTrigger({
@@ -19,7 +19,7 @@ export function TerminalTabTrigger({
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const title = formatTerminalTabTitle(name, index);
   const closeLabel = intl.formatMessage({ id: "terminal.closeTab" }, { title });
   return (

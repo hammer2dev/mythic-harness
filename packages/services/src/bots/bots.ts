@@ -1,8 +1,8 @@
-import { ServiceChannels } from "@zcode/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 import type {
-  ZCodeConfigOption,
-  ZCodeProvider,
+  MythicHarnessConfigOption,
+  MythicHarnessProvider,
   BotConfig,
   BotContextState,
   BotInboundMessage,
@@ -12,9 +12,9 @@ import type {
   BotServiceStatus,
   BotWorkspaceRef,
   BotsConfigFile,
-  ZCodeAutomationBotDeliveryTarget,
-} from "@zcode/shared";
-import type { ZCodeAgentAppRuntimePreferences } from "../zcode-agent/zcodeAgent.js";
+  MythicHarnessAutomationBotDeliveryTarget,
+} from "@mythic-harness/shared";
+import type { MythicHarnessAgentAppRuntimePreferences } from "../mythic-harness-agent/mythicHarnessAgent.js";
 
 export interface BotCreateBindCodeParams {
   botId?: string;
@@ -46,13 +46,13 @@ export interface BotListWorkspaceRefsParams {
 
 export interface BotUserConfigOptionsParams {
   workspacePath: string;
-  provider: ZCodeProvider;
+  provider: MythicHarnessProvider;
 }
 
 export interface BotAutomationRunWatchParams {
   /** 与该次 sendPrompt.traceId 一致，避免排队期间污染其他轮次。 */
   runId?: string;
-  target: ZCodeAutomationBotDeliveryTarget;
+  target: MythicHarnessAutomationBotDeliveryTarget;
   taskId: string;
   workspacePath: string;
 }
@@ -126,22 +126,22 @@ export type BotFeishuRegistrationPollResult =
 
 export interface IBotsService {
   replyToChannel?(
-    params: import("@zcode/shared").ChannelReplyHostRequest,
-  ): Promise<import("@zcode/shared").ChannelReplyResult>;
+    params: import("@mythic-harness/shared").ChannelReplyHostRequest,
+  ): Promise<import("@mythic-harness/shared").ChannelReplyResult>;
   validateTopicResource?(
     params: import("#src/bots/topicResource.js").TopicResourceRequest,
   ): Promise<void>;
   readTopicResource?(
     params: import("#src/bots/topicResource.js").TopicResourceRequest,
-  ): Promise<import("@zcode/shared").ZCodePromptAttachment>;
+  ): Promise<import("@mythic-harness/shared").MythicHarnessPromptAttachment>;
   /**
    * 将 App 全局交互偏好同步给 Bot 已持有的远端 runtime；不得为此建立新的远端连接。
    */
-  syncAppRuntimePreferences(preferences: ZCodeAgentAppRuntimePreferences): Promise<void>;
+  syncAppRuntimePreferences(preferences: MythicHarnessAgentAppRuntimePreferences): Promise<void>;
   getStatus(): Promise<BotServiceStatus>;
   getConfig(): Promise<BotsConfigFile>;
   listWorkspaceRefs(params?: BotListWorkspaceRefsParams): Promise<BotWorkspaceRef[]>;
-  getUserConfigOptions(params: BotUserConfigOptionsParams): Promise<ZCodeConfigOption[]>;
+  getUserConfigOptions(params: BotUserConfigOptionsParams): Promise<MythicHarnessConfigOption[]>;
   beginFeishuRegistration(
     params?: BotFeishuRegistrationBeginParams,
   ): Promise<BotFeishuRegistrationBeginResult>;
@@ -189,13 +189,13 @@ export interface IBotsService {
     deliveryId: string;
     threadId?: string;
     received: boolean;
-  }): Promise<import("@zcode/shared").BotGroupDelivery>;
+  }): Promise<import("@mythic-harness/shared").BotGroupDelivery>;
   resendGroupResult?(params: {
     botId: string;
     chatId: string;
     deliveryId: string;
     threadId?: string;
-  }): Promise<import("@zcode/shared").BotGroupDelivery>;
+  }): Promise<import("@mythic-harness/shared").BotGroupDelivery>;
   retryPrivateDelivery?(params: { botId: string; deliveryId: string }): Promise<void>;
   resetBotState(contextKey: string): Promise<void>;
   /** 在 automation prompt 派发前订阅终态，并把结果回推到创建它的 Bot 会话。 */

@@ -8,12 +8,12 @@ import {
   Root,
   GlobalDatabaseStartupLoading,
   UpdateStatusWindowRoot,
-  ZCodeIntlProvider,
+  MythicHarnessIntlProvider,
   playTaskNotificationSound,
   setStreamClientId,
   setReactErrorArmsReporter,
-} from "@zcode/ui";
-import "@zcode/ui/styles.css";
+} from "@mythic-harness/ui";
+import "@mythic-harness/ui/styles.css";
 import {
   InternalChannels,
   DesktopCommandIds,
@@ -24,15 +24,15 @@ import {
   type LaunchMarks,
   DEFAULT_LOCALE,
   isLocale,
-} from "@zcode/shared";
-import type { Locale } from "@zcode/shared";
+} from "@mythic-harness/shared";
+import type { Locale } from "@mythic-harness/shared";
 import { createDesktopPlatform } from "./desktopPlatform.js";
 import { startPerformanceTimelineCleanup } from "./performanceTimelineCleanup.js";
 import { initializeDesktopUserActionTrace } from "./userActionTraceBootstrap.js";
-import { connectViaMessagePort } from "@zcode/client";
+import { connectViaMessagePort } from "@mythic-harness/client";
 
 type DesktopRendererImportMetaEnv = {
-  VITE_ZCODE_E2E_STORE_BRIDGE?: string;
+  VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE?: string;
 };
 
 startPerformanceTimelineCleanup();
@@ -44,29 +44,29 @@ const launchMarks: LaunchMarks | null = parseLaunchMarks(
 );
 (
   window as Window & {
-    __ZCODE_RENDERER_START__?: number;
-    __ZCODE_LAUNCH_MARKS__?: LaunchMarks | null;
+    __MYTHIC_HARNESS_RENDERER_START__?: number;
+    __MYTHIC_HARNESS_LAUNCH_MARKS__?: LaunchMarks | null;
   }
-).__ZCODE_RENDERER_START__ = rendererStartedAt;
-(window as Window & { __ZCODE_LAUNCH_MARKS__?: LaunchMarks | null }).__ZCODE_LAUNCH_MARKS__ =
+).__MYTHIC_HARNESS_RENDERER_START__ = rendererStartedAt;
+(window as Window & { __MYTHIC_HARNESS_LAUNCH_MARKS__?: LaunchMarks | null }).__MYTHIC_HARNESS_LAUNCH_MARKS__ =
   launchMarks;
 registerE2EStoreBridgesIfEnabled();
 
 function registerE2EStoreBridgesIfEnabled() {
   const env = ((import.meta as ImportMeta & { env?: DesktopRendererImportMetaEnv }).env ??
     {}) as DesktopRendererImportMetaEnv;
-  if (env.VITE_ZCODE_E2E_STORE_BRIDGE !== "1") {
+  if (env.VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE !== "1") {
     return;
   }
 
-  void import("@zcode/ui/e2e-store-bridge").then(({ registerE2EStoreBridges }) => {
+  void import("@mythic-harness/ui/e2e-store-bridge").then(({ registerE2EStoreBridges }) => {
     registerE2EStoreBridges();
   });
 }
 
 // 初始化主题：默认 Zai dark，后续由 useTheme hook 接管
 {
-  const saved = localStorage.getItem("zcode-theme") || "zai-dark";
+  const saved = localStorage.getItem("mythic-harness-theme") || "zai-dark";
   const resolved =
     saved === "system"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -105,9 +105,9 @@ document.documentElement.classList.toggle("platform-linux-desktop", isLinuxDeskt
 const isLocalDevelopmentRuntime =
   (
     globalThis as typeof globalThis & {
-      __ZCODE_LOCAL_DEVELOPMENT_RUNTIME__?: boolean;
+      __MYTHIC_HARNESS_LOCAL_DEVELOPMENT_RUNTIME__?: boolean;
     }
-  ).__ZCODE_LOCAL_DEVELOPMENT_RUNTIME__ === true;
+  ).__MYTHIC_HARNESS_LOCAL_DEVELOPMENT_RUNTIME__ === true;
 
 function readBooleanFlag(name: string, defaultValue: boolean): boolean {
   const value = new URLSearchParams(window.location.search).get(name);
@@ -162,7 +162,7 @@ function renderDatabaseStartup(): void {
       isWindowsDesktop={isWindowsDesktop}
       onRestart={restartAfterCrash}
     >
-      <ZCodeIntlProvider
+      <MythicHarnessIntlProvider
         initialLocale={initialLocaleFlag ? initialLocale : undefined}
         resolveSystemLocale={desktopPlatform.getSystemLocale}
       >
@@ -180,7 +180,7 @@ function renderDatabaseStartup(): void {
           onExportLogs={() => desktopPlatform.exportLogs()}
           onExit={() => sendStartupControl({ action: "exit" })}
         />
-      </ZCodeIntlProvider>
+      </MythicHarnessIntlProvider>
     </AppErrorBoundary>,
   );
 }
@@ -212,11 +212,11 @@ const firstStartupStateTimer =
 function StartupReadyNotifier() {
   useEffect(() => {
     // T5:React 首次 commit。供启动分阶段耗时计算 react_commit 段。
-    (window as Window & { __ZCODE_REACT_COMMIT_AT__?: number }).__ZCODE_REACT_COMMIT_AT__ =
+    (window as Window & { __MYTHIC_HARNESS_REACT_COMMIT_AT__?: number }).__MYTHIC_HARNESS_REACT_COMMIT_AT__ =
       Date.now();
     // HTML 启动壳的弹出动画结束时，React 首屏可能还没 commit，直接移除壳会露出空白。
     // 这里在 React commit 后通知 index.html，再由启动壳统一判断动画和 React ready 两个条件后退场。
-    window.dispatchEvent(new Event("zcode-react-startup-ready"));
+    window.dispatchEvent(new Event("mythic-harness-react-startup-ready"));
   }, []);
 
   return null;
@@ -278,7 +278,7 @@ function initializeBusinessRoot(port: MessagePort): void {
       isWindowsDesktop={isWindowsDesktop}
       onRestart={restartAfterCrash}
     >
-      <ZCodeIntlProvider
+      <MythicHarnessIntlProvider
         settingService={settingService}
         broadcastService={services.broadcastService}
         resolveSystemLocale={desktopPlatform.getSystemLocale}
@@ -299,7 +299,7 @@ function initializeBusinessRoot(port: MessagePort): void {
           }
           unavailableWorkspacePath={unavailableWorkspacePath}
         />
-      </ZCodeIntlProvider>
+      </MythicHarnessIntlProvider>
     </AppErrorBoundary>,
   );
 }

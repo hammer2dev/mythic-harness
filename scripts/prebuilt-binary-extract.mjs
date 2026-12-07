@@ -9,31 +9,9 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { runCommand } from "./spawn-command.mjs";
-
-// Bugfix: Windows GNU tar（Git Bash）会把绝对路径里的盘符冒号（C:）当成远程主机名，
-// 反斜杠路径也会被 MSYS 参数转换破坏。tar 参数统一转正斜杠，归档路径优先改用
-// 相对 cwd 的形式避开盘符冒号；对 bsdtar 与 Linux/macOS CI 无影响。
-function toTarPosixPath(pathValue) {
-  return pathValue.replaceAll("\\", "/");
-}
-
-function resolveTarArchiveArg(archivePath, cwd) {
-  if (process.platform === "win32") {
-    try {
-      const relativeArchivePath = relative(cwd, archivePath);
-      if (relativeArchivePath && !relativeArchivePath.startsWith("..")) {
-        return toTarPosixPath(relativeArchivePath);
-      }
-    } catch {
-      // 跨盘符时 relative 会抛错，退回正斜杠绝对路径（bsdtar 可用）。
-    }
-  }
-
-  return toTarPosixPath(archivePath);
-}
 
 export function extractPrebuiltArchive({ archivePath, archiveExt, extractDir, cwd }) {
   mkdirSync(extractDir, { recursive: true });
@@ -54,11 +32,22 @@ export function extractPrebuiltArchive({ archivePath, archiveExt, extractDir, cw
     return;
   }
 
-  const tarCwd = cwd ?? process.cwd();
+  if (process.platform === "win32") {
+    // GNU tar 会把 -f 参数里的盘符当作远程归档地址。以归档所在目录为 cwd，
+    // 同时保持解压位置为绝对路径，支持归档和解压目录在不同的盘符上。
+    const localArchive = resolve(archivePath);
+    runCommand(
+      "tar",
+      ["-xzf", "./" + basename(localArchive), "-C", resolve(extractDir).replaceAll("\\", "/")],
+      { cwd: dirname(localArchive) },
+    );
+    return;
+  }
+
   runCommand(
     "tar",
-    ["-xzf", resolveTarArchiveArg(archivePath, tarCwd), "-C", toTarPosixPath(extractDir)],
-    { cwd: tarCwd },
+    ["-xzf", archivePath.replaceAll("\\", "/"), "-C", extractDir.replaceAll("\\", "/")],
+    { cwd: cwd ?? process.cwd() },
   );
 }
 
@@ -111,7 +100,7 @@ export async function extractPrebuiltBinary({
   verifyPrebuiltArchiveSha256(archivePath, archiveSha256);
   mkdirSync(dirname(binaryPath), { recursive: true });
   mkdirSync(tmpdir(), { recursive: true });
-  const tempDir = mkdtempSync(join(tmpdir(), "zcode-prebuilt-binary-"));
+  const tempDir = mkdtempSync(join(tmpdir(), "mythic-harness-prebuilt-binary-"));
   const extractDir = join(tempDir, "extract");
 
   try {

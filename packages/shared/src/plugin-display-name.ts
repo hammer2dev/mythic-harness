@@ -1,10 +1,15 @@
-import type { ZCodePluginStoreListing } from "./zcode-protocol/index.js";
+import type { MythicHarnessPluginStoreListing } from "./mythic-harness-protocol/index.js";
+import { MYTHIC_HARNESS_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "./plugin-marketplaces.js";
 
 const CANONICAL_PLUGIN_NAME_ACRONYMS: Readonly<Record<string, string>> = {
   aws: "AWS",
   mcp: "MCP",
-  zcode: "ZCode",
 };
+
+const OFFICIAL_BRANDED_PLUGIN_NAMES = new Map([
+  [`zcode-guide@${MYTHIC_HARNESS_OFFICIAL_PLUGIN_MARKETPLACE_ID}`, "Mythic-Harness Guide"],
+  [`zcode-site@${MYTHIC_HARNESS_OFFICIAL_PLUGIN_MARKETPLACE_ID}`, "Mythic-Harness Sites"],
+]);
 
 /** listing 的多语言字段先精确匹配，再按语言前缀兜底。 */
 export function resolveLocalizedText(
@@ -42,11 +47,18 @@ export function formatCanonicalPluginName(name: string, locale: string): string 
  * 不按裸 manifest name 猜测官方产品名，避免同名 marketplace 插件互相覆盖。
  */
 export function resolvePluginDisplayName(
-  plugin: { name: string; listing?: ZCodePluginStoreListing },
+  plugin: { id?: string; name: string; listing?: MythicHarnessPluginStoreListing },
   locale: string,
 ): string {
-  return (
-    resolveLocalizedText(locale, plugin.listing?.displayName, plugin.listing?.displayNameI18n) ??
-    formatCanonicalPluginName(plugin.name, locale)
+  const displayName = resolveLocalizedText(
+    locale,
+    plugin.listing?.displayName,
+    plugin.listing?.displayNameI18n,
   );
+  const officialName = plugin.id ? OFFICIAL_BRANDED_PLUGIN_NAMES.get(plugin.id) : undefined;
+  if (officialName) {
+    // 市场上的名称可能还未改名。只更新完整 ID 对应的自有插件品牌，保留其余本地化文案。
+    return displayName?.replace(/\bz[ -]?code\b/giu, "Mythic-Harness") ?? officialName;
+  }
+  return displayName ?? formatCanonicalPluginName(plugin.name, locale);
 }

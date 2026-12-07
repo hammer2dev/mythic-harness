@@ -1,30 +1,30 @@
 /* eslint-disable max-lines -- Controller source 聚合、路由、订阅与生命周期属于同一个 Host 边界。 */
-import { Emitter } from "@zcode/rpc";
-import type { ZCodeTaskMeta } from "@zcode/shared";
+import { Emitter } from "@mythic-harness/rpc";
+import type { MythicHarnessTaskMeta } from "@mythic-harness/shared";
 import type {
   ControllerSubscribeParams,
   V4SessionDeletionPreviewBatchItem,
   WindowHostControllerTaskRow,
   WindowHostTaskAddress,
-} from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import {
   CONTROLLER_TASKS_INDEX_TOPIC,
   matchesTaskListMembershipKind,
   windowHostTaskAddressSchema,
-} from "@zcode/shared/zcode-protocol-v4";
+} from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import type {
   IWindowControllerService,
-  IZCodeAgentService,
-  IZCodeTaskService,
+  IMythicHarnessAgentService,
+  IMythicHarnessTaskService,
   WindowHostControllerFrame,
   WindowHostControllerTaskListItem,
   WindowHostControllerTaskListResult,
   WindowHostTaskUnreadSignal,
   WindowHostTasksRemovedSignal,
-  ZCodeTaskListQuery,
-  ZCodeTaskListWorkspaceScope,
-} from "@zcode/services";
-import { isArchivedTaskDeletionBatchUnsupported } from "@zcode/services";
+  MythicHarnessTaskListQuery,
+  MythicHarnessTaskListWorkspaceScope,
+} from "@mythic-harness/services";
+import { isArchivedTaskDeletionBatchUnsupported } from "@mythic-harness/services";
 import {
   createWindowHostControllerProjection,
   type WindowHostControllerMutation,
@@ -39,8 +39,8 @@ import {
 
 export interface ResolvedWindowHostControllerSource {
   scope: WindowHostControllerSourceScope;
-  taskService?: IZCodeTaskService;
-  agentService?: IZCodeAgentService;
+  taskService?: IMythicHarnessTaskService;
+  agentService?: IMythicHarnessAgentService;
   sourceAvailability: "online" | "offline";
 }
 
@@ -50,14 +50,14 @@ function sourceKey(scope: WindowHostControllerSourceScope): string {
     : `local\u0000${scope.workspacePath}`;
 }
 
-function taskKey(task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath">) {
+function taskKey(task: Pick<MythicHarnessTaskMeta, "taskId" | "workspacePath">) {
   return `${task.workspacePath}\u0000${task.taskId}`;
 }
 
 function normalizeTaskMeta(
-  meta: ZCodeTaskMeta,
+  meta: MythicHarnessTaskMeta,
   scope: WindowHostControllerSourceScope,
-): ZCodeTaskMeta {
+): MythicHarnessTaskMeta {
   return {
     ...meta,
     workspacePath: scope.workspacePath,
@@ -68,7 +68,7 @@ function normalizeTaskMeta(
 function compareItems(
   left: WindowHostControllerTaskListItem,
   right: WindowHostControllerTaskListItem,
-  sortBy: ZCodeTaskListQuery["sortBy"],
+  sortBy: MythicHarnessTaskListQuery["sortBy"],
 ): number {
   const leftAt = sortBy === "created" ? left.createdAt : left.updatedAt;
   const rightAt = sortBy === "created" ? right.createdAt : right.updatedAt;
@@ -83,7 +83,7 @@ function mutationParams(address: WindowHostTaskAddress) {
 }
 
 function sessionOverlay(
-  summary: import("@zcode/shared/zcode-protocol-v4").SessionSummary,
+  summary: import("@mythic-harness/shared/mythic-harness-protocol-v4").SessionSummary,
 ): WindowHostControllerSessionOverlay {
   const liveStatus: WindowHostControllerSessionOverlay["liveStatus"] =
     summary.pendingInteraction ||
@@ -131,7 +131,7 @@ function sessionOverlay(
   };
 }
 
-function liveStatusFromMeta(meta: ZCodeTaskMeta): WindowHostControllerTaskRow["liveStatus"] {
+function liveStatusFromMeta(meta: MythicHarnessTaskMeta): WindowHostControllerTaskRow["liveStatus"] {
   if (meta.status === "completed") return "completed";
   if (meta.status === "error") return "error";
   return "idle";
@@ -143,8 +143,8 @@ function liveStatusFromMeta(meta: ZCodeTaskMeta): WindowHostControllerTaskRow["l
  */
 export function createWindowHostControllerRuntime(options: {
   createId: () => string;
-  readHostTaskList: IZCodeTaskService["listTaskList"];
-  resolveSource: (scope: ZCodeTaskListWorkspaceScope) => ResolvedWindowHostControllerSource | null;
+  readHostTaskList: IMythicHarnessTaskService["listTaskList"];
+  resolveSource: (scope: MythicHarnessTaskListWorkspaceScope) => ResolvedWindowHostControllerSource | null;
   onSourceError?: (
     scope: WindowHostControllerSourceScope,
     operation: "refresh" | "search",
@@ -157,18 +157,18 @@ export function createWindowHostControllerRuntime(options: {
   const tasksRemovedSignals = new Emitter<WindowHostTasksRemovedSignal>();
   const registeredScopes = new Map<string, WindowHostControllerSourceScope>();
   const sourceAvailability = new Map<string, "online" | "offline">();
-  const sourceTaskServices = new Map<string, IZCodeTaskService>();
-  const sourceSnapshotTaskServices = new Map<string, IZCodeTaskService>();
+  const sourceTaskServices = new Map<string, IMythicHarnessTaskService>();
+  const sourceSnapshotTaskServices = new Map<string, IMythicHarnessTaskService>();
   const sourceEventSubscriptions = new Map<string, { dispose(): void }>();
   const sourceRefreshFlights = new Map<
     string,
-    { taskService: IZCodeTaskService; promise: Promise<void> }
+    { taskService: IMythicHarnessTaskService; promise: Promise<void> }
   >();
   const sourceRefreshGenerations = new Map<string, number>();
   const sourceLiveOverlays = new Map<string, WindowHostControllerSessionOverlay[]>();
   const sourceSessionObservers = new Map<
     string,
-    { agentService: IZCodeAgentService; observer: WindowHostSessionsIndexObserver }
+    { agentService: IMythicHarnessAgentService; observer: WindowHostSessionsIndexObserver }
   >();
   const pendingReplacementByNextSourceKey = new Map<string, WindowHostControllerSourceScope>();
 
@@ -436,7 +436,7 @@ export function createWindowHostControllerRuntime(options: {
     const membershipByTaskKey = new Map<
       string,
       {
-        meta: ZCodeTaskMeta;
+        meta: MythicHarnessTaskMeta;
         membership: { pinned: boolean; archived: boolean; active: boolean };
       }
     >();
@@ -589,7 +589,7 @@ export function createWindowHostControllerRuntime(options: {
   }
 
   function resolveQuerySources(
-    scopes: ZCodeTaskListWorkspaceScope[],
+    scopes: MythicHarnessTaskListWorkspaceScope[],
   ): ResolvedWindowHostControllerSource[] {
     const resolved = new Map<string, ResolvedWindowHostControllerSource>();
     for (const scope of scopes) {
@@ -603,7 +603,7 @@ export function createWindowHostControllerRuntime(options: {
   }
 
   async function listTaskList(
-    query: ZCodeTaskListQuery,
+    query: MythicHarnessTaskListQuery,
   ): Promise<WindowHostControllerTaskListResult> {
     if (query.workspaceScopes === "host") {
       // 已注册 source 也只覆盖打开过的工作区；全局历史必须直接交给持久化 owner。
@@ -816,7 +816,7 @@ export function createWindowHostControllerRuntime(options: {
           error: { code: (error instanceof Error && error.message) || "session-data.unavailable" },
         });
         const results: V4SessionDeletionPreviewBatchItem[] = [];
-        const groups = new Map<IZCodeTaskService, number[]>();
+        const groups = new Map<IMythicHarnessTaskService, number[]>();
         for (const [index, address] of addresses.entries()) {
           try {
             const taskService = deletionSource(address).taskService!;
@@ -1096,7 +1096,7 @@ export function createWindowHostControllerRuntime(options: {
     async resolveTaskAddress(params: {
       taskId: string;
       workspacePath: string;
-      attachmentScope?: import("@zcode/shared").WindowHostAttachmentScope;
+      attachmentScope?: import("@mythic-harness/shared").WindowHostAttachmentScope;
       allowMissingTask?: boolean;
     }): Promise<WindowHostTaskAddress> {
       const resolved = options.resolveSource({

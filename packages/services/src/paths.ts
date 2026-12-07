@@ -1,19 +1,20 @@
 /* path 规则集中维护：旧 task 快照与 provider 配置路径仍在这里收口。 */
 import { lstatSync } from "node:fs";
-import { cp } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, join, win32 } from "node:path";
 import { homedir } from "node:os";
-import { readAssignedCredentialsFile } from "@zcode/shared/credential-security";
+import { readAssignedCredentialsFile } from "@mythic-harness/shared/credential-security";
 import {
   DATA_BASE_DIR_FORBIDDEN_WINDOWS_INSTALL_DIR_ERROR_CODE,
-  ZCODE_AGENT_RUNTIME,
-} from "@zcode/shared";
+  DATA_BASE_DIR_TARGET_HAS_APP_DATA_ERROR_CODE,
+} from "@mythic-harness/shared";
+import { withAtomicFileLock } from "#src/fs/atomicFileUtils.js";
 
 let _dataBaseDir: string | null = null;
-export const ZCODE_WINDOWS_APP_INSTALL_DIR_ENV = "ZCODE_WINDOWS_APP_INSTALL_DIR";
-const envDataBaseDir = process.env.ZCODE_DATA_BASE_DIR?.trim() || null;
-const defaultDataBaseDir = process.env.HOME?.trim() || homedir();
+export const MYTHIC_HARNESS_WINDOWS_APP_INSTALL_DIR_ENV = "MYTHIC_HARNESS_WINDOWS_APP_INSTALL_DIR";
+const defaultDataBaseDir =
+  process.env.MYTHIC_HARNESS_DATA_BASE_DIR?.trim() || process.env.HOME?.trim() || homedir();
 
 export interface DataBaseDirTargetValidationOptions {
   platform?: NodeJS.Platform | string;
@@ -34,33 +35,41 @@ export function setDataBaseDir(dir: string | null): void {
   _dataBaseDir = dir?.trim() || null;
 }
 
-/** Get the current base directory. Priority: setDataBaseDir() > env ZCODE_DATA_BASE_DIR > homedir(). */
+/** 依次使用 bootstrap 选定值、环境变量、进程 HOME 和系统 home。 */
 export function getDataBaseDir(): string {
-  if (_dataBaseDir) return _dataBaseDir;
-  if (envDataBaseDir) return envDataBaseDir;
   // 服务实例会启动后台刷新任务；若每次调用都动态读取 HOME，
   // 测试或宿主切换环境变量后，旧实例可能把数据写到新实例目录。
-  return defaultDataBaseDir;
+  return _dataBaseDir ?? defaultDataBaseDir;
 }
 
-/** {dataBaseDir}/.zcode */
-export function getZCodeDataRootDir(): string {
-  return join(getDataBaseDir(), ".zcode");
+/** {dataBaseDir}/.mythic-harness */
+export function getMythicHarnessDataRootDir(): string {
+  return join(getDataBaseDir(), ".mythic-harness");
 }
 
-/** 非项目对话共享的真实工作目录；默认 ~/.zcode/workspace/default。 */
+/** 启动预热使用的工作目录；实际对话通过项目服务分配目录。 */
 export function getConversationWorkspaceDir(): string {
-  return join(getZCodeDataRootDir(), "workspace", "default");
+  return join(getMythicHarnessDataRootDir(), "workspace", "default");
 }
 
-/** {dataBaseDir}/.zcode/v2 */
+/** {dataBaseDir}/.mythic-harness/v2 */
 export function getAppConfigDir(): string {
-  return join(getZCodeDataRootDir(), "v2");
+  return join(getMythicHarnessDataRootDir(), "v2");
+}
+
+export function getBootstrapSettingsFilePath(): string {
+  // Main 启动读取与设置服务写入使用同一 home，避免独立实例启动时读错设置。
+  const home =
+    process.env.MYTHIC_HARNESS_DESKTOP_HOME_DIR?.trim() ||
+    process.env.HOME?.trim() ||
+    process.env.USERPROFILE?.trim() ||
+    homedir();
+  return join(home, ".mythic-harness", "v2", "setting.json");
 }
 
 /**
  * 本进程读写的凭据文件，所有凭据读写方的唯一解析入口。
- * 进程装配的 ZCODE_CREDENTIALS_FILE 优先（只有使用自有凭据库的 Source Server Core 设置，
+ * 进程装配的 MYTHIC_HARNESS_CREDENTIALS_FILE 优先（只有使用自有凭据库的 Source Server Core 设置，
  * 其 Agent 继承）；否则为 {appConfigDir}/credentials.json。调用时读取，不在模块加载时缓存。
  */
 export function getCredentialsFilePath(): string {
@@ -69,9 +78,9 @@ export function getCredentialsFilePath(): string {
 
 /**
  * Agent 侧用户级默认指令（个性化）文件的 home 解析。
- * 必须与 CLI adapter（apps/zcode-cli/packages/adapters/src/context/index.ts 的
+ * 必须与 CLI adapter（apps/mythic-harness-cli/packages/adapters/src/context/index.ts 的
  * resolveUserHomeDir）保持完全一致：只认 HOME/USERPROFILE。不能改用
- * ZCODE_DATA_BASE_DIR（CLI 读该文件时忽略它）或 ZCODE_DESKTOP_HOME_DIR
+ * MYTHIC_HARNESS_DATA_BASE_DIR（CLI 读该文件时忽略它）或 MYTHIC_HARNESS_DESKTOP_HOME_DIR
  * （agent 子进程不认），否则 App 写的文件和 Agent 读的文件会分叉。
  */
 export function resolveAgentUserInstructionsHomeDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -79,9 +88,22 @@ export function resolveAgentUserInstructionsHomeDir(env: NodeJS.ProcessEnv = pro
   return envHome && envHome.length > 0 ? envHome : homedir();
 }
 
-/** `{home}/.zcode/AGENTS.md`：用户自定义指令（个性化）的唯一事实源文件。 */
+/** `{home}/.mythic-harness/AGENTS.md`：用户自定义指令（个性化）的唯一事实源文件。 */
 export function getAgentUserInstructionsFilePath(env: NodeJS.ProcessEnv = process.env): string {
-  return join(resolveAgentUserInstructionsHomeDir(env), ".zcode", "AGENTS.md");
+  return join(resolveAgentUserInstructionsHomeDir(env), ".mythic-harness", "AGENTS.md");
+}
+
+export async function readUserCliStorageDir(home: string): Promise<string | undefined> {
+  try {
+    const userConfigFile = join(home, ".mythic-harness", "cli", "config.json");
+    const config = JSON.parse(await readFile(userConfigFile, "utf8")) as {
+      storage?: { dir?: unknown };
+    } | null;
+    const dir = config?.storage?.dir;
+    return typeof dir === "string" ? dir : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function readEnvValue(env: Record<string, string | undefined>, key: string): string | undefined {
@@ -142,11 +164,11 @@ function collectWindowsForbiddenAppInstallDirs(
   const localAppData = readEnvValue(env, "LOCALAPPDATA");
   const candidates = [
     options.appInstallDir,
-    readEnvValue(env, ZCODE_WINDOWS_APP_INSTALL_DIR_ENV),
-    programFiles ? win32.join(programFiles, "ZCode") : null,
-    programFilesX86 ? win32.join(programFilesX86, "ZCode") : null,
-    programW6432 ? win32.join(programW6432, "ZCode") : null,
-    localAppData ? win32.join(localAppData, "Programs", "ZCode") : null,
+    readEnvValue(env, MYTHIC_HARNESS_WINDOWS_APP_INSTALL_DIR_ENV),
+    programFiles ? win32.join(programFiles, "Mythic-Harness") : null,
+    programFilesX86 ? win32.join(programFilesX86, "Mythic-Harness") : null,
+    programW6432 ? win32.join(programW6432, "Mythic-Harness") : null,
+    localAppData ? win32.join(localAppData, "Programs", "Mythic-Harness") : null,
   ];
   const seen = new Set<string>();
   const result: string[] = [];
@@ -189,15 +211,15 @@ export function validateDataBaseDirTarget(
 }
 
 export function getExportLogStageDir(): string {
-  return join(getZCodeDataRootDir(), "export-log-stage");
+  return join(getMythicHarnessDataRootDir(), "export-log-stage");
 }
 
 export function getExportLogDir(): string {
-  return join(getZCodeDataRootDir(), "export-log");
+  return join(getMythicHarnessDataRootDir(), "export-log");
 }
 
 export function getFeedbackRootDir(): string {
-  return join(getZCodeDataRootDir(), "feedback");
+  return join(getMythicHarnessDataRootDir(), "feedback");
 }
 
 export function getFeedbackAttachmentDir(): string {
@@ -209,10 +231,10 @@ export function getFeedbackLogArchiveDir(): string {
 }
 
 export function getGitCheckpointIndexRootDir(): string {
-  return join(getZCodeDataRootDir(), "git-checkpoint-index");
+  return join(getMythicHarnessDataRootDir(), "git-checkpoint-index");
 }
 
-/** ~/.zcode/v2/tasks-index.sqlite */
+/** ~/.mythic-harness/v2/tasks-index.sqlite */
 export function getTasksIndexDatabasePath(): string {
   return join(getAppConfigDir(), "tasks-index.sqlite");
 }
@@ -222,7 +244,7 @@ function getWorkspaceKey(workspacePath: string): string {
   return workspacePath;
 }
 
-/** 与 ZCode session 持久化一致：使用 workspaceKey 的 SHA-256 前 12 位 */
+/** 与 MythicHarness session 持久化一致：使用 workspaceKey 的 SHA-256 前 12 位 */
 export function getWorkspaceHash(workspacePath: string): string {
   return createHash("sha256")
     .update(getWorkspaceKey(workspacePath))
@@ -230,12 +252,12 @@ export function getWorkspaceHash(workspacePath: string): string {
     .slice(0, 12);
 }
 
-/** ~/.zcode/v2/sessions/{workspaceHash} */
+/** ~/.mythic-harness/v2/sessions/{workspaceHash} */
 function getTaskSessionDir(workspacePath: string): string {
   return join(getAppConfigDir(), "sessions", getWorkspaceHash(workspacePath));
 }
 
-/** ~/.zcode/v2/sessions/{workspaceHash}/{taskId}.json */
+/** ~/.mythic-harness/v2/sessions/{workspaceHash}/{taskId}.json */
 export function getLegacyTaskSessionSnapshotPath(
   workspacePath: string,
   taskId: string,
@@ -243,7 +265,7 @@ export function getLegacyTaskSessionSnapshotPath(
   return join(getTaskSessionDir(workspacePath), `${taskId}.json`);
 }
 
-/** ~/.zcode/v2/sessions/{workspaceHash}/{taskId}.deleted.json */
+/** ~/.mythic-harness/v2/sessions/{workspaceHash}/{taskId}.deleted.json */
 export function getLegacyDeletedTaskSessionSnapshotPath(
   workspacePath: string,
   taskId: string,
@@ -251,44 +273,75 @@ export function getLegacyDeletedTaskSessionSnapshotPath(
   return join(getTaskSessionDir(workspacePath), `${taskId}.deleted.json`);
 }
 
-/**
- * GLM（唯一 agent provider）的配置目录：~/.zcode/cli。
- * Bugfix：GLM 配置改为直接读写新版 zcode-cli 的全局配置目录，不做 workspace 隔离，
- * 避免同机不同工作区配置漂移。
- */
-export function getProviderWorkspaceConfigDir(): string {
-  return ZCODE_AGENT_RUNTIME.nativeConfigDir
-    ? join(getDataBaseDir(), ZCODE_AGENT_RUNTIME.nativeConfigDir)
-    : join(getDataBaseDir(), ".zcode", "cli");
+function isBootstrapSettingsEntry(name: string): boolean {
+  return name === "setting.json" || name.startsWith("setting.json.");
 }
 
-/**
- * Copy the .zcode/v2 data directory from one base dir to another.
- * Excludes setting.json and its transient atomic-write siblings — bootstrap
- * state must only live at the default homedir location.
- */
-export async function copyDataDirectory(oldBaseDir: string, newBaseDir: string): Promise<void> {
-  const oldDir = join(oldBaseDir, ".zcode", "v2");
-  const newDir = join(newBaseDir, ".zcode", "v2");
-  await cp(oldDir, newDir, {
-    recursive: true,
-    force: false,
-    filter: (source) => {
-      const sourceName = basename(source);
-      if (sourceName === "setting.json" || sourceName.startsWith("setting.json.")) {
-        // setting.json.lock 和 setting.json.*.tmp 由原子写入短暂创建/删除，
-        // 复制过程中扫描到已消失的 lock 会触发 ENOENT，并让数据目录迁移失败。
-        // 这些文件都属于 bootstrap 写入中间态，不能迁移到新数据根。
-        return false;
+async function hasDirectoryContent(
+  path: string,
+  ignore: (name: string) => boolean = () => false,
+): Promise<boolean> {
+  try {
+    return (await readdir(path)).some((name) => !ignore(name));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") return false;
+    if (code === "ENOTDIR") return true;
+    throw error;
+  }
+}
+
+/** 复制 App v2 并提交路径。凭据登记或提交失败时撤回本次复制，允许重试。 */
+export async function copyDataDirectory(
+  oldBaseDir: string,
+  newBaseDir: string,
+  commit: () => Promise<void>,
+): Promise<void> {
+  const oldDir = join(oldBaseDir, ".mythic-harness", "v2");
+  const targetRoot = join(newBaseDir, ".mythic-harness");
+  const newDir = join(targetRoot, "v2");
+  await mkdir(targetRoot, { recursive: true });
+  await withAtomicFileLock(join(targetRoot, "v2-migration"), async () => {
+    // 逐文件跳过同名项会保留目标 SQLite 主文件，却可能把源 WAL 复制过去。
+    if (
+      (await hasDirectoryContent(newDir, isBootstrapSettingsEntry)) ||
+      (await hasDirectoryContent(join(targetRoot, "workspace")))
+    ) {
+      throw Object.assign(new Error(DATA_BASE_DIR_TARGET_HAS_APP_DATA_ERROR_CODE), {
+        code: DATA_BASE_DIR_TARGET_HAS_APP_DATA_ERROR_CODE,
+      });
+    }
+
+    const staging = await mkdtemp(join(targetRoot, ".v2-copy-"));
+    const published: string[] = [];
+    try {
+      await cp(oldDir, staging, {
+        recursive: true,
+        filter: (source) => {
+          // 引导设置及原子写入的临时文件留在应用 home。
+          if (isBootstrapSettingsEntry(basename(source))) return false;
+          // 非提权 Windows 无法复制符号链接。消失的源文件交给 cp 报错并回滚。
+          try {
+            return !lstatSync(source).isSymbolicLink();
+          } catch {
+            return true;
+          }
+        },
+      });
+      await mkdir(newDir, { recursive: true });
+      for (const entry of await readdir(staging)) {
+        const destination = join(newDir, entry);
+        await rename(join(staging, entry), destination);
+        published.push(destination);
       }
-      // Windows 非提权环境下 fs.cp 无法复制符号链接（EPERM）。
-      // 跳过符号链接可避免 Windows 非提权环境下 fs.cp 报 EPERM。
-      try {
-        if (lstatSync(source).isSymbolicLink()) return false;
-      } catch {
-        // lstat 失败时放行，让 cp 自行处理
-      }
-      return true;
-    },
+      await rmdir(staging);
+      await commit();
+    } catch (error) {
+      // 只撤回本次发布的文件，不删除目标原有的引导设置或 CLI 数据。
+      await Promise.all(
+        [staging, ...published].map((path) => rm(path, { recursive: true, force: true })),
+      );
+      throw error;
+    }
   });
 }

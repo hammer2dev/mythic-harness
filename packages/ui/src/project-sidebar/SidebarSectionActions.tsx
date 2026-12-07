@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Ellipsis, FolderPlus, Pencil, Trash2 } from "lucide-react";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { useSidebarSectionsStore } from "@/store/sidebarSectionsStore.js";
 import { Button } from "@/components/ui/button.js";
 import {
@@ -13,7 +13,7 @@ import {
 import { SidebarSectionDialog } from "./SidebarSectionDialog.js";
 
 export function SidebarSectionActions({ sectionId }: { sectionId: string }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const section = useSidebarSectionsStore((state) =>
     state.sections.find((item) => item.id === sectionId),
   );

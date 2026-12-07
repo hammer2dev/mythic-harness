@@ -5,7 +5,7 @@ import { selectCombinedComposerThoughtLevel } from "./composer-model-picker.js";
 // 与旧 conversation-session.ts 的区别：所有定位走 TID_V4_* 常量（testid contract v2，
 // 带 paneId 维度），状态断言读 v4 pane 的 data-* 投影属性，不再依赖旧 ChatView DOM。
 // 旧 helper 的登录/工作区/provider 部分继续复用（desktop-app.ts / upstream-provider.ts）。
-import { encodeCustomModelValue } from "@zcode/shared";
+import { encodeCustomModelValue } from "@mythic-harness/shared";
 import {
   TID_CHAT_ERROR_DETAILS_BUTTON,
   TID_CHAT_ATTACHMENT_BUTTON,
@@ -53,7 +53,7 @@ import {
   TID_V4_TURN_NAVIGATOR_ITEM,
   TID_V4_TURN_NAVIGATOR_TOOLTIP,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clickTestIdByDom,
   DEFAULT_WORKSPACE,
@@ -80,41 +80,70 @@ export const E2E_REPLY_TOKEN = "upstream-e2e-ok";
 /** 经真实附件菜单打开文件 input，再让 WebDriver 注入有磁盘路径的 File。 */
 export async function pickV4ComposerFiles(paths: string[]) {
   const inputSelector = `[data-testid="${TID_V4_COMPOSER}"] input[type="file"]`;
+  const trigger = $(sel(TID_CHAT_ATTACHMENT_BUTTON));
   await browser.waitUntil(
-    () => browser.execute((selector) => Boolean(document.querySelector(selector)), inputSelector),
-    { timeout: 15_000, timeoutMsg: "v4 Composer 文件 input 没有出现" },
+    async () => {
+      const pickerOpened = await browser.execute(
+        (selector, menuItemId) => {
+          const input = document.querySelector<HTMLInputElement>(selector);
+          const menuItem = document.querySelector<HTMLElement>(
+            `[data-slot="popover-content"][data-state="open"] [data-testid="${menuItemId}"]`,
+          );
+          if (!input || !menuItem?.getClientRects().length) return false;
+
+          // 窗口级文件选择器不属于 DOM，只拦截这一次打开。WebDriver 随后提交真实磁盘文件。
+          input.classList.remove("hidden");
+          input.style.position = "fixed";
+          input.style.left = "0";
+          input.style.top = "0";
+          input.style.width = "1px";
+          input.style.height = "1px";
+          input.style.opacity = "0";
+          let opened = false;
+          const interceptPicker = (event: Event) => {
+            event.preventDefault();
+            opened = true;
+          };
+          input.addEventListener("click", interceptPicker, { capture: true, once: true });
+          try {
+            // 菜单项在按下鼠标时选择。在同一次 DOM 操作中读取并按下，避免重挂载后操作旧元素。
+            menuItem.dispatchEvent(
+              new MouseEvent("mousedown", {
+                bubbles: true,
+                cancelable: true,
+                button: 0,
+                buttons: 1,
+                view: window,
+              }),
+            );
+          } finally {
+            input.removeEventListener("click", interceptPicker, true);
+          }
+          if (!opened) throw new Error("附件菜单项没有打开当前 Composer 的文件选择器");
+          return true;
+        },
+        inputSelector,
+        TID_CHAT_ATTACHMENT_MENU_ITEM,
+      );
+      if (pickerOpened) return true;
+      if (
+        (await trigger.getAttribute("aria-expanded")) !== "true" &&
+        (await trigger.isClickable())
+      ) {
+        await trigger.click();
+      }
+      return false;
+    },
+    { timeout: 15_000, timeoutMsg: "v4 Composer 附件菜单没有打开文件选择器" },
   );
-  await browser.execute((selector) => {
-    const input = document.querySelector<HTMLInputElement>(selector);
-    if (!input) throw new Error("v4 Composer 文件 input 不存在");
-    // Bug 根因：native picker 不属于页面 DOM，E2E 无法用真实文件路径通过 WebDriver 选择。
-    // 临时显示 input 供 WebDriver 设置磁盘文件，仍让 Chromium 创建带本机路径的 File。
-    input.classList.remove("hidden");
-    input.style.position = "fixed";
-    input.style.left = "0";
-    input.style.top = "0";
-    input.style.width = "1px";
-    input.style.height = "1px";
-    input.style.opacity = "0";
-    input.addEventListener("click", (event) => event.preventDefault(), {
-      capture: true,
-      once: true,
-    });
-  }, inputSelector);
-  const trigger = await $(`[data-testid="${TID_CHAT_ATTACHMENT_BUTTON}"]`);
-  await trigger.waitForClickable({ timeout: 15_000 });
-  await trigger.click();
-  const menuItem = await $(`[data-testid="${TID_CHAT_ATTACHMENT_MENU_ITEM}"]`);
-  await menuItem.waitForClickable({ timeout: 10_000 });
-  await menuItem.click();
   await $(inputSelector).setValue(paths.join("\n"));
 }
 
 interface PrepareV4ConversationE2EOptions {
   resetDraftBeforeProvider?: boolean;
   skipProvider?: boolean;
-  /** 跳过 ensureV4ShellReady 的 ZCodeProject 等待。已登录冷启（真实凭据 seed 后 reloadSession）
-   * 的 app 按 startupWorkspace 语义落在 conversation backing workspace，ZCodeProject 永远不出现；
+  /** 跳过 ensureV4ShellReady 的 MythicHarnessProject 等待。已登录冷启（真实凭据 seed 后 reloadSession）
+   * 的 app 按 startupWorkspace 语义落在 conversation backing workspace，MythicHarnessProject 永远不出现；
    * 调用方需自行等待 v4 shell 就绪（如侧栏新任务按钮）。见 ANALYSIS r3-rerun §46。 */
   skipShellReady?: boolean;
 }
@@ -206,11 +235,11 @@ export async function waitForV4WorkspacePresentationReady(
         (targetPath, caseInsensitive) => {
           const workspaces = (
             window as Window & {
-              __zcodeSessionStoreE2E?: {
+              __mythicHarnessSessionStoreE2E?: {
                 getState(): { workspaces: Record<string, { slashCommands?: unknown[] }> };
               };
             }
-          ).__zcodeSessionStoreE2E?.getState().workspaces;
+          ).__mythicHarnessSessionStoreE2E?.getState().workspaces;
           // Windows 路径大小写不敏感，store key 可能与夹具路径的盘符/目录大小写不同。
           const normalize = (path: string) => (caseInsensitive ? path.toLowerCase() : path);
           return Object.entries(workspaces ?? {}).some(
@@ -245,9 +274,9 @@ async function ensureV4PreparationDraft(options: PrepareV4ConversationE2EOptions
       const input = pane?.querySelector<HTMLElement>(`[data-testid="${inputId}"]`);
       const activePath = (
         window as Window & {
-          __zcodeTabStoreE2E?: { getState(): { activeWorkspacePath?: string | null } };
+          __mythicHarnessTabStoreE2E?: { getState(): { activeWorkspacePath?: string | null } };
         }
-      ).__zcodeTabStoreE2E?.getState().activeWorkspacePath;
+      ).__mythicHarnessTabStoreE2E?.getState().activeWorkspacePath;
       return Boolean(
         pane?.dataset.sessionId === "draft" &&
         input?.getClientRects().length &&
@@ -417,7 +446,7 @@ export async function getV4ConversationState(): Promise<V4ConversationStateSnaps
 
 /**
  * v4 composer 输入（M5 起为 Lexical contenteditable）：写入走
- * setInputValueByTestIdDom 的 __zcodeLexicalInputE2E bridge 分支（驱动真实 editor state）。
+ * setInputValueByTestIdDom 的 __mythicHarnessLexicalInputE2E bridge 分支（驱动真实 editor state）。
  */
 export async function sendV4Prompt(prompt: string) {
   const resendOnDraftRegeneration = consumeDraftRegenerationResend();
@@ -576,8 +605,8 @@ async function isDraftRegenerationSendFailure(since: number): Promise<boolean> {
             properties?: Record<string, unknown>;
           };
           const events =
-            (window as Window & { __zcodeArmsCustomEventsE2E?: SendFunnelEvent[] })
-              .__zcodeArmsCustomEventsE2E ?? [];
+            (window as Window & { __mythicHarnessArmsCustomEventsE2E?: SendFunnelEvent[] })
+              .__mythicHarnessArmsCustomEventsE2E ?? [];
           const click = events.find(
             (event) => event.name === "send_click" && (event.recordedAt ?? 0) >= sinceMs,
           );
@@ -636,7 +665,7 @@ export async function sendV4PromptAndWaitAccepted(
       (paneTestId, inputTestId, sendTestId, timelineTestId, marker) => {
         const pane = document.querySelector<HTMLElement>(`[data-testid="${paneTestId}"]`);
         const input = pane?.querySelector<
-          HTMLElement & { __zcodeLexicalInputE2E?: { getText: () => string } }
+          HTMLElement & { __mythicHarnessLexicalInputE2E?: { getText: () => string } }
         >(`[data-testid="${inputTestId}"]`);
         const send = pane?.querySelector<HTMLButtonElement>(`[data-testid="${sendTestId}"]`);
         const timeline = pane?.querySelector<HTMLElement>(`[data-testid="${timelineTestId}"]`);
@@ -648,7 +677,7 @@ export async function sendV4PromptAndWaitAccepted(
             (row.innerText || row.textContent || "").includes(marker),
         );
         return {
-          composerText: input?.__zcodeLexicalInputE2E?.getText() ?? null,
+          composerText: input?.__mythicHarnessLexicalInputE2E?.getText() ?? null,
           paneExists: Boolean(pane),
           sendDisabled: send?.disabled ?? null,
           sessionId: pane?.getAttribute("data-session-id") ?? null,
@@ -1169,13 +1198,13 @@ export function getLatestV4CommandAck(type: string): Promise<{
     const entries =
       (
         window as Window & {
-          __zcodeV4CommandAcksE2E?: Array<{
+          __mythicHarnessV4CommandAcksE2E?: Array<{
             type: string;
             status: string;
             reasonCode?: string;
           }>;
         }
-      ).__zcodeV4CommandAcksE2E ?? [];
+      ).__mythicHarnessV4CommandAcksE2E ?? [];
     return [...entries].reverse().find((entry) => entry.type === commandType) ?? null;
   }, type);
 }
@@ -1306,7 +1335,7 @@ export function getV4DraftThoughtState(workspacePath: string): Promise<{
   return browser.execute(
     (path, modelTestId) => {
       const e2eWindow = window as Window & {
-        __zcodeSessionStoreE2E?: {
+        __mythicHarnessSessionStoreE2E?: {
           getState: () => {
             getWorkspaceState?: (workspacePath: string) => {
               configOptions?: Array<{
@@ -1319,7 +1348,8 @@ export function getV4DraftThoughtState(workspacePath: string): Promise<{
         };
       };
       const options =
-        e2eWindow.__zcodeSessionStoreE2E?.getState().getWorkspaceState?.(path).configOptions ?? [];
+        e2eWindow.__mythicHarnessSessionStoreE2E?.getState().getWorkspaceState?.(path)
+          .configOptions ?? [];
       const model = options.find((option) => option.category === "model");
       const thought = options.find((option) => option.category === "thought_level");
       const v4Config = document.querySelector<HTMLElement>(`[data-testid="${modelTestId}"]`);
@@ -2144,7 +2174,7 @@ export async function waitForV4PaneById(
 /** pane 作用域内写 composer 文本并点发送（同 sendV4Prompt，但按 paneId 收口）。 */
 export async function sendV4PromptInPane(paneId: string, prompt: string) {
   const paneShellTestId = testId(TID_V4_PANE_SHELL, paneId);
-  // M5：composer 为 Lexical contenteditable——写入走编辑器挂载的 __zcodeLexicalInputE2E
+  // M5：composer 为 Lexical contenteditable——写入走编辑器挂载的 __mythicHarnessLexicalInputE2E
   // bridge（驱动真实 editor state）；bridge.focus() 同时驱动 Focus 层 → composer 归属该 pane。
   await browser.waitUntil(
     async () =>
@@ -2155,13 +2185,13 @@ export async function sendV4PromptInPane(paneId: string, prompt: string) {
           if (!element) return false;
           const bridge = (
             element as HTMLElement & {
-              __zcodeLexicalInputE2E?: {
+              __mythicHarnessLexicalInputE2E?: {
                 focus: () => void;
                 getText: () => string;
                 setText: (text: string) => void;
               };
             }
-          ).__zcodeLexicalInputE2E;
+          ).__mythicHarnessLexicalInputE2E;
           if (!bridge) return false;
           bridge.focus();
           bridge.setText(nextValue);
@@ -2473,8 +2503,10 @@ export function getV4ComposerText(): Promise<string | null> {
   return browser.execute((inputTestId) => {
     const element = document.querySelector<HTMLElement>(`[data-testid="${inputTestId}"]`);
     const bridge = (
-      element as (HTMLElement & { __zcodeLexicalInputE2E?: { getText: () => string } }) | null
-    )?.__zcodeLexicalInputE2E;
+      element as
+        | (HTMLElement & { __mythicHarnessLexicalInputE2E?: { getText: () => string } })
+        | null
+    )?.__mythicHarnessLexicalInputE2E;
     return bridge ? bridge.getText() : null;
   }, TID_V4_COMPOSER_INPUT);
 }

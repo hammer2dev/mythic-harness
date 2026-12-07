@@ -3,7 +3,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_V4_COMPOSER_INPUT,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clickTestIdByDom } from "#e2e/helpers/desktop-app";
 
 export async function openModelProviderSettings() {

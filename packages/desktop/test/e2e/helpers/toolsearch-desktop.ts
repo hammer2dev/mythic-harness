@@ -1,6 +1,6 @@
-import { ApiKeyAccessConfig, ProviderConfig } from "@zcode/provider";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
-import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import { ApiKeyAccessConfig, ProviderConfig } from "@mythic-harness/provider";
+import { NodePersonalProviderConfigRepository } from "@mythic-harness/provider-node";
+import { TID_V4_COMPOSER_INPUT } from "@mythic-harness/shared/test-ids";
 import {
   getE2EAppDataPaths,
   setInputValueByTestIdDom,
@@ -32,7 +32,7 @@ import {
 export const TOOLSEARCH_KEY_PROVIDER = "toolsearch-coding-plan-key-e2e";
 export const TOOLSEARCH_PLAIN_PROVIDER = "toolsearch-anthropic-e2e";
 export const TOOLSEARCH_MODEL = "GLM-5.3";
-export const TOOLSEARCH_PROVIDER_HEADER = "x-zcode-e2e-toolsearch-provider";
+export const TOOLSEARCH_PROVIDER_HEADER = "x-mythic-harness-e2e-toolsearch-provider";
 // 官方地址会由 Agent 改写到网关；独占测试域让真实 Anthropic 请求停在回放代理。
 const TOOLSEARCH_REPLAY_BASE_URL = `https://${TOOLSEARCH_REPLAY_HOST}/api/anthropic`;
 
@@ -103,13 +103,16 @@ export async function newToolSearchTask() {
   await switchV4Model(TOOLSEARCH_KEY_PROVIDER, TOOLSEARCH_MODEL, "");
 }
 
-export async function toolSearchTurn(prompt: string): Promise<ToolSearchRecord[]> {
+export async function toolSearchTurn(
+  prompt: string,
+  expectedRequestCount = 1,
+): Promise<ToolSearchRecord[]> {
   const before = (await readToolSearchRequests()).length;
   await sendV4Prompt(prompt);
-  await browser.waitUntil(async () => (await readToolSearchRequests()).length > before, {
-    timeout: 45_000,
-    timeoutMsg: `没有捕获 ${prompt} 的主请求`,
-  });
+  await browser.waitUntil(
+    async () => (await readToolSearchRequests()).length >= before + expectedRequestCount,
+    { timeout: 45_000, timeoutMsg: `${prompt} 的主请求捕获记录不足 ${expectedRequestCount} 条` },
+  );
   await waitForV4Pane((s) => !s.canStop, "ToolSearch 轮未结束", 60_000);
   return (await readToolSearchRequests()).slice(before);
 }

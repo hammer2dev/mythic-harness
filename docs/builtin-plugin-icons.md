@@ -1,7 +1,7 @@
 # 内置插件图标
 
 内置插件的商店信息定义在
-`apps/zcode-cli/packages/bootstrap/src/app/official-plugin-definitions.ts`。每个
+`apps/mythic-harness-cli/packages/bootstrap/src/app/official-plugin-definitions.ts`。每个
 `listing.icon` 使用官方插件资源 CDN：
 
 ```
@@ -25,7 +25,7 @@ Zai Light / Zai Dark 下检查图片加载、详情图标及小尺寸识别度�
 资源文件由 `zcode-plugins` 仓库的 `assets/<plugin-name>/icon.png` 提供；该仓库的
 `main` 分支发布流水线会将 assets 目录同步到 CDN。图标使用 HTTPS URL，以符合客户端
 受信任图片地址校验。PNG 必须使用透明背景，并保留 Figma 原始颜色；商店使用语义化
-`bg-hover` 容器承载图标，不再对整张图片做深色主题反相，避免 Android、iOS、ZCode
+`bg-hover` 容器承载图标，不再对整张图片做深色主题反相，避免 Android、iOS、Mythic-Harness
 等品牌色在深色主题失真。Installed Strip 也不得根据插件启用状态对头像整体应用透明度；
 启用状态由管理视图表达。若资源请求失败或没有配置图标，插件商店会继续显示默认图标。
 
@@ -37,7 +37,7 @@ Figma 节点 `5080:5352` 的 Installed Strip 定义了内置图标的视觉契�
 3. `ios-simulator` → `ios`
 4. `restore-legacy-sessions` → `Frame`（归档盒上箭头）
 5. `skill-creator` → `Frame`（立方体）
-6. `zcode-guide` → ZCode 标志
+6. `zcode-guide` → Mythic-Harness 标志
 7. `design` → 不在该 Figma 节点里（例外）：图形是设计同学单独给的色卡图，随客户端打包在
    `packages/ui/src/assets/plugin-icons/design.png`，见上文「随客户端打包」的例外
 

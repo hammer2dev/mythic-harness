@@ -1,10 +1,9 @@
 import {
   ProviderRegistryService,
   MutableAccountProviderConfigSource,
-  createFailClosedAccountProviderConfigSnapshot,
   type AccountProviderConfigSnapshot,
   type ProviderSource,
-} from "@zcode/provider";
+} from "@mythic-harness/provider";
 import {
   NodeProviderConfigRuntime,
   type NodeProviderConfigRuntimeOptions,
@@ -22,34 +21,25 @@ export class NodeProviderRegistryRuntime {
   readonly configService: NodeProviderConfigRuntime["configService"];
   readonly registryService: ProviderRegistryService;
   readonly #configRuntime: NodeProviderConfigRuntime;
-  readonly #accountSource: ProviderSource<AccountProviderConfigSnapshot>;
   #disposed = false;
 
   constructor(options: NodeProviderRegistryRuntimeOptions) {
     this.#configRuntime = new NodeProviderConfigRuntime(options);
     this.configService = this.#configRuntime.configService;
-    this.#accountSource =
+    const accountSource =
       options.createAccountSource?.(this.configService) ??
       options.accountSource ??
       new MutableAccountProviderConfigSource();
     this.registryService = new ProviderRegistryService({
       configSource: this.configService,
-      accountSource: this.#accountSource,
+      accountSource,
+      bootstrapUninitializedAccount: accountSource instanceof MutableAccountProviderConfigSource,
     });
   }
 
   async start(): Promise<void> {
     this.#assertNotDisposed();
     await this.#configRuntime.start();
-    if (this.#accountSource instanceof MutableAccountProviderConfigSource) {
-      const account = await this.#accountSource.read();
-      if (account.basedOnZCodeBuiltinRevision === "uninitialized") {
-        this.#accountSource.replace(
-          createFailClosedAccountProviderConfigSnapshot(await this.configService.read()),
-          "initial-fail-closed",
-        );
-      }
-    }
     return this.registryService.start();
   }
 
@@ -57,8 +47,8 @@ export class NodeProviderRegistryRuntime {
     return this.#configRuntime.personalRepository;
   }
 
-  onDidCheckZCodeBuiltin(listener: () => Promise<void>): () => void {
-    return this.#configRuntime.onDidCheckZCodeBuiltin(listener);
+  onDidCheckMythicHarnessBuiltin(listener: () => Promise<void>): () => void {
+    return this.#configRuntime.onDidCheckMythicHarnessBuiltin(listener);
   }
 
   dispose(): void {

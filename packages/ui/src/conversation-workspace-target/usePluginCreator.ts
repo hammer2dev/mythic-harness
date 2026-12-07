@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ZCODE_AGENT_PROVIDER } from "@zcode/shared";
+import { MYTHIC_HARNESS_AGENT_PROVIDER } from "@mythic-harness/shared";
 import type { CreateTaskRequest } from "@/app-shell/types.js";
 import { useServices } from "@/hooks/useServices.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { toast } from "@/components/ui/toast.js";
 import { logger } from "@/logger.js";
 import { loadPluginCreatorPrefill } from "@/settings/pluginCreatorPrefill.js";
@@ -15,7 +15,7 @@ import { useWorkbenchGroupStore } from "@/v4/workbenchGroupStore.js";
 export function usePluginCreator(
   onCreateTask: ((request?: CreateTaskRequest) => void) | undefined,
 ) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const tabStore = useTabStoreApi();
   const activeWorkspacePath = useTabStore((state) => state.activeWorkspacePath);
   const activeWorkspaceKey = useTabStore((state) => state.activeWorkspaceKey);
@@ -65,7 +65,7 @@ export function usePluginCreator(
         () =>
           services.skillsService.list({
             workspacePath: target.workspacePath,
-            provider: ZCODE_AGENT_PROVIDER,
+            provider: MYTHIC_HARNESS_AGENT_PROVIDER,
           }),
         isCurrent,
       );

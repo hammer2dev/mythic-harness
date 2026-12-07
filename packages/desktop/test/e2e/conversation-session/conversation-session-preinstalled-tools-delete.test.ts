@@ -19,13 +19,13 @@ import { basename, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import type { PreinstalledToolsState } from "@zcode/shared/preinstalled-tools";
+import type { PreinstalledToolsState } from "@mythic-harness/shared/preinstalled-tools";
 import {
   TID_RESOURCE_MANAGER_STORAGE_CATEGORY_CLEAN,
   TID_RESOURCE_MANAGER_STORAGE_CATEGORY_ROW,
   TID_RESOURCE_MANAGER_STORAGE_STATUS,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { resolveE2EHomeDir, resolveE2EStorageRoot } from "#e2e/helpers/e2e-runtime-paths";
 import { reloadElectronSessionPreservingBrowserProfile } from "#e2e/helpers/e2e-electron-reload";
 import { setPluginPresentation } from "#e2e/helpers/plugin-management-lifecycle";
@@ -39,9 +39,9 @@ import {
   waitForResourceManagerReady,
 } from "#e2e/helpers/resource-manager";
 
-const fixtureUrl = () => process.env.ZCODE_E2E_PREINSTALL_FIXTURE_URL!;
+const fixtureUrl = () => process.env.MYTHIC_HARNESS_E2E_PREINSTALL_FIXTURE_URL!;
 const screenshot = (name: string) =>
-  browser.saveScreenshot(`${process.env.ZCODE_E2E_ARTIFACT_DIR}/lop-delete-${name}.png`);
+  browser.saveScreenshot(`${process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR}/lop-delete-${name}.png`);
 async function openDialog() {
   await $('[data-testid="workspace-help-menu-trigger"]').click();
   await $('[data-testid="workspace-help-menu-preinstalled-tools"]').click();
@@ -63,7 +63,10 @@ async function attemptDelete() {
   await $('[data-testid="preinstalled-tools-delete-confirm"]').waitForDisplayed({ reverse: true });
 }
 async function waitBlocked() {
-  await $('[data-testid="preinstalled-tools-delete-blocked"]').waitForDisplayed();
+  // Windows 占用探测最多等待 10 秒，返回后还要同步占用状态到界面。
+  await $('[data-testid="preinstalled-tools-delete-blocked"]').waitForDisplayed({
+    timeout: 15_000,
+  });
   await browser.waitUntil(async () => $('[data-testid="preinstalled-tools-delete"]').isEnabled(), {
     timeout: 10000,
   });
@@ -110,6 +113,46 @@ async function reload(setup?: () => Promise<void>) {
   await openDialog();
 }
 
+async function startupProbeWasInconclusive(versionNames: string[]): Promise<boolean> {
+  const { pid, logDir } = await browser.electron.execute(() => ({
+    pid: process.pid,
+    logDir: process.env.MYTHIC_HARNESS_E2E_RUNTIME_LOG_DIR!,
+  }));
+  const logNames = (await readdir(logDir)).filter((name) => name.endsWith(".log"));
+  const logs = await Promise.all(logNames.map((name) => readFile(join(logDir, name), "utf8")));
+  const warnings = logs
+    .flatMap((log) => log.split("\n"))
+    .filter(
+      (line) =>
+        line.includes(`[pid:${pid}] [main]`) &&
+        line.includes("[preinstalled-tools] 保留仍在使用或无法确认空闲的旧版本") &&
+        line.includes('"error":"Error: 进程占用检查未完成"'),
+    );
+  return versionNames.every((name) =>
+    warnings.some((line) => line.includes(`"resourceId":${JSON.stringify(name)}`)),
+  );
+}
+
+async function assertStartupCleanup(versions: string, removed: string[], occupied?: string) {
+  await waitStatus("ready");
+  if (occupied) expect((await stat(occupied)).isDirectory()).toBe(true);
+  if (process.platform === "win32") {
+    const present = await readdir(versions);
+    const remaining = removed
+      .map((path) => basename(path))
+      .filter((name) => present.includes(name));
+    // 占用检查无结论时，产品在下一次 App 冷启动重新检查。只复验本次日志确认的目录。
+    if (remaining.length > 0 && (await startupProbeWasInconclusive(remaining))) {
+      console.info(`[preinstalled-tools E2E] 复验冷启动清理 ${remaining.join(", ")}`);
+      await browser.keys("Escape");
+      await reload();
+      await waitStatus("ready");
+      if (occupied) expect((await stat(occupied)).isDirectory()).toBe(true);
+    }
+  }
+  for (const path of removed) await expect(stat(path)).rejects.toHaveProperty("code", "ENOENT");
+}
+
 describe("预装工具删除与存储（待审核）", () => {
   it("LOP-25/26/28: 删除确认、占用保护、旧版本和存储归属", async function () {
     this.timeout(480000);
@@ -123,13 +166,13 @@ describe("预装工具删除与存储（待审核）", () => {
       await openDialog();
       await waitStatus("ready");
       const storageRoot = resolveE2EStorageRoot();
-      expect(storageRoot).toBe(join(resolveE2EHomeDir(), ".zcode"));
+      expect(storageRoot).toBe(join(resolveE2EHomeDir(), ".mythic-harness"));
       const roots = join(storageRoot, "preinstalled-tools");
       const release = (await readdir(roots))[0]!;
       const root = join(roots, release);
       const recordPath = await preinstalledFixtureRecordPath(root);
       const versions = join(root, "tools", "libreoffice", "versions");
-      const entry = preinstalledEntryPath(join(root, "bin"), "zcode-soffice");
+      const entry = preinstalledEntryPath(join(root, "bin"), "mythic-harness-soffice");
       expect((await stat(entry)).isFile()).toBe(true);
       let record = JSON.parse(await readFile(recordPath, "utf8"));
       const firstInstalledAt = record.installedAt;
@@ -231,8 +274,9 @@ describe("预装工具删除与存储（待审核）", () => {
       await writeFile(join(oldAfterPublish, "keep-until-app-start.txt"), "old");
       const workerBeforeCrash = await browser.electron.execute(
         (electron) =>
-          electron.app.getAppMetrics().find((item) => item.name === "zcode-preinstalled-tools")
-            ?.pid,
+          electron.app
+            .getAppMetrics()
+            .find((item) => item.name === "mythic-harness-preinstalled-tools")?.pid,
       );
       expect(workerBeforeCrash).toBeDefined();
       await browser.electron.execute((_electron, pid) => {
@@ -242,8 +286,9 @@ describe("预装工具删除与存储（待审核）", () => {
         async () => {
           const pid = await browser.electron.execute(
             (electron) =>
-              electron.app.getAppMetrics().find((item) => item.name === "zcode-preinstalled-tools")
-                ?.pid,
+              electron.app
+                .getAppMetrics()
+                .find((item) => item.name === "mythic-harness-preinstalled-tools")?.pid,
           );
           return Boolean(pid && pid !== workerBeforeCrash);
         },
@@ -252,9 +297,9 @@ describe("预装工具删除与存储（待审核）", () => {
       await browser.execute(async () =>
         (
           window as typeof window & {
-            zcode: { getPreinstalledToolsState(): Promise<PreinstalledToolsState> };
+            mythicHarness: { getPreinstalledToolsState(): Promise<PreinstalledToolsState> };
           }
-        ).zcode.getPreinstalledToolsState(),
+        ).mythicHarness.getPreinstalledToolsState(),
       );
       expect((await stat(oldAfterPublish)).isDirectory()).toBe(true);
       const oldBusy = join(versions, "fixture-old-busy");
@@ -265,16 +310,12 @@ describe("预装工具删除与存储（待审核）", () => {
         await writeFile(join(oldIdle, "keep-until-start.txt"), "old");
         holder = await nativeHolder(oldBusy);
       });
-      await waitStatus("ready");
-      expect((await stat(oldBusy)).isDirectory()).toBe(true);
-      await expect(stat(oldIdle)).rejects.toHaveProperty("code", "ENOENT");
-      await expect(stat(oldAfterPublish)).rejects.toHaveProperty("code", "ENOENT");
+      await assertStartupCleanup(versions, [oldIdle, oldAfterPublish], oldBusy);
       await holder!.stop();
       holder = undefined;
       await browser.keys("Escape");
       await reload();
-      await waitStatus("ready");
-      await expect(stat(oldBusy)).rejects.toHaveProperty("code", "ENOENT");
+      await assertStartupCleanup(versions, [oldBusy]);
       expect(JSON.parse(await readFile(recordPath, "utf8")).installedAt).toBe(record.installedAt);
 
       // 外部文件系统夹具重放“记录已撤销、进程退出前未删完”的持久边界。
@@ -354,7 +395,7 @@ describe("预装工具删除与存储（待审核）", () => {
       await switchToElectronRendererTarget(isMainRendererUrl);
 
       await writeFile(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "lop-delete-facts.json"),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "lop-delete-facts.json"),
         JSON.stringify(
           {
             release,

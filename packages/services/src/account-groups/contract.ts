@@ -1,4 +1,4 @@
-import { ServiceChannels } from "@zcode/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export const DEFAULT_ACCOUNT_GROUP_ID = "00000000-0000-5000-8000-000000000001";

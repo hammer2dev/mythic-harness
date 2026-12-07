@@ -201,12 +201,12 @@ M17 background Chrome file panel -> confirmed exact-surface activation -> exact 
 Run the current implementation:
 
 ```bash
-node evals/zcode-gui-eval/bin/zge.mjs validate M14
-node evals/zcode-gui-eval/bin/zge.mjs validate M15
-node evals/zcode-gui-eval/bin/zge.mjs validate M16
+node evals/mythic-harness-gui-eval/bin/zge.mjs validate M14
+node evals/mythic-harness-gui-eval/bin/zge.mjs validate M15
+node evals/mythic-harness-gui-eval/bin/zge.mjs validate M16
 ```
 
-For a before/after checkout comparison, point `ZCODE_CUA_TS_SERVER_DIST` at the built `dist/cli.js`
+For a before/after checkout comparison, point `MYTHIC_HARNESS_CUA_TS_SERVER_DIST` at the built `dist/cli.js`
 for each revision while running the same task definitions. Performance latency is retained as a
 non-blocking diagnostic; all behavior, safety, lifecycle, and oracle checks are blocking.
 

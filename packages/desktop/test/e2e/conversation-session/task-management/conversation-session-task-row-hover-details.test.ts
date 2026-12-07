@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { TID_TASK_ITEM, TID_WORKSPACE_TITLE } from "@zcode/shared/test-ids";
+import { TID_TASK_ITEM, TID_WORKSPACE_TITLE } from "@mythic-harness/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import {
   getV4PaneSnapshot,
@@ -36,7 +36,7 @@ function ensureGitWorkspace(): string {
       [
         ...gitArgs,
         "-c",
-        "user.name=ZCode E2E",
+        "user.name=Mythic-Harness E2E",
         "-c",
         "user.email=e2e@example.com",
         "commit",
@@ -66,6 +66,8 @@ async function hoverTaskRow(sessionId: string, view: "projects" | "grouped") {
   const row =
     view === "grouped" ? $(`[data-testid="task-grouped-view"] ${rowSelector}`) : $(rowSelector);
   await row.waitForDisplayed({ timeout: 15_000 });
+  await row.scrollIntoView({ block: "nearest" });
+  await $('[data-testid="sidebar-view-menu"]').moveTo();
   await row.moveTo();
   const card = $('[data-testid="task-row-details"]');
   await card.waitForDisplayed({ timeout: 10_000 });
@@ -74,10 +76,10 @@ async function hoverTaskRow(sessionId: string, view: "projects" | "grouped") {
 
 async function assertCardIdentity(card: Awaited<ReturnType<typeof hoverTaskRow>>, branch: string) {
   // 标签与路径都来自默认工作区；路径通过主机 home 缩写，仍保留目录名。
-  expect(await card.getText()).toContain("ZCodeProject");
+  expect(await card.getText()).toContain("MythicHarnessProject");
   const path = card.$("[data-workspace-context-path]");
   await path.waitForDisplayed({ timeout: 10_000 });
-  expect(await path.getText()).toContain("ZCodeProject");
+  expect(await path.getText()).toContain("MythicHarnessProject");
   const activity = card.$("[data-workspace-last-activity]");
   await activity.waitForDisplayed({ timeout: 10_000 });
   expect(await activity.getText()).toMatch(/Last active|最近活动/);

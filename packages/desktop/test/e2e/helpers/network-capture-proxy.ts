@@ -5,10 +5,10 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { rootCertificates } from "node:tls";
 import {
-  ZCODE_AGENT_CA_CERT_ENV_KEY,
-  ZCODE_HTTP_PROXY_ENV_KEY,
-  ZCODE_NO_PROXY_ENV_KEY,
-} from "@zcode/shared";
+  MYTHIC_HARNESS_AGENT_CA_CERT_ENV_KEY,
+  MYTHIC_HARNESS_HTTP_PROXY_ENV_KEY,
+  MYTHIC_HARNESS_NO_PROXY_ENV_KEY,
+} from "@mythic-harness/shared";
 import { Proxy } from "http-mitm-proxy";
 import type { IContext } from "http-mitm-proxy";
 import { writeE2EJsonFileAtomically } from "./e2e-atomic-json-file.js";
@@ -324,7 +324,7 @@ export async function startE2ENetworkCaptureProxy(
   };
 
   function recordForContext(ctx: IContext): MutableCaptureRecord | undefined {
-    const id = stringValue(ctx.tags?.zcodeCaptureId) ?? ctx.uuid;
+    const id = stringValue(ctx.tags?.mythicHarnessCaptureId) ?? ctx.uuid;
     return records.get(id);
   }
 
@@ -590,8 +590,8 @@ function isSseResponse(record: Pick<E2ENetworkCaptureRecord, "responseHeaders">)
 function tagContext(ctx: IContext, id: string) {
   // 修复原因：http-mitm-proxy 的同一个请求会跨多个回调阶段流转，e2e 需要用
   // 稳定 id 把 request/response 数据合并到同一条 artifact 记录。
-  const tags = (ctx.tags ?? {}) as IContext["tags"] & { zcodeCaptureId?: string };
-  tags.zcodeCaptureId = id;
+  const tags = (ctx.tags ?? {}) as IContext["tags"] & { mythicHarnessCaptureId?: string };
+  tags.mythicHarnessCaptureId = id;
   ctx.tags = tags;
 }
 
@@ -725,10 +725,10 @@ function buildProxyEnv(
     REQUESTS_CA_BUNDLE: caBundlePath,
     SSL_CERT_FILE: caBundlePath,
     // Bugfix: agent provider fetch 会过滤标准 HTTP_PROXY/HTTPS_PROXY，只认
-    // ZCode 显式网络出口配置；否则真实模型请求会直连上游，capture artifact 为空。
-    [ZCODE_AGENT_CA_CERT_ENV_KEY]: caCertPath,
-    [ZCODE_HTTP_PROXY_ENV_KEY]: proxyUrl,
-    [ZCODE_NO_PROXY_ENV_KEY]: noProxy,
+    // Mythic-Harness 显式网络出口配置；否则真实模型请求会直连上游，capture artifact 为空。
+    [MYTHIC_HARNESS_AGENT_CA_CERT_ENV_KEY]: caCertPath,
+    [MYTHIC_HARNESS_HTTP_PROXY_ENV_KEY]: proxyUrl,
+    [MYTHIC_HARNESS_NO_PROXY_ENV_KEY]: noProxy,
   };
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type {
   AgentApplicationView,
   IAgentApplicationsService,
-} from "@zcode/shared/agent-applications";
+} from "@mythic-harness/shared/agent-applications";
 import { useBaseWorkspaceServices } from "./useWorkspaceServices.js";
 
 type PendingAction = "scan" | "readModels" | "change";

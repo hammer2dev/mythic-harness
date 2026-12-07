@@ -1,0 +1,49 @@
+{
+  "name": "@mythic-harness/bootstrap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./v4-replay": {
+      "types": "./dist/mythic-harness-protocol-v4/replay.d.ts",
+      "import": "./dist/mythic-harness-protocol-v4/replay.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "node ../../scripts/clean-dist.mjs",
+    "test": "vitest tests",
+    "test:fault-matrix": "MYTHIC_HARNESS_FAULT_MATRIX=full vitest run tests/workflow-fault-matrix tests/fault-matrix-harness.test.ts tests/fake-provider-server.test.ts",
+    "coverage": "vitest run tests --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
+    "lint:fix": "oxlint --write src"
+  },
+  "dependencies": {
+    "@mythic-harness/adapters": "workspace:*",
+    "@mythic-harness/contracts": "workspace:*",
+    "@mythic-harness/core": "workspace:*",
+    "@mythic-harness/dynamic-workflow": "workspace:*",
+    "@mythic-harness/dynamic-workflow-runtime": "workspace:*",
+    "@mythic-harness/i18n": "workspace:*",
+    "@mythic-harness/provider": "workspace:*",
+    "@mythic-harness/provider-node": "workspace:*",
+    "@mythic-harness/session-control": "workspace:*",
+    "@mythic-harness/shared": "workspace:*",
+    "@mythic-harness/telemetry": "workspace:*",
+    "diff": "^9.0.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/yazl": "^3.3.1",
+    "@mythic-harness/formal-proof": "workspace:*",
+    "yazl": "^3.3.1"
+  }
+}

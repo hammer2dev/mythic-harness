@@ -13,7 +13,7 @@ import {
   type TabId,
   type TabState,
   type WorkspacePurpose,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import {
   persistWorkspaceExpandedPreference,
   readWorkspaceExpansionState,

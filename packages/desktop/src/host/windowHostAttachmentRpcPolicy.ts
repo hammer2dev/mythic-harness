@@ -1,7 +1,7 @@
-import { ProxyChannel, type IChannelServer } from "@zcode/rpc";
-import { IAgentApplicationsService } from "@zcode/services/agent-applications";
-import { type ServiceCollection, IAccountGroupsService } from "@zcode/services";
-import type { WindowHostAttachmentScope } from "@zcode/shared";
+import { ProxyChannel, type IChannelServer } from "@mythic-harness/rpc";
+import { IAgentApplicationsService } from "@mythic-harness/services/agent-applications";
+import { type ServiceCollection, IAccountGroupsService } from "@mythic-harness/services";
+import type { WindowHostAttachmentScope } from "@mythic-harness/shared";
 
 export function exposeWindowHostAttachmentServices(params: {
   server: IChannelServer;

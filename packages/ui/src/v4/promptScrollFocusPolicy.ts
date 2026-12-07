@@ -1,4 +1,4 @@
-import type { InputRouting } from "@zcode/shared/zcode-protocol-v4";
+import type { InputRouting } from "@mythic-harness/shared/mythic-harness-protocol-v4";
 import type { ConversationComposerSendOptions } from "@/v4/ConversationComposer.js";
 
 export interface PromptScrollFocusPolicyInput {

@@ -9,7 +9,7 @@ import {
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { SettingsFormTextarea } from "@/settings/SettingsFormTextarea.js";
 import { accountTypeName, getAccountTemplate } from "./accountTemplates.js";
 
@@ -29,7 +29,7 @@ export function AccountEntryEditor({
   entry?: AccountEntry;
   onSave(input: AccountEntryInput): void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const message = (id: string) => intl.formatMessage({ id: "accountManagement." + id });
   const [type, setType] = useState(entry?.type ?? "custom");
   const [fields, setFields] = useState(() =>

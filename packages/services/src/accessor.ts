@@ -17,9 +17,9 @@ import type { ISettingService } from "./setting/setting.js";
 import type { ICredentialService } from "./credential/credential.js";
 import type { IAccountGroupsService } from "./account-groups/contract.js";
 import type { IBroadcastService } from "./broadcast/broadcast.js";
-import type { IZCodeTaskService } from "./session/zcodeTaskService.js";
-import type { IZCodeAgentService } from "./zcode-agent/zcodeAgent.js";
-import type { IZCodeSessionService } from "./zcode-session/zcodeSession.js";
+import type { IMythicHarnessTaskService } from "./session/mythicHarnessTaskService.js";
+import type { IMythicHarnessAgentService } from "./mythic-harness-agent/mythicHarnessAgent.js";
+import type { IMythicHarnessSessionService } from "./mythic-harness-session/mythicHarnessSession.js";
 import type { ICuaPermissionService } from "./cua-permission-broker/cuaPermissionService.js";
 import type { IBotsService } from "./bots/bots.js";
 import type { IAgentApplicationsService } from "./agent-applications/contract.js";
@@ -72,11 +72,11 @@ export interface IServiceAccessor {
   readonly accountGroupsService?: IAccountGroupsService;
   readonly agentApplicationsService?: IAgentApplicationsService;
   readonly broadcastService: IBroadcastService;
-  readonly zcodeTaskService: IZCodeTaskService;
+  readonly mythicHarnessTaskService: IMythicHarnessTaskService;
   /** 窗口 Host 聚合面；旧 server wire 或测试 double 可暂不提供。 */
   readonly windowControllerService?: IWindowControllerService;
-  readonly zcodeAgentService: IZCodeAgentService;
-  readonly zcodeSessionService: IZCodeSessionService;
+  readonly mythicHarnessAgentService: IMythicHarnessAgentService;
+  readonly mythicHarnessSessionService: IMythicHarnessSessionService;
   // CUA 是 opt-in 内测特性：local macOS host 提供，远端 等 host 没有。可选避免连锁必填。
   readonly cuaPermissionService?: ICuaPermissionService;
   readonly botsService: IBotsService;
@@ -109,7 +109,7 @@ export interface IServiceAccessor {
   /** 数据同步：子智能体 / 命令 / 钩子共用的用户配置同步通道（按 category 区分）。 */
   readonly mcpSyncService: IMcpSyncService;
   readonly pluginsService: IPluginsService;
-  /** 设置页插件管理（UI 不再直触 zcodeAgentService 的 plugins/* 面） */
+  /** 设置页插件管理（UI 不再直触 mythicHarnessAgentService 的 plugins/* 面） */
   readonly pluginManagementService: IPluginManagementService;
   readonly subagentsService: ISubagentsService;
   readonly commandsService: ICommandsService;

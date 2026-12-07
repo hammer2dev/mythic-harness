@@ -12,20 +12,20 @@ const { stageThirdPartyNotices } = await import(
 
 // tsup config 可能从不同 cwd 加载，基于配置文件自身目录解析仓库根 package.json。
 const rootPackageJsonPath = resolve(import.meta.dirname, "../../package.json");
-const { version, zcodeCompatibility } = JSON.parse(readFileSync(rootPackageJsonPath, "utf-8")) as {
+const { version, mythicHarnessCompatibility } = JSON.parse(readFileSync(rootPackageJsonPath, "utf-8")) as {
   version: string;
-  zcodeCompatibility?: { minCompatibleVersion?: string };
+  mythicHarnessCompatibility?: { minCompatibleVersion?: string };
 };
-const minCompatibleVersion = zcodeCompatibility?.minCompatibleVersion ?? version;
+const minCompatibleVersion = mythicHarnessCompatibility?.minCompatibleVersion ?? version;
 
-const { environment: zcodeEnv, content: zcodeBuiltinProviderConfigJson } =
+const { environment: mythicHarnessEnv, content: mythicHarnessBuiltinProviderConfigJson } =
   await loadBuiltinProviderConfig();
 
 export const SERVER_HTTP_DEFINES = {
-  __ZCODE_VERSION__: JSON.stringify(version),
-  __ZCODE_MIN_COMPATIBLE_VERSION__: JSON.stringify(minCompatibleVersion),
-  __ZCODE_ENV__: JSON.stringify(zcodeEnv),
-  __ZCODE_BUILTIN_PROVIDER_CONFIG_JSON__: JSON.stringify(zcodeBuiltinProviderConfigJson),
+  __MYTHIC_HARNESS_VERSION__: JSON.stringify(version),
+  __MYTHIC_HARNESS_MIN_COMPATIBLE_VERSION__: JSON.stringify(minCompatibleVersion),
+  __MYTHIC_HARNESS_ENV__: JSON.stringify(mythicHarnessEnv),
+  __MYTHIC_HARNESS_BUILTIN_PROVIDER_CONFIG_JSON__: JSON.stringify(mythicHarnessBuiltinProviderConfigJson),
 };
 
 function createSharedDefines() {
@@ -41,10 +41,6 @@ export const SERVER_HTTP_EXTERNAL_DEPENDENCIES = [
   "combined-stream",
   "proxy-from-env",
   "follow-redirects",
-  "yazl",
-  // Bugfix: node-forge 内部用动态 require("crypto")，内联进 server ESM bundle 后 Node 会报
-  // Dynamic require of "crypto" is not supported；这里和 desktop main/host 构建保持同一外置策略。
-  "node-forge",
   "yaml",
   // services 的反馈日志压缩链路引入 CJS 包 yazl，被内联进 ESM bundle 后
   // 运行时命中 require("fs") 动态 require，entry-http 启动即崩；保留外部依赖交给 Node 原生加载。
@@ -70,11 +66,11 @@ export default defineConfig({
   target: "node22",
   // workspace 包的 exports 指向 .ts 源码，node 运行时无法直接加载，需要 bundle 进来
   noExternal: [
-    "@zcode/shared",
-    "@zcode/rpc",
-    "@zcode/services",
-    "@zcode/services/node",
-    "@zcode/client",
+    "@mythic-harness/shared",
+    "@mythic-harness/rpc",
+    "@mythic-harness/services",
+    "@mythic-harness/services/node",
+    "@mythic-harness/client",
   ],
   // node-pty 含 .node native addon，不能被 esbuild 处理。
   // undici / axios 这类 CJS 依赖被内联进 ESM bundle 后，运行时会走到

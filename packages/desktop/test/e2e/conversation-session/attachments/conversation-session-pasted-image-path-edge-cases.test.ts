@@ -1,18 +1,20 @@
 import { readdir, readFile, stat, unlink } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join } from "node:path";
-import { encodeCustomModelValue } from "@zcode/shared";
+import { basename, dirname, join } from "node:path";
 import {
   TID_CHAT_ERROR_BANNER,
+  TID_CHAT_MODEL_SELECT_GROUP,
   TID_CHAT_MODEL_SELECT_TRIGGER,
   TID_CHAT_MODEL_SELECT_ITEM,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData, getE2EAppDataPaths, waitForTestIdByDom } from "#e2e/helpers/desktop-app";
 import {
   assertUpstreamRequestCapture,
   waitForUpstreamNetworkCapture,
 } from "#e2e/helpers/upstream-capture";
 import {
+  getUpstreamProviderModelValues,
+  openModelMenuUntilModelVisible,
   selectUpstreamProviderModelById,
   UPSTREAM_MODEL,
   waitForUpstreamModelSelected,
@@ -46,8 +48,8 @@ const VALID_PNG_BASE64 =
 // 1x1 24-bit BMP。Jimp/provider 链路可解码，但派生缓存故意不支持 image/bmp。
 const VALID_BMP_BASE64 =
   "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAATCwAAEwsAAAAAAAAAAAAAAAD/AA==";
-const artifactRoot = join(getE2EAppDataPaths().homeDir, ".zcode", "cli", "artifacts");
-const imageCacheRoot = join(getE2EAppDataPaths().homeDir, ".zcode", "cli", "image-cache");
+const artifactRoot = join(getE2EAppDataPaths().homeDir, ".mythic-harness", "cli", "artifacts");
+const imageCacheRoot = join(getE2EAppDataPaths().homeDir, ".mythic-harness", "cli", "image-cache");
 
 let modelProviderReplayServer: Awaited<
   ReturnType<typeof startConversationModelProviderReplayServer>
@@ -85,18 +87,24 @@ describe("粘贴图片 path 投影边界 E2E", () => {
     if (!unknown || !vision) throw new Error("T15 provider fixture 缺失");
     await prepareV4ConversationE2E({ skipProvider: true });
     await selectProviderModel(vision.id, vision.name, VISION_MODEL);
-    await $(`[data-testid="${TID_CHAT_MODEL_SELECT_TRIGGER}"]`).click();
     // Registry 要求完整能力；先确认同批有效配置已水合，再断言缺失配置没有可执行入口。
-    const knownItem = testId(
-      TID_CHAT_MODEL_SELECT_ITEM,
-      encodeCustomModelValue(vision.id, VISION_MODEL),
+    const itemIds = (providerId: string, modelId: string) =>
+      getUpstreamProviderModelValues(modelId, { includePlainModelFallback: false, providerId }).map(
+        (value) => testId(TID_CHAT_MODEL_SELECT_ITEM, value),
+      );
+    const trigger = $(`[data-testid="${TID_CHAT_MODEL_SELECT_TRIGGER}"]`);
+    const knownItems = itemIds(vision.id, VISION_MODEL);
+    const knownGroup = testId(TID_CHAT_MODEL_SELECT_GROUP, `registry-provider:${vision.id}`);
+    await browser.waitUntil(
+      async () => {
+        if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+        return openModelMenuUntilModelVisible([knownGroup], knownItems);
+      },
+      { timeout: 15000, timeoutMsg: "T15 菜单中未出现能力完整的模型" },
     );
-    await $(`[data-testid="${knownItem}"]`).waitForExist({ timeout: 15000 });
-    const unknownItem = testId(
-      TID_CHAT_MODEL_SELECT_ITEM,
-      encodeCustomModelValue(unknown.id, UNKNOWN_MODEL),
-    );
-    expect(await $(`[data-testid="${unknownItem}"]`).isExisting()).toBe(false);
+    for (const unknownItem of itemIds(unknown.id, UNKNOWN_MODEL)) {
+      expect(await $(`[data-testid="${unknownItem}"]`).isExisting()).toBe(false);
+    }
     await browser.keys("Escape");
   }).timeout(180_000);
 

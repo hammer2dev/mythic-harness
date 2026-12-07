@@ -4,7 +4,7 @@ import { getSafeLocalStorage } from "@/lib/browserEnvironment.js";
 export const WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX = 264;
 export const WORKSPACE_SIDEBAR_MIN_WIDTH_PX = 264;
 export const WORKSPACE_SIDEBAR_MAX_WIDTH_RATIO = 0.5;
-const WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY = "zcode:workspace-shell:sidebar-width-px";
+const WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY = "mythic-harness:workspace-shell:sidebar-width-px";
 
 export function clampWorkspaceSidebarWidth(widthPx: number, containerWidthPx?: number) {
   const maxWidthPx =
@@ -57,7 +57,7 @@ export function readProjectSidebarView(
       return {};
     }
   };
-  const current = read("zcode-project-sidebar-preferences").view;
+  const current = read("mythic-harness-project-sidebar-preferences").view;
   if (
     current === "projects" ||
     current === "grouped" ||
@@ -67,7 +67,7 @@ export function readProjectSidebarView(
     return current;
   // 原因：重构换了偏好 key；忽略旧 organizeBy 会让原本选分组的用户升级后跳回项目。
   // 只在没有有效新选择时迁移，不能在以后重启时覆盖用户的新选择。
-  const legacy = read("zcode-sidebar-task-preferences").organizeBy;
+  const legacy = read("mythic-harness-sidebar-task-preferences").organizeBy;
   if (legacy === "grouped") return "grouped";
   return legacy === "chronological" ? "timeline" : "projects";
 }

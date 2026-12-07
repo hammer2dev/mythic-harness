@@ -5,7 +5,7 @@ import {
   decodeCustomModelValue,
   encodeCustomModelValue,
   formatSubagentMarkdownModel,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import {
   TID_CHAT_MODEL_SELECT_GROUP,
   TID_CHAT_MODEL_SELECT_ITEM,
@@ -20,12 +20,13 @@ import {
   TID_TASK_SETTINGS_BUTTON,
   TID_V4_MODEL_CONFIG,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { selectCombinedComposerThoughtLevel } from "#e2e/helpers/composer-model-picker";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
   clickTestIdByDom,
+  pinE2ELocale,
   readAgentsState,
   waitForTestIdByDom,
   waitForWorkspaceApp,
@@ -120,6 +121,7 @@ describe("Subagent runtime reasoning catalog E2E", () => {
     this.timeout(360000);
 
     await prepareV4ConversationE2E({ skipProvider: true });
+    await pinE2ELocale("en-US");
     await selectUpstreamProviderModelById(MODEL_ID, {
       includePlainModelFallback: false,
       providerId: PROVIDER_ID,

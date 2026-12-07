@@ -1,18 +1,18 @@
 import {
   BOT_TASK_STREAM_BROADCAST_CHANNEL,
-  type ZCodeStreamEvent,
+  type MythicHarnessStreamEvent,
   type BotTaskStreamBroadcastPayload,
-} from "@zcode/shared";
-import type { BroadcastMessage } from "@zcode/services";
+} from "@mythic-harness/shared";
+import type { BroadcastMessage } from "@mythic-harness/services";
 import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 import type { WindowTabState } from "@/store/tabStore.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 
-function isZCodeStreamEvent(value: unknown): value is ZCodeStreamEvent {
+function isMythicHarnessStreamEvent(value: unknown): value is MythicHarnessStreamEvent {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const event = value as Partial<ZCodeStreamEvent>;
+  const event = value as Partial<MythicHarnessStreamEvent>;
   return typeof event.type === "string" && typeof event.taskId === "string";
 }
 
@@ -27,7 +27,7 @@ function isBotTaskStreamBroadcastPayload(
     typeof value.workspacePath === "string" &&
     typeof value.taskId === "string" &&
     typeof value.updatedAt === "number" &&
-    isZCodeStreamEvent(value.event) &&
+    isMythicHarnessStreamEvent(value.event) &&
     value.event.taskId === value.taskId
   );
 }

@@ -1,7 +1,7 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { writeFileSync } from "node:fs";
+import { cp, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
-const PATCH_MARKER = "; zcode-installer-details-v1";
+const PATCH_MARKER = "; mythic-harness-installer-details-v1";
 
 function optionalMacro(name) {
   return [`!ifmacrodef ${name}`, `  !insertmacro ${name}`, "!endif"].join("\n");
@@ -81,26 +81,9 @@ export function patchNsisInstallSectionSource(source) {
   return sourceEol === "\r\n" ? patched.replaceAll("\n", "\r\n") : patched;
 }
 
-export async function patchNsisInstallSectionFile(filePath) {
-  const source = await readFile(filePath, "utf8");
-  const patched = patchNsisInstallSectionSource(source);
-  if (patched === source) {
-    return { changed: false, originalSource: null };
-  }
-
-  await writeFile(filePath, patched, "utf8");
-  return { changed: true, originalSource: source };
-}
-
-export function restoreNsisInstallSectionFileSync({ filePath, originalSource }) {
-  if (originalSource !== null) {
-    writeFileSync(filePath, originalSource, "utf8");
-  }
-}
-
 export { PATCH_MARKER };
 
-const UTIL_PATCH_MARKER = "; zcode-uninstall-recovery-v1";
+const UTIL_PATCH_MARKER = "; mythic-harness-uninstall-recovery-v1";
 
 export function patchNsisInstallUtilSource(source) {
   const sourceEol = source.includes("\r\n") ? "\r\n" : "\n";
@@ -129,10 +112,15 @@ export function patchNsisInstallUtilSource(source) {
   return sourceEol === "\r\n" ? patched.replaceAll("\n", "\r\n") : patched;
 }
 
-export async function patchNsisInstallUtilFile(filePath) {
+async function patchTemplateFile(filePath, patchSource) {
   const source = await readFile(filePath, "utf8");
-  const patched = patchNsisInstallUtilSource(source);
-  if (patched === source) return { changed: false, originalSource: null };
-  await writeFile(filePath, patched, "utf8");
-  return { changed: true, originalSource: source };
+  await writeFile(filePath, patchSource(source), "utf8");
+}
+
+export async function stageNsisTemplates(sourceDir, buildDir) {
+  await cp(sourceDir, buildDir, { recursive: true });
+  await Promise.all([
+    patchTemplateFile(join(buildDir, "installSection.nsh"), patchNsisInstallSectionSource),
+    patchTemplateFile(join(buildDir, "include", "installUtil.nsh"), patchNsisInstallUtilSource),
+  ]);
 }

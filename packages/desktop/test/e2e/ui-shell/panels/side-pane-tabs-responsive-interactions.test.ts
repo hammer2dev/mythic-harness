@@ -5,7 +5,7 @@ import {
   TID_SIDE_PANE_TOGGLE,
   TID_WORKSPACE_HEADER,
   TID_WORKSPACE_TITLE,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData, DEFAULT_WORKSPACE } from "#e2e/helpers/desktop-app";
 import { listSystemProcesses } from "#e2e/helpers/e2e-process-cleanup";
 import {
@@ -464,7 +464,7 @@ describe("Side Pane Tab responsive interactions", () => {
       expect(await $("#terminal [data-terminal-group]").isExisting()).toBe(false);
       await browser.saveScreenshot(
         join(
-          process.env.ZCODE_E2E_ARTIFACT_DIR || process.cwd(),
+          process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR || process.cwd(),
           `independent-panels-${theme}.png`,
         ),
       );
@@ -558,7 +558,7 @@ describe("Side Pane Tab responsive interactions", () => {
       timeoutMsg: "第二组终端的提示符未就绪",
     });
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR || process.cwd(), "workspace-terminal-groups.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR || process.cwd(), "workspace-terminal-groups.png"),
     );
     await terminalToggle.click();
     await expect(selectedPane()).not.toBeDisplayed();
@@ -566,7 +566,7 @@ describe("Side Pane Tab responsive interactions", () => {
     await expect(selectedPane()).toHaveAttribute("data-terminal-pane", stackedSession!);
     // 新建任务可以继承当前项目。显式选择第二个项目才是在切换工作区。
     const projectName = `E2E-Terminal-${marker}`;
-    const otherRoot = join(DEFAULT_WORKSPACE, ".zcode-e2e", projectName);
+    const otherRoot = join(DEFAULT_WORKSPACE, ".mythic-harness-e2e", projectName);
     await mkdir(otherRoot, { recursive: true });
     await $('[data-testid="project-section"]').moveTo();
     await $('[data-testid="virtual-project-add"]').click();
@@ -740,7 +740,8 @@ describe("Side Pane Tab responsive interactions", () => {
     await expect(activePane).toBeDisplayed();
     const terminalId = await activePane.getAttribute("data-terminal-pane");
     const initialPid = await readShellPid("nav-before");
-    const pendingCommand = "echo zcode-nav-pending";
+    const pendingMarker = "nav-pending";
+    const pendingCommand = `echo ${pendingMarker}`;
     await typeInBottomTerminal(pendingCommand, false);
     await browser.waitUntil(async () => (await bottomTerminalText()).includes(pendingCommand));
 
@@ -772,7 +773,7 @@ describe("Side Pane Tab responsive interactions", () => {
     await activePane.$(".xterm-rows").click();
     await browser.keys("Enter");
     await browser.waitUntil(async () =>
-      (await bottomTerminalText()).split("\n").includes("zcode-nav-pending"),
+      (await bottomTerminalText()).split("\n").includes(pendingMarker),
     );
     expect(await readShellPid("nav-after")).toBe(initialPid);
     await $('#terminal [data-terminal-action="close-session"]').click();
@@ -1176,7 +1177,7 @@ describe("Side Pane Tab responsive interactions", () => {
     // 不真正关闭测试窗口；再次发出同一可取消事件，必须允许 Root 执行关窗 fallback。
     expect(
       await browser.execute(() =>
-        window.dispatchEvent(new Event("zcode:close-active-context-request", { cancelable: true })),
+        window.dispatchEvent(new Event("mythic-harness:close-active-context-request", { cancelable: true })),
       ),
     ).toBe(true);
     await ensureSidePaneExpanded();

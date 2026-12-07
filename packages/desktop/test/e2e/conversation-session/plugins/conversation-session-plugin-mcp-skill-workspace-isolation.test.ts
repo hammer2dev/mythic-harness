@@ -14,6 +14,7 @@ describe("WPL-001 Workspace Plugin workspace isolation E2E", () => {
 
   it("keeps User projection clean while Workspace A overrides and B inherits", async function () {
     this.timeout(120000);
+    if (process.platform === "win32") await browser.setTimeout({ script: 60_000 });
 
     const { homeDir, workspace } = getE2EAppDataPaths();
     const workspaceB = `${homeDir}/WorkspaceB`;

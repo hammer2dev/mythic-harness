@@ -725,7 +725,7 @@
       "description": "压缩完成后父模型继续",
       "kind": "main",
       "source": "synthetic",
-      "timingPolicy": "fast-text",
+      "timingPolicy": "controlled-stream",
       "syntheticReason": "通过显式释放 HTTP 流固定 compact 与两个真实子代理回传的交错；只控制模型响应，不修改 runtime 队列或产品状态。"
     },
     {

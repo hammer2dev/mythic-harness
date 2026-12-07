@@ -4,7 +4,7 @@ import { SortableProjects } from "@/project-sidebar/SortableProjects.js";
 export { ArchiveManagement } from "@/project-sidebar/ArchiveManagement.js";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { ScrollFadeViewport } from "@/components/ui/scroll-fade-viewport.js";
-import { TID_SIDEBAR } from "@zcode/shared/test-ids";
+import { TID_SIDEBAR } from "@mythic-harness/shared/test-ids";
 import type {
   ProjectSidebarProps,
   VirtualProject,
@@ -42,8 +42,8 @@ import { ProjectSections } from "@/project-sidebar/ProjectSections.js";
 import { ProjectSidebarListHeader } from "@/project-sidebar/ProjectSidebarListHeader.js";
 import { ProjectSidebarNavigation } from "@/project-sidebar/ProjectSidebarNavigation.js";
 import { GlobalNoticeSurface } from "@/global-notice/GlobalNoticeSurface.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 export type {
   SidebarFileTreeOpenRequest,
   ProjectSidebarProps,
@@ -69,7 +69,7 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
     },
     [navigateToTask],
   );
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const { view, setView } = preferences;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [taskGroupToolbarTarget, setTaskGroupToolbarTarget] = useState<HTMLDivElement | null>(null);
@@ -99,11 +99,11 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
   // 已在草稿态时，分组“新建任务”只是切换草稿的组织归属；再走一次 prepareSession
   // 会重建草稿并丢掉刚写入的正文和已选配置。
   const createGroupedTask = (taskGroupId: string | null) => {
-    const state = useZCodeSessionStore
+    const state = useMythicHarnessSessionStore
       .getState()
       .getWorkspaceState(props.workspacePath, undefined);
     if (!state.activeTaskId) {
-      useZCodeSessionStore.getState().setDraftTaskGroup(props.workspacePath, taskGroupId, undefined);
+      useMythicHarnessSessionStore.getState().setDraftTaskGroup(props.workspacePath, taskGroupId, undefined);
       return;
     }
     props.onCreateTask({ taskGroupId });

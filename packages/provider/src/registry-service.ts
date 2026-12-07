@@ -11,10 +11,11 @@ import {
   type Provider,
   type ProviderModel,
 } from "./resolver.js";
-import type {
-  AccountProviderConfigSnapshot,
-  ProviderConfigSnapshot,
-  ProviderSource,
+import {
+  createFailClosedAccountProviderConfigSnapshot,
+  type AccountProviderConfigSnapshot,
+  type ProviderConfigSnapshot,
+  type ProviderSource,
 } from "./sources.js";
 
 export interface ProviderRegistryServiceSnapshot {
@@ -41,6 +42,8 @@ export interface ProviderRegistryServiceRefreshErrorEvent {
 export interface ProviderRegistryServiceDependencies {
   readonly configSource: ProviderSource<ProviderConfigSnapshot>;
   readonly accountSource: ProviderSource<AccountProviderConfigSnapshot>;
+  /** Account Source 尚未收到 Host 快照时，从当前 Built-in 生成默认关闭权益的配置。 */
+  readonly bootstrapUninitializedAccount?: boolean;
   readonly resolver?: ProviderConfigResolver;
 }
 
@@ -53,6 +56,7 @@ interface RefreshWaiter {
 export class ProviderRegistryService {
   readonly #configSource: ProviderSource<ProviderConfigSnapshot>;
   readonly #accountSource: ProviderSource<AccountProviderConfigSnapshot>;
+  readonly #bootstrapUninitializedAccount: boolean;
   readonly #resolver: ProviderConfigResolver;
   readonly #registry = new ProviderRegistry();
   readonly #changeListeners = new Set<(event: ProviderRegistryServiceChangedEvent) => void>();
@@ -70,6 +74,7 @@ export class ProviderRegistryService {
   constructor(dependencies: ProviderRegistryServiceDependencies) {
     this.#configSource = dependencies.configSource;
     this.#accountSource = dependencies.accountSource;
+    this.#bootstrapUninitializedAccount = dependencies.bootstrapUninitializedAccount ?? false;
     this.#resolver = dependencies.resolver ?? new ProviderConfigResolver();
   }
 
@@ -202,7 +207,15 @@ export class ProviderRegistryService {
       if (generation < this.#requestedGeneration) continue;
       this.#assertNotDisposed();
 
-      if (account.basedOnZCodeBuiltinRevision !== config.zcodeBuiltinRevision) {
+      if (
+        this.#bootstrapUninitializedAccount &&
+        account.basedOnMythicHarnessBuiltinRevision === "uninitialized"
+      ) {
+        // Host 就绪前及只有常规 API 的入口都可能没有 Account。此时仍可刷新 Personal 和 Built-in。
+        account = createFailClosedAccountProviderConfigSnapshot(config);
+      }
+
+      if (account.basedOnMythicHarnessBuiltinRevision !== config.mythicHarnessBuiltinRevision) {
         // Built-in 已变化但 Account 仍基于旧事实时，继续服务上一份完整 Registry。
         // 当前 generation 结束；等待 Account Source 的后续 change 再一次性发布最终组合。
         this.#completedGeneration = generation;
@@ -220,10 +233,10 @@ export class ProviderRegistryService {
 
       try {
         const resolution = this.#resolver.resolve({
-          zcodeBuiltinProviders: config.zcodeBuiltinProviders,
-          zcodeBuiltinProviderTemplates: config.zcodeBuiltinProviderTemplates,
+          mythicHarnessBuiltinProviders: config.mythicHarnessBuiltinProviders,
+          mythicHarnessBuiltinProviderTemplates: config.mythicHarnessBuiltinProviderTemplates,
           personalProviders: config.personalProviders,
-          zcodeBuiltinModelRules: config.zcodeBuiltinModelRules,
+          mythicHarnessBuiltinModelRules: config.mythicHarnessBuiltinModelRules,
           personalModels: config.personalModels,
           accountProviders: account.providers,
           accountStates: account.states,
@@ -308,7 +321,7 @@ function freezeAccountSnapshot(
 ): AccountProviderConfigSnapshot {
   return Object.freeze({
     revision: snapshot.revision,
-    basedOnZCodeBuiltinRevision: snapshot.basedOnZCodeBuiltinRevision,
+    basedOnMythicHarnessBuiltinRevision: snapshot.basedOnMythicHarnessBuiltinRevision,
     providers: snapshot.providers,
     ...(snapshot.states ? { states: snapshot.states } : {}),
   });

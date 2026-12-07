@@ -1,4 +1,4 @@
-# 进入 ZCode 前统一准备数据库
+# 进入 Mythic-Harness 前统一准备数据库
 
 状态：2026-09-14 已实现，完成代码复审；自动化验证和平台限制见 [实施复审](./database-startup-implementation-review.md)。执行与验收清单见 [Todo 145](../working-memory/provider-refactor/steps/todo-145-global-database-startup-loading.md)。
 
@@ -105,7 +105,7 @@ SQLite 拿锁 → 读取起点 → 原迁移/COMMIT 或失败
 
 验收：空库 none、旧库准确起点、重开为最新编号；另一写者先提交后读到其结果；执行失败保留迁移前编号；未知与无记录区分；多库不混淆、重复快照不重复上报、手动重试清空；原 SQL 和 checksum 不变。
 
-验证记录：应用侧 7 文件 39 项、CLI 原迁移/异步锁/崩溃恢复/session-store 4 文件 60 项通过；root `pnpm typecheck`、`pnpm lint`（45 warnings / 0 errors）、architecture（0 violations）、CLI adapters/bootstrap tsc 与 adapters lint、桌面 tsup 通过。构建后的真实 tasks Worker 在隔离临时库验证：空库起点 null；只缺 0003 时起点 0002 且提交 1 项；再次打开起点 0003 且执行 0 项。没有修改 UI/E2E 交互，没有发送生产 ARMS 事件；后台入库仍待验证。日志在本机 `/tmp/zcode-migration-baseline-*.log`。
+验证记录：应用侧 7 文件 39 项、CLI 原迁移/异步锁/崩溃恢复/session-store 4 文件 60 项通过；root `pnpm typecheck`、`pnpm lint`（45 warnings / 0 errors）、architecture（0 violations）、CLI adapters/bootstrap tsc 与 adapters lint、桌面 tsup 通过。构建后的真实 tasks Worker 在隔离临时库验证：空库起点 null；只缺 0003 时起点 0002 且提交 1 项；再次打开起点 0003 且执行 0 项。没有修改 UI/E2E 交互，没有发送生产 ARMS 事件；后台入库仍待验证。日志在本机 `/tmp/mythic-harness-migration-baseline-*.log`。
 
 ## 大表备份与恢复的内存边界（2026-10-27）
 
@@ -122,5 +122,5 @@ SQLite 拿锁 → 读取起点 → 原迁移/COMMIT 或失败
 - 新备份元数据 version=2。每行沿用整数、BLOB 的类型编码，计算行 JSON 的 SHA-256；将固定 32 字节摘要按二进制升序排列（保留重复行），再以 `sqlite-table-v2\0` 为前缀增量计算 SHA-256。排序由临时 SQLite 文件承担，限制页缓存并使用磁盘临时存储；不收集整表数据或整表字符串。
 - 恢复同时接受 version=1/2，未知版本拒绝。旧版按原 JS UTF-16 字符串顺序做磁盘排序，再增量重现原外层 JSON 数组哈希，保持已有备份可用。旧版程序不支持读取新版备份；普通降级仍不消费迁移备份。
 - 恢复期间持有备份库读事务，逐表校验后逐行写原库；保留外键关闭、防级联、原库单事务、恢复后行数/哈希/外键检查及失败回滚。未触及表不变。
-- 保留原磁盘候选目录、空间不足处理和最近两份备份规则。数据库内存不足、损坏、校验失败仍按真实错误报告，不伪装成空间不足。
+- 首选卷不可用时，尝试在已挂载候选卷创建 `.mythic-harness-migration-backups`，同一保存目录保留最近两份。工程恢复按已知的备份路径读取，历史 `.zcode-migration-backups` 仍可用作恢复来源。数据库内存不足、损坏、校验失败仍按真实错误报告，不伪装成空间不足。
 - 验收使用 CLI 独立回归：受限堆子进程处理总正文超过 V8 单字符串上限的数据，完成迁移备份、关闭重开和恢复；另验证 v1 Unicode/整数/BLOB 兼容、v2 行顺序无关与重复行、备份篡改拒绝和迁移失败回滚。GUI 交互与手机协议未改变。

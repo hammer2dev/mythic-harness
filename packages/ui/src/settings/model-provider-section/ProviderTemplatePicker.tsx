@@ -1,16 +1,16 @@
-import type { ProviderSettingsCreateInput } from "@zcode/provider";
-import { resolveProviderTemplateName } from "@zcode/provider";
-import type { ProviderSettingsView } from "@zcode/services";
-import { toZhOrEnLocale } from "@zcode/shared";
+import type { ProviderSettingsCreateInput } from "@mythic-harness/provider";
+import { resolveProviderTemplateName } from "@mythic-harness/provider";
+import type { ProviderSettingsView } from "@mythic-harness/services";
+import { toZhOrEnLocale } from "@mythic-harness/shared";
 import {
   TID_MODEL_PROVIDER_TEMPLATE_ITEM,
   TID_MODEL_PROVIDER_TEMPLATE_PICKER,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { ProviderLogo } from "./ProviderLogo.js";
 
 const providerPresets = [
@@ -39,7 +39,7 @@ export function ProviderTemplatePicker({
   templates: ProviderSettingsView["providerTemplates"];
   onSelect(input: ProviderSettingsCreateInput): void;
 }) {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   const templateLocale = toZhOrEnLocale(locale);
   const templatesById = new Map(templates.map((template) => [template.templateId, template]));
   return (

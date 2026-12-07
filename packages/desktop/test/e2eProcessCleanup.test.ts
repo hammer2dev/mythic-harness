@@ -10,6 +10,7 @@ import {
   collectE2EProcessTreePids,
   collectWindowsE2EProcessTreePids,
   createWindowsE2EHomeMarkerArg,
+  isWindowsProcessScanUnavailableError,
   listE2EProcessTreePids,
   listSystemProcesses,
 } from "./e2e/helpers/e2e-process-cleanup.js";
@@ -44,7 +45,7 @@ describe("desktop e2e process cleanup", () => {
   it("passes both run and HOME identity markers through Electron appArgs", () => {
     const wdioSource = readFileSync(new URL("../wdio.conf.ts", import.meta.url), "utf8");
 
-    expect(CURRENT_HOME_MARKER).toBe(`--zcode-e2e-home=${CURRENT_HOME}`);
+    expect(CURRENT_HOME_MARKER).toBe(`--mythic-harness-e2e-home=${CURRENT_HOME}`);
     expect(wdioSource).toMatch(
       /appArgs:\s*\[[\s\S]*?buildE2ERunIdArg\(E2E_RUN_ID\)[\s\S]*?createWindowsE2EHomeMarkerArg\(E2E_HOME_DIR\)[\s\S]*?\]/u,
     );
@@ -74,7 +75,7 @@ describe("desktop e2e process cleanup", () => {
       /const exitAfterLastWindowClosed[\s\S]*?exitPreparedApp\("all-windows-closed-after-preparation"\)/u,
     );
     expect(mainSource).toMatch(
-      /process\.env\.ZCODE_E2E_RUN_ID\?\.trim\(\)[\s\S]*?spawn\("taskkill"[\s\S]*?spawn\("kill", \["-9", String\(process\.pid\)\]/u,
+      /process\.env\.MYTHIC_HARNESS_E2E_RUN_ID\?\.trim\(\)[\s\S]*?spawn\("taskkill"[\s\S]*?spawn\("kill", \["-9", String\(process\.pid\)\]/u,
     );
   });
 
@@ -127,7 +128,7 @@ describe("desktop e2e process cleanup", () => {
         ppid: 1,
       },
       { command: "node host-process", pid: 11, ppid: 10 },
-      { command: "node zcode-agent", pid: 12, ppid: 11 },
+      { command: "node mythic-harness-agent", pid: 12, ppid: 11 },
       {
         command: `Electron --app=${sharedEntryPoint} --no-sandbox ${buildE2ERunIdArg("run-b")}`,
         pid: 20,
@@ -139,7 +140,7 @@ describe("desktop e2e process cleanup", () => {
     expect(
       collectE2EProcessTreePids(processes, {
         currentPid: 999,
-        homeDir: "/tmp/zcode-e2e-run-a",
+        homeDir: "/tmp/mythic-harness-e2e-run-a",
         runId: "run-a",
       }),
     ).toEqual([12, 11, 10]);
@@ -150,13 +151,13 @@ describe("desktop e2e process cleanup", () => {
       { command: "Electron", pid: 10, ppid: 1 },
       { command: "Electron Helper (Renderer)", pid: 11, ppid: 10 },
       { command: "node host-process", pid: 12, ppid: 10 },
-      { command: "node zcode-agent", pid: 13, ppid: 12 },
+      { command: "node mythic-harness-agent", pid: 13, ppid: 12 },
     ];
 
     expect(
       collectE2EProcessTreePids(processes, {
         currentPid: 999,
-        homeDir: "/tmp/zcode-e2e-run-a",
+        homeDir: "/tmp/mythic-harness-e2e-run-a",
         rootPids: [10],
         runId: "run-a",
       }),
@@ -164,13 +165,13 @@ describe("desktop e2e process cleanup", () => {
   });
 
   it("recovers markerless ChromeDriver and Electron ancestors from a marked renderer", () => {
-    const currentHome = "/tmp/zcode-e2e-run-a";
+    const currentHome = "/tmp/mythic-harness-e2e-run-a";
     const processes = [
       { command: "node wdio.conf.ts", pid: 9, ppid: 1 },
       { command: "chromedriver --port=55089", pid: 10, ppid: 9 },
-      { command: "ZCode E2E", pid: 11, ppid: 10 },
+      { command: "Mythic-Harness E2E", pid: 11, ppid: 10 },
       {
-        command: `Electron Helper (Renderer) --user-data-dir=/repo/.e2e-cache/run-a/chromium-profiles/0-51 --config=${currentHome}/.zcode/config.json`,
+        command: `Electron Helper (Renderer) --user-data-dir=/repo/.e2e-cache/run-a/chromium-profiles/0-51 --config=${currentHome}/.mythic-harness/config.json`,
         pid: 12,
         ppid: 11,
       },
@@ -180,7 +181,7 @@ describe("desktop e2e process cleanup", () => {
         pid: 22,
         ppid: 21,
       },
-      { command: "ZCode E2E", pid: 21, ppid: 20 },
+      { command: "Mythic-Harness E2E", pid: 21, ppid: 20 },
     ];
 
     expect(
@@ -193,13 +194,13 @@ describe("desktop e2e process cleanup", () => {
   });
 
   it("keeps ChromeDriver out of the per-session reload exit barrier", () => {
-    const currentHome = "/tmp/zcode-e2e-run-a";
+    const currentHome = "/tmp/mythic-harness-e2e-run-a";
     const processes = [
       { command: "node wdio.conf.ts", pid: 9, ppid: 1 },
       { command: "chromedriver --port=55089", pid: 10, ppid: 9 },
-      { command: "ZCode E2E", pid: 11, ppid: 10 },
+      { command: "Mythic-Harness E2E", pid: 11, ppid: 10 },
       {
-        command: `Electron Helper (Renderer) --config=${currentHome}/.zcode/config.json`,
+        command: `Electron Helper (Renderer) --config=${currentHome}/.mythic-harness/config.json`,
         pid: 12,
         ppid: 11,
       },
@@ -221,21 +222,22 @@ describe("desktop e2e process cleanup", () => {
     const processes = [
       { command: "node wdio.conf.ts", pid: 9, ppid: 1 },
       { command: "chromedriver --port=55089", pid: 10, ppid: 9 },
-      { command: "ZCode E2E", pid: 11, ppid: 10 },
+      { command: "Mythic-Harness E2E", pid: 11, ppid: 10 },
       {
         command: `Electron Helper --type=gpu-process --user-data-dir=${chromiumProfileRootDir}/0-2`,
         pid: 12,
         ppid: 11,
       },
       { command: "Electron Helper", pid: 13, ppid: 11 },
-      { command: "node zcode-agent", pid: 14, ppid: 13 },
+      { command: "node mythic-harness-agent", pid: 14, ppid: 13 },
       {
-        command: "chrome_crashpad_handler --database=/tmp/zcode-e2e-run-a/.zcode/crash",
+        command:
+          "chrome_crashpad_handler --database=/tmp/mythic-harness-e2e-run-a/.mythic-harness/crash",
         pid: 15,
         ppid: 1,
       },
       { command: "chromedriver --port=55090", pid: 20, ppid: 9 },
-      { command: "ZCode E2E", pid: 21, ppid: 20 },
+      { command: "Mythic-Harness E2E", pid: 21, ppid: 20 },
       {
         command:
           "Electron Helper --user-data-dir=/repo/.e2e-cache/run-a-other/chromium-profiles/0-2",
@@ -251,7 +253,7 @@ describe("desktop e2e process cleanup", () => {
     const identity = {
       chromiumProfileRootDir,
       currentPid: 9,
-      homeDir: "/tmp/zcode-e2e-run-a",
+      homeDir: "/tmp/mythic-harness-e2e-run-a",
       runId: "run-a",
     };
 
@@ -302,10 +304,10 @@ describe("desktop e2e process cleanup", () => {
       { command: "zsh", pid: 6, ppid: 5 },
       { command: "node old-wdio-worker.js", pid: 7, ppid: 6 },
       { command: "chromedriver --port=55089", pid: 10, ppid: 7 },
-      { command: "ZCode E2E", pid: 11, ppid: 10 },
+      { command: "Mythic-Harness E2E", pid: 11, ppid: 10 },
       {
         command:
-          "Electron Helper --user-data-dir=/repo/.e2e-cache/run-a/chromium-profiles/0-51 --config=/tmp/zcode-e2e-run-a/.zcode/config.json",
+          "Electron Helper --user-data-dir=/repo/.e2e-cache/run-a/chromium-profiles/0-51 --config=/tmp/mythic-harness-e2e-run-a/.mythic-harness/config.json",
         pid: 12,
         ppid: 11,
       },
@@ -314,7 +316,7 @@ describe("desktop e2e process cleanup", () => {
     expect(
       collectE2EProcessTreePids(processes, {
         currentPid: 99,
-        homeDir: "/tmp/zcode-e2e-run-a",
+        homeDir: "/tmp/mythic-harness-e2e-run-a",
         runId: "run-a",
       }),
     ).toEqual([12, 11, 10]);
@@ -325,13 +327,13 @@ describe("desktop e2e process cleanup", () => {
       [
         `10 1 Electron ${buildE2ERunIdArg("run-a")}`,
         "11 10 node host-process",
-        "12 11 node zcode-agent",
+        "12 11 node mythic-harness-agent",
       ].join("\n"),
     );
 
     expect(
       listE2EProcessTreePids(
-        { currentPid: 999, homeDir: "/tmp/zcode-e2e-run-a", runId: "run-a" },
+        { currentPid: 999, homeDir: "/tmp/mythic-harness-e2e-run-a", runId: "run-a" },
         { platform: "linux", runCommand },
       ),
     ).toEqual([12, 11, 10]);
@@ -341,10 +343,10 @@ describe("desktop e2e process cleanup", () => {
   it("lists and scopes a read-only system process snapshot by explicit roots", async () => {
     const runCommand = vi.fn(async () =>
       [
-        "10 1 ZCode E2E",
-        "11 10 zcode-host-local-1",
-        "12 11 zcode-cli",
-        "13 12 zcode-browser-use-mcp",
+        "10 1 Mythic-Harness E2E",
+        "11 10 mythic-harness-host-local-1",
+        "12 11 mythic-harness-cli",
+        "13 12 mythic-harness-browser-use-mcp",
         "20 1 unrelated",
       ].join("\n"),
     );
@@ -355,18 +357,21 @@ describe("desktop e2e process cleanup", () => {
     });
 
     expect(collectProcessTreeByRootPids(processes, [10])).toEqual([
-      { command: "ZCode E2E", pid: 10, ppid: 1 },
-      { command: "zcode-host-local-1", pid: 11, ppid: 10 },
-      { command: "zcode-cli", pid: 12, ppid: 11 },
-      { command: "zcode-browser-use-mcp", pid: 13, ppid: 12 },
+      { command: "Mythic-Harness E2E", pid: 10, ppid: 1 },
+      { command: "mythic-harness-host-local-1", pid: 11, ppid: 10 },
+      { command: "mythic-harness-cli", pid: 12, ppid: 11 },
+      { command: "mythic-harness-browser-use-mcp", pid: 13, ppid: 12 },
     ]);
   });
 
   it("uses the shared PowerShell fallback for Windows process trees", () => {
     const runCommand = vi
-      .fn<(command: string, args: string[]) => string>()
+      .fn<(command: string, args: string[], timeoutMs?: number) => string>()
       .mockImplementationOnce(() => {
         throw new Error("Windows PowerShell unavailable");
+      })
+      .mockImplementationOnce(() => {
+        throw new Error("HRESULT 0x80041032");
       })
       .mockReturnValueOnce(
         toProcessJson([
@@ -385,7 +390,131 @@ describe("desktop e2e process cleanup", () => {
         { platform: "win32", runCommand },
       ),
     ).toEqual([102, 101]);
-    expect(runCommand.mock.calls.map(([command]) => command)).toEqual(["powershell.exe", "pwsh"]);
+    expect(runCommand.mock.calls.map(([command]) => command)).toEqual([
+      "powershell.exe",
+      "pwsh",
+      "powershell.exe",
+    ]);
+    expect(runCommand.mock.calls.map(([, args]) => args.at(-1))).toEqual([
+      expect.stringContaining("Get-CimInstance Win32_Process"),
+      expect.stringContaining("Get-CimInstance Win32_Process"),
+      expect.stringContaining("Get-WmiObject Win32_Process"),
+    ]);
+    for (const [, args, timeoutMs] of runCommand.mock.calls) {
+      expect(args.at(-1)).toContain("Local\\MythicHarness.WindowsE2E.ProcessScan");
+      expect(timeoutMs).toBeGreaterThan(0);
+    }
+  });
+
+  it("honors the explicit deadline for a Windows reload scan", () => {
+    const runCommand = vi.fn<(command: string, args: string[], timeoutMs?: number) => string>(() =>
+      JSON.stringify([{ ProcessId: 4242, ParentProcessId: 1, CommandLine: "electron.exe" }]),
+    );
+
+    expect(
+      listE2EProcessTreePids(
+        { currentPid: 999, homeDir: CURRENT_HOME, rootPids: [4242] },
+        { platform: "win32", maxAttempts: 1, timeoutMs: 15_000, runCommand },
+      ),
+    ).toEqual([4242]);
+    expect(runCommand).toHaveBeenCalledOnce();
+    const commandTimeoutMs = runCommand.mock.calls[0]?.[2];
+    expect(commandTimeoutMs).toBeGreaterThan(4_000);
+    expect(commandTimeoutMs).toBeLessThanOrEqual(8_000);
+  });
+
+  it("uses the configured native Windows snapshot with the same cleanup identity checks", async () => {
+    const executable = "C:\\e2e\\tools\\windows-e2e-process-snapshot.exe";
+    const output = toProcessJson([
+      { command: `electron.exe ${CURRENT_HOME_MARKER}`, parentPid: 1, pid: 101 },
+      { command: "node.exe child", parentPid: 101, pid: 102 },
+      { command: "electron.exe", parentPid: 1, pid: 103 },
+    ]);
+    const runCommand = vi.fn(() => output);
+    const runAsyncCommand = vi.fn(async () => output);
+    vi.stubEnv("MYTHIC_HARNESS_E2E_WINDOWS_PROCESS_SNAPSHOT_PATH", executable);
+    try {
+      expect(
+        listE2EProcessTreePids(
+          { currentPid: 999, homeDir: CURRENT_HOME },
+          { platform: "win32", timeoutMs: 1_375, runCommand },
+        ),
+      ).toEqual([102, 101]);
+      expect(runCommand).toHaveBeenCalledExactlyOnceWith(executable, [], 1_375);
+      const processes = await listSystemProcesses({
+        platform: "win32",
+        runCommand: runAsyncCommand,
+      });
+      expect(processes.map(({ pid }) => pid)).toEqual([101, 102, 103]);
+      expect(runAsyncCommand).toHaveBeenCalledExactlyOnceWith(executable, [], 8_000);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("distinguishes WMI cancellation and quota failures from hard failures", () => {
+    const message = "Command failed: powershell.exe -Command Get-CimInstance Win32_Process";
+    const makeError = (stderr: string) => Object.assign(new Error(message), { stderr });
+    expect(
+      isWindowsProcessScanUnavailableError(makeError("HRESULT 0x80041032,GetCimInstanceCommand")),
+    ).toBe(true);
+    expect(
+      isWindowsProcessScanUnavailableError(makeError("WMI process scan: QuotaViolation")),
+    ).toBe(true);
+    expect(isWindowsProcessScanUnavailableError(makeError("Access denied"))).toBe(false);
+    expect(
+      isWindowsProcessScanUnavailableError(makeError("HRESULT 0x80004005,GetCimInstanceCommand")),
+    ).toBe(false);
+    expect(() =>
+      listE2EProcessTreePids(
+        { currentPid: 999, homeDir: CURRENT_HOME },
+        { platform: "win32", maxAttempts: 1, runCommand: () => "[]" },
+      ),
+    ).toThrow("returned no process rows");
+  });
+
+  it("retries when a fallback reports a quota error after a generic CIM failure", async () => {
+    const makeFailure = (stderr: string) =>
+      Object.assign(
+        new Error("Command failed: powershell.exe -Command Get-CimInstance Win32_Process"),
+        { stderr },
+      );
+    const runCommand = vi
+      .fn()
+      .mockRejectedValueOnce(makeFailure("HRESULT 0x80004005,GetCimInstanceCommand"))
+      .mockRejectedValueOnce(makeFailure("HRESULT 0x80041032,GetCimInstanceCommand"))
+      .mockRejectedValueOnce(makeFailure("WMI process scan: -2147217300"))
+      .mockResolvedValueOnce(toProcessJson([{ pid: 101, parentPid: 1, command: "electron.exe" }]));
+    expect(await listSystemProcesses({ platform: "win32", runCommand })).toEqual([
+      { command: "electron.exe", pid: 101, ppid: 1 },
+    ]);
+    expect(runCommand).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps a tracked descendant only while its Windows process identity matches", () => {
+    const processRows = [
+      { command: "node host-process", pid: 101, ppid: 102, startedAt: "20" },
+      { command: "electron.exe unrelated application", pid: 102, ppid: 50, startedAt: "31" },
+      { command: "unrelated Electron renderer", pid: 103, ppid: 102, startedAt: "32" },
+      { command: "unrelated process from old parent", pid: 104, ppid: 101, startedAt: "19" },
+      { command: "node active agent", pid: 105, ppid: 101, startedAt: "35" },
+    ];
+    const pids = collectE2EProcessTreePids(processRows, {
+      currentPid: 999,
+      homeDir: CURRENT_HOME,
+      rootProcessStartTimes: new Map([
+        [101, "20"],
+        [102, "18"],
+      ]),
+    });
+    expect(pids).toEqual([105, 101]);
+    expect(() =>
+      collectE2EProcessTreePids([{ command: "node host-process", pid: 101, ppid: 50 }], {
+        currentPid: 999,
+        homeDir: CURRENT_HOME,
+        rootProcessStartTimes: new Map([[101, "20"]]),
+      }),
+    ).toThrow("could not verify start time for PID 101");
   });
 
   it("does not treat shared app title or build paths as cleanup identity", () => {
@@ -393,7 +522,7 @@ describe("desktop e2e process cleanup", () => {
     const sharedMainDir = "/repo/packages/desktop/out/main";
     const processes = [
       {
-        command: `Electron "ZCode E2E" --app=${sharedEntryPoint} --inspect=${sharedMainDir}`,
+        command: `Electron "Mythic-Harness E2E" --app=${sharedEntryPoint} --inspect=${sharedMainDir}`,
         pid: 10,
         ppid: 1,
       },
@@ -403,7 +532,7 @@ describe("desktop e2e process cleanup", () => {
     expect(
       collectE2EProcessTreePids(processes, {
         currentPid: 999,
-        homeDir: "/tmp/zcode-e2e-run-a",
+        homeDir: "/tmp/mythic-harness-e2e-run-a",
         runId: "run-a",
       }),
     ).toEqual([]);
@@ -417,7 +546,7 @@ describe("desktop e2e process cleanup", () => {
         pid: 101,
       },
       {
-        command: "node.exe --config=C:/e2e/shards/current/.zcode/cli/config.json",
+        command: "node.exe --config=C:/e2e/shards/current/.mythic-harness/cli/config.json",
         parentPid: 101,
         pid: 102,
       },
@@ -435,17 +564,17 @@ describe("desktop e2e process cleanup", () => {
     const sharedApp = "C:\\repo\\packages\\desktop\\out\\main\\index.js";
     const output = toProcessJson([
       {
-        command: `electron.exe --app=${sharedApp} --name="ZCode E2E" ${CURRENT_HOME_MARKER}`,
+        command: `electron.exe --app=${sharedApp} --name="Mythic-Harness E2E" ${CURRENT_HOME_MARKER}`,
         parentPid: 1,
         pid: 201,
       },
       {
-        command: `electron.exe --app=${sharedApp} --name="ZCode E2E" ${createWindowsE2EHomeMarkerArg("C:\\e2e\\shards\\other")}`,
+        command: `electron.exe --app=${sharedApp} --name="Mythic-Harness E2E" ${createWindowsE2EHomeMarkerArg("C:\\e2e\\shards\\other")}`,
         parentPid: 1,
         pid: 202,
       },
       {
-        command: `electron.exe --app=${sharedApp} --name="ZCode E2E" ${createWindowsE2EHomeMarkerArg(`${CURRENT_HOME}-copy`)}`,
+        command: `electron.exe --app=${sharedApp} --name="Mythic-Harness E2E" ${createWindowsE2EHomeMarkerArg(`${CURRENT_HOME}-copy`)}`,
         parentPid: 1,
         pid: 203,
       },
@@ -493,7 +622,7 @@ describe("desktop e2e process cleanup", () => {
     expect(
       collectE2EProcessTreePids(processes, {
         currentPid: 999,
-        homeDir: "/tmp/zcode-e2e-run-1",
+        homeDir: "/tmp/mythic-harness-e2e-run-1",
         runId: "run-1",
       }),
     ).toEqual([20]);

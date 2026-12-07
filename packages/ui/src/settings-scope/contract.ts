@@ -2,7 +2,7 @@
  * settings-scope 合同：设置页 Scope 菜单只覆盖本机「用户」与本机项目。
  * 远程设备设置已下线；保留 Scope key 形状以兼容插件商店与既有调用。
  */
-import type { IServiceAccessor } from "@zcode/services";
+import type { IServiceAccessor } from "@mythic-harness/services";
 import type { ConfigWorkspaceTarget } from "@/workspace-config-catalog/index.js";
 
 export type { ConfigWorkspaceTarget, IServiceAccessor };

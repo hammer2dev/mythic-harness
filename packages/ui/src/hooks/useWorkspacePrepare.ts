@@ -1,1 +1,1 @@
-export { prepareWorkspaceWithZCodeSessionService } from "@/hooks/workspacePrepareRpc.js";
+export { prepareWorkspaceWithMythicHarnessSessionService } from "@/hooks/workspacePrepareRpc.js";

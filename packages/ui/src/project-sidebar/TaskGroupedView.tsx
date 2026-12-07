@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { Hash, Maximize2, Minimize2 } from "lucide-react";
-import { CRON_DEFAULT_GROUP_ID } from "@zcode/shared";
+import { CRON_DEFAULT_GROUP_ID } from "@mythic-harness/shared";
 import { Button } from "@/components/ui/button.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { TaskRenameDialog } from "@/TaskRenameDialog.js";
@@ -56,13 +56,13 @@ import {
 } from "@/project-sidebar/grouped/view.js";
 import { mutateProjectTask, type ProjectTaskMutation } from "@/project-sidebar/task-mutation.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 import {
   clearV4ComposerDraftTaskGroup,
   readV4ComposerDraft,
   V4_DRAFT_SCOPE_ROOT,
 } from "@/v4/composer/composerDraftStore.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { toast } from "@/components/ui/toast.js";
 import { logger } from "@/logger.js";
 
@@ -91,9 +91,9 @@ export function TaskGroupedView({
   scrollRef: RefObject<HTMLDivElement | null>;
 }) {
   const { groups: organization, loading } = useProjectDirectory();
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const presentation = useContext(ProjectTaskListContext);
-  const { zcodeTaskService: service, windowControllerService: controller } =
+  const { mythicHarnessTaskService: service, windowControllerService: controller } =
     useBaseWorkspaceServices();
   const workspaceKey = workspacePath;
   const composerClientNamespace = useComposerClientNamespace();
@@ -102,14 +102,14 @@ export function TaskGroupedView({
     undefined,
     composerClientNamespace,
   );
-  const activeTaskId = useZCodeSessionStore(
+  const activeTaskId = useMythicHarnessSessionStore(
     (state) => state.workspaces[workspaceKey]?.activeTaskId ?? null,
   );
-  const draftFocusVersion = useZCodeSessionStore(
+  const draftFocusVersion = useMythicHarnessSessionStore(
     (state) => state.workspaces[workspaceKey]?.draftFocusVersion,
   );
   // 空正文不再持久化；分组行订阅现有内存草稿，不能靠 localStorage 或手动重绘维持归属。
-  const currentDraftGroupId = useZCodeSessionStore(
+  const currentDraftGroupId = useMythicHarnessSessionStore(
     (state) => state.workspaces[workspaceKey]?.draftTaskGroupId,
   );
   // 查看会话时仅显示尚未提交的文字草稿；首发已移除保存记录，不能复活旧的内存 placement。
@@ -187,7 +187,7 @@ export function TaskGroupedView({
   };
   const closeDraft = () => {
     clearV4ComposerDraftTaskGroup(workspacePath, undefined, draftScope);
-    useZCodeSessionStore.getState().clearDraftTaskGroup(workspacePath, undefined);
+    useMythicHarnessSessionStore.getState().clearDraftTaskGroup(workspacePath, undefined);
   };
   useEffect(() => {
     if (draftGroupId !== null || !drag.root.current) return;
@@ -205,7 +205,7 @@ export function TaskGroupedView({
       getTaskAttachmentSessionId(task),
     );
     if (mutation.kind === "archive" && mutation.archived)
-      useZCodeSessionStore
+      useMythicHarnessSessionStore
         .getState()
         .removeTaskState(task.workspacePath, task.taskId, undefined);
     await refresh();

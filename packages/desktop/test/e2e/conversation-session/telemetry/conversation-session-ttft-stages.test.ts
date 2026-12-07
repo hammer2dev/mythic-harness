@@ -40,6 +40,21 @@ async function readExport(): Promise<RecordData[]> {
   return response.json() as Promise<RecordData[]>;
 }
 
+async function waitForTtftClockCalibration() {
+  await browser.waitUntil(
+    () =>
+      browser.execute(async () => {
+        const host = window as Window & {
+          __mythicHarnessTabStoreE2E?: { getState(): { activeWorkspacePath?: string | null } };
+          __mythicHarnessTtftClockE2E?: Map<string, () => Promise<boolean>>;
+        };
+        const workspace = host.__mythicHarnessTabStoreE2E?.getState().activeWorkspacePath;
+        return !!workspace && (await host.__mythicHarnessTtftClockE2E?.get(workspace)?.()) === true;
+      }),
+    { timeout: 30_000, timeoutMsg: "真实 CLI 时钟未完成 TTFT 校准" },
+  );
+}
+
 describe("TTFT01 真实 Composer 到最终 OTLP", () => {
   afterEach(async () => {
     const focus = await browser.execute(
@@ -91,6 +106,7 @@ describe("TTFT01 真实 Composer 到最终 OTLP", () => {
         }),
       );
     });
+    await waitForTtftClockCalibration();
     await sendPrompt("E2E_TTFT_STAGE_TEXT: Reply exactly ttft-stage-text-ok.");
     await waitForAssistantMessageContaining("ttft-stage-text-ok");
     await browser.waitUntil(
@@ -99,7 +115,7 @@ describe("TTFT01 真实 Composer 到最终 OTLP", () => {
         return records.some((record) =>
           record.data.resourceMetrics?.some((resource) =>
             resource.scopeMetrics.some((scope) =>
-              scope.metrics.some((metric) => metric.name === "zcode.local_ttft.duration"),
+              scope.metrics.some((metric) => metric.name === "mythic-harness.local_ttft.duration"),
             ),
           ),
         );
@@ -156,7 +172,7 @@ describe("TTFT01 真实 Composer 到最终 OTLP", () => {
       .flatMap((resource) => resource.scopeMetrics)
       .flatMap((scope) => scope.metrics);
     const total = metrics
-      .filter((metric) => metric.name === "zcode.local_ttft.duration")
+      .filter((metric) => metric.name === "mythic-harness.local_ttft.duration")
       .flatMap((metric) => metric.histogram?.dataPoints ?? []);
     expect(total.reduce((count, point) => count + Number(point.count), 0)).toBe(1);
     expect(total[0]?.explicitBounds).toEqual([
@@ -171,8 +187,11 @@ describe("TTFT01 真实 Composer 到最终 OTLP", () => {
   it("思考先到：空 start 不收口，已知模型/命令延迟正确归因，首输出早于 ACK 和正文", async function () {
     this.timeout(120000);
     await waitForV4ConversationState((state) => state.state === "idle", "正文轮尚未完成");
+    await waitForTtftClockCalibration();
     await browser.execute(() => {
-      (window as unknown as { __zcodeTransportDelayE2E: unknown }).__zcodeTransportDelayE2E = {
+      (
+        window as unknown as { __mythicHarnessTransportDelayE2E: unknown }
+      ).__mythicHarnessTransportDelayE2E = {
         commandMs: 250,
         ackMs: 7000,
       };
@@ -203,9 +222,9 @@ describe("TTFT01 真实 Composer 到最终 OTLP", () => {
     const ackReleased = await browser.execute(() => {
       const plan = (
         window as unknown as {
-          __zcodeTransportDelayE2E?: { consumed?: boolean; ackReleased?: boolean };
+          __mythicHarnessTransportDelayE2E?: { consumed?: boolean; ackReleased?: boolean };
         }
-      ).__zcodeTransportDelayE2E;
+      ).__mythicHarnessTransportDelayE2E;
       if (!plan?.consumed) throw new Error("真实 command 未进入延迟 seam");
       return plan.ackReleased === true;
     });

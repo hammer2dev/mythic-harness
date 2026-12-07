@@ -1,4 +1,4 @@
-import type { EditorInfo } from "@zcode/shared";
+import type { EditorInfo } from "@mythic-harness/shared";
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -38,7 +38,7 @@ import {
 } from "@/file-menu/index.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useFileContextActions } from "@/hooks/useFileContextActions.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import { getFileManagerLabel } from "@/workspace-file-tree/helpers.js";
 import { getWorkspaceFileRelativePath } from "@/workspace-file-tree/model.js";
@@ -91,7 +91,7 @@ export function OpenSplitButton({
   stopPropagation = false,
   renderCard,
 }: OpenSplitButtonProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const platform = usePlatform();
 
   const previewSource = target.type === "file" ? target.previewSource : undefined;
@@ -422,7 +422,7 @@ function OpenSplitButtonDropdownActions({
   canOpenWith: boolean;
   reveal?: { label: string; onSelect: () => void };
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const fileActions = useFileContextActions();
   const revealItem = reveal ? (
     <DropdownMenuItem onSelect={reveal.onSelect}>

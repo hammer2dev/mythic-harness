@@ -6,59 +6,141 @@ import {
 } from "./e2e/helpers/e2e-electron-reload.js";
 
 describe("desktop e2e Electron reload", () => {
-  it("runs isolated profile mutations after the old process tree exits and before reload", async () => {
-    const events: string[] = [];
-    let deleteSession = vi.fn(async () => {
-      events.push("delete");
+  it("requires a successful exit snapshot before retrying or forcing process cleanup", async () => {
+    let now = 0;
+    const cleanup = vi.fn();
+    const scan = vi.fn(() => {
+      throw new Error("FullyQualifiedErrorId : HRESULT 0x80041032,GetCimInstanceCommand");
     });
-    const browser = {
-      get deleteSession() {
-        return deleteSession;
-      },
-      overwriteCommand: vi.fn(
-        (
-          _name: string,
-          overwrite: (
-            this: typeof browser,
-            original: typeof deleteSession,
-            ...args: unknown[]
-          ) => Promise<unknown>,
-        ) => {
-          const original = deleteSession;
-          deleteSession = vi.fn((...args: unknown[]) => overwrite.call(browser, original, ...args));
+
+    await expect(
+      waitForElectronProcessExit(4242, {
+        cleanupTimedOutProcessTreePids: cleanup,
+        collectProcessTreePids: scan,
+        delay: async (ms) => {
+          now += ms;
         },
-      ),
-      electron: {
-        execute: vi.fn(async () => 4242),
-      },
-      reloadSession: vi.fn(async function (this: { deleteSession: () => Promise<void> }) {
-        events.push("reload-start");
-        await this.deleteSession();
-        events.push("reload-new-session");
-        return "new-session";
+        isProcessAlive: () => true,
+        now: () => now,
+        pollIntervalMs: 10,
+        timeoutMs: 20,
       }),
-    };
-
-    await reloadElectronSessionSafely(
-      browser as never,
-      {
-        afterElectronProcessExit: async () => {
-          events.push("isolated-mutation");
-        },
-        collectProcessTreePids: () => [4242],
-        isProcessAlive: () => false,
-        reloadElectronServiceBridge: async () => {
-          events.push("service-reload-probe");
-        },
-      } as never,
-    );
-
-    expect(events.indexOf("delete")).toBeLessThan(events.indexOf("isolated-mutation"));
-    expect(events.indexOf("isolated-mutation")).toBeLessThan(events.indexOf("reload-start"));
-    expect(events.indexOf("reload-new-session")).toBeLessThan(
-      events.indexOf("service-reload-probe"),
-    );
+    ).rejects.toThrow("could not verify the old process tree exit");
+    expect(scan.mock.calls.length).toBeGreaterThan(1);
+    expect(cleanup).not.toHaveBeenCalled();
   });
+
+  it("does not retain ownership of a newly found PID after a later snapshot drops it", async () => {
+    let now = 0;
+    const cleanup = vi.fn();
+    const scan = vi.fn().mockReturnValueOnce([4243]).mockReturnValue([]);
+
+    await waitForElectronProcessExit(4242, {
+      cleanupTimedOutProcessTreePids: cleanup,
+      collectProcessTreePids: scan,
+      delay: async (ms) => {
+        now += ms;
+      },
+      isProcessAlive: (pid) => pid === 4243,
+      now: () => now,
+      pollIntervalMs: 10,
+      timeoutMs: 20,
+    });
+
+    expect(scan).toHaveBeenCalledTimes(2);
+    expect(cleanup).not.toHaveBeenCalled();
+  });
+
+  it.each(["success", "timeout-closed", "timeout-active"] as const)(
+    "only mutates the isolated profile after the old session and process tree have closed (%s)",
+    async (deleteOutcome) => {
+      const events: string[] = [];
+      const sessionId = "old-session";
+      const timeout = new AbortController();
+      timeout.abort(new DOMException("Test request timed out", "TimeoutError"));
+      const deleteError = Object.assign(new Error("DELETE response timed out"), {
+        opts: { method: "DELETE", signal: timeout.signal },
+        url: new URL(`http://127.0.0.1:12345/session/${sessionId}`),
+      });
+      let deleteSession = vi.fn(async () => {
+        events.push("delete");
+        if (deleteOutcome !== "success" && events.length === 1) throw deleteError;
+      });
+      const browser = {
+        sessionId,
+        get deleteSession() {
+          return deleteSession;
+        },
+        overwriteCommand: vi.fn(
+          (
+            _name: string,
+            overwrite: (
+              this: typeof browser,
+              original: typeof deleteSession,
+              ...args: unknown[]
+            ) => Promise<unknown>,
+          ) => {
+            const original = deleteSession;
+            deleteSession = vi.fn((...args: unknown[]) =>
+              overwrite.call(browser, original, ...args),
+            );
+          },
+        ),
+        electron: {
+          execute: vi.fn(async () => 4242),
+        },
+        reloadSession: vi.fn(async function (this: { deleteSession: () => Promise<void> }) {
+          events.push("reload-start");
+          await this.deleteSession();
+          events.push("reload-new-session");
+          return "new-session";
+        }),
+      };
+
+      const response =
+        deleteOutcome === "timeout-closed"
+          ? Response.json({ value: { error: "invalid session id" } }, { status: 404 })
+          : Response.json({ value: { implicit: 0, pageLoad: 300_000, script: 30_000 } });
+      const probe = vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+      try {
+        const reload = reloadElectronSessionSafely(
+          browser as never,
+          {
+            afterElectronProcessExit: async () => {
+              events.push("isolated-mutation");
+            },
+            collectProcessTreePids: () => [4242],
+            isProcessAlive: () => false,
+            reloadElectronServiceBridge: async () => {
+              events.push("service-reload-probe");
+            },
+          } as never,
+        );
+        if (deleteOutcome === "timeout-active") {
+          await expect(reload).rejects.toBe(deleteError);
+          expect(probe).toHaveBeenCalledOnce();
+          expect(events).toEqual(["delete"]);
+          return;
+        }
+        await expect(reload).resolves.toBe("new-session");
+        if (deleteOutcome === "timeout-closed") {
+          expect(probe).toHaveBeenCalledExactlyOnceWith(
+            new URL(`http://127.0.0.1:12345/session/${sessionId}/timeouts`),
+            { redirect: "error", signal: expect.any(AbortSignal) },
+          );
+        } else {
+          expect(probe).not.toHaveBeenCalled();
+        }
+        expect(events.indexOf("delete")).toBeLessThan(events.indexOf("isolated-mutation"));
+        expect(events.indexOf("isolated-mutation")).toBeLessThan(events.indexOf("reload-start"));
+        expect(events.indexOf("reload-new-session")).toBeLessThan(
+          events.indexOf("service-reload-probe"),
+        );
+      } finally {
+        probe.mockRestore();
+      }
+    },
+  );
 
   it("waits for the old Electron process tree after main exits before starting a new session", async () => {
     const events: string[] = [];

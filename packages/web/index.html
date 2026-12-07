@@ -12,18 +12,18 @@
       href="data:image/png;base64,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"
       sizes="32x32"
     />
-    <title>ZCode</title>
+    <title>Mythic-Harness</title>
     <script>
       (() => {
         // Bugfix: Web 远控跨 workspace 跳转时，JS bundle 还没执行前就会先渲染启动壳。
         // 这里提前按本地主题偏好决定首屏底色，避免 dark 用户在这一帧看到白底闪烁。
-        const STORAGE_KEY = "zcode-theme";
+        const STORAGE_KEY = "mythic-harness-theme";
         const DEFAULT_THEME = "zai-dark";
         const BROWSER_THEME_COLORS = {
           dark: "#161616",
           light: "#f8f8f8",
         };
-        const BOOTSTRAP_SNAPSHOT_KEY = "zcode:web-remote-control:bootstrap-shell";
+        const BOOTSTRAP_SNAPSHOT_KEY = "mythic-harness:web-remote-control:bootstrap-shell";
 
         const normalizeResolvedTheme = (theme) => {
           if (theme === "dark") return "dark";
@@ -34,7 +34,7 @@
         };
 
         const syncBrowserThemeSurface = (theme) => {
-          document.documentElement.setAttribute("data-zcode-browser-theme-surface", theme);
+          document.documentElement.setAttribute("data-mythic-harness-browser-theme-surface", theme);
           document.documentElement.style.colorScheme = theme;
           document
             .querySelector('meta[name="theme-color"]')
@@ -53,7 +53,7 @@
                 const normalizedTheme = snapshot.theme === "dark" ? "dark" : "light";
                 bootstrapTheme = normalizedTheme;
                 document.documentElement.style.setProperty(
-                  "--zcode-bootstrap-bg",
+                  "--mythic-harness-bootstrap-bg",
                   typeof snapshot.background === "string"
                     ? snapshot.background
                     : normalizedTheme === "dark"
@@ -61,7 +61,7 @@
                       : "#f8fafc",
                 );
                 document.documentElement.style.setProperty(
-                  "--zcode-bootstrap-fg",
+                  "--mythic-harness-bootstrap-fg",
                   typeof snapshot.foreground === "string"
                     ? snapshot.foreground
                     : normalizedTheme === "dark"
@@ -70,13 +70,13 @@
                 );
                 if (typeof snapshot.border === "string") {
                   document.documentElement.style.setProperty(
-                    "--zcode-bootstrap-border",
+                    "--mythic-harness-bootstrap-border",
                     snapshot.border,
                   );
                 }
                 if (typeof snapshot.card === "string") {
                   document.documentElement.style.setProperty(
-                    "--zcode-bootstrap-card",
+                    "--mythic-harness-bootstrap-card",
                     snapshot.card,
                   );
                 }
@@ -95,13 +95,13 @@
               : normalizeResolvedTheme(saved);
           const fallbackTheme = resolved === "dark" ? "dark" : "light";
           const finalTheme = bootstrapTheme ?? fallbackTheme;
-          document.documentElement.setAttribute("data-zcode-bootstrap-theme", finalTheme);
+          document.documentElement.setAttribute("data-mythic-harness-bootstrap-theme", finalTheme);
           syncBrowserThemeSurface(finalTheme);
           if (finalTheme === "dark") {
             document.documentElement.classList.add("dark");
           }
         } catch {
-          document.documentElement.setAttribute("data-zcode-bootstrap-theme", "dark");
+          document.documentElement.setAttribute("data-mythic-harness-bootstrap-theme", "dark");
           syncBrowserThemeSurface("dark");
           document.documentElement.classList.add("dark");
         }
@@ -117,8 +117,8 @@
       }
 
       body {
-        background: var(--zcode-bootstrap-bg, var(--color-background, #0f172a));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #e2e8f0));
+        background: var(--mythic-harness-bootstrap-bg, var(--color-background, #0f172a));
+        color: var(--mythic-harness-bootstrap-fg, var(--color-foreground, #e2e8f0));
         font-family:
           Inter,
           -apple-system,
@@ -127,42 +127,42 @@
           sans-serif;
       }
 
-      html[data-zcode-bootstrap-theme="light"] body {
-        background: var(--zcode-bootstrap-bg, var(--color-background, #f8fafc));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #334155));
+      html[data-mythic-harness-bootstrap-theme="light"] body {
+        background: var(--mythic-harness-bootstrap-bg, var(--color-background, #f8fafc));
+        color: var(--mythic-harness-bootstrap-fg, var(--color-foreground, #334155));
       }
 
-      html[data-zcode-browser-theme-surface],
-      html[data-zcode-browser-theme-surface] body,
-      html[data-zcode-browser-theme-surface] #root {
+      html[data-mythic-harness-browser-theme-surface],
+      html[data-mythic-harness-browser-theme-surface] body,
+      html[data-mythic-harness-browser-theme-surface] #root {
         /* 修复原因：共享 UI 样式为 Electron vibrancy 强制透明根背景；浏览器入口必须用语义背景
            覆盖该桌面专属行为，否则浏览器工具栏、overscroll 和页面画布会回退为系统白色。 */
-        background: var(--color-background, var(--zcode-bootstrap-bg, #161616)) !important;
+        background: var(--color-background, var(--mythic-harness-bootstrap-bg, #161616)) !important;
       }
 
-      html[data-zcode-browser-theme-surface="light"],
-      html[data-zcode-browser-theme-surface="light"] body,
-      html[data-zcode-browser-theme-surface="light"] #root {
-        background: var(--color-background, var(--zcode-bootstrap-bg, #f8f8f8)) !important;
+      html[data-mythic-harness-browser-theme-surface="light"],
+      html[data-mythic-harness-browser-theme-surface="light"] body,
+      html[data-mythic-harness-browser-theme-surface="light"] #root {
+        background: var(--color-background, var(--mythic-harness-bootstrap-bg, #f8f8f8)) !important;
       }
 
-      .zcode-boot-loading {
+      .mythic-harness-boot-loading {
         display: flex;
         align-items: center;
         justify-content: center;
         width: 100%;
         height: 100%;
         /* Bugfix: UI 全局样式会把 body/#root 置为透明，预渲染壳必须自己承接主题背景，否则深色主题会露出浏览器白底。 */
-        background: var(--zcode-bootstrap-bg, var(--color-background, #0f172a));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #e2e8f0));
+        background: var(--mythic-harness-bootstrap-bg, var(--color-background, #0f172a));
+        color: var(--mythic-harness-bootstrap-fg, var(--color-foreground, #e2e8f0));
       }
 
-      html[data-zcode-bootstrap-theme="light"] .zcode-boot-loading {
-        background: var(--zcode-bootstrap-bg, var(--color-background, #f8fafc));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #334155));
+      html[data-mythic-harness-bootstrap-theme="light"] .mythic-harness-boot-loading {
+        background: var(--mythic-harness-bootstrap-bg, var(--color-background, #f8fafc));
+        color: var(--mythic-harness-bootstrap-fg, var(--color-foreground, #334155));
       }
 
-      .zcode-boot-loading__logo-shell {
+      .mythic-harness-boot-loading__logo-shell {
         position: relative;
         display: flex;
         width: 96px;
@@ -176,7 +176,7 @@
           0 8px 10px -6px rgb(0 0 0 / 0.2);
       }
 
-      .zcode-boot-loading__logo-shell::before {
+      .mythic-harness-boot-loading__logo-shell::before {
         position: absolute;
         inset: 0;
         pointer-events: none;
@@ -186,7 +186,7 @@
         border-radius: inherit;
       }
 
-      .zcode-boot-loading__logo {
+      .mythic-harness-boot-loading__logo {
         width: 56px;
         height: auto;
         color: #ffffff;
@@ -197,16 +197,16 @@
     <div id="root">
       <!-- Bugfix: 远程控制跨 workspace 时会整页跳转；在 JS 入口执行前先给出 loading 壳，避免出现白屏空档。 -->
       <div
-        class="zcode-boot-loading"
+        class="mythic-harness-boot-loading"
         role="status"
         aria-live="polite"
         aria-busy="true"
         aria-label="Loading..."
       >
-        <div class="zcode-boot-loading__logo-shell">
+        <div class="mythic-harness-boot-loading__logo-shell">
           <img
             src="./app-logo.png"
-            class="zcode-boot-loading__logo"
+            class="mythic-harness-boot-loading__logo"
             alt=""
             aria-hidden="true"
             draggable="false"

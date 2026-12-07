@@ -1,21 +1,21 @@
 import {
-  DEFAULT_ZCODE_ENDPOINT_ORIGIN,
-  ZCODE_VERSION,
+  DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN,
+  MYTHIC_HARNESS_VERSION,
   buildHelpAppConfigUrl,
   createHelpAppConfigReader,
-  resolveOptionalZCodeAuthorization,
+  resolveOptionalMythicHarnessAuthorization,
   resolveHelpAppConfig,
   toZhOrEnLocale,
   type Locale,
-  type ZCodeJwtTokenResolver,
-} from "@zcode/shared";
+  type MythicHarnessJwtTokenResolver,
+} from "@mythic-harness/shared";
 import localDefaultAppConfig from "../../../config/default.json" with { type: "json" };
 
 interface ResolveWebCommunityUrlOptions {
   fetchImpl?: typeof fetch;
   localConfig?: unknown;
   endpointOrigin?: string;
-  resolveZcodeJwtToken?: ZCodeJwtTokenResolver;
+  resolveMythicHarnessJwtToken?: MythicHarnessJwtTokenResolver;
 }
 
 const readHelpConfig = createHelpAppConfigReader({
@@ -26,12 +26,12 @@ export async function resolveWebHelpConfig(options: ResolveWebCommunityUrlOption
   const env = import.meta.env;
   const endpoint =
     options.endpointOrigin ??
-    (env?.VITE_ZCODE_BASE_URL?.trim() ||
-      env?.VITE_ZCODE_ENDPOINT_ORIGIN?.trim() ||
-      DEFAULT_ZCODE_ENDPOINT_ORIGIN);
+    (env?.VITE_MYTHIC_HARNESS_BASE_URL?.trim() ||
+      env?.VITE_MYTHIC_HARNESS_ENDPOINT_ORIGIN?.trim() ||
+      DEFAULT_MYTHIC_HARNESS_ENDPOINT_ORIGIN);
   // 服务端拒绝 platform=web；浏览器省略可选平台参数，避免伪装桌面系统。
-  const url = buildHelpAppConfigUrl(endpoint, ZCODE_VERSION);
-  const authorization = await resolveOptionalZCodeAuthorization(options.resolveZcodeJwtToken);
+  const url = buildHelpAppConfigUrl(endpoint, MYTHIC_HARNESS_VERSION);
+  const authorization = await resolveOptionalMythicHarnessAuthorization(options.resolveMythicHarnessJwtToken);
   let remote: unknown;
   try {
     remote = await (

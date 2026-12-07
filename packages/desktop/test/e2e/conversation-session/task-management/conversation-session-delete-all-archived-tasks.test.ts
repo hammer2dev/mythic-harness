@@ -1,16 +1,17 @@
 import { access, mkdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { DEFAULT_WORKSPACE, clearAppData, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
+import { isIsolatedE2EHomeDir } from "#e2e/helpers/e2e-runtime-paths";
 import { restartIntoWorkspacePreservingProfile } from "#e2e/helpers/model-provider-restart-runtime";
 
-const home = process.env.ZCODE_E2E_HOME_DIR!;
+const home = process.env.MYTHIC_HARNESS_E2E_HOME_DIR!;
 const prefix = "e2e-bulk-archive-";
 const control = `${prefix}active`;
 // prefix0 的附件被保留的普通任务引用；prefix24 有待处理输入，本次无法删除。
 const sharedOwner = `${prefix}0`;
 const pendingTask = `${prefix}24`;
-const artifactDir = join(home, ".zcode/cli/artifacts", sharedOwner);
+const artifactDir = join(home, ".mythic-harness/cli/artifacts", sharedOwner);
 
 describe("TSL39：一键删除全部归档任务", () => {
   after(async () => {
@@ -18,17 +19,14 @@ describe("TSL39：一键删除全部归档任务", () => {
   });
   it("按批预检 25 条折叠归档：取消不写入，确认后删除可删项并保留被引用附件与普通任务", async function () {
     this.timeout(240000);
-    // 修复原因：直接运行 wdio 时默认 HOME 是 `.e2e-home`（无 runId 后缀），旧守卫只认
-    // `.e2e-home-*`，在 CI/本地单跑时误报；两种隔离目录名都只存在于 E2E runner。
-    if (!home || !/^\.e2e-home(?:-|$)/u.test(basename(home)))
-      throw new Error("isolated E2E HOME required");
+    if (!isIsolatedE2EHomeDir(home)) throw new Error("isolated E2E HOME required");
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 45000);
     // 旧夹具依赖已移除的 runner 开关，且只有 Host 摘要，无法验证当前 CLI 删除命令。
     // 在进程退出后准备两库完整历史，冷启读取；执行阶段只经真实 UI 发送删除。
     await restartIntoWorkspacePreservingProfile(DEFAULT_WORKSPACE, {
       afterElectronProcessExit: async () => {
-        const db = new DatabaseSync(join(home, ".zcode/v2/tasks-index.sqlite"));
-        const cli = new DatabaseSync(join(home, ".zcode/cli/db/db.sqlite"));
+        const db = new DatabaseSync(join(home, ".mythic-harness/v2/tasks-index.sqlite"));
+        const cli = new DatabaseSync(join(home, ".mythic-harness/cli/db/db.sqlite"));
         try {
           const project = db
             .prepare("SELECT project_id FROM project_roots WHERE root_path=? LIMIT 1")
@@ -82,7 +80,7 @@ describe("TSL39：一键删除全部归档任务", () => {
             )
             .run(
               control,
-              JSON.stringify({ type: "file", url: `zcode-artifact://${sharedOwner}/shared` }),
+              JSON.stringify({ type: "file", url: `mythic-harness-artifact://${sharedOwner}/shared` }),
             );
           await mkdir(artifactDir, { recursive: true });
           await writeFile(join(artifactDir, "shared.png"), "E2E_BULK_SHARED_ATTACHMENT");
@@ -105,8 +103,8 @@ describe("TSL39：一键删除全部归档任务", () => {
       cliRows: 26,
       cliDeleted: 0,
     });
-    const removedVisitKey = `zcode-browser-recent-visits:${JSON.stringify([DEFAULT_WORKSPACE, "", `${prefix}0`])}`;
-    const retainedVisitKey = `zcode-browser-recent-visits:${JSON.stringify([DEFAULT_WORKSPACE, "", control])}`;
+    const removedVisitKey = `mythic-harness-browser-recent-visits:${JSON.stringify([DEFAULT_WORKSPACE, "", `${prefix}0`])}`;
+    const retainedVisitKey = `mythic-harness-browser-recent-visits:${JSON.stringify([DEFAULT_WORKSPACE, "", control])}`;
     await browser.execute(
       (keys) => {
         const visit = JSON.stringify([
@@ -123,7 +121,7 @@ describe("TSL39：一键删除全部归档任务", () => {
       { removed: removedVisitKey, retained: retainedVisitKey },
     );
     // 第二批（第 20 项之后）里的一项有待处理输入，预检必须逐项列为无法删除。
-    const pendingDb = new DatabaseSync(join(home, ".zcode/cli/db/db.sqlite"));
+    const pendingDb = new DatabaseSync(join(home, ".mythic-harness/cli/db/db.sqlite"));
     try {
       pendingDb
         .prepare(
@@ -213,11 +211,17 @@ describe("TSL39：一键删除全部归档任务", () => {
       expect.stringMatching(/本次无法删除\s*• E2E_BULK_ARCHIVE_24 · .*任务仍在运行或有待处理输入/u),
     );
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "delete-all-archived-tasks-preflight.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "delete-all-archived-tasks-preflight.png"),
     );
     await confirmButton.click();
     // 永久删除走存储控制面，无需冷恢复 24 个 Agent runtime。
-    await browser.waitUntil(() => readCounts().cliRows === 2, { timeout: 120000 });
+    await browser.waitUntil(
+      () => {
+        const counts = readCounts();
+        return counts.archived === 1 && counts.cliRows === 2;
+      },
+      { timeout: 120000 },
+    );
     expect(readCounts()).toEqual({
       archived: 1,
       deleted: 0,
@@ -240,14 +244,14 @@ describe("TSL39：一键删除全部归档任务", () => {
     expect(visitsAfterDelete.retained).not.toBeNull();
     expect(await $$('[data-testid="archive-group"]').length).toBe(1);
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "delete-all-archived-tasks.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "delete-all-archived-tasks.png"),
     );
   });
 });
 
 function readCounts() {
-  const db = new DatabaseSync(join(home, ".zcode/v2/tasks-index.sqlite"), { readOnly: true });
-  const cli = new DatabaseSync(join(home, ".zcode/cli/db/db.sqlite"), { readOnly: true });
+  const db = new DatabaseSync(join(home, ".mythic-harness/v2/tasks-index.sqlite"), { readOnly: true });
+  const cli = new DatabaseSync(join(home, ".mythic-harness/cli/db/db.sqlite"), { readOnly: true });
   try {
     return {
       ...(db

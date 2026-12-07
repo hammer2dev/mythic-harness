@@ -4,9 +4,9 @@ import {
   type CodingPlanStaticTeamProduct,
   type EnterpriseCodingPlanPricingResponse,
   type ProviderFamilyDomain,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 import { useOptionalServices } from "@/hooks/useServices.js";
-import { useZCodeStoreWithDefault } from "@/store/StoreProvider.js";
+import { useMythicHarnessStoreWithDefault } from "@/store/StoreProvider.js";
 import { logger } from "@/logger.js";
 import {
   resolveEnterpriseCodingPlanProductList,
@@ -98,7 +98,7 @@ export function useEnterpriseCodingPlanProducts({
 }) {
   const services = useOptionalServices();
   const service = services?.codingPlanSubscriptionService;
-  const authScope = useZCodeStoreWithDefault(
+  const authScope = useMythicHarnessStoreWithDefault(
     (state) => (state.user ? state.user.id + ":" + state.authSessionSeq : "signed-out"),
     "unscoped",
   );

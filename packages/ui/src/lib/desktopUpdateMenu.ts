@@ -1,14 +1,15 @@
 import {
-  ZCODE_PRODUCT_FLAVOR,
-  type ZCodeProductFlavor,
+  MYTHIC_HARNESS_AUTO_UPDATE_ENABLED,
+  MYTHIC_HARNESS_PRODUCT_FLAVOR,
+  type MythicHarnessProductFlavor,
   type UpdateStatePayload,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 
-// 更新入口跟随产品身份而不是后端环境：Preview 身份（含生产后端的 Preview）禁用更新器。
+// 菜单与主进程使用同一个构建期能力。
 export function shouldShowDesktopUpdateEntry(
-  flavor: ZCodeProductFlavor = ZCODE_PRODUCT_FLAVOR,
+  flavor: MythicHarnessProductFlavor = MYTHIC_HARNESS_PRODUCT_FLAVOR,
 ): boolean {
-  return flavor === "production";
+  return flavor === "production" && MYTHIC_HARNESS_AUTO_UPDATE_ENABLED;
 }
 
 export function getUpdateMenuLabelId(state: UpdateStatePayload | null) {

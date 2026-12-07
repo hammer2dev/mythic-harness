@@ -1,16 +1,16 @@
-import type { ZCodeProvider } from "@zcode/shared";
-import { selectWorkspaceZCodeState, useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
-import type { WorkspaceZCodeUIState } from "@/store/zcodeSessionStoreTypes.js";
+import type { MythicHarnessProvider } from "@mythic-harness/shared";
+import { selectWorkspaceMythicHarnessState, useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
+import type { WorkspaceMythicHarnessUIState } from "@/store/mythicHarnessSessionStoreTypes.js";
 import { useTabStore } from "@/store/TabStoreProvider.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 
 export function resolveChatViewActiveTaskProvider(
   taskId: string | null,
   workspaceState: Pick<
-    WorkspaceZCodeUIState,
+    WorkspaceMythicHarnessUIState,
     "selectedProvider" | "taskListCache" | "optimisticTaskListByTaskId"
   >,
-): ZCodeProvider {
+): MythicHarnessProvider {
   if (!taskId) {
     return workspaceState.selectedProvider;
   }
@@ -46,8 +46,8 @@ export function useChatViewActiveTaskProvider(
     return undefined;
   });
 
-  return useZCodeSessionStore((state) => {
-    const workspaceState = selectWorkspaceZCodeState(
+  return useMythicHarnessSessionStore((state) => {
+    const workspaceState = selectWorkspaceMythicHarnessState(
       state,
       workspacePath,
       undefined,

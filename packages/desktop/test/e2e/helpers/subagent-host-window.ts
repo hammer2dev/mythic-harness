@@ -1,6 +1,7 @@
-import { readFile, readdir, writeFile, rename } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { atomicWritePrivateTextFile } from "@mythic-harness/shared/node";
 
 export interface HostFaultControl {
   tracePaths?: string[];
@@ -15,12 +16,11 @@ export interface HostFaultControl {
   released?: string[];
 }
 export async function setHostFaults(control: HostFaultControl) {
-  const path = join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "host-fault-control.json");
-  await writeFile(path + ".tmp", JSON.stringify(control));
-  await rename(path + ".tmp", path);
+  const path = join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "host-fault-control.json");
+  await atomicWritePrivateTextFile(path, JSON.stringify(control));
 }
 export async function readHostBoundary() {
-  const root = process.env.ZCODE_E2E_ARTIFACT_DIR!;
+  const root = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!;
   return (
     await Promise.all(
       (
@@ -62,7 +62,7 @@ export async function openSubagentHostWindow() {
   );
 }
 
-/** env 只注入新窗口的 Host，例如 ZCODE_E2E_FS_FAULTS，不影响已有窗口。 */
+/** env 只注入新窗口的 Host，例如 MYTHIC_HARNESS_E2E_FS_FAULTS，不影响已有窗口。 */
 export async function openFaultInjectedHostWindow(
   preloadPath: string,
   env: Record<string, string> = {},
@@ -87,7 +87,7 @@ export async function openFaultInjectedHostWindow(
         electron.utilityProcess.fork = originalFork;
         const child = originalFork(preload, [path, ...(args ?? [])], {
           ...options,
-          env: { ...options?.env, ...extraEnv, ZCODE_E2E_HOST_FAULT_ROOT: root },
+          env: { ...options?.env, ...extraEnv, MYTHIC_HARNESS_E2E_HOST_FAULT_ROOT: root },
         });
         didFork();
         return child;
@@ -103,7 +103,7 @@ export async function openFaultInjectedHostWindow(
       }
     },
     preloadPath,
-    process.env.ZCODE_E2E_ARTIFACT_DIR!,
+    process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!,
     env,
   );
   let handle = "";

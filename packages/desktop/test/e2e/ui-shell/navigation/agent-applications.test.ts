@@ -113,7 +113,7 @@ async function expectResponsiveLayout() {
     await setRendererViewport(1280, 800);
     expect(await measure()).toMatchObject({ oneLine: true, inOrder: true, fits: true });
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "agent-toolbar-dark.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "agent-toolbar-dark.png"),
     );
 
     await setRendererViewport(2000, 800);
@@ -126,7 +126,7 @@ async function expectResponsiveLayout() {
     });
     expect(wide?.width).toBe(wide?.expectedWideWidth);
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "agent-applications-wide-dark.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "agent-applications-wide-dark.png"),
     );
 
     await setRendererViewport(480, 800);
@@ -196,7 +196,7 @@ describe("桌面环境的 Agent 应用", () => {
   });
 
   it("等待目录和模型时显示加载反馈，并能测试所选模型和恢复配置", async () => {
-    const home = process.env.ZCODE_E2E_HOME_DIR;
+    const home = process.env.MYTHIC_HARNESS_E2E_HOME_DIR;
     if (!isIsolatedE2EHomeDir(home)) throw new Error("缺少隔离测试目录");
     const directory = join(home, "agent-applications-test");
     const script = join(directory, "fake-acp.cjs");
@@ -261,7 +261,7 @@ describe("桌面环境的 Agent 应用", () => {
       });
       expect(motion.animation).toBe(motion.reduced ? "none" : "spin");
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "agent-read-models-dark.png"),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "agent-read-models-dark.png"),
       );
     } finally {
       await rm(modelGate, { force: true });
@@ -292,11 +292,11 @@ describe("桌面环境的 Agent 应用", () => {
       await expect(loading.$('[role="status"]')).toHaveText("正在读取本机应用…");
       await expect(page.$("th")).toHaveText("应用");
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "agent-applications-loading-dark.png"),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "agent-applications-loading-dark.png"),
       );
       await setTheme("light");
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "agent-applications-loading-light.png"),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "agent-applications-loading-light.png"),
       );
     } finally {
       await rm(versionGate, { force: true });

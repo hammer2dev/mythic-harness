@@ -16,7 +16,7 @@ import { DirectoryBrowser } from "@/DirectoryBrowser.js";
 import { useProjectDirectoryServices } from "@/project-sidebar/useProjectDirectoryServices.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { getPathLeaf } from "@/lib/path.js";
 import { logger } from "@/logger.js";
 import {
@@ -45,7 +45,7 @@ export function ProjectEditor({
   onSaved(project: VirtualProject): Promise<void>;
   onDeleted?(): Promise<void>;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const sidebar = useOptionalProjectDirectory();
   const platform = useOptionalPlatform();
   const hostId = project?.hostId ?? "local";

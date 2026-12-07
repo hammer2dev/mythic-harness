@@ -4,7 +4,7 @@
  */
 import { create } from "zustand";
 import type {
-  ZCodeAgentMcpServer,
+  MythicHarnessAgentMcpServer,
   CliMcpSource,
   McpConfig,
   McpScope,
@@ -12,23 +12,20 @@ import type {
   McpServerStatus,
   McpSource,
   NativeMcpServerRecord,
-  ZCodeMcpListMode,
-  ZCodeMcpServerStatusSnapshot,
-  ZCodeMcpServer,
-} from "@zcode/shared";
-import { convertToZCodeAgentMcpServer } from "@zcode/shared";
+  MythicHarnessMcpListMode,
+  MythicHarnessMcpServerStatusSnapshot,
+  MythicHarnessMcpServer,
+} from "@mythic-harness/shared";
+import { convertToMythicHarnessAgentMcpServer } from "@mythic-harness/shared";
 import { logger } from "@/logger.js";
 import {
   fetchNativeMcpServers,
-  migrateLegacyCommonMcpFromDesktop,
   persistCliMcpToUserDirectory,
   type McpDirectoryService,
   type McpPlatformService,
-  type MigrateLegacyResult,
 } from "@/store/mcpStoreDesktop.js";
 import {
-  importLegacyCommonServersToZCodeAgent,
-  migrateStoredCommonMcpToZCodeAgent,
+  migrateStoredCommonMcpToMythicHarnessAgent,
 } from "@/store/mcpStoreMigration.js";
 import {
   buildServerList,
@@ -55,8 +52,8 @@ interface UpdateServerStatusOptions {
 interface McpStoreState {
   config: McpConfig;
   nativeServers: NativeMcpServerRecord[];
-  servers: ZCodeMcpServer[];
-  statusSnapshots: Record<string, ZCodeMcpServerStatusSnapshot>;
+  servers: MythicHarnessMcpServer[];
+  statusSnapshots: Record<string, MythicHarnessMcpServerStatusSnapshot>;
   currentProjectPath: string;
   currentWorkspaceKey?: string;
   currentAuthorityKey?: string;
@@ -95,9 +92,9 @@ interface McpStoreState {
     projectPath?: string,
   ) => Promise<void>;
   deleteScopedMcpServer: (source: McpSource, name: string, projectPath?: string) => void;
-  addZCodeAgentMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
-  updateZCodeAgentMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
-  deleteZCodeAgentMcpServer: (name: string, projectPath?: string) => void;
+  addMythicHarnessAgentMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
+  updateMythicHarnessAgentMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
+  deleteMythicHarnessAgentMcpServer: (name: string, projectPath?: string) => void;
   addClaudeCliMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
   updateClaudeCliMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
   deleteClaudeCliMcpServer: (name: string, projectPath?: string) => void;
@@ -117,38 +114,37 @@ interface McpStoreState {
     error?: string,
     options?: UpdateServerStatusOptions,
   ) => void;
-  beginServerStatusListRefresh: (mode?: ZCodeMcpListMode) => number;
+  beginServerStatusListRefresh: (mode?: MythicHarnessMcpListMode) => number;
   markServerStatusListRefreshFailed: (
     error: string,
     requestEpoch: number,
-    mode?: ZCodeMcpListMode,
+    mode?: MythicHarnessMcpListMode,
   ) => void;
   mergeServerStatusSnapshots: (
-    statuses: Record<string, ZCodeMcpServerStatusSnapshot>,
+    statuses: Record<string, MythicHarnessMcpServerStatusSnapshot>,
     requestEpoch: number,
     mode?: "connect" | "status",
   ) => void;
-  getServer: (id: string) => ZCodeMcpServer | undefined;
+  getServer: (id: string) => MythicHarnessMcpServer | undefined;
   setCurrentProjectPath: (
     path: string,
     _unused?: string,
     directoryService?: McpDirectoryService | null,
     authorityKey?: string,
   ) => void;
-  getEnabledMcpServersForZCode: (provider: string) => ZCodeAgentMcpServer[];
+  getEnabledMcpServersForMythicHarness: (provider: string) => MythicHarnessAgentMcpServer[];
   checkAllServerStatus: (
     tester: (config: McpServerConfig) => Promise<{ success: boolean; error?: string }>,
   ) => Promise<void>;
   mergePreloadedMcpServers: (preloaded: Record<string, McpServerConfig>) => void;
   deletePreloadedMcpServer: (source: McpSource, name: string) => void;
   setCurrentSessionId: (sessionId: string | null) => void;
-  migrateLegacyCommonMcp: () => Promise<MigrateLegacyResult>;
 }
 
 export const useMcpStore = create<McpStoreState>((set, get) => {
   let loadMcpPromise: Promise<boolean> | null = null;
   let loadMcpWorkspaceKey: string | null = null;
-  const statusListEpochs: Record<ZCodeMcpListMode, number> = {
+  const statusListEpochs: Record<MythicHarnessMcpListMode, number> = {
     connect: 0,
     status: 0,
   };
@@ -280,8 +276,8 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
 
     loadConfig: () => {
       const config = loadPersistedConfig();
-      // MCP 启停状态已经迁移到 ~/.zcode/cli/config.json，不能再读取旧 localStorage，
-      // 否则旧的本地开关会覆盖新的 ZCode Agent 配置来源。
+      // MCP 启停状态已经迁移到 ~/.mythic-harness/cli/config.json，不能再读取旧 localStorage，
+      // 否则旧的本地开关会覆盖新的 MythicHarness Agent 配置来源。
       const enabledStates: Record<string, boolean> = {};
       const deletedPreload = new Set<string>(safeReadJson<string[]>(MCP_DELETED_PRELOAD_KEY, []));
       const servers = buildServerList(config, [], enabledStates, deletedPreload, []);
@@ -334,7 +330,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
             activeDirectoryService,
           );
           if (!activeDirectoryService) {
-            servers = await migrateStoredCommonMcpToZCodeAgent(
+            servers = await migrateStoredCommonMcpToMythicHarnessAgent(
               mcpPlatformService,
               servers,
               latestWorkspacePath,
@@ -398,12 +394,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
       safeWriteJson(MCP_DELETED_PRELOAD_KEY, Array.from(deletedPreloadMcpServers));
     },
 
-    addMcpServer: (name, config) => get().addZCodeAgentMcpServer(name, config),
-    updateMcpServer: (name, config) => get().updateZCodeAgentMcpServer(name, config),
-    deleteMcpServer: (name) => get().deleteZCodeAgentMcpServer(name),
+    addMcpServer: (name, config) => get().addMythicHarnessAgentMcpServer(name, config),
+    updateMcpServer: (name, config) => get().updateMythicHarnessAgentMcpServer(name, config),
+    deleteMcpServer: (name) => get().deleteMythicHarnessAgentMcpServer(name),
     addScopedMcpServer: async (source, name, config, projectPath) => {
       invalidateStatusListRequests();
-      const targetSource: CliMcpSource = source === "mcp" ? "zcodeagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "mythic-harness-agent-mcp" : source;
       // 设置页保存后会马上触发 agent 侧 mcp/list 重连。
       // 先等配置落盘，再更新本地 store，避免 agent 读到旧 timeoutMs 后展示旧健康状态。
       await persistScopedChange(targetSource, {
@@ -417,7 +413,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     },
     updateScopedMcpServer: async (source, name, config, projectPath) => {
       invalidateStatusListRequests();
-      const targetSource: CliMcpSource = source === "mcp" ? "zcodeagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "mythic-harness-agent-mcp" : source;
       // 修复原因同新增：本地状态变化会驱动健康状态刷新，必须在磁盘配置更新后发生。
       await persistScopedChange(targetSource, {
         action: "upsert",
@@ -430,7 +426,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     },
     deleteScopedMcpServer: (source, name, projectPath) => {
       invalidateStatusListRequests();
-      const targetSource: CliMcpSource = source === "mcp" ? "zcodeagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "mythic-harness-agent-mcp" : source;
       persistScopedChange(targetSource, {
         action: "delete",
         source: targetSource,
@@ -474,12 +470,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
       get().updateScopedMcpServer("opencodemcp", name, config, projectPath),
     deleteOpenCodeMcpServer: (name, projectPath) =>
       get().deleteScopedMcpServer("opencodemcp", name, projectPath),
-    addZCodeAgentMcpServer: (name, config, projectPath) =>
-      get().addScopedMcpServer("zcodeagentmcp", name, config, projectPath),
-    updateZCodeAgentMcpServer: (name, config, projectPath) =>
-      get().updateScopedMcpServer("zcodeagentmcp", name, config, projectPath),
-    deleteZCodeAgentMcpServer: (name, projectPath) =>
-      get().deleteScopedMcpServer("zcodeagentmcp", name, projectPath),
+    addMythicHarnessAgentMcpServer: (name, config, projectPath) =>
+      get().addScopedMcpServer("mythic-harness-agent-mcp", name, config, projectPath),
+    updateMythicHarnessAgentMcpServer: (name, config, projectPath) =>
+      get().updateScopedMcpServer("mythic-harness-agent-mcp", name, config, projectPath),
+    deleteMythicHarnessAgentMcpServer: (name, projectPath) =>
+      get().deleteScopedMcpServer("mythic-harness-agent-mcp", name, projectPath),
 
     toggleServer: async (id, enabled) => {
       invalidateStatusListRequests();
@@ -551,7 +547,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         servers: state.servers.map((server) => {
           const enabled = state.enabledStates[server.id] ?? server.enabled;
           if (
-            server.source !== "zcodeagentmcp" ||
+            server.source !== "mythic-harness-agent-mcp" ||
             !enabled ||
             (!server.changed && server.status !== "unknown")
           ) {
@@ -581,7 +577,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         statusSnapshots: {},
         servers: state.servers.map((server) => {
           const enabled = state.enabledStates[server.id] ?? server.enabled;
-          if (server.source !== "zcodeagentmcp" || !enabled || server.status !== "connecting") {
+          if (server.source !== "mythic-harness-agent-mcp" || !enabled || server.status !== "connecting") {
             return server;
           }
           return {
@@ -659,14 +655,14 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
       }
     },
 
-    getEnabledMcpServersForZCode: (_provider) => {
+    getEnabledMcpServersForMythicHarness: (_provider) => {
       const { servers, enabledStates, currentProjectPath } = get();
-      const candidates = new Map<string, ZCodeMcpServer>();
+      const candidates = new Map<string, MythicHarnessMcpServer>();
 
       for (const server of servers) {
         const isEnabled = enabledStates[server.id] ?? server.enabled;
         if (!isEnabled) continue;
-        if (server.source !== "zcodeagentmcp") continue;
+        if (server.source !== "mythic-harness-agent-mcp") continue;
         if (server.scope === "workspace" && server.projectPath !== currentProjectPath) continue;
 
         const existing = candidates.get(server.name);
@@ -675,14 +671,14 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         }
       }
 
-      const result: ZCodeAgentMcpServer[] = [];
+      const result: MythicHarnessAgentMcpServer[] = [];
       for (const server of candidates.values()) {
-        const zcodeAgentServer = convertToZCodeAgentMcpServer(
+        const mythicHarnessAgentServer = convertToMythicHarnessAgentMcpServer(
           server.name,
           server.config,
           server.scope === "workspace" ? "workspace" : "user",
         );
-        if (zcodeAgentServer) result.push(zcodeAgentServer);
+        if (mythicHarnessAgentServer) result.push(mythicHarnessAgentServer);
       }
       return result;
     },
@@ -708,7 +704,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
 
     mergePreloadedMcpServers: (preloaded) => {
       const { deletedPreloadMcpServers, nativeServers } = get();
-      const targetSource: CliMcpSource = "zcodeagentmcp";
+      const targetSource: CliMcpSource = "mythic-harness-agent-mcp";
       const nextNativeServers = nativeServers.slice();
       let changed = false;
 
@@ -739,7 +735,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     },
 
     deletePreloadedMcpServer: (source, name) => {
-      const targetSource: CliMcpSource = source === "mcp" ? "zcodeagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "mythic-harness-agent-mcp" : source;
       const key = makeServerId(targetSource, name);
       persistScopedChange(targetSource, { action: "delete", source: targetSource, name });
       set((state) => {
@@ -766,26 +762,5 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
 
     setCurrentSessionId: (sessionId) => set({ currentSessionId: sessionId }),
 
-    migrateLegacyCommonMcp: async () => {
-      const result = await migrateLegacyCommonMcpFromDesktop(mcpPlatformService);
-      const latestWorkspacePath = get().currentProjectPath || undefined;
-      const currentNativeServers =
-        get().nativeServers.length > 0
-          ? get().nativeServers
-          : await fetchNativeMcpServers(mcpPlatformService, { workspacePath: latestWorkspacePath });
-      const migration = await importLegacyCommonServersToZCodeAgent(
-        mcpPlatformService,
-        result.servers ?? {},
-        currentNativeServers,
-        result.sourcePath,
-      );
-      if (migration.changed) {
-        const servers = await fetchNativeMcpServers(mcpPlatformService, {
-          workspacePath: latestWorkspacePath,
-        });
-        set(commitState({ nativeServers: servers }));
-      }
-      return migration;
-    },
   };
 });

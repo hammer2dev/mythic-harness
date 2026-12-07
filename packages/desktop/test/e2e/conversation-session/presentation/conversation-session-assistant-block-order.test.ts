@@ -1,10 +1,10 @@
 // I76：一次响应里交错的思考、文字和工具按流顺序保存，并按请求规则回放。
-// 规格见 apps/zcode-cli/docs/design/v2/model/assistant-block-order.md。
-// 运行时指定 ZCODE_E2E_UPSTREAM_CONTEXT_WINDOW=128000，避免待审默认小窗口插入自动压缩。
+// 规格见 apps/mythic-harness-cli/docs/design/v2/model/assistant-block-order.md。
+// 运行时指定 MYTHIC_HARNESS_E2E_UPSTREAM_CONTEXT_WINDOW=128000，避免待审默认小窗口插入自动压缩。
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { TID_V4_FEEDBACK_LIKE, TID_V4_TIMELINE, testId } from "@zcode/shared/test-ids";
+import { TID_V4_FEEDBACK_LIKE, TID_V4_TIMELINE, testId } from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
@@ -379,9 +379,9 @@ describe("I76 assistant block order", () => {
 // 把会话里的 assistant 消息改写成改动前的存储格式：part 没有 blockIndex，多个文字块直接拼接成
 // 一个 text part，工具 part 带 declarationIndex。node:sqlite 只提供同步接口；调用时应用已退出，没有并发写入。
 function rewriteAsLegacyMessages(sessionId: string) {
-  const home = process.env.ZCODE_E2E_HOME_DIR;
-  if (!home) throw new Error("缺少 ZCODE_E2E_HOME_DIR");
-  const database = new DatabaseSync(join(home, ".zcode", "cli", "db", "db.sqlite"));
+  const home = process.env.MYTHIC_HARNESS_E2E_HOME_DIR;
+  if (!home) throw new Error("缺少 MYTHIC_HARNESS_E2E_HOME_DIR");
+  const database = new DatabaseSync(join(home, ".mythic-harness", "cli", "db", "db.sqlite"));
   try {
     database.exec("begin immediate");
     const messages = database

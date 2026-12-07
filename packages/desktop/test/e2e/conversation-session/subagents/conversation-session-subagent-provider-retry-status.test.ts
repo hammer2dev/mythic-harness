@@ -1,4 +1,4 @@
-import { TID_CHAT_LOADING, TID_V4_SESSION_PANE, testId } from "@zcode/shared/test-ids";
+import { TID_CHAT_LOADING, TID_V4_SESSION_PANE, testId } from "@mythic-harness/shared/test-ids";
 import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import { getUpstreamRequestEvidence } from "#e2e/helpers/conversation-session-network";

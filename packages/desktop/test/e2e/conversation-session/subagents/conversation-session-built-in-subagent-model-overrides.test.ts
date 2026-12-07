@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { decodeCustomModelValue, encodeCustomModelValue } from "@zcode/shared";
+import { decodeCustomModelValue, encodeCustomModelValue } from "@mythic-harness/shared";
 import {
   TID_CHAT_MODEL_SELECT_ITEM,
   TID_CHAT_MODEL_SELECT_GROUP,
@@ -16,7 +16,7 @@ import {
   TID_TASK_SETTINGS_BUTTON,
   TID_V4_SUBAGENT_OPEN_SIDE_PANE,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -48,7 +48,10 @@ import {
 } from "#e2e/helpers/model-provider-restart";
 import { waitForProviderConfigPolling } from "#e2e/helpers/provider-config-polling";
 import { sel } from "#e2e/helpers/selectors";
-import { waitForToolCallBlockByToolName } from "#e2e/helpers/conversation-session-tool";
+import {
+  expandAssistantHistoriesWithContent,
+  waitForToolCallBlockByToolName,
+} from "#e2e/helpers/conversation-session-tool";
 import {
   getV4PaneSnapshot,
   prepareV4ConversationE2E,
@@ -750,13 +753,17 @@ async function sendRendererEmulationCommand(method: string, params: Record<strin
 
 async function assertInitialChildModelMarker(stage: "cold" | "live") {
   const agentBlock = await waitForToolCallBlockByToolName("Agent", 30000);
-  const sidePaneAction = await $(`[data-testid="${agentBlock.testId}"]`).$(
-    `[data-testid^="${TID_V4_SUBAGENT_OPEN_SIDE_PANE}-"]`,
+  const sidePaneAction = $(
+    `[data-testid="${agentBlock.testId}"] [data-testid^="${TID_V4_SUBAGENT_OPEN_SIDE_PANE}-"]`,
   );
-  await sidePaneAction.waitForDisplayed({
-    timeout: 15000,
-    timeoutMsg: `${stage} child 没有右侧会话入口`,
-  });
+  await browser.waitUntil(
+    async () => {
+      if (await sidePaneAction.isDisplayed()) return true;
+      await expandAssistantHistoriesWithContent();
+      return false;
+    },
+    { timeout: 15000, timeoutMsg: `${stage} child 没有右侧会话入口` },
+  );
   const actionTestId = await sidePaneAction.getAttribute("data-testid");
   const childSessionId = actionTestId?.slice(`${TID_V4_SUBAGENT_OPEN_SIDE_PANE}-`.length);
   if (!actionTestId || !childSessionId) {

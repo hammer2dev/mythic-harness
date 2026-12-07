@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { TID_BROWSER_ADDRESS_INPUT } from "@zcode/shared/test-ids";
+import { TID_BROWSER_ADDRESS_INPUT } from "@mythic-harness/shared/test-ids";
 import { clearAppData, setCurrentElectronRendererContentSize } from "#e2e/helpers/desktop-app";
 import {
   prepareV4ConversationE2E,
@@ -9,7 +9,8 @@ import {
 
 const MARKER = "E2E_MESSAGE_LINK_MENU";
 const URL = "https://example.com/page?q=a%20b&lang=zh#section";
-const MENU = '[data-slot="context-menu-content"][data-state="open"]';
+const MENU_CONTENT = '[data-slot="context-menu-content"]';
+const MENU = `${MENU_CONTENT}[data-state="open"]`;
 
 describe("消息正文链接菜单", () => {
   let previousClipboard = "";
@@ -86,8 +87,8 @@ describe("消息正文链接菜单", () => {
         await openMenu();
         const expected =
           locale === "zh-CN"
-            ? ["在 ZCode 中打开", "在浏览器中打开", "复制链接"]
-            : ["Open in ZCode", "Open in browser", "Copy link"];
+            ? ["在 Mythic-Harness 中打开", "在浏览器中打开", "复制链接"]
+            : ["Open in Mythic-Harness", "Open in browser", "Copy link"];
         await browser.waitUntil(
           async () =>
             JSON.stringify(
@@ -116,9 +117,12 @@ describe("消息正文链接菜单", () => {
         expect(layout.icons[0]).toContain("lucide-panel-right");
         expect(layout.icons[1]).toContain("lucide-external-link");
         expect(layout.icons[2]).toContain("lucide-copy");
-        if (process.env.ZCODE_E2E_ARTIFACT_DIR) {
+        if (process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR) {
           await browser.saveScreenshot(
-            join(process.env.ZCODE_E2E_ARTIFACT_DIR, `message-link-menu-${width}-${theme}.png`),
+            join(
+              process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR,
+              `message-link-menu-${width}-${theme}.png`,
+            ),
           );
         }
         await browser.electron.execute((electron) => electron.clipboard.clear());
@@ -159,11 +163,48 @@ describe("消息正文链接菜单", () => {
 });
 
 async function openMenu() {
-  const link = await browser.$(`button[title="${URL}"]`);
+  const trigger = `button[data-slot="context-menu-trigger"][title="${URL}"]`;
+  const link = await browser.$(trigger);
+  await browser.$(MENU_CONTENT).waitForExist({ reverse: true });
   await link.waitForDisplayed();
-  // 缩窗时布局动画会移动链接，直接右键可能落到旁边段落；等待真实位置稳定再点击。
-  await link.waitForStable();
-  await link.waitForClickable();
-  await link.click({ button: "right" });
+  await link.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // 窄屏切换时链接会移动。上一菜单卸载后，再按渲染器里稳定且命中链接的坐标右键。
+  const point = await browser.waitUntil(
+    () =>
+      browser.execute(async (selector) => {
+        const link = document.querySelector(selector);
+        if (!link || !document.hasFocus()) return null;
+        const center = () => {
+          const rect = link.getBoundingClientRect();
+          return {
+            x: Math.floor(rect.left + rect.width / 2),
+            y: Math.floor(rect.top + rect.height / 2),
+          };
+        };
+        const before = center();
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        const after = center();
+        const hit = document.elementFromPoint(after.x, after.y);
+        return before.x === after.x && before.y === after.y && hit && link.contains(hit)
+          ? after
+          : null;
+      }, trigger),
+    { timeout: 5000, timeoutMsg: "消息链接未稳定在右键可以命中的位置" },
+  );
+  await browser.performActions([
+    {
+      type: "pointer",
+      id: "message-link-menu",
+      parameters: { pointerType: "mouse" },
+      actions: [
+        { type: "pointerMove", origin: "viewport", ...point, duration: 0 },
+        { type: "pointerDown", button: 2 },
+        { type: "pointerUp", button: 2 },
+      ],
+    },
+  ]);
+  await browser.releaseActions();
   await browser.$(MENU).waitForDisplayed();
 }

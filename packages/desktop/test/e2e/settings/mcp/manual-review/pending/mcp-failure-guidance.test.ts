@@ -7,7 +7,7 @@ import {
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_SECTION_NAV,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -23,7 +23,7 @@ import {
 
 const paths = getE2EAppDataPaths();
 const artifactDir =
-  process.env.ZCODE_E2E_ARTIFACT_DIR ?? join(paths.homeDir, "mcp-diagnostic-artifacts");
+  process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? join(paths.homeDir, "mcp-diagnostic-artifacts");
 const pythonRow = testId(TID_MCP_SERVER_ROW, MCP_DIAGNOSTIC_PYTHON);
 const nodeRow = testId(TID_PLUGIN_MCP_SERVER_ROW, MCP_DIAGNOSTIC_NODE);
 const commandRow = testId(TID_MCP_SERVER_ROW, MCP_DIAGNOSTIC_COMMAND);

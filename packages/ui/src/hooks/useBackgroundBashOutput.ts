@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BackgroundBashOutput, BackgroundBashOutputResult } from "@zcode/shared";
-import { useZCodeAgentService } from "@/hooks/useZCodeAgentService.js";
+import type { BackgroundBashOutput, BackgroundBashOutputResult } from "@mythic-harness/shared";
+import { useMythicHarnessAgentService } from "@/hooks/useMythicHarnessAgentService.js";
 import { ensureAgentV4ConnectionHandshake } from "@/v4/agentV4ConnectionHandshake.js";
 import { logger } from "@/logger.js";
 
@@ -13,7 +13,7 @@ export interface BackgroundBashOutputTarget {
 
 export function useBackgroundBashOutput(target: BackgroundBashOutputTarget, visible: boolean) {
   const { workspacePath, attachmentSessionId, sessionId, workId } = target;
-  const service = useZCodeAgentService(workspacePath, attachmentSessionId, undefined);
+  const service = useMythicHarnessAgentService(workspacePath, attachmentSessionId, undefined);
   const [latest, setLatest] = useState<BackgroundBashOutput | null>(null);
   const [frozen, setFrozen] = useState<BackgroundBashOutput | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -42,7 +42,7 @@ export function useGenUi(
       files,
       openExternal: (url) => platformService.openExternal(url),
       watchTaskRemoved(run) {
-        const subscription = services?.zcodeTaskService?.onDynamicWorkspaceEvent({
+        const subscription = services?.mythicHarnessTaskService?.onDynamicWorkspaceEvent({
           workspacePath: currentTarget.workspacePath,
         })((event) => {
           if (

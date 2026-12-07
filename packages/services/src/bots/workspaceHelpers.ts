@@ -1,4 +1,4 @@
-import { ALL_BOT_WORKSPACES, type BotConfig, type BotWorkspaceRef } from "@zcode/shared";
+import { ALL_BOT_WORKSPACES, type BotConfig, type BotWorkspaceRef } from "@mythic-harness/shared";
 
 export function getWorkspaceKey(workspacePath: string): string {
   return workspacePath;

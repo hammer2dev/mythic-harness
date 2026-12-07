@@ -1,4 +1,4 @@
-import type { AppSettings, FileEntry, SystemInfo, ZCodeTaskMeta } from "@zcode/shared";
+import type { AppSettings, FileEntry, SystemInfo, MythicHarnessTaskMeta } from "@mythic-harness/shared";
 import { createHash } from "node:crypto";
 import { posix, win32 } from "node:path";
 import type { IProjectService, VirtualProject, ProjectTask } from "#src/project/contract.js";
@@ -14,7 +14,7 @@ interface LegacyProjectReadPort {
   readTasks(input: {
     workspacePath: string;
     kind: "active" | "pinned" | "archived";
-  }): Promise<ZCodeTaskMeta[]>;
+  }): Promise<MythicHarnessTaskMeta[]>;
   ensureConversation(): Promise<string>;
   readKnownWorkspaces?(): Promise<
     readonly { workspacePath: string; workspacePurpose?: "project" | "conversation" }[]

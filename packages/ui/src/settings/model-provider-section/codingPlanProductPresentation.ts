@@ -1,7 +1,7 @@
 import type {
   CodingPlanCardCopyItem,
   CodingPlanProductPreviewPayment,
-} from "@zcode/shared";
+} from "@mythic-harness/shared";
 
 export function normalizeCodingPlanCardCopyItems(
   items: unknown,

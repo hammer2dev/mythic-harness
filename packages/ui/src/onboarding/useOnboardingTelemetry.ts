@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
-import type { IPlatformService } from "@zcode/shared";
+import type { IPlatformService } from "@mythic-harness/shared";
 import { reportAppTelemetryEvent } from "@/lib/appTelemetry.js";
 
 type ExitAction = "start" | "skip" | "close";

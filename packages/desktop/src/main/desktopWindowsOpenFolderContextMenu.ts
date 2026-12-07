@@ -1,14 +1,13 @@
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
-import { toZhOrEnLocale, type Locale } from "@zcode/shared";
+import { toZhOrEnLocale, type Locale } from "@mythic-harness/shared";
 
-const MENU_KEY_NAME = "ZCode.OpenInZCode";
+const MENU_KEY_NAME = "Mythic-Harness.OpenInMythicHarness";
 const DIRECTORY_MENU_KEY = `HKCU\\Software\\Classes\\Directory\\shell\\${MENU_KEY_NAME}`;
 const DRIVE_MENU_KEY = `HKCU\\Software\\Classes\\Drive\\shell\\${MENU_KEY_NAME}`;
 // 系统右键菜单只内置中英；其它界面语言用英文。
 const MENU_LABELS: Record<"zh-CN" | "en-US", string> = {
-  "zh-CN": "在ZCode中打开",
-  "en-US": "Open in ZCode",
+  "zh-CN": "在Mythic-Harness中打开",
+  "en-US": "Open in Mythic-Harness",
 };
 
 type Logger = {
@@ -79,8 +78,7 @@ function runRegAdd(args: readonly string[]): Promise<void> {
 export async function installWindowsOpenFolderContextMenu(options: {
   platform: NodeJS.Platform;
   executablePath: string;
-  argv: readonly string[];
-  isDefaultApp: boolean;
+  appDirectory?: string;
   locale: Locale;
   logger: Logger;
 }): Promise<void> {
@@ -88,10 +86,7 @@ export async function installWindowsOpenFolderContextMenu(options: {
     return;
   }
 
-  const appArgs =
-    // 开发态 Windows 的 process.execPath 是 Electron 可执行文件。
-    // 注册表命令必须同时带上应用入口，否则 Explorer 右键菜单只能启动空 Electron。
-    options.isDefaultApp && options.argv[1] ? [resolve(options.argv[1])] : [];
+  const appArgs = options.appDirectory ? [options.appDirectory] : [];
   const operations = buildWindowsOpenFolderRegistryOperations({
     executablePath: options.executablePath,
     appArgs,

@@ -1,9 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { ZCodeTaskMeta } from "@zcode/shared";
+import type { MythicHarnessTaskMeta } from "@mythic-harness/shared";
 
 export const PROJECT_UPGRADE_ORDER_SPEC = "conversation-session-project-upgrade-order.test.ts";
-export const SAVED_PROJECT_NAMES = ["ZCodeProject", "z-saved", "b-saved", "empty-saved"];
+export const SAVED_PROJECT_NAMES = ["MythicHarnessProject", "z-saved", "b-saved", "empty-saved"];
 export const CURRENT_IMPORTED_TASK_ID = "e2e-current-imported";
 
 export const SAVED_TASK_STATES = [
@@ -13,8 +13,8 @@ export const SAVED_TASK_STATES = [
 ] as const;
 
 export async function seedProjectUpgradeOrderFixture(home: string) {
-  const workspace = join(home, "ZCodeProject");
-  const root = join(workspace, ".zcode-e2e", "project-upgrade-order");
+  const workspace = join(home, "MythicHarnessProject");
+  const root = join(workspace, ".mythic-harness-e2e", "project-upgrade-order");
   const projectPaths = [
     workspace,
     ...SAVED_PROJECT_NAMES.slice(1).map((name) => join(root, name)),
@@ -26,10 +26,10 @@ export async function seedProjectUpgradeOrderFixture(home: string) {
   );
 
   const { TaskIndexRepo } = await import("../../../../services/src/session/taskIndexRepo.js");
-  const repo = new TaskIndexRepo(undefined, undefined, join(home, ".zcode", "v2", "tasks-index.sqlite"));
+  const repo = new TaskIndexRepo(undefined, undefined, join(home, ".mythic-harness", "v2", "tasks-index.sqlite"));
   const now = Date.now();
   const seedTask = (
-    task: Pick<ZCodeTaskMeta, "taskId" | "workspacePath" | "title" | "migrationSource">,
+    task: Pick<MythicHarnessTaskMeta, "taskId" | "workspacePath" | "title" | "migrationSource">,
   ) =>
     repo.applyCliFacts({
       meta: {

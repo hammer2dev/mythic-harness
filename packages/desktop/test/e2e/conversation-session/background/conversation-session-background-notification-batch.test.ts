@@ -7,10 +7,11 @@ import {
   assertBackgroundUsageInV4,
 } from "#e2e/helpers/background-notification-usage";
 import { assertIncomingMessage } from "#e2e/helpers/incoming-message-evidence";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { TID_CHAT_BACKGROUND_RESULT_TITLE, TID_V4_TIMELINE } from "@zcode/shared/test-ids";
+import { TID_CHAT_BACKGROUND_RESULT_TITLE, TID_V4_TIMELINE } from "@mythic-harness/shared/test-ids";
 import { clearAppData } from "#e2e/helpers/desktop-app";
+import { releaseControlledReplay, waitForControlledReplay } from "#e2e/helpers/controlled-replay";
 import {
   countUpstreamRequests,
   findFirstUpstreamRequestIndex,
@@ -29,6 +30,8 @@ import {
 
 const BACKGROUND_NOTIFICATION_BATCH_TIMEOUT_MS = 180000;
 const CASE_MARKER = "E2E_BACKGROUND_NOTIFICATION_BATCH";
+const FIXTURE_PREFIX = "upstream-background-notification-batch-";
+const FIRST_NOTIFICATION_FIXTURE = `${FIXTURE_PREFIX}first-consumed`;
 const CHILD_ONE_RESULT = "E2E_BG_BATCH_CHILD_ONE_DONE";
 const CHILD_TWO_RESULT = "E2E_BG_BATCH_CHILD_TWO_DONE";
 const CHILD_THREE_RESULT = "E2E_BG_BATCH_CHILD_THREE_DONE";
@@ -105,11 +108,20 @@ describe("会话区 Background Notification Batch E2E", () => {
         }),
       ).toBeNull();
 
+      await releaseControlledReplay(`${FIXTURE_PREFIX}child-one`);
       const firstNotificationIndex = await waitForRequestIndex(
         firstNotificationQuery,
         firstExistingRecordIndex,
         "BG36 第一条 Agent completion notification 没有独立启动 provider request",
       );
+      await waitForControlledReplay(FIRST_NOTIFICATION_FIXTURE);
+      await releaseControlledReplay(`${FIXTURE_PREFIX}child-two`);
+      await releaseControlledReplay(`${FIXTURE_PREFIX}child-three`);
+      // The tool completion is visible before the notification enters the parent's command queue.
+      await waitForBackgroundNotificationsEnqueued(
+        BACKGROUND_AGENT_LAUNCHES.slice(1).map(({ toolCallId }) => toolCallId),
+      );
+      await releaseControlledReplay(FIRST_NOTIFICATION_FIXTURE);
       const batchNotificationIndex = await waitForRequestIndex(
         {
           includes: [CASE_MARKER, "<task-notification>", CHILD_TWO_RESULT, CHILD_THREE_RESULT],
@@ -137,9 +149,7 @@ describe("会话区 Background Notification Batch E2E", () => {
       // 两条通知是同一条 user 消息的两个 text block。
       const batchBlocks = await readLatestUserTextBlocksAt(batchNotificationIndex);
       expect(batchBlocks).toHaveLength(2);
-      // 修复原因：两个 child 的 fixture 延迟只差 500ms（8000/8500），Windows 上子代理
-      // 启动开销差异超过该间隔，完成顺序会互换（本地两种模式都是 THREE 先到）。本用例证明的是
-      // "其余 Agent 在下一次 drain 合为一轮、各占一个 text block"，与两者先后无关，按集合校验。
+      // 两个任务各占一个 text block，块的顺序随实际完成顺序变化。
       const blockResults = batchBlocks.map((block) =>
         [CHILD_TWO_RESULT, CHILD_THREE_RESULT].filter((result) => block.text.includes(result)),
       );
@@ -185,9 +195,12 @@ describe("会话区 Background Notification Batch E2E", () => {
         (sum, message) => sum + JSON.stringify(message).length,
         0,
       );
-      if (process.env.ZCODE_E2E_ARTIFACT_DIR) {
+      if (process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR) {
         await writeFile(
-          join(process.env.ZCODE_E2E_ARTIFACT_DIR, `task-notification-usage-${label}.json`),
+          join(
+            process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR,
+            `task-notification-usage-${label}.json`,
+          ),
           JSON.stringify({ launchUsage, batchUsage, expectedIncrease }, null, 2),
           "utf8",
         );
@@ -253,6 +266,39 @@ async function waitForRequestIndex(
     throw new Error(`${timeoutMsg}; request disappeared after wait`);
   }
   return index;
+}
+
+async function waitForBackgroundNotificationsEnqueued(
+  toolCallIds: readonly string[],
+): Promise<void> {
+  const { sessionId } = await getV4PaneSnapshot();
+  const logDir = process.env.MYTHIC_HARNESS_LOG_DIR;
+  if (!sessionId || sessionId === "draft" || !logDir) {
+    throw new Error("BG36 缺少已绑定的会话或 Agent 日志目录");
+  }
+  const event = "background_task.notification.runtime_enqueued";
+  const enqueued = new Set<string>();
+  await browser.waitUntil(
+    async () => {
+      for (const file of (await readdir(logDir)).filter((name) => name.endsWith(".jsonl"))) {
+        const content = await readFile(join(logDir, file), "utf8");
+        for (const line of content.split("\n").slice(0, -1)) {
+          if (!line.includes(event) || !line.includes(sessionId)) continue;
+          const record = JSON.parse(line);
+          const toolCallId = record.context?.parentToolCallId;
+          if (
+            record.event === event &&
+            record.sessionId === sessionId &&
+            typeof toolCallId === "string"
+          ) {
+            enqueued.add(toolCallId);
+          }
+        }
+      }
+      return toolCallIds.every((toolCallId) => enqueued.has(toolCallId));
+    },
+    { timeout: 30_000, interval: 250, timeoutMsg: "BG36 后续通知未进入父会话的运行时队列" },
+  );
 }
 
 async function readLatestUserMessageAt(recordIndex: number): Promise<string> {

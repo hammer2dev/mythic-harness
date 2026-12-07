@@ -5,9 +5,9 @@ import type {
   CommandSetEnabledParams,
   CommandUpdateParams,
   UserCommand,
-  ZCodeCommand,
-} from "@zcode/shared";
-import type { ICommandsService } from "@zcode/services";
+  MythicHarnessCommand,
+} from "@mythic-harness/shared";
+import type { ICommandsService } from "@mythic-harness/services";
 
 interface CommandsStoreState {
   workspacePath: string | null;
@@ -15,9 +15,9 @@ interface CommandsStoreState {
   authorityKey: string | null;
   loadedWorkspacePath: string | null;
   loadedAuthorityKey: string | null;
-  commands: ZCodeCommand[];
+  commands: MythicHarnessCommand[];
   userCommands: UserCommand[];
-  pluginCommands: ZCodeCommand[];
+  pluginCommands: MythicHarnessCommand[];
   capability: { userScopeAvailable: boolean };
   loading: boolean;
   error: string | null;

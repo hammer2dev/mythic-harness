@@ -1,9 +1,9 @@
 import { requestSecurityClientConfig } from "./request-security-edition/index.js";
-/* eslint-disable max-lines -- E2E fixture server 需要集中维护 ZCode client config 与 BigModel 购买接口响应 */
+/* eslint-disable max-lines -- E2E fixture server 需要集中维护 Mythic-Harness client config 与 BigModel 购买接口响应 */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@mythic-harness/shared";
 
 export type CodingPlanUpgradeMockScenario =
   | "manual-claim-experience"
@@ -372,7 +372,7 @@ async function handleRequest(
           : [
               {
                 plan_id: "weekend-plan-e2e",
-                name: "ZCode Weekend Build",
+                name: "Mythic-Harness Weekend Build",
                 description: "Deterministic manual claim fixture",
                 priority: 100,
                 entitlements: [
@@ -563,7 +563,7 @@ async function handleRequest(
           plans: [
             {
               plan_id: "weekend-plan-e2e",
-              name: "ZCode Weekend Build",
+              name: "Mythic-Harness Weekend Build",
               status: "active",
               starts_at: nowSeconds,
               ends_at: nowSeconds + 86_400,
@@ -670,11 +670,11 @@ async function handleRequest(
       code: 200,
       data: !state.purchaseCompleted
         ? request.method === "GET"
-          ? [{ name: "zcode", apiKey: "bigmodel-personal-api-key" }]
-          : { name: "zcode", apiKey: "bigmodel-personal-api-key" }
+          ? [{ name: "mythic-harness", apiKey: "bigmodel-personal-api-key" }]
+          : { name: "mythic-harness", apiKey: "bigmodel-personal-api-key" }
         : request.method === "GET"
-          ? [{ name: "zcode", apiKey: "bigmodel-webview-refreshed-key" }]
-          : { name: "zcode", apiKey: "bigmodel-webview-refreshed-key" },
+          ? [{ name: "mythic-harness", apiKey: "bigmodel-webview-refreshed-key" }]
+          : { name: "mythic-harness", apiKey: "bigmodel-webview-refreshed-key" },
     });
     return;
   }
@@ -857,7 +857,7 @@ function createCodingPlanUpgradeMockState(
 
 function buildManualClaimStartPlanBalance(claimed: boolean, newBucketReady: boolean) {
   const nowSeconds = Math.floor(Date.now() / 1_000);
-  const oldPlanId = "zcode-v3-start-plan";
+  const oldPlanId = "mythic-harness-v3-start-plan";
   const newPlanId = "weekend-plan-e2e";
   const oldPlan = {
     ends_at: nowSeconds + 4 * 86_400,
@@ -868,7 +868,7 @@ function buildManualClaimStartPlanBalance(claimed: boolean, newBucketReady: bool
         show_name: "GLM-5-Turbo",
       },
     ],
-    name: "ZCode V3 Start Plan",
+    name: "Mythic-Harness V3 Start Plan",
     plan_id: oldPlanId,
     starts_at: nowSeconds - 86_400,
     status: "active",
@@ -894,7 +894,7 @@ function buildManualClaimStartPlanBalance(claimed: boolean, newBucketReady: bool
         show_name: "GLM-5.3-Flash",
       },
     ],
-    name: "ZCode Weekend Build",
+    name: "Mythic-Harness Weekend Build",
     plan_id: newPlanId,
     starts_at: nowSeconds - 60,
     status: "active",

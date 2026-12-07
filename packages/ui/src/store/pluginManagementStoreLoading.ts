@@ -1,5 +1,5 @@
-import type { IPluginManagementService } from "@zcode/services";
-import { type ZCodePluginScope } from "@zcode/shared";
+import type { IPluginManagementService } from "@mythic-harness/services";
+import { type MythicHarnessPluginScope } from "@mythic-harness/shared";
 import { logger } from "@/logger.js";
 import type { PluginManagementState } from "@/store/pluginManagementStore.js";
 
@@ -24,7 +24,7 @@ export interface PluginManagementChange {
   owner?: () => PluginManagementState;
   workspacePath: string;
   authorityKey: string | null;
-  scope: ZCodePluginScope;
+  scope: MythicHarnessPluginScope;
 }
 const changeListeners = new Set<(change: PluginManagementChange) => void | Promise<void>>();
 let revision = 0;
@@ -96,7 +96,7 @@ export async function runWorkspaceOperation(
   pluginService: IPluginManagementService,
   operationId: string,
   operation: (workspace: { workspacePath: string; }) => Promise<void>,
-  scope: ZCodePluginScope = "user",
+  scope: MythicHarnessPluginScope = "user",
 ): Promise<boolean> {
   const { workspacePath, authorityKey, configScope } = get();
   if (!workspacePath) return false;
@@ -156,7 +156,7 @@ export async function runWorkspaceOperation(
 interface PluginLoadParams {
   workspacePath: string;
   authorityKey: string | null;
-  configScope: ZCodePluginScope | null;
+  configScope: MythicHarnessPluginScope | null;
   pluginService: IPluginManagementService;
   fresh?: boolean;
   background?: boolean;

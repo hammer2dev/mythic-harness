@@ -29,7 +29,8 @@ import {
 // 修订与替代都走产品链路。run 停在留白上保持 running（引擎活着、不需要计时器），
 // 留白通知里的 run id 也正好让回放的 `{{latestWorkflowRunId}}` 回填 AmendWorkflow 的 run_id。
 const RUN_DIGEST = '[data-workflow-run-digest="true"]';
-const digestOf = (runId: string) => $(`${RUN_DIGEST}[data-workflow-run-id="${runId}"]`);
+const digestSelector = (runId: string) => `${RUN_DIGEST}[data-workflow-run-id="${runId}"]`;
+const digestOf = (runId: string) => $(digestSelector(runId));
 
 async function readDigestRunIds(): Promise<string[]> {
   return browser.execute((selector) => {
@@ -51,20 +52,35 @@ async function revealDigest(runId: string) {
 
 // 已结束一轮的工具行收在「已处理」折叠里（默认收起），还在跑的一轮则直接画在时间线上。读工具行时
 // 两种状态都要接得住：行不在 DOM 里就展开所有收起的折叠，直到它出现，再等它可见。
-async function revealToolRow(selector: string) {
-  const row = $(selector);
+type WorkflowToolRow = { text: string; runId: string };
+
+async function readToolRow(
+  selector: string,
+  matches: (row: WorkflowToolRow) => boolean,
+  timeoutMsg: string,
+): Promise<WorkflowToolRow> {
+  let matchingRow!: WorkflowToolRow;
   await withTimelineEvidence(() =>
     browser.waitUntil(
       async () => {
-        if (await isOutsideClosedHistory(selector)) return true;
-        await openClosedHistoryFolds();
-        return false;
+        if (!(await isOutsideClosedHistory(selector))) {
+          await openClosedHistoryFolds();
+          return false;
+        }
+        // 动画结束会卸载工具行。文本和 run id 必须从同一次 DOM 读取取得。
+        const row = await browser.execute((target) => {
+          const element = document.querySelector<HTMLElement>(target);
+          if (!element?.checkVisibility({ visibilityProperty: true })) return null;
+          return { text: element.textContent ?? "", runId: element.dataset.workflowRunId ?? "" };
+        }, selector);
+        if (!row || !matches(row)) return false;
+        matchingRow = row;
+        return true;
       },
-      { timeout: 30000, timeoutMsg: `工具行没有出现：${selector}` },
+      { timeout: 30000, timeoutMsg },
     ),
   );
-  await row.waitForDisplayed({ timeout: 30000 });
-  return row;
+  return matchingRow;
 }
 
 // 失败时把时间线末尾几行的 testid 与文字带进错误信息：容器里没有截图，靠它判断行画成了什么。
@@ -224,16 +240,10 @@ describe("动态工作流 · 修订在跑的 run", () => {
     expect(await permissionDialogSeen()).toBe(false);
 
     // 工具行是 GUI 留下的那条设置行：「已调整设置 · 最多 2 个同时运行」，点名的是同一个 run。
-    const retuneRow = await revealToolRow(
+    await readToolRow(
       `[data-testid="workflow-retune-row"][data-workflow-retune-run-id="${firstRunId}"]`,
-    );
-    // 折叠刚展开时还在动画里，innerText 可能暂时为空：读 textContent，并等它到齐。
-    await browser.waitUntil(
-      async () => {
-        const text = String(await retuneRow.getProperty("textContent"));
-        return text.includes("已调整设置") && text.includes("最多 2 个同时运行");
-      },
-      { timeout: 15000, timeoutMsg: "设置行没有写「已调整设置 · 最多 2 个同时运行」" },
+      ({ text }) => text.includes("已调整设置") && text.includes("最多 2 个同时运行"),
+      "设置行没有写「已调整设置 · 最多 2 个同时运行」",
     );
     // 不起新 run：没有「工作流已调整」摘要行，也没有第二张卡；原卡仍在跑、没有被替代。
     await expect(
@@ -266,41 +276,65 @@ describe("动态工作流 · 修订在跑的 run", () => {
     expect(await permissionDialogSeen()).toBe(false);
 
     // 修订行联接到新 run：「工作流已调整」摘要，新 run 的卡挂在这一轮下。
-    const summary = await revealToolRow(
+    const summary = await readToolRow(
       '[data-testid="workflow-tool-summary"][data-tool-call-id="toolu_dwa_amend"]',
+      ({ text, runId }) => text.includes("工作流已调整") && runId !== "",
+      "修订行没有写「工作流已调整」或缺少新 run id",
     );
-    await browser.waitUntil(
-      async () => String(await summary.getProperty("textContent")).includes("工作流已调整"),
-      { timeout: 15000, timeoutMsg: "修订行没有写「工作流已调整」" },
-    );
-    amendedRunId = (await summary.getAttribute("data-workflow-run-id")) ?? "";
+    amendedRunId = summary.runId;
     expect(amendedRunId).not.toBe("");
     expect(amendedRunId).not.toBe(firstRunId);
     await browser.waitUntil(
-      async () =>
-        (await digestOf(amendedRunId).isExisting()) &&
-        (await digestOf(amendedRunId).getAttribute("data-workflow-run-status")) === "completed",
+      () =>
+        browser.execute(
+          (selector) =>
+            document.querySelector<HTMLElement>(selector)?.dataset.workflowRunStatus ===
+            "completed",
+          digestSelector(amendedRunId),
+        ),
       { timeout: 120000, timeoutMsg: "修订后的新 run 没有跑到 completed" },
     );
 
     // 旧卡留在原处：被替代（stopped，kind 词「工作流已被替代」），没有 Resume / Stop / Configure，
     // 它做完的那一步仍画在卡上。
-    const oldDigest = await withTimelineEvidence(() => revealDigest(firstRunId));
+    let oldDigest!: { status?: string; controlCount: number; hasCompletedStep: boolean };
     await withTimelineEvidence(() =>
       browser.waitUntil(
-        async () =>
-          (await oldDigest.isExisting()) &&
-          (await oldDigest.getAttribute("aria-label")) === "工作流已被替代",
+        async () => {
+          // 虚拟时间线可能重挂载旧卡，一次读取卡片状态和所有子控件。
+          const card = await browser.execute((selector) => {
+            const element = document.querySelector<HTMLElement>(selector);
+            if (!element?.checkVisibility({ visibilityProperty: true })) return null;
+            element.scrollIntoView({ block: "center" });
+            return {
+              label: element.getAttribute("aria-label"),
+              status: element.dataset.workflowRunStatus,
+              controlCount: element.querySelectorAll(
+                '[data-testid="workflow-digest-resume"], [data-testid="workflow-digest-cancel"], [data-testid="workflow-digest-configure"]',
+              ).length,
+              hasCompletedStep: Boolean(
+                element.querySelector(
+                  '[data-testid="workflow-agent-pill"][data-agent-status="done"]',
+                ),
+              ),
+            };
+          }, digestSelector(firstRunId));
+          if (!card) {
+            await scrollV4TimelineToTop();
+            return false;
+          }
+          if (card.label !== "工作流已被替代") return false;
+          oldDigest = card;
+          return true;
+        },
         { timeout: 60000, timeoutMsg: "旧 run 卡没有变成「工作流已被替代」" },
       ),
     );
-    expect(await oldDigest.getAttribute("data-workflow-run-status")).toBe("stopped");
-    await expect(oldDigest.$('[data-testid="workflow-digest-resume"]')).not.toBeExisting();
-    await expect(oldDigest.$('[data-testid="workflow-digest-cancel"]')).not.toBeExisting();
-    await expect(oldDigest.$('[data-testid="workflow-digest-configure"]')).not.toBeExisting();
-    await expect(
-      oldDigest.$('[data-testid="workflow-agent-pill"][data-agent-status="done"]'),
-    ).toBeExisting();
+    expect(oldDigest).toMatchObject({
+      status: "stopped",
+      controlCount: 0,
+      hasCompletedStep: true,
+    });
 
     // 旧 run 做完的那一步作为缓存导入：同名子代理的同一句话不再发第二次模型请求。
     expect(await countUpstreamRequests({ lastUserMessageIncludes: ["E2E_DWA_PREP"] })).toBe(1);

@@ -1,5 +1,5 @@
-import { TID_CHAT_WORKFLOW_RUN_DIGEST } from "@zcode/shared";
-import { TID_TASK_ITEM, testId } from "@zcode/shared/test-ids";
+import { TID_CHAT_WORKFLOW_RUN_DIGEST } from "@mythic-harness/shared";
+import { TID_TASK_ITEM, testId } from "@mythic-harness/shared/test-ids";
 import { getLatestUpstreamToolResultByToolCallId } from "#e2e/helpers/conversation-session-network";
 import { clearAppData, pinE2ELocale } from "#e2e/helpers/desktop-app";
 import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";

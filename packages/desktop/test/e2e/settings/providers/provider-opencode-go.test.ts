@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
+import { NodePersonalProviderConfigRepository } from "@mythic-harness/provider-node";
 import {
   TID_MODEL_PROVIDER_ADD_PROVIDER_BUTTON,
   TID_MODEL_PROVIDER_ADD_MODEL_BUTTON,
@@ -10,7 +10,7 @@ import {
   TID_MODEL_PROVIDER_API_FORMAT_TRIGGER,
   TID_MODEL_PROVIDER_MODEL_INPUT,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,

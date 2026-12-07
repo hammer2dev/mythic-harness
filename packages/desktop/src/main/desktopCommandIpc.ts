@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
-import { DesktopCommandIds, PlatformChannels, type DesktopCommandId } from "@zcode/shared";
+import { DesktopCommandIds, PlatformChannels, type DesktopCommandId } from "@mythic-harness/shared";
 
 export function registerDesktopCommandIpcHandler(options: {
   executeDesktopCommand: (

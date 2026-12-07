@@ -4,7 +4,7 @@
 // 命令拒绝、Hook 审核及取消时序由 CLI product-projection-session-locks.test.ts 覆盖。
 import { appendFile, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { TID_V4_FILE_SUMMARY_UNDO_LOCKED } from "@zcode/shared/test-ids";
+import { TID_V4_FILE_SUMMARY_UNDO_LOCKED } from "@mythic-harness/shared/test-ids";
 import { releaseControlledReplay } from "#e2e/helpers/controlled-replay";
 import { waitForCompactMarkerStatus } from "#e2e/helpers/conversation-session-compact";
 import { clearAppData } from "#e2e/helpers/desktop-app";
@@ -157,7 +157,7 @@ async function recordSurface(entry: {
   expected: ExpectedSurface;
   desktop: LockSurface;
 }) {
-  const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
+  const artifactDir = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR;
   if (!artifactDir) return;
   await appendFile(join(artifactDir, "SAL-surfaces.jsonl"), `${JSON.stringify(entry)}\n`);
 }

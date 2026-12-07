@@ -3,7 +3,7 @@ import {
   TID_V4_COMPOSER,
   TID_V4_COMPOSER_INPUT,
   TID_V4_ROW_ATTACHMENTS,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   beginFirstV4UserQueryEdit,
@@ -147,13 +147,13 @@ async function dispatchComposerContexts(): Promise<void> {
   const dispatched = await browser.execute(() => {
     const tabState = (
       window as typeof window & {
-        __zcodeTabStoreE2E?: { getState(): { activeWorkspacePath?: string } };
+        __mythicHarnessTabStoreE2E?: { getState(): { activeWorkspacePath?: string } };
       }
-    ).__zcodeTabStoreE2E?.getState();
+    ).__mythicHarnessTabStoreE2E?.getState();
     const workspacePath = tabState?.activeWorkspacePath;
     if (!workspacePath) return false;
     window.dispatchEvent(
-      new CustomEvent("zcode:code-comment-add-to-chat", {
+      new CustomEvent("mythic-harness:code-comment-add-to-chat", {
         cancelable: true,
         detail: {
           id: "e2e-comment",
@@ -168,7 +168,7 @@ async function dispatchComposerContexts(): Promise<void> {
       }),
     );
     window.dispatchEvent(
-      new CustomEvent("zcode:web-element-context-add-to-chat", {
+      new CustomEvent("mythic-harness:web-element-context-add-to-chat", {
         detail: {
           id: "e2e-web",
           workspacePath,
@@ -181,7 +181,7 @@ async function dispatchComposerContexts(): Promise<void> {
       }),
     );
     window.dispatchEvent(
-      new CustomEvent("zcode:pptx-element-reference-add-to-chat", {
+      new CustomEvent("mythic-harness:pptx-element-reference-add-to-chat", {
         detail: {
           id: "e2e-pptx",
           workspacePath,
@@ -450,15 +450,40 @@ function readSentLayout() {
 }
 
 async function assertContextHoverAlignment(surface: "composer" | "sent") {
-  const selector =
+  const rowSelector =
     surface === "composer"
-      ? "[data-composer-context-attachments-row] > [role='button']"
-      : "[data-v4-user-input-attachment-pills] > [role='button']";
+      ? "[data-composer-context-attachments-row]"
+      : "[data-v4-user-input-attachment-pills]";
+  const selector = `${rowSelector} > [data-slot='hover-card-trigger']`;
   const trigger = await $(selector);
   await trigger.waitForExist({ timeout: 15_000 });
-  await trigger.moveTo();
-  const content = await $("[data-slot='hover-card-content']");
+  // 发送后的列表可能仍在跟随滚动。让实际鼠标进入当前可命中的上下文附件。
+  await browser.execute((target) => {
+    document.querySelector(target)?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, selector);
+  await browser.action("pointer").move({ x: 4, y: 4 }).perform();
+  await browser.waitUntil(
+    async () => {
+      const point = await browser.execute((target) => {
+        const chip = document.querySelector(target);
+        if (!chip) return null;
+        const rect = chip.getBoundingClientRect();
+        const x = Math.floor(rect.left + rect.width / 2);
+        const y = Math.floor(rect.top + rect.height / 2);
+        return chip.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+      }, selector);
+      if (!point) return false;
+      await browser.action("pointer").move(point).perform();
+      return browser.execute(
+        (target) => document.querySelector(target)?.matches(":hover"),
+        selector,
+      );
+    },
+    { timeout: 5_000, timeoutMsg: `${surface} 鼠标没有进入可见的上下文附件` },
+  );
+  const content = await $("[data-slot='hover-card-content'][data-state='open']");
   await content.waitForDisplayed({ timeout: 5_000 });
+  expect(await content.getText()).toContain("E2E comment");
   const [triggerRect, contentRect] = await Promise.all([
     trigger
       .getElement()

@@ -9,17 +9,17 @@ import {
   createAccountProviderConfigSnapshot,
   createFailClosedAccountProviderConfigSnapshot,
   type ModelSelectionViewInput,
-} from "@zcode/provider";
-import { NodeProviderRegistryRuntime, createNodeModelSelectionFacade } from "@zcode/provider-node";
+} from "@mythic-harness/provider";
+import { NodeProviderRegistryRuntime, createNodeModelSelectionFacade } from "@mythic-harness/provider-node";
 import {
-  createZCodeAgentService,
-  createZCodeTaskServiceAdapter,
+  createMythicHarnessAgentService,
+  createMythicHarnessTaskServiceAdapter,
   getDataBaseDir,
   setDataBaseDir,
-} from "@zcode/services/node";
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
+} from "@mythic-harness/services/node";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@mythic-harness/shared";
 import { TaskIndexRepo } from "../../../../services/src/session/taskIndexRepo.js";
-import { createZCodeTaskIndexSyncer } from "../../../../services/src/zcode-agent/zcodeTaskIndexSyncer.js";
+import { createMythicHarnessTaskIndexSyncer } from "../../../../services/src/mythic-harness-agent/mythicHarnessTaskIndexSyncer.js";
 import { getE2EAppDataPaths } from "./desktop-app.js";
 import {
   seedPersonalDefaultModelSelection,
@@ -50,17 +50,17 @@ export async function createWorkerSelectionIntegration(
   const deliverySource = new MutableAccountProviderConfigSource();
   let deliveryPaused = false;
   const runtimePaths = {
-    zcodeBuiltinFilePath: resolve("../../config/provider/zcode-builtin.json"),
-    personalFilePath: join(home, ".zcode/v2/provider_config.json"),
+    mythicHarnessBuiltinFilePath: resolve("../../config/provider/mythic-harness-builtin.json"),
+    personalFilePath: join(home, ".mythic-harness/v2/provider_config.json"),
   };
   // Host 和 Worker 共用起始模型；测试可只向一侧发布新模型。
   const hostPersonalFilePath = options.personal
-    ? join(home, ".zcode/v2/host_provider_config.json")
+    ? join(home, ".mythic-harness/v2/host_provider_config.json")
     : runtimePaths.personalFilePath;
   // 独立 Host 不继承 Electron 设置。保持内建 HTTPS endpoint，
   // 将显式网络出口接到本轮数据面代理，避免假凭据直连或 HTTP 被官方请求安全校验拒绝。
-  const httpProxy = process.env.ZCODE_HTTP_PROXY?.trim();
-  const caCertFile = process.env.ZCODE_AGENT_CA_CERT?.trim();
+  const httpProxy = process.env.MYTHIC_HARNESS_HTTP_PROXY?.trim();
+  const caCertFile = process.env.MYTHIC_HARNESS_AGENT_CA_CERT?.trim();
   if (options.personal) {
     for (const path of [hostPersonalFilePath, runtimePaths.personalFilePath]) {
       for (const provider of options.personal.providers) {
@@ -70,11 +70,11 @@ export async function createWorkerSelectionIntegration(
     }
   } else {
     if (!httpProxy || !caCertFile) throw new Error("Worker 选择回归缺少隔离 HTTPS 数据面代理");
-    await mkdir(join(home, ".zcode/cli"), { recursive: true });
+    await mkdir(join(home, ".mythic-harness/cli"), { recursive: true });
     await writeFile(
-      join(home, ".zcode/cli/config.json"),
+      join(home, ".mythic-harness/cli/config.json"),
       JSON.stringify({
-        network: { httpProxy, caCertFile, noProxy: process.env.ZCODE_NO_PROXY },
+        network: { httpProxy, caCertFile, noProxy: process.env.MYTHIC_HARNESS_NO_PROXY },
       }),
     );
   }
@@ -104,7 +104,7 @@ export async function createWorkerSelectionIntegration(
     }
     source.replace(
       createAccountProviderConfigSnapshot(
-        config.zcodeBuiltinRevision,
+        config.mythicHarnessBuiltinRevision,
         new ProviderConfigMap([...providers]),
         Object.fromEntries(
           [individual, team].map((id) => [
@@ -132,7 +132,7 @@ export async function createWorkerSelectionIntegration(
   };
   const repo = new TaskIndexRepo();
   const projects: ProjectRepositoryContract = await repo.getProjectRepository();
-  const agent = createZCodeAgentService({
+  const agent = createMythicHarnessAgentService({
     // 真实 Host 创建端口必须预留任务归属；旧夹具漏装配，Worker 启动前即报 creation-unavailable。
     prepareSessionCreation: async (target) => {
       const prepared = projects.reserveCreatedTask({
@@ -147,17 +147,17 @@ export async function createWorkerSelectionIntegration(
       command: process.execPath,
       args: [
         ...(options.cliNodeArgs ?? []),
-        resolve("../../apps/zcode-cli/packages/cli/dist/zcode.cjs"),
+        resolve("../../apps/mythic-harness-cli/packages/cli/dist/mythic-harness.cjs"),
         "app-server",
         "--stdio",
       ],
       env: {
         HOME: home,
         USERPROFILE: home,
-        ZCODE_DATA_BASE_DIR: home,
-        ZCODE_RUNTIME_ENV: "development",
-        ZCODE_BUILTIN_PROVIDER_CONFIG_FILE: runtimePaths.zcodeBuiltinFilePath,
-        ZCODE_PERSONAL_PROVIDER_CONFIG_FILE: runtimePaths.personalFilePath,
+        MYTHIC_HARNESS_DATA_BASE_DIR: home,
+        MYTHIC_HARNESS_RUNTIME_ENV: "development",
+        MYTHIC_HARNESS_BUILTIN_PROVIDER_CONFIG_FILE: runtimePaths.mythicHarnessBuiltinFilePath,
+        MYTHIC_HARNESS_PERSONAL_PROVIDER_CONFIG_FILE: runtimePaths.personalFilePath,
       },
     }),
     modelSelectionReadinessSource: modelSelectionService,
@@ -183,9 +183,9 @@ export async function createWorkerSelectionIntegration(
           readRequestVerificationConfig: async () => null,
         }),
   });
-  const syncer = createZCodeTaskIndexSyncer({ agentService: agent, taskIndexRepo: repo });
-  const task = createZCodeTaskServiceAdapter({
-    zcodeAgentService: agent,
+  const syncer = createMythicHarnessTaskIndexSyncer({ agentService: agent, taskIndexRepo: repo });
+  const task = createMythicHarnessTaskServiceAdapter({
+    mythicHarnessAgentService: agent,
     taskIndexRepo: repo,
     taskIndexSyncer: syncer,
   });

@@ -92,7 +92,7 @@ describe("Activity Workflow retention candidate", () => {
     expect(await $(trigger).getText()).toMatch(/Completed|已完成/);
     expect(await $(trigger).isDisplayed()).toBe(true);
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "activity-mixed-ended.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "activity-mixed-ended.png"),
     );
     await $('[data-testid="activity-subagent-directory"]').waitForDisplayed({ timeout: 30000 });
     expect(await $('[data-testid="activity-workflow-directory"]').isExisting()).toBe(false);
@@ -107,8 +107,7 @@ describe("Activity Workflow retention candidate", () => {
       "E2E_ACTIVITY_WORKFLOW_CLEAR",
       "清除输入未接纳",
     );
-    await $(trigger).waitForDisplayed({ timeout: 30000 });
-    await $(trigger).click();
+    await openStatusCapsule("activity");
     await $('[data-testid="activity-workflow-directory"]').waitForDisplayed({ timeout: 30000 });
     expect(
       (await $$('[data-status-capsule-content="activity"] [data-activity-result]')).length,

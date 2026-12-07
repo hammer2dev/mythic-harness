@@ -1,5 +1,5 @@
-import type { PipSessionEvent } from "@zcode/zcode-cua/pip-session";
-import { ServiceChannels } from "@zcode/shared";
+import type { PipSessionEvent } from "@mythic-harness/cua/pip-session";
+import { ServiceChannels } from "@mythic-harness/shared";
 
 import { createServiceDescriptor } from "../descriptors.js";
 

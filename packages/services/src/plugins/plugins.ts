@@ -1,9 +1,9 @@
 import type {
   PluginScope,
   PluginsOverviewResult,
-  ZCodePluginsMarketplaceMutationResult,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
+  MythicHarnessPluginsMarketplaceMutationResult,
+} from "@mythic-harness/shared";
+import { ServiceChannels } from "@mythic-harness/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface IPluginsService {
@@ -21,7 +21,7 @@ export interface IPluginsService {
   updateMarketplace(params: {
     workspacePath: string;
     marketplace?: string;
-  }): Promise<ZCodePluginsMarketplaceMutationResult | void>;
+  }): Promise<MythicHarnessPluginsMarketplaceMutationResult | void>;
   installPlugin(params: {
     workspacePath: string;
     pluginName: string;

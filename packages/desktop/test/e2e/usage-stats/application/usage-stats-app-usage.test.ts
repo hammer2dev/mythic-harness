@@ -1,4 +1,4 @@
-import { TID_SETTINGS_SECTION_NAV, testId } from "@zcode/shared/test-ids";
+import { TID_SETTINGS_SECTION_NAV, testId } from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,

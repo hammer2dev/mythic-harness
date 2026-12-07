@@ -1,5 +1,6 @@
 import {
   bindPrelaunchedElectronSession,
+  hasPrelaunchedElectronOwner,
   restartPrelaunchedElectronAfterExit,
 } from "#e2e/helpers/e2e-prelaunched-electron";
 import { execFileSync } from "node:child_process";
@@ -7,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import {
   buildWindowsTaskkillArgs,
   isWindowsProcessScanUnavailableError,
+  listE2EProcessTree,
   listE2EProcessTreePids,
 } from "./e2e-process-cleanup.js";
 import { reloadE2EElectronServiceBridge } from "./e2e-electron-service-lifecycle.js";
@@ -14,7 +16,7 @@ import { reloadE2EElectronServiceBridge } from "./e2e-electron-service-lifecycle
 export interface E2EElectronProcessExitOptions {
   afterElectronProcessExit?: () => Promise<void> | void;
   cleanupTimedOutProcessTreePids?: (pids: number[]) => Promise<void> | void;
-  collectProcessTreePids?: (rootPids?: number[]) => number[];
+  collectProcessTreePids?: (rootPids?: number[], timeoutMs?: number) => number[];
   delay?: (ms: number) => Promise<void>;
   forceKillGraceMs?: number;
   isProcessAlive?: (pid: number) => boolean;
@@ -63,24 +65,35 @@ export async function reloadElectronSessionSafely(
     return appPid;
   });
   // 首次捕获需要完整重试跨过 WMI 抖动；进入 100ms 轮询后只用单次快速扫描。
+  const windowsProcessStartTimes =
+    process.platform === "win32" && !options.collectProcessTreePids
+      ? new Map<number, string>()
+      : undefined;
   const collectProcessTreePids =
     options.collectProcessTreePids ??
-    ((rootPids?: number[]) => collectCurrentE2EProcessTreePids(rootPids, 1));
+    ((rootPids?: number[], timeoutMs?: number) =>
+      listE2EProcessTreePids(createCurrentE2EProcessIdentity(rootPids, windowsProcessStartTimes), {
+        maxAttempts: 1,
+        timeoutMs,
+      }));
   const collectInitialProcessTreePids =
-    options.collectProcessTreePids ?? collectCurrentE2EProcessTreePids;
-  let oldElectronProcessTreePids: number[];
-  try {
-    oldElectronProcessTreePids = normalizeProcessPids(
-      collectInitialProcessTreePids([oldElectronPid]),
-    );
-  } catch (error) {
-    // 只降级可识别的 WMI/CIM 不可用；缺 env、采集实现错误必须继续冒泡。
-    if (!isWindowsProcessScanUnavailableError(error)) throw error;
-    console.warn(
-      `[e2e] Electron reload 进程树采集不可用，回退到 main pid=${oldElectronPid}: ${String(error)}`,
-    );
-    oldElectronProcessTreePids = normalizeProcessPids([oldElectronPid]);
-  }
+    options.collectProcessTreePids ??
+    ((rootPids: number[]) => {
+      const identity = createCurrentE2EProcessIdentity(rootPids);
+      if (!windowsProcessStartTimes) return listE2EProcessTreePids(identity);
+      const processes = listE2EProcessTree(identity);
+      // Windows 会复用刚退出进程的 PID。仅用首次扫描里确认的创建时间识别旧进程。
+      for (const process of processes) {
+        if (!process.startedAt) {
+          throw new Error(`Electron reload could not verify start time for PID ${process.pid}`);
+        }
+        windowsProcessStartTimes.set(process.pid, process.startedAt);
+      }
+      return processes.map(({ pid }) => pid);
+    });
+  const oldElectronProcessTreePids = normalizeProcessPids(
+    collectInitialProcessTreePids([oldElectronPid]),
+  );
   if (!oldElectronProcessTreePids.includes(oldElectronPid)) {
     throw new Error(
       `Electron reload 旧进程树未包含 main pid: pid=${oldElectronPid}, tree=${oldElectronProcessTreePids.join(",") || "empty"}`,
@@ -96,7 +109,7 @@ export async function reloadElectronSessionSafely(
     consumed: false,
     error: null,
     wait: () =>
-      waitForElectronProcessExit(oldElectronProcessTreePids, {
+      waitForElectronProcessExit(windowsProcessStartTimes ? [] : oldElectronProcessTreePids, {
         ...options,
         collectProcessTreePids,
       }),
@@ -110,7 +123,9 @@ export async function reloadElectronSessionSafely(
       if (pendingBarrier.error) {
         throw createExitBarrierError(pendingBarrier.error);
       }
-      throw error;
+      if (!pendingBarrier.consumed || !(await didTimedOutDeleteCloseSession(browser, error))) {
+        throw error;
+      }
     }
     if (!pendingBarrier.consumed) {
       throw new Error("Electron reload 未经过旧进程退出屏障");
@@ -136,6 +151,35 @@ export async function reloadElectronSessionSafely(
     return newSessionId;
   } finally {
     pendingExitBarrierByBrowser.delete(browser);
+  }
+}
+
+async function didTimedOutDeleteCloseSession(browser: WebdriverIO.Browser, error: unknown) {
+  if (!(error instanceof Error) || hasPrelaunchedElectronOwner(browser)) return false;
+  const request = error as Error & { opts?: RequestInit; url?: URL };
+  if (
+    request.opts?.method !== "DELETE" ||
+    request.opts.signal?.reason?.name !== "TimeoutError" ||
+    !(request.url instanceof URL) ||
+    request.url.hostname !== "127.0.0.1" ||
+    !request.url.pathname.endsWith(`/session/${browser.sessionId}`)
+  ) {
+    return false;
+  }
+
+  // WebdriverIO 发出 DELETE 后会在本地拒绝后续指令。直接读取同一 ChromeDriver 的旧会话。
+  const probeUrl = new URL(request.url);
+  probeUrl.pathname += "/timeouts";
+  try {
+    const response = await fetch(probeUrl, {
+      redirect: "error",
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (response.status !== 404) return false;
+    const result = (await response.json()) as { value?: { error?: string } };
+    return result.value?.error === "invalid session id";
+  } catch {
+    return false;
   }
 }
 
@@ -242,7 +286,7 @@ export async function waitForElectronProcessExit(
 }
 
 interface ProcessTreeWaitOptions {
-  collectProcessTreePids: () => number[];
+  collectProcessTreePids: NonNullable<E2EElectronProcessExitOptions["collectProcessTreePids"]>;
   delay: (ms: number) => Promise<void>;
   isProcessAlive: (pid: number) => boolean;
   now: () => number;
@@ -254,28 +298,36 @@ async function waitForProcessTreeExit(
   timeoutMs: number,
   options: ProcessTreeWaitOptions,
 ) {
-  const startedAt = options.now();
-  while (true) {
-    const remainingPids = getRemainingProcessTreePids(trackedPids, options);
-    if (remainingPids.length === 0 || options.now() - startedAt >= timeoutMs) {
-      return remainingPids;
+  const deadline = options.now() + timeoutMs;
+  let remainingPids = trackedPids;
+  let scanFailure: unknown = null;
+  let remainingMs = timeoutMs;
+  do {
+    try {
+      const discoveredPids = options.collectProcessTreePids(undefined, remainingMs);
+      remainingPids = normalizeProcessPids([...trackedPids, ...discoveredPids]).filter(
+        options.isProcessAlive,
+      );
+      scanFailure = null;
+      if (remainingPids.length === 0) return remainingPids;
+    } catch (error) {
+      if (!isWindowsProcessScanUnavailableError(error)) throw error;
+      scanFailure = error;
     }
-    await options.delay(options.pollIntervalMs);
-  }
-}
 
-function getRemainingProcessTreePids(
-  trackedPids: number[],
-  options: Pick<ProcessTreeWaitOptions, "collectProcessTreePids" | "isProcessAlive">,
-) {
-  let discoveredPids: number[] = [];
-  try {
-    discoveredPids = options.collectProcessTreePids();
-  } catch (error) {
-    // 轮询期间的 WMI 短时不可用可跳过本轮；其他错误（配置/实现 bug）必须冒泡。
-    if (!isWindowsProcessScanUnavailableError(error)) throw error;
+    remainingMs = deadline - options.now();
+    if (remainingMs <= 0) break;
+    await options.delay(Math.min(options.pollIntervalMs, remainingMs));
+    remainingMs = deadline - options.now();
+  } while (remainingMs > 0);
+
+  // 同一份成功的进程快照既是退出证据，也是强制清理的归属依据。
+  if (scanFailure) {
+    throw new Error("Electron reload could not verify the old process tree exit", {
+      cause: scanFailure,
+    });
   }
-  return normalizeProcessPids([...trackedPids, ...discoveredPids]).filter(options.isProcessAlive);
+  return remainingPids;
 }
 
 async function cleanupTimedOutElectronProcessTreePids(
@@ -316,25 +368,26 @@ function signalPosixProcesses(pids: number[], signal: NodeJS.Signals) {
   }
 }
 
-function collectCurrentE2EProcessTreePids(rootPids: number[] = [], maxAttempts?: number) {
-  const homeDir = process.env.ZCODE_E2E_HOME_DIR?.trim();
-  const runId = process.env.ZCODE_E2E_RUN_ID?.trim();
+function createCurrentE2EProcessIdentity(
+  rootPids: number[] = [],
+  rootProcessStartTimes?: ReadonlyMap<number, string>,
+) {
+  const homeDir = process.env.MYTHIC_HARNESS_E2E_HOME_DIR?.trim();
+  const runId = process.env.MYTHIC_HARNESS_E2E_RUN_ID?.trim();
   if (!homeDir || !runId) {
-    throw new Error("Electron reload 缺少 ZCODE_E2E_HOME_DIR 或 ZCODE_E2E_RUN_ID");
+    throw new Error(
+      "Electron reload 缺少 MYTHIC_HARNESS_E2E_HOME_DIR 或 MYTHIC_HARNESS_E2E_RUN_ID",
+    );
   }
-  return listE2EProcessTreePids(
-    {
-      currentPid: process.pid,
-      homeDir,
-      // reloadSession 复用仍存活的 ChromeDriver；把它纳入旧 Electron 的退出屏障会让
-      // deleteSession({ shutdownDriver: false }) 与屏障语义相互冲突，最终只能 ECONNREFUSED。
-      includeChromeDriverAncestors: false,
-      rootPids,
-      runId,
-    },
-    // 退出屏障每 100ms 轮询一次；重试留给启动期 preflight 与首次捕获。
-    { maxAttempts },
-  );
+  return {
+    currentPid: process.pid,
+    homeDir,
+    // reload 需要复用 ChromeDriver 来创建新协议 session。
+    includeChromeDriverAncestors: false,
+    rootPids,
+    rootProcessStartTimes,
+    runId,
+  };
 }
 
 function normalizeProcessPids(pids: number[]) {

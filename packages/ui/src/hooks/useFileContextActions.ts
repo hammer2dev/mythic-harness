@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { toast } from "@/components/ui/toast.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { getContainingDirectoryPath } from "@/lib/path.js";
 import { logger } from "@/logger.js";
 import { getSystemFileLocatorEditorId } from "@/workspace-file-tree/helpers.js";
@@ -31,7 +31,7 @@ function resolveFileManagerOpenPath(target: FileContextActionTarget): string {
 
 export function useFileContextActions(options: FileContextActionOptions = {}) {
   const platform = usePlatform();
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const canOpenLocalFileManager = Boolean(options.canOpenLocalFileManager);
   const openFailedMessage =
     options.openFailedMessage ?? intl.formatMessage({ id: "appHeader.openInFileManagerFailed" });

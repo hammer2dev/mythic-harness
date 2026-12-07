@@ -5,11 +5,11 @@ import { GenUiMessageResponse } from "../../../ui/src/gen-ui/components/GenUiMes
 import { ServiceProvider } from "../../../ui/src/hooks/useServices.js";
 import { PlatformProvider } from "../../../ui/src/hooks/usePlatform.js";
 import { TabStoreProvider } from "../../../ui/src/store/TabStoreProvider.js";
-import { ZCodeIntlProvider } from "../../../ui/src/i18n/IntlProvider.js";
+import { MythicHarnessIntlProvider } from "../../../ui/src/i18n/IntlProvider.js";
 import { registerPluginUiSessionActions } from "../../../ui/src/plugin-ui/hostPrimitives.js";
-import type { IServiceAccessor } from "@zcode/services";
-import type { GenUiStateChange } from "@zcode/shared/gen-ui";
-import type { PluginSandboxPortsEvent } from "@zcode/shared/mcp-apps";
+import type { IServiceAccessor } from "@mythic-harness/services";
+import type { GenUiStateChange } from "@mythic-harness/shared/gen-ui";
+import type { PluginSandboxPortsEvent } from "@mythic-harness/shared/mcp-apps";
 const harness = (window as any).harness;
 const ports = new Set<(event: PluginSandboxPortsEvent) => void>();
 const states = new Set<(event: GenUiStateChange) => void>();
@@ -31,7 +31,7 @@ window.setTimeout = ((run: () => void, ms?: number, ...args: unknown[]) => {
   return nativeSetTimeout(run, ms, ...args);
 }) as typeof window.setTimeout;
 window.addEventListener("message", (event) => {
-  if (event.data?.type === "zcode:plugin-sandbox-ports")
+  if (event.data?.type === "mythic-harness:plugin-sandbox-ports")
     for (const handler of ports) handler({ ...event.data, port: event.ports[0] });
   if (event.data?.type === "fixture-notification")
     for (const handler of states) handler(event.data.payload);
@@ -62,7 +62,7 @@ void (async () => {
   );
   const base = {
     genUiService: service,
-    zcodeTaskService: {
+    mythicHarnessTaskService: {
       onDynamicWorkspaceEvent: () => (listener: (event: unknown) => void) => {
         taskListeners.add(listener);
         return { dispose: () => taskListeners.delete(listener) };
@@ -109,12 +109,12 @@ void (async () => {
       opened.push(url);
     },
     pluginSandbox: {
-      supportsRetainedMove: window.zcodePluginSandbox?.supportsRetainedMove,
-      copyImage: (request) => window.zcodePluginSandbox!.copyImage!(request),
+      supportsRetainedMove: window.mythicHarnessPluginSandbox?.supportsRetainedMove,
+      copyImage: (request) => window.mythicHarnessPluginSandbox!.copyImage!(request),
       getOwnerWebContentsId: () => harness.owner(),
       disposeSandbox: (id: string, init: number) => harness.dispose(id, init),
       async consumeUserGesture(sandboxId: string) {
-        const allowed = await window.zcodePluginSandbox!.consumeUserGesture(sandboxId);
+        const allowed = await window.mythicHarnessPluginSandbox!.consumeUserGesture(sandboxId);
         gesturePending = true;
         await gestureGate?.promise;
         gesturePending = false;
@@ -136,7 +136,7 @@ void (async () => {
   let summaryMode: "only" | "mixed" | "ordinary" | null = null;
   const renderReply = (phase: "streaming" | "complete" | "hidden") =>
     reactRoot.render(
-      <ZCodeIntlProvider initialLocale="en-US">
+      <MythicHarnessIntlProvider initialLocale="en-US">
         <TabStoreProvider>
           <ServiceProvider services={services}>
             <PlatformProvider platform={(mobile ? mobilePlatform : platform) as never}>
@@ -167,7 +167,7 @@ void (async () => {
             </PlatformProvider>
           </ServiceProvider>
         </TabStoreProvider>
-      </ZCodeIntlProvider>,
+      </MythicHarnessIntlProvider>,
     );
   flushSync(() => renderReply("streaming"));
   Object.assign(window, {

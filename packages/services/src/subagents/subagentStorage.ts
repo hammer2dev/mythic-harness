@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
+import { readUserCliStorageDir } from "#src/paths.js";
 
 const HOME_PREFIX = "~/";
 
@@ -17,24 +17,20 @@ export function resolveUserHomeDir(options?: SubagentStorageOptions): string {
 }
 
 export async function resolveUserSubagentRoot(options?: SubagentStorageOptions): Promise<string> {
-  return join(await resolveZCodeStorageRoot(options), "agents");
+  return join(await resolveMythicHarnessStorageRoot(options), "agents");
 }
 
 export function resolveWorkspaceSubagentRoot(workspacePath: string): string {
-  return join(workspacePath, ".zcode", "agents");
+  return join(workspacePath, ".mythic-harness", "agents");
 }
 
 export async function resolveSubagentStateFile(options?: SubagentStorageOptions): Promise<string> {
-  return join(await resolveZCodeStorageRoot(options), "v2", "agents-state.json");
+  return join(await resolveMythicHarnessStorageRoot(options), "v2", "agents-state.json");
 }
 
-export async function resolveZCodeStorageRoot(options?: SubagentStorageOptions): Promise<string> {
-  const config = await readUserCliConfig(options);
-  const storage = isObjectRecord(config.storage) ? config.storage : {};
-  const storageDir =
-    typeof storage.dir === "string" && storage.dir.trim().length > 0
-      ? storage.dir.trim()
-      : "~/.zcode";
+export async function resolveMythicHarnessStorageRoot(options?: SubagentStorageOptions): Promise<string> {
+  const configuredDir = await readUserCliStorageDir(resolveUserHomeDir(options));
+  const storageDir = configuredDir?.trim() || "~/.mythic-harness";
   return resolveConfigPath(storageDir, options);
 }
 
@@ -43,23 +39,4 @@ export function resolveConfigPath(path: string, options?: SubagentStorageOptions
     ? join(resolveUserHomeDir(options), path.slice(HOME_PREFIX.length))
     : path;
   return isAbsolute(expanded) ? expanded : resolve(expanded);
-}
-
-async function readUserCliConfig(
-  options?: SubagentStorageOptions,
-): Promise<Record<string, unknown>> {
-  try {
-    const raw = await readFile(
-      join(resolveUserHomeDir(options), ".zcode", "cli", "config.json"),
-      "utf8",
-    );
-    const parsed = JSON.parse(raw) as unknown;
-    return isObjectRecord(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

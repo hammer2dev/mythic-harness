@@ -31,7 +31,7 @@ import {
   TID_V4_COMPOSER_INPUT,
   TID_V4_MODEL_CONFIG,
   TID_SETTINGS_PAGE,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clickV4SlashOption,
   getV4ComposerText,
@@ -66,7 +66,7 @@ import { waitForProviderConfigPolling } from "#e2e/helpers/provider-config-polli
 
 const CUSTOM_SLASH_COMMAND_NAME = "e2e-draft-catalog";
 const CUSTOM_SLASH_OPTION_ID = `slash:${CUSTOM_SLASH_COMMAND_NAME}`;
-const CUSTOM_SLASH_COMMAND_DIR = join(getE2EAppDataPaths().homeDir, ".zcode", "commands");
+const CUSTOM_SLASH_COMMAND_DIR = join(getE2EAppDataPaths().homeDir, ".mythic-harness", "commands");
 const CUSTOM_SLASH_COMMAND_PATH = join(CUSTOM_SLASH_COMMAND_DIR, `${CUSTOM_SLASH_COMMAND_NAME}.md`);
 const COMPOSER_PICKER_TRIGGER_IDS = {
   mode: TID_CHAT_MODE_SELECT_TRIGGER,
@@ -409,8 +409,8 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
         const acks = await browser
           .execute(() =>
             JSON.stringify(
-              (window as Window & { __zcodeV4CommandAcksE2E?: unknown[] })
-                .__zcodeV4CommandAcksE2E ?? [],
+              (window as Window & { __mythicHarnessV4CommandAcksE2E?: unknown[] })
+                .__mythicHarnessV4CommandAcksE2E ?? [],
             ),
           )
           .catch(() => "acks unavailable");
@@ -465,7 +465,7 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
 
     // 只点击 Provider、不发送：必须确认 Session 配置，飞书才会立即读到新选择。
     await browser.execute(() => {
-      (window as Window & { __zcodeV4CommandAcksE2E?: unknown[] }).__zcodeV4CommandAcksE2E = [];
+      (window as Window & { __mythicHarnessV4CommandAcksE2E?: unknown[] }).__mythicHarnessV4CommandAcksE2E = [];
     });
     await openComposerPicker("model");
     await $('[data-testid="composer-provider-trigger"]').click();
@@ -1551,7 +1551,7 @@ describe("v4 M5 门禁：composer 工具条与 slash 候选面板", () => {
       await send.waitForClickable({ timeout: 10000 });
       await send.click();
       const capture = await waitForUpstreamNetworkCapture(marker);
-      const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
+      const artifactDir = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR;
       if (artifactDir)
         await writeFile(
           join(artifactDir, "cross-session-ack-request.json"),

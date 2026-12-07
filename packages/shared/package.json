@@ -1,5 +1,5 @@
 {
-  "name": "@zcode/shared",
+  "name": "@mythic-harness/shared",
   "private": true,
   "type": "module",
   "imports": {
@@ -21,10 +21,10 @@
     "./config-schema": "./src/config-schema.ts",
     "./node": "./src/node.ts",
     "./sqlite-migrations": "./src/sqlite-migrations/index.ts",
-    "./zcodeEndpoint": "./src/zcodeEndpoint.ts",
+    "./mythicHarnessEndpoint": "./src/mythicHarnessEndpoint.ts",
     "./workspaceFileSearch": "./src/workspaceFileSearch.ts",
     "./workspaceFileEntriesCodec": "./src/workspaceFileEntriesCodec.ts",
-    "./zcode-protocol-v4": "./src/zcode-protocol-v4/index.ts",
+    "./mythic-harness-protocol-v4": "./src/mythic-harness-protocol-v4/index.ts",
     "./mcp-apps": "./src/mcp-apps/index.ts",
     "./extension-host": "./src/extension-host/index.ts",
     "./workspace-hook-discovery": "./src/workspace-hook-discovery.ts",
@@ -47,8 +47,8 @@
   },
   "dependencies": {
     "@napi-rs/keyring": "2.1.2",
-    "@zcode/model-option-map": "workspace:*",
-    "@zcode/session-control": "workspace:*",
+    "@mythic-harness/model-option-map": "workspace:*",
+    "@mythic-harness/session-control": "workspace:*",
     "zod": "4.6.5"
   },
   "devDependencies": {

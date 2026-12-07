@@ -58,7 +58,7 @@ Status: done
 ### 2026-10-28 — 归档身份必需项
 
 - 共享产物与运行时清单现在强制把 `zcode-tool-resource.json` 列为必需文件，防止启动复用时只检查入口而漏掉身份文件。
-- 根与 CLI typecheck/lint、架构检查通过；发布工程测试 2/2、受影响 CLI 安装契约与 Bash 快照测试 16/16 通过。新工作树先构建 CLI 依赖后再运行 CLI 测试；初次缺失 `@zcode/contracts` 构建产物的环境错误已排除。
+- 根与 CLI typecheck/lint、架构检查通过；发布工程测试 2/2、受影响 CLI 安装契约与 Bash 快照测试 16/16 通过。新工作树先构建 CLI 依赖后再运行 CLI 测试；初次缺失 `@mythic-harness/contracts` 构建产物的环境错误已排除。
 - 原共享契约提交为 `f7dbeb5c2de`；本补充不代表真实资源验收已完成。
 
 ### 2026-10-28 — 本地实现完成，真实资源验证阻塞

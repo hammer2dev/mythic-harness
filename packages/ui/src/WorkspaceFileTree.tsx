@@ -6,8 +6,8 @@ import { PreviewPane } from "@/PreviewPane.js";
 import { WorkspaceFileTree } from "@/workspace-file-tree/WorkspaceFileTree.js";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { useZCodeStore } from "@/store/StoreProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessStore } from "@/store/StoreProvider.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { FileManagerTarget } from "@/lib/workspaceSidePane.js";
 
@@ -35,7 +35,7 @@ export function FileManagerPane({
   onNavigate,
   ...previewProps
 }: FileManagerPaneProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [headerContainer, setHeaderContainer] = useState<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isNarrow, setIsNarrow] = useState(false);
@@ -62,10 +62,10 @@ export function FileManagerPane({
     return () => observer.disconnect();
   }, [previewPanelRef, directoryPanelRef]);
   const workspaceKey = target.workspacePath;
-  const storedNavigationPreferenceOpen = useZCodeStore(
+  const storedNavigationPreferenceOpen = useMythicHarnessStore(
     (state) => state.fileManagerNavigationOpenByWorkspace[workspaceKey],
   );
-  const setNavigationPreferenceOpen = useZCodeStore((state) => state.setFileManagerNavigationOpen);
+  const setNavigationPreferenceOpen = useMythicHarnessStore((state) => state.setFileManagerNavigationOpen);
   // 空白文件标签需要先显示目录供用户选择；仅覆盖当前标签，不改写工作区的历史偏好。
   const [initialNavigationOpenOverride, setInitialNavigationOpenOverride] = useState<true | null>(
     source ? null : true,

@@ -5,15 +5,15 @@ import {
   type PluginStoreModeOrder,
   resolvePluginDisplayName,
   resolveLocalizedText,
-  type ZCodePluginReferenceCatalogEntry,
-} from "@zcode/shared";
+  type MythicHarnessPluginReferenceCatalogEntry,
+} from "@mythic-harness/shared";
 import type { MentionCategoryResult, MentionItem } from "@/mentions/mentionTypes.js";
 import { filterMentionItemsWithOptions } from "@/mentions/mentionSearch.js";
 import { buildPluginMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { usePluginReferenceCatalog } from "@/hooks/usePluginReferenceCatalog.js";
 import { usePluginStoreOrder } from "@/hooks/usePluginStoreOrder.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 export interface PluginMentionLabels {
   conflictReason: string;
@@ -28,7 +28,7 @@ export interface PluginMentionLabels {
 // - keywords 并入 listing 的全部语言显示名（无论当前 locale）：英文界面下打中文
 //   也能搜到官方插件（插件 @ 引用中文搜索）。
 export function mapPluginCatalogToMentionItemsForTest(
-  entries: ZCodePluginReferenceCatalogEntry[],
+  entries: MythicHarnessPluginReferenceCatalogEntry[],
   labels: PluginMentionLabels,
   locale: string,
   order?: PluginStoreModeOrder,
@@ -43,6 +43,7 @@ export function mapPluginCatalogToMentionItemsForTest(
               category: entry.category,
               displayName: resolvePluginDisplayName(
                 {
+                  id: entry.pluginId,
                   name: entry.name,
                   listing: {
                     displayName: entry.displayName,
@@ -68,6 +69,7 @@ export function mapPluginCatalogToMentionItemsForTest(
         label: entry.name,
         displayLabel: resolvePluginDisplayName(
           {
+            id: entry.pluginId,
             name: entry.name,
             listing: {
               displayName: entry.displayName,
@@ -109,7 +111,7 @@ export function usePluginsMentionProvider(
   emptyText: string,
   title: string,
 ): MentionCategoryResult {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   const { order } = usePluginStoreOrder(enabled);
   const isOfficeMode = useIsOfficeMode();
   const modeOrder = isOfficeMode ? order?.work : order?.code;

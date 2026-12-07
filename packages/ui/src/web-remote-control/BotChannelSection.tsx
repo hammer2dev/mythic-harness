@@ -1,12 +1,12 @@
 import { useState } from "react";
-import type { BotProvider } from "@zcode/shared";
+import type { BotProvider } from "@mythic-harness/shared";
 import { Bot } from "lucide-react";
 import { BotsDialog } from "@/BotsDialog.js";
 import { ProviderIcon } from "@/BotsDialog/shared.js";
 import { getBotProviderRegionTagLabelId } from "@/botsUi.js";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 
 const BOT_CHANNELS = [
   "weixin",
@@ -17,7 +17,7 @@ const BOT_CHANNELS = [
 type BotChannel = (typeof BOT_CHANNELS)[number];
 
 export function BotChannelSection({ className }: { className?: string }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [entry, setEntry] = useState<{ provider: BotChannel | null } | null>(null);
 
   return (

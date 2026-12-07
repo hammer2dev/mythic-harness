@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { ServiceChannels } from "@zcode/shared";
-import type { VirtualProject } from "@zcode/services";
+import { ServiceChannels } from "@mythic-harness/shared";
+import type { VirtualProject } from "@mythic-harness/services";
 import { DEFAULT_WORKSPACE, waitForWorkspaceApp } from "#e2e/helpers/desktop-app";
 import {
   callHandoffHost,
@@ -76,7 +76,7 @@ describe("输入框项目选择器", () => {
     });
     expect(await menuNames()).toEqual([names[6]]);
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "project-composer-search.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "project-composer-search.png"),
     );
     await menu.$("[data-project-id]").click();
     await browser.waitUntil(async () => (await trigger.getText()).includes(names[6]!));
@@ -105,7 +105,7 @@ describe("输入框项目选择器", () => {
     await expect(selectedRow).toHaveAttribute("data-project-name", "E2E_PROJECT_PICKER_RENAMED");
     expect((await menuNames()).includes(names[6]!)).toBe(false);
     await browser.saveScreenshot(
-      join(process.env.ZCODE_E2E_ARTIFACT_DIR!, "project-composer-directory.png"),
+      join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, "project-composer-directory.png"),
     );
     await browser.keys("Escape");
     await $(
@@ -179,7 +179,7 @@ async function captureMenuLayouts() {
         expect(bounds.footerBottom).toBeLessThanOrEqual(bounds.bottom);
         expect(bounds.scrolls).toBe(true);
         await browser.saveScreenshot(
-          join(process.env.ZCODE_E2E_ARTIFACT_DIR!, `project-composer-${width}-${value}.png`),
+          join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR!, `project-composer-${width}-${value}.png`),
         );
       }
     }

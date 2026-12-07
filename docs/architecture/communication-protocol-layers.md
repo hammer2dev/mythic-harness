@@ -1,4 +1,4 @@
-# Z Code 通信协议分层（当前事实）
+# Mythic-Harness 通信协议分层（当前事实）
 
 > 本文给出理解当前进程通信的最简模型。它是项目架构的三层心智模型，不是要求每条链路都严格经过同一套协议栈。
 
@@ -27,7 +27,7 @@
 当前项目的通道包括：
 
 - `MessagePort`：Renderer 与 Window Host 之间的本地端口。
-- `stdio`：Desktop Window Host、独立 Web 服务端各自与其 `zcode-cli` 子进程之间的标准输入输出。
+- `stdio`：Desktop Window Host、独立 Web 服务端各自与其 `mythic-harness-cli` 子进程之间的标准输入输出。
 - `WebSocket`：独立 Web 浏览器连接服务端的 `/ws`。
 - Electron IPC：Renderer 与 Main 之间的平台调用。
 - UtilityProcess `postMessage`：Main 与 Window Host 之间的进程控制消息。
@@ -46,16 +46,16 @@
 
 当前有三种主要形式：
 
-### `@zcode/rpc`
+### `@mythic-harness/rpc`
 
 通用的 Service 调用协议，支持 `call`、`response`、`listen` 和事件通知。它主要用于：
 
 - Desktop Renderer ↔ Window Host；
 - 独立 Web 浏览器 ↔ Web 服务端。
 
-### ZCode Protocol JSON envelope
+### Mythic-Harness Protocol JSON envelope
 
-Host 与 `zcode-cli` 使用的 JSON 请求/响应/通知外壳，典型结构如下（为便于阅读省略了部分身份字段）：
+Host 与 `mythic-harness-cli` 使用的 JSON 请求/响应/通知外壳，典型结构如下（为便于阅读省略了部分身份字段）：
 
 ```json
 {
@@ -75,7 +75,7 @@ Host 与 `zcode-cli` 使用的 JSON 请求/响应/通知外壳，典型结构如
 
 ### Typed IPC / `postMessage`
 
-Main 的控制消息不经过通用 `@zcode/rpc`，而是直接发送带有 `type` 的结构化对象，例如：
+Main 的控制消息不经过通用 `@mythic-harness/rpc`，而是直接发送带有 `type` 的结构化对象，例如：
 
 ```ts
 {
@@ -103,7 +103,7 @@ V4 负责 Agent 会话和对话事实，例如：
 - 订阅、断线恢复、resync；
 - Desktop 的 `desktop-continuous` 与独立 Web 的 `web-remote-replayable` 交付语义。
 
-workspace 对应的 `zcode-cli` 负责裁决 V4 命令和维护权威投影。
+workspace 对应的 `mythic-harness-cli` 负责裁决 V4 命令和维护权威投影。
 
 ### Service API
 
@@ -112,8 +112,8 @@ Desktop Window Host 和独立 Web 服务端对客户端暴露 Service API，例�
 - `fileService.readFile`；
 - `terminalService.create`；
 - `gitService.status`；
-- `zcodeAgentService.sendConversationCommandV4`；
-- `zcodeAgentService.subscribeConversationV4`。
+- `mythicHarnessAgentService.sendConversationCommandV4`；
+- `mythicHarnessAgentService.subscribeConversationV4`。
 
 Service API 可以承载 V4，也可以承载文件、终端、Git 等非 V4 能力。
 
@@ -130,12 +130,12 @@ Main 与 Host 之间传递的是进程和连接控制，例如：
 
 | 链路 | 第 3 层：内容 | 第 2 层：信封 | 第 1 层：通道 |
 | --- | --- | --- | --- |
-| Renderer → Host | Service API、V4 命令/查询/订阅 | `@zcode/rpc` | `MessagePort` |
+| Renderer → Host | Service API、V4 命令/查询/订阅 | `@mythic-harness/rpc` | `MessagePort` |
 | Renderer → Main | 平台操作 | Electron IPC channel | Electron IPC |
 | Main → Host | Host 控制消息 | typed `{ type, ... }` | `postMessage` |
-| Window Host → CLI | V4、少量 legacy 操作 | ZCode Protocol JSON | stdio NDJSON |
-| 独立 Web 浏览器 → Web 服务端 | Service API、V4 命令/查询/订阅 | `@zcode/rpc` | WebSocket `/ws` |
-| Web 服务端 → CLI | V4、少量 legacy 操作 | ZCode Protocol JSON | stdio NDJSON |
+| Window Host → CLI | V4、少量 legacy 操作 | Mythic-Harness Protocol JSON | stdio NDJSON |
+| 独立 Web 浏览器 → Web 服务端 | Service API、V4 命令/查询/订阅 | `@mythic-harness/rpc` | WebSocket `/ws` |
+| Web 服务端 → CLI | V4、少量 legacy 操作 | Mythic-Harness Protocol JSON | stdio NDJSON |
 
 ## 一条 Desktop `sendText` 的完整路径
 
@@ -144,16 +144,16 @@ Main 与 Host 之间传递的是进程和连接控制，例如：
         │
         ▼
 Renderer
-  第 2 层：@zcode/rpc 调用 sendConversationCommandV4(...)
+  第 2 层：@mythic-harness/rpc 调用 sendConversationCommandV4(...)
   第 1 层：MessagePort
         │
         ▼
 Window Host
-  第 2 层：ZCode Protocol JSON，method = "v4/command"
+  第 2 层：Mythic-Harness Protocol JSON，method = "v4/command"
   第 1 层：子进程 stdio
         │
         ▼
-zcode-cli
+mythic-harness-cli
   CommandInbox 裁决并执行 sendText
 ```
 
@@ -168,11 +168,11 @@ V4 调用 = 调用 Service API，把这条命令送到下一跳
 
 ## 相关实现入口
 
-- [代码架构总览](./zcode-code-architecture-overview.md)
+- [代码架构总览](./mythic-harness-code-architecture-overview.md)
 - [Message Flow](./message-flow.md)
-- [`@zcode/rpc` 分层实现](../../packages/rpc/src/index.ts)
-- [V4 command schema](../../packages/shared/src/zcode-protocol-v4/command.ts)
-- [V4 transport schema](../../packages/shared/src/zcode-protocol-v4/transport.ts)
+- [`@mythic-harness/rpc` 分层实现](../../packages/rpc/src/index.ts)
+- [V4 command schema](../../packages/shared/src/mythic-harness-protocol-v4/command.ts)
+- [V4 transport schema](../../packages/shared/src/mythic-harness-protocol-v4/transport.ts)
 - [Desktop 本地 Host 端口重绑](../../packages/desktop/src/main/desktopWindowLifecycle.ts)
 - [独立 Web WebSocket 服务端](../../packages/server/src/http.ts)
-- [Agent ZCode Protocol client](../../packages/services/src/zcode-agent/zcodeProtocolClient.ts)
+- [Agent Mythic-Harness Protocol client](../../packages/services/src/mythic-harness-agent/mythicHarnessProtocolClient.ts)

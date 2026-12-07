@@ -5,8 +5,8 @@ import {
   broadcastMessageSchema,
   formatZodError,
   hostResponseMessageSchema,
-} from "@zcode/shared";
-import type { BroadcastMessage } from "@zcode/services";
+} from "@mythic-harness/shared";
+import type { BroadcastMessage } from "@mythic-harness/services";
 import { logger } from "./logger.js";
 
 /**

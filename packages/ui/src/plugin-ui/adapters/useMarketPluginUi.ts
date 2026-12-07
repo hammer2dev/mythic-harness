@@ -1,9 +1,9 @@
 import { documentViewerInstance, type DraftPluginUiOpenRequest } from "@/plugin-ui/contract.js";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type ZCodePluginUiSurface } from "@zcode/shared";
+import { type MythicHarnessPluginUiSurface } from "@mythic-harness/shared";
 import { useOptionalServices } from "@/hooks/useServices.js";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { resolvePluginUiSurfaceTitle } from "@/plugin-ui/adapters/usePluginUiSurfaces.js";
 import { useOpenPluginUi } from "@/plugin-ui/adapters/PluginUiProviders.js";
 import { toast } from "@/components/ui/toast.js";
@@ -25,7 +25,7 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
   const services = useOptionalServices();
   const bridge = services?.pluginUiBridgeService;
   const openSidePane = useOpenPluginUi();
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   const key = `${target.workspacePath}\0${target.attachmentSessionId ?? ""}\0${target.sessionId ?? ""}\0${target.paneId ?? ""}`;
   const currentKey = useRef<string | null>(key);
   currentKey.current = key;
@@ -38,12 +38,12 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
   }, [key]);
   const [selection, setSelection] = useState<{
     key: string;
-    surfaces: ZCodePluginUiSurface[];
+    surfaces: MythicHarnessPluginUiSurface[];
   } | null>(null);
   const surfaces = selection?.key === key ? selection.surfaces : [];
   const closeSelection = useCallback(() => setSelection(null), []);
   const selectSurface = useCallback(
-    (surface: ZCodePluginUiSurface) => {
+    (surface: MythicHarnessPluginUiSurface) => {
       if (currentKey.current !== key || !target.workspacePath) return;
       const request: DraftPluginUiOpenRequest = {
         workspacePath: target.workspacePath,

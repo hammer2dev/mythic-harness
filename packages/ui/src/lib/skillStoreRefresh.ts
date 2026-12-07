@@ -1,15 +1,15 @@
-import type { ISkillsService } from "@zcode/services";
+import type { ISkillsService } from "@mythic-harness/services";
 import {
-  normalizeAgentProviderToZCodeAgent,
-  ZCODE_AGENT_PROVIDER,
-  type ZCodeProvider,
-} from "@zcode/shared";
+  normalizeAgentProviderToMythicHarnessAgent,
+  MYTHIC_HARNESS_AGENT_PROVIDER,
+  type MythicHarnessProvider,
+} from "@mythic-harness/shared";
 import { useSkillStore } from "@/store/skillStore.js";
 
 export async function refreshSharedSkillStoreForWorkspace(params: {
   workspacePath: string | null | undefined;
   skillsService: ISkillsService;
-  provider?: ZCodeProvider;
+  provider?: MythicHarnessProvider;
 }): Promise<void> {
   const workspacePath = params.workspacePath;
   if (!workspacePath) {
@@ -17,15 +17,15 @@ export async function refreshSharedSkillStoreForWorkspace(params: {
   }
   const skillStore = useSkillStore.getState();
   const normalizedWorkspaceKey = null;
-  const normalizedProvider = normalizeAgentProviderToZCodeAgent(
-    params.provider ?? ZCODE_AGENT_PROVIDER,
+  const normalizedProvider = normalizeAgentProviderToMythicHarnessAgent(
+    params.provider ?? MYTHIC_HARNESS_AGENT_PROVIDER,
   );
   const refreshes: Promise<void>[] = [];
 
   if (
     skillStore.workspacePath === workspacePath &&
     skillStore.loadedWorkspacePath === workspacePath &&
-    normalizeAgentProviderToZCodeAgent(skillStore.provider) === normalizedProvider &&
+    normalizeAgentProviderToMythicHarnessAgent(skillStore.provider) === normalizedProvider &&
     skillStore.loadedProvider === normalizedProvider
   ) {
     refreshes.push(

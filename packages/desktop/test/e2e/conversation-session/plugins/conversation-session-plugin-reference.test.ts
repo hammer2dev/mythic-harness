@@ -19,7 +19,7 @@ import {
   TID_PROMPT_SUGGESTION_OPTION,
   TID_V4_COMPOSER_INPUT,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   clickV4SlashOption,
   getV4ComposerText,
@@ -81,9 +81,9 @@ async function readPluginMentionPresentation(pluginId: string): Promise<{
 async function focusV4Composer(): Promise<void> {
   await browser.execute((inputTestId) => {
     const input = document.querySelector<
-      HTMLElement & { __zcodeLexicalInputE2E?: { focus: () => void } }
+      HTMLElement & { __mythicHarnessLexicalInputE2E?: { focus: () => void } }
     >(`[data-testid="${inputTestId}"]`);
-    input?.__zcodeLexicalInputE2E?.focus();
+    input?.__mythicHarnessLexicalInputE2E?.focus();
   }, TID_V4_COMPOSER_INPUT);
 }
 
@@ -163,17 +163,17 @@ describe("PLG plugin 引用：@ 面板 plugins 分组与 plugin_reference remind
     );
     const tryNowText = (await getV4ComposerText()) ?? "";
     for (const prompt of [
-      "How do I configure MCP servers in ZCode?",
-      "Diagnose my current ZCode setup",
-      "ZCode 里怎么配置 MCP 服务器？",
-      "帮我诊断当前的 ZCode 配置",
+      "How do I configure MCP servers in Mythic-Harness?",
+      "Diagnose my current Mythic-Harness setup",
+      "Mythic-Harness 里怎么配置 MCP 服务器？",
+      "帮我诊断当前的 Mythic-Harness 配置",
     ]) {
       expect(tryNowText).not.toContain(prompt);
     }
     const tryNowMention = await readPluginMentionPresentation(STORE_TRY_PLUGIN_STABLE_ID);
     expect(tryNowMention.found).toBe(true);
     expect(tryNowMention.iconSrc).toBe(STORE_TRY_PLUGIN_ICON);
-    expect(["ZCode Guide", "ZCode 使用指南"]).toContain(tryNowMention.label);
+    expect(["Mythic-Harness Guide", "Mythic-Harness 使用指南"]).toContain(tryNowMention.label);
     await captureEvidence("04-plugin-store-try-now-draft");
 
     // 回归守卫：Try now 只预填引用、没有尾随文本时，光标会落在 mention token 内部，
@@ -210,10 +210,10 @@ describe("PLG plugin 引用：@ 面板 plugins 分组与 plugin_reference remind
         return (
           text.includes(`plugin://${STORE_TRY_PLUGIN_STABLE_ID}`) &&
           [
-            "How do I configure MCP servers in ZCode?",
-            "Diagnose my current ZCode setup",
-            "ZCode 里怎么配置 MCP 服务器？",
-            "帮我诊断当前的 ZCode 配置",
+            "How do I configure MCP servers in Mythic-Harness?",
+            "Diagnose my current Mythic-Harness setup",
+            "Mythic-Harness 里怎么配置 MCP 服务器？",
+            "帮我诊断当前的 Mythic-Harness 配置",
           ].some((prompt) => text.includes(prompt))
         );
       },
@@ -225,7 +225,7 @@ describe("PLG plugin 引用：@ 面板 plugins 分组与 plugin_reference remind
     const storeMention = await readPluginMentionPresentation(STORE_TRY_PLUGIN_STABLE_ID);
     expect(storeMention.found).toBe(true);
     expect(storeMention.iconSrc).toBe(STORE_TRY_PLUGIN_ICON);
-    expect(["ZCode Guide", "ZCode 使用指南"]).toContain(storeMention.label);
+    expect(["Mythic-Harness Guide", "Mythic-Harness 使用指南"]).toContain(storeMention.label);
     await captureEvidence("03-plugin-store-try-draft");
 
     // 试用只预填，不自动发送；保持 draft 且手动清空，避免影响 wire 用例。
@@ -258,7 +258,7 @@ describe("PLG plugin 引用：@ 面板 plugins 分组与 plugin_reference remind
     expect(serialized).toContain(PLUGIN_STABLE_ID);
     expect((serialized.match(/<plugin_reference>/g) ?? []).length).toBe(1);
     // identifiers-only：禁injected 字段（路径、插件环境变量、rootPath 字段名）不得进入 provider 输入。
-    expect(serialized).not.toContain("ZCODE_PLUGIN_ROOT");
+    expect(serialized).not.toContain("MYTHIC_HARNESS_PLUGIN_ROOT");
     expect(serialized).not.toContain('"rootPath"');
 
     // reminder 是 model-only：用户可见时间线不得渲染 plugin_reference 标签。

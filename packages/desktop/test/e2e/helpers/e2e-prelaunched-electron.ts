@@ -204,21 +204,25 @@ type OwnedAppCallbacks = {
   restartAfterExit(): Promise<ReadyApp>;
   bind(browser: WebdriverIO.Browser): Promise<void>;
 };
-type BrowserWithOwnedApp = WebdriverIO.Browser & { __zcodeE2EOwnedApp?: OwnedAppCallbacks };
+type BrowserWithOwnedApp = WebdriverIO.Browser & { __mythicHarnessE2EOwnedApp?: OwnedAppCallbacks };
+
+export function hasPrelaunchedElectronOwner(browser: WebdriverIO.Browser): boolean {
+  return Boolean((browser as BrowserWithOwnedApp).__mythicHarnessE2EOwnedApp);
+}
 
 export async function restartPrelaunchedElectronAfterExit(
   browser: WebdriverIO.Browser,
 ): Promise<void> {
-  await (browser as BrowserWithOwnedApp).__zcodeE2EOwnedApp?.restartAfterExit();
+  await (browser as BrowserWithOwnedApp).__mythicHarnessE2EOwnedApp?.restartAfterExit();
 }
 export async function bindPrelaunchedElectronSession(
   browser: WebdriverIO.Browser,
   owner?: PrelaunchedElectronOwner,
 ): Promise<void> {
   const bound = browser as BrowserWithOwnedApp;
-  if (owner && !bound.__zcodeE2EOwnedApp) {
+  if (owner && !bound.__mythicHarnessE2EOwnedApp) {
     // config与spec可被loader实例化多次；操作闭包显式绑定到同一个browser，不查模块全局状态。
-    Object.defineProperty(bound, "__zcodeE2EOwnedApp", {
+    Object.defineProperty(bound, "__mythicHarnessE2EOwnedApp", {
       configurable: true,
       value: {
         owner,
@@ -253,7 +257,7 @@ export async function bindPrelaunchedElectronSession(
       } as never,
     );
   }
-  if (owner && bound.__zcodeE2EOwnedApp?.owner !== owner)
+  if (owner && bound.__mythicHarnessE2EOwnedApp?.owner !== owner)
     throw new Error("Browser already has another App owner");
-  await bound.__zcodeE2EOwnedApp?.bind(browser);
+  await bound.__mythicHarnessE2EOwnedApp?.bind(browser);
 }

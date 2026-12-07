@@ -12,5 +12,6 @@ describe.skipIf(process.platform !== "win32")("Windows installer file ownership"
       { cwd: desktopDir, encoding: "utf-8" },
     );
     expect(output).toContain("[installer-preserve-files] passed");
-  }, 120_000);
+    // 实际执行多次 Windows 安装和卸载，本机并发验证耗时 201 秒。
+  }, 240_000);
 });

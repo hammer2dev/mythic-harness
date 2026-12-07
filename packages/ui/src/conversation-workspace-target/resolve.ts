@@ -1,4 +1,4 @@
-import { resolveWorkspaceKey } from "@zcode/shared";
+import { resolveWorkspaceKey } from "@mythic-harness/shared";
 import type {
   ConversationWorkspaceTab,
   ConversationWorkspaceTarget,

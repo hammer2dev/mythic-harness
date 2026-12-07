@@ -1,4 +1,4 @@
-import { formatZCodeAgentProcessName } from "@zcode/shared";
+import { formatMythicHarnessAgentProcessName } from "@mythic-harness/shared";
 import { startDraftFromProject, waitForProjectRow } from "./project-sidebar.js";
 import { listAgentProcessIdentities, type AgentProcessIdentity } from "./resource-manager.js";
 
@@ -22,11 +22,11 @@ export async function waitForActiveWorkspacePath(
         return await browser.execute((expectedPath) => {
           const tabStore = (
             window as Window & {
-              __zcodeTabStoreE2E?: {
+              __mythicHarnessTabStoreE2E?: {
                 getState?: () => { activeWorkspacePath?: string | null };
               };
             }
-          ).__zcodeTabStoreE2E;
+          ).__mythicHarnessTabStoreE2E;
           return tabStore?.getState?.().activeWorkspacePath === expectedPath;
         }, expectedWorkspacePath);
       } catch {
@@ -66,10 +66,10 @@ export async function assertStableAgentSelection(
   expectedWorkspacePaths: string[],
 ): Promise<AgentProcessIdentity[]> {
   const expected = new Set(expectedWorkspacePaths);
-  const placeholderPrefix = formatZCodeAgentProcessName("placeholder");
+  const placeholderPrefix = formatMythicHarnessAgentProcessName("placeholder");
   const candidates = allWorkspacePaths.map((workspacePath) => ({
     workspacePath,
-    nameSuffix: formatZCodeAgentProcessName("placeholder", workspacePath).slice(
+    nameSuffix: formatMythicHarnessAgentProcessName("placeholder", workspacePath).slice(
       placeholderPrefix.length,
     ),
   }));

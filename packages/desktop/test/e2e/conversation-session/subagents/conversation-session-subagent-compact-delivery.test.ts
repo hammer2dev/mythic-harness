@@ -264,6 +264,8 @@ describe("BG46/BG47 子代理回传与压缩交错", function () {
               15_000,
             );
           }
+          // 等 renderer 看到压缩成功，再结束恢复后的模型请求并交付后台结果。
+          if (isolated) await releaseControlledReplay(`${scenario}-continue`);
           note("compact-completed");
           await waitForIdle();
           await waitForV4QueueCount(0, 15_000);
@@ -369,7 +371,7 @@ describe("BG46/BG47 子代理回传与压缩交错", function () {
         if (trigger === "reactive") expect((await waitStage("arm", true)).statusCode).toBe(400);
       } finally {
         try {
-          const artifactDir = process.env.ZCODE_E2E_ARTIFACT_DIR;
+          const artifactDir = process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR;
           if (artifactDir) {
             await mkdir(join(artifactDir, "subagent-delivery"), { recursive: true });
             await writeFile(
@@ -420,7 +422,7 @@ interface DeliveryTimingEvent {
 }
 
 async function readDeliveryTimingEvents(sessionId: string): Promise<DeliveryTimingEvent[]> {
-  const logDir = process.env.ZCODE_LOG_DIR?.trim() || join(resolveE2EStorageRoot(), "cli", "log");
+  const logDir = process.env.MYTHIC_HARNESS_LOG_DIR?.trim() || join(resolveE2EStorageRoot(), "cli", "log");
   const names = (await readdir(logDir)).filter((name) => name.endsWith(".jsonl"));
   const files = await Promise.all(names.map((name) => readFile(join(logDir, name), "utf8")));
   return files

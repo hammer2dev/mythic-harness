@@ -2,13 +2,13 @@
 
 ## 状态
 
-- 本文是 zcode-cli Anthropic 模型请求 `metadata.user_id` 的事实规范。
-- 设备身份沿用 `{dataBaseDir}/.zcode/v2/telemetry-state.json` 的 `deviceMid`。
-- metadata 的拼装与注入只发生在 zcode-cli，不修改 Desktop、Host、Web 或 app-agent 协议。
+- 本文是 mythic-harness-cli Anthropic 模型请求 `metadata.user_id` 的事实规范。
+- 设备身份沿用 `{dataBaseDir}/.mythic-harness/v2/telemetry-state.json` 的 `deviceMid`。
+- metadata 的拼装与注入只发生在 mythic-harness-cli，不修改 Desktop、Host、Web 或 app-agent 协议。
 
 ## 请求契约
 
-所有由 zcode-cli AI SDK adapter 发出的 Anthropic 格式请求都必须携带：
+所有由 mythic-harness-cli AI SDK adapter 发出的 Anthropic 格式请求都必须携带：
 
 ```json
 {
@@ -21,7 +21,7 @@
 `metadata.user_id` 是 JSON 字符串，内部字段语义如下：
 
 - `device_id`：当前 Agent 运行环境的持久化 `deviceMid`，原样使用 UUID，不转换为另一种 ID。
-- `account_uuid`：当前固定为空字符串；zcode-cli 尚无对应的 Anthropic OAuth account UUID。
+- `account_uuid`：当前固定为空字符串；mythic-harness-cli 尚无对应的 Anthropic OAuth account UUID。
 - `session_id`：当前模型请求的 session id，复用 `x-session-id` 的外部归一化逻辑，剥离
   `sess_` 和 `subagent_agent_` 内部前缀；底层调用没有 session context 时使用空字符串。
 
@@ -31,22 +31,22 @@
 
 ## DeviceMid 所有权
 
-Desktop 和 zcode-cli 分别确保 `deviceMid` 存在。使用同一数据根目录时，它们读写同一个状态文件。
+Desktop 和 mythic-harness-cli 分别确保 `deviceMid` 存在。使用同一数据根目录时，它们读写同一个状态文件。
 
 ```text
 Desktop ensure（同步） ──┐
-                        ├─> {dataBaseDir}/.zcode/v2/telemetry-state.json.deviceMid
+                        ├─> {dataBaseDir}/.mythic-harness/v2/telemetry-state.json.deviceMid
 CLI ensure（异步） ──────┘                       │
                                                 ▼
-                                    zcode-cli Anthropic metadata.device_id
+                                    mythic-harness-cli Anthropic metadata.device_id
 ```
 
-- Desktop 在启动本地 Agent 前确保 `deviceMid` 存在，zcode-cli 读取并消费同一个值。
-- 独立 CLI 和独立 Web 服务端启动的 Agent 由 zcode-cli 读取或生成并持久化 `deviceMid`。
+- Desktop 在启动本地 Agent 前确保 `deviceMid` 存在，mythic-harness-cli 读取并消费同一个值。
+- 独立 CLI 和独立 Web 服务端启动的 Agent 由 mythic-harness-cli 读取或生成并持久化 `deviceMid`。
 - CLI 使用与 Desktop/telemetry 相同的 `createUuid()` 格式，并保留 state 文件中的其他字段。
 - CLI 使用 `telemetry-state.lock` 协调并发读写，进程内按 state 文件缓存同一个 ensure promise。
 - 文件读写或锁异常不能阻断模型请求；此时返回并缓存当前进程生成的 UUID，下次进程启动再尝试持久化。
-- `ZCODE_DATA_BASE_DIR` 决定实际数据根目录；没有配置时回退到当前 Agent 环境的 home 目录。
+- `MYTHIC_HARNESS_DATA_BASE_DIR` 决定实际数据根目录；没有配置时回退到当前 Agent 环境的 home 目录。
 - model I/O debug 记录保留 metadata 结构，但将 `user_id` 整体替换为 `[REDACTED]`，不落盘设备身份。
 
 独立 Web 发起的请求使用 Web 服务端所启动 Agent 的数据目录及其 `deviceMid`。
@@ -84,7 +84,7 @@ account_uuid ─────────────────固定空字符�
 | Out of scope     | UI、app services 请求头、协议、conversation/replay 状态、非 Anthropic provider                                       |
 
 UI Surface Matrix：无 UI 入口。权威持久化是 Agent 所在主机的
-`telemetry-state.json.deviceMid`；zcode-cli model adapter 是 metadata commit sink。
+`telemetry-state.json.deviceMid`；mythic-harness-cli model adapter 是 metadata commit sink。
 
 | Rank           | Relationship                                  | Reason                                    |
 | -------------- | --------------------------------------------- | ----------------------------------------- |

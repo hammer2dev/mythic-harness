@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- Upstream E2E 初始化包含设置页、provider store、模型选择三段探针，集中维护方便失败诊断 */
 import { selectCombinedComposerThoughtLevel } from "./composer-model-picker.js";
-import { ZCODE_AGENT_PROVIDER, encodeCustomModelValue } from "@zcode/shared";
+import { MYTHIC_HARNESS_AGENT_PROVIDER, encodeCustomModelValue } from "@mythic-harness/shared";
 import {
   TID_CHAT_MODEL_SELECT_GROUP,
   TID_CHAT_MODEL_SELECT_ITEM,
@@ -14,7 +14,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_V4_MODEL_CONFIG,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clickTestIdByDom,
@@ -52,7 +52,7 @@ export const UPSTREAM_THOUGHT_LEVEL = readUpstreamThoughtLevel();
 export const UPSTREAM_SECONDARY_THOUGHT_LEVEL =
   process.env.E2E_PROVIDER_SECONDARY_THOUGHT_LEVEL?.trim() || "max";
 const E2E_PROVIDER_REPLAY_API_KEY = "e2e-fixture-key";
-const MODEL_SELECTION_RECENT_KEY_PREFIX = "zcode-model-selection-recent-v1";
+const MODEL_SELECTION_RECENT_KEY_PREFIX = "mythic-harness-model-selection-recent-v1";
 const UPSTREAM_THOUGHT_LEVEL_MAX_ATTEMPTS = 8;
 const UPSTREAM_THOUGHT_LEVEL_LABELS_BY_VALUE: Record<string, string[]> = {
   high: ["High", "高"],
@@ -223,14 +223,14 @@ async function seedUpstreamToolbarPreferences() {
           ...(thoughtLevel.trim() ? { options: { reasoningLevel: thoughtLevel.trim() } } : {}),
         }),
       );
-      window.localStorage.setItem("zcode-last-agent-provider", appProvider);
+      window.localStorage.setItem("mythic-harness-last-agent-provider", appProvider);
     },
     DEFAULT_WORKSPACE,
     MODEL_SELECTION_RECENT_KEY_PREFIX,
     UPSTREAM_PROVIDER_ID,
     UPSTREAM_MODEL,
     UPSTREAM_THOUGHT_LEVEL,
-    ZCODE_AGENT_PROVIDER,
+    MYTHIC_HARNESS_AGENT_PROVIDER,
   );
 }
 
@@ -423,8 +423,8 @@ async function waitForUpstreamProviderDialog() {
         // 列表编辑按钮不再保留选中态。以打开的弹窗和对应行的供应商名称确认编辑对象。
         return Boolean(
           providerName &&
-            heading?.getClientRects().length &&
-            heading.textContent?.trim() === providerName,
+          heading?.getClientRects().length &&
+          heading.textContent?.trim() === providerName,
         );
       }, navTestId),
     {
@@ -483,16 +483,17 @@ export async function selectRegistryProviderModelById(
         providerId,
       }))
     ) {
-      await trigger.click();
       try {
         await browser.waitUntil(
-          async () =>
+          async () => {
             // Bug 原因：catalog hydration 可能在菜单打开后把目标模型设为当前值，
             // 此时产品会卸载当前菜单项；已选中与菜单项出现都代表等待完成。
-            (await isUpstreamModelSelected(modelId, {
-              includePlainModelFallback,
-              providerId,
-            })) || openModelMenuUntilModelVisible(providerGroupTestIds, modelItemTestIds),
+            if (await isUpstreamModelSelected(modelId, { includePlainModelFallback, providerId })) {
+              return true;
+            }
+            if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+            return openModelMenuUntilModelVisible(providerGroupTestIds, modelItemTestIds);
+          },
           {
             timeout: 45000,
             timeoutMsg: `聊天工具栏没有出现 ${providerName} e2e 模型选项`,
@@ -750,7 +751,7 @@ async function isUpstreamThoughtLevelSelected(thoughtLevel: string) {
       const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
       const readCurrentThoughtLevel = () => {
         const e2eWindow = window as Window & {
-          __zcodeSessionStoreE2E?: {
+          __mythicHarnessSessionStoreE2E?: {
             getState: () => {
               getWorkspaceState?: (workspacePath: string) => {
                 activeTaskId?: string | null;
@@ -773,7 +774,7 @@ async function isUpstreamThoughtLevelSelected(thoughtLevel: string) {
             };
           };
         };
-        const workspaceState = e2eWindow.__zcodeSessionStoreE2E
+        const workspaceState = e2eWindow.__mythicHarnessSessionStoreE2E
           ?.getState()
           .getWorkspaceState?.(defaultWorkspace);
         const readFromOptions = (
@@ -837,7 +838,7 @@ export function getSelectedUpstreamThoughtLevelLabel() {
     (triggerTestId, modelConfigTestId, defaultWorkspace) => {
       const readCurrentValue = () => {
         const e2eWindow = window as Window & {
-          __zcodeSessionStoreE2E?: {
+          __mythicHarnessSessionStoreE2E?: {
             getState: () => {
               getWorkspaceState?: (workspacePath: string) => {
                 activeTaskId?: string | null;
@@ -860,7 +861,7 @@ export function getSelectedUpstreamThoughtLevelLabel() {
             };
           };
         };
-        const workspaceState = e2eWindow.__zcodeSessionStoreE2E
+        const workspaceState = e2eWindow.__mythicHarnessSessionStoreE2E
           ?.getState()
           .getWorkspaceState?.(defaultWorkspace);
         const readFromOptions = (
@@ -963,7 +964,7 @@ export async function openComposerProviderList() {
   await $("[data-composer-provider-list]").waitForDisplayed({ timeout: 15000 });
 }
 
-async function openModelMenuUntilModelVisible(
+export async function openModelMenuUntilModelVisible(
   providerGroupTestIds: string[],
   modelItemTestIds: string[],
 ) {
@@ -1072,7 +1073,7 @@ async function collectModelDropdownDiagnostics(
         locked: element.getAttribute("data-model-option-locked"),
       }));
       const e2eWindow = window as Window & {
-        __zcodeSessionStoreE2E?: {
+        __mythicHarnessSessionStoreE2E?: {
           getState: () => {
             getWorkspaceState?: (workspacePath: string) => {
               activeTaskId?: string | null;
@@ -1107,7 +1108,7 @@ async function collectModelDropdownDiagnostics(
           };
         };
       };
-      const storeState = e2eWindow.__zcodeSessionStoreE2E?.getState();
+      const storeState = e2eWindow.__mythicHarnessSessionStoreE2E?.getState();
       const workspaceState = storeState?.getWorkspaceState?.(defaultWorkspace);
       const selectSummary = (
         options:

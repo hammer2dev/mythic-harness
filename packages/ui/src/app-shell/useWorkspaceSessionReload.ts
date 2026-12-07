@@ -1,17 +1,17 @@
 import { useWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { useCallback, useRef, useState } from "react";
-import type { IServiceAccessor } from "@zcode/services";
-import type { ZCodeProvider } from "@zcode/shared";
+import type { IServiceAccessor } from "@mythic-harness/services";
+import type { MythicHarnessProvider } from "@mythic-harness/shared";
 import { toast } from "@/components/ui/toast.js";
 import {
   buildWorkspaceSessionReloadDraftError,
   shouldDebounceWorkspaceSessionReload,
 } from "@/lib/workspaceSessionReloadPlan.js";
 import { resolveWorkspaceModelConfigSyncScope } from "@/lib/modelConfigSync.js";
-import { prepareWorkspaceWithZCodeSessionService } from "@/hooks/useWorkspacePrepare.js";
+import { prepareWorkspaceWithMythicHarnessSessionService } from "@/hooks/useWorkspacePrepare.js";
 import { logger } from "@/logger.js";
-import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
+import { useMythicHarnessSessionStore } from "@/store/mythicHarnessSessionStore.js";
 
 export function useWorkspaceSessionReload({
   intl,
@@ -28,7 +28,7 @@ export function useWorkspaceSessionReload({
   const lastReloadSessionTriggeredAtRef = useRef<number | null>(null);
 
   const handleReloadSession = useCallback(
-    async (options?: { resumeTaskId?: string | null; provider?: ZCodeProvider | null }) => {
+    async (options?: { resumeTaskId?: string | null; provider?: MythicHarnessProvider | null }) => {
       if (reloadSessionDisabled || reloadSessionPending) {
         return;
       }
@@ -43,13 +43,13 @@ export function useWorkspaceSessionReload({
       lastReloadSessionTriggeredAtRef.current = now;
       setReloadSessionPending(true);
 
-      const zcodeSessionStore = useZCodeSessionStore.getState();
-      const latestWorkspaceState = zcodeSessionStore.getWorkspaceState(
+      const mythicHarnessSessionStore = useMythicHarnessSessionStore.getState();
+      const latestWorkspaceState = mythicHarnessSessionStore.getWorkspaceState(
         workspaceAbsPath,
         undefined,
       );
       const actionScope = resolveWorkspaceModelConfigSyncScope(latestWorkspaceState);
-      const provider: ZCodeProvider = options?.provider ?? actionScope.provider;
+      const provider: MythicHarnessProvider = options?.provider ?? actionScope.provider;
       const resumeTaskId =
         options?.resumeTaskId?.trim() || latestWorkspaceState.activeTaskId || undefined;
       const shouldPrepareWorkspace = !resumeTaskId;
@@ -57,66 +57,66 @@ export function useWorkspaceSessionReload({
       // Reload session 之前只调用了服务层重建流程，没有同步 workspaceInit 状态到 UI store。
       // 草稿态下后续准备流程会继续读到旧状态，用户会误判本次重建没有生效。
       // 这里显式写入 initializing/ready/failed，保证重建状态和会话流程保持一致。
-      zcodeSessionStore.setWorkspaceInitState(
+      mythicHarnessSessionStore.setWorkspaceInitState(
         workspaceAbsPath,
         "initializing",
         null,
         undefined,
       );
       if (shouldPrepareWorkspace) {
-        zcodeSessionStore.setConfigOptionsStatus(workspaceAbsPath, "loading", undefined);
+        mythicHarnessSessionStore.setConfigOptionsStatus(workspaceAbsPath, "loading", undefined);
         // 草稿态点击 reload 后若不清空旧错误，输入区会继续显示上一轮失败提示，
         // 用户会误判本次重建仍失败。这里在新一轮重建开始时先清空草稿错误。
-        zcodeSessionStore.setDraftError(workspaceAbsPath, null, undefined);
-        zcodeSessionStore.setTaskState(workspaceAbsPath, "idle", null, undefined);
+        mythicHarnessSessionStore.setDraftError(workspaceAbsPath, null, undefined);
+        mythicHarnessSessionStore.setTaskState(workspaceAbsPath, "idle", null, undefined);
       }
 
       try {
-        await services.zcodeTaskService.restartWorkspaceProcess({
+        await services.mythicHarnessTaskService.restartWorkspaceProcess({
           workspacePath: workspaceAbsPath,
           provider,
           resumeTaskId,
         });
 
         if (shouldPrepareWorkspace) {
-          const prepareResult = await prepareWorkspaceWithZCodeSessionService({
+          const prepareResult = await prepareWorkspaceWithMythicHarnessSessionService({
             workspacePath: workspaceAbsPath,
             provider,
-            zcodeSessionService: services.zcodeSessionService,
+            mythicHarnessSessionService: services.mythicHarnessSessionService,
           });
 
-          const latestAfterPrepare = zcodeSessionStore.getWorkspaceState(
+          const latestAfterPrepare = mythicHarnessSessionStore.getWorkspaceState(
             workspaceAbsPath,
             undefined,
           );
           if (latestAfterPrepare.selectedProvider === provider) {
-            const latestAfterResolve = zcodeSessionStore.getWorkspaceState(
+            const latestAfterResolve = mythicHarnessSessionStore.getWorkspaceState(
               workspaceAbsPath,
               undefined,
             );
             if (latestAfterResolve.selectedProvider === provider) {
-              zcodeSessionStore.setConfigOptions(
+              mythicHarnessSessionStore.setConfigOptions(
                 workspaceAbsPath,
                 prepareResult.configOptions ?? [],
                 undefined,
               );
-              zcodeSessionStore.setConfigOptionsStatus(
+              mythicHarnessSessionStore.setConfigOptionsStatus(
                 workspaceAbsPath,
                 "ready",
                 undefined,
               );
-              zcodeSessionStore.setSlashCommands(
+              mythicHarnessSessionStore.setSlashCommands(
                 workspaceAbsPath,
                 prepareResult.slashCommands ?? [],
                 undefined,
               );
-              zcodeSessionStore.setDraftError(workspaceAbsPath, null, undefined);
+              mythicHarnessSessionStore.setDraftError(workspaceAbsPath, null, undefined);
             }
           }
         }
 
-        zcodeSessionStore.setWorkspaceInitAttempts(workspaceAbsPath, 0, undefined);
-        zcodeSessionStore.setWorkspaceInitState(workspaceAbsPath, "ready", null, undefined);
+        mythicHarnessSessionStore.setWorkspaceInitAttempts(workspaceAbsPath, 0, undefined);
+        mythicHarnessSessionStore.setWorkspaceInitState(workspaceAbsPath, "ready", null, undefined);
 
         logger.info(
           `[App] workspace session 重建完成 workspace=${workspaceAbsPath} provider=${provider} resumeTaskId=${resumeTaskId ?? "<none>"}`,
@@ -135,17 +135,17 @@ export function useWorkspaceSessionReload({
             message,
           },
         );
-        zcodeSessionStore.setWorkspaceInitState(
+        mythicHarnessSessionStore.setWorkspaceInitState(
           workspaceAbsPath,
           "failed",
           message,
           undefined,
         );
         if (shouldPrepareWorkspace) {
-          zcodeSessionStore.setConfigOptionsStatus(workspaceAbsPath, "error", undefined);
+          mythicHarnessSessionStore.setConfigOptionsStatus(workspaceAbsPath, "error", undefined);
           // 草稿态下 reload 前会先清空旧错误；如果失败后不回填 draftError，
           // 聊天区只剩 toast，用户看不到可重试的详细报错。这里统一回填标准化错误到输入区。
-          zcodeSessionStore.setDraftError(workspaceAbsPath, reloadDraftError, undefined);
+          mythicHarnessSessionStore.setDraftError(workspaceAbsPath, reloadDraftError, undefined);
         }
         toast(intl.formatMessage({ id: "appHeader.reloadSessionFailed" }));
       } finally {
@@ -156,8 +156,8 @@ export function useWorkspaceSessionReload({
       intl,
       reloadSessionDisabled,
       reloadSessionPending,
-      services.zcodeTaskService,
-      services.zcodeSessionService,
+      services.mythicHarnessTaskService,
+      services.mythicHarnessSessionService,
       workspaceAbsPath,
     ],
   );
@@ -180,7 +180,7 @@ export function useSessionRuntimeRestart(
     attachmentSessionId ?? undefined,
     undefined,
   );
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const key = `${workspacePath}\0${sessionId ?? ""}`;
   const flight = useRef<{ key: string; promise: Promise<boolean> } | null>(null);
@@ -188,7 +188,7 @@ export function useSessionRuntimeRestart(
     if (!sessionId) return Promise.resolve(false);
     if (flight.current?.key === key) return flight.current.promise;
     setPendingKey(key);
-    const request = services.zcodeAgentService
+    const request = services.mythicHarnessAgentService
       .restartSessionRuntime({
         workspacePath,
         sessionId,
@@ -217,6 +217,6 @@ export function useSessionRuntimeRestart(
       });
     flight.current = { key, promise: request };
     return request;
-  }, [key, services.zcodeAgentService, workspacePath, sessionId, intl]);
+  }, [key, services.mythicHarnessAgentService, workspacePath, sessionId, intl]);
   return { restart, pending: pendingKey === key };
 }

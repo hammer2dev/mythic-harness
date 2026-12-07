@@ -1,5 +1,5 @@
 import { Key } from "webdriverio";
-import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@zcode/shared/test-ids";
+import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@mythic-harness/shared/test-ids";
 import { clickTestIdByDom } from "./desktop-app.js";
 
 /** 添加模型先经过 catalog 选择/手动输入，再进入 metadata 明细编辑。 */

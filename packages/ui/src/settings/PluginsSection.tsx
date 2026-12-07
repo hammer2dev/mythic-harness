@@ -10,15 +10,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Monitor, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
-import { invalidateDeferredDraftSessionForRuntimeChange } from "@/lib/zcodeDraftSkillInvalidation.js";
+import { invalidateDeferredDraftSessionForRuntimeChange } from "@/lib/mythicHarnessDraftSkillInvalidation.js";
 import { useConfirmExtensionEnable } from "@/extension-slots/index.js";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.js";
-import { TID_PLUGIN_STORE_BROWSE } from "@zcode/shared/test-ids";
-import type { ZCodePluginInfo, ZCodePluginScope, ZCodePluginUserConfigOption } from "@zcode/shared";
+import { TID_PLUGIN_STORE_BROWSE } from "@mythic-harness/shared/test-ids";
+import type { MythicHarnessPluginInfo, MythicHarnessPluginScope, MythicHarnessPluginUserConfigOption } from "@mythic-harness/shared";
 import type { CreateTaskRequest } from "@/app-shell/types.js";
-import type { IServiceAccessor } from "@zcode/services";
+import type { IServiceAccessor } from "@mythic-harness/services";
 import { useConfigWorkspaceServicesResolution as useWorkspaceServicesResolution } from "@/workspace-config-catalog/index.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { McpSettingsSection } from "@/settings/McpSettingsSection.js";
 import { SkillsSection } from "@/settings/SkillsSection.js";
 import { CommandsSection } from "@/settings/CommandsSection.js";
@@ -136,7 +136,7 @@ function PluginList({
   inMarketplace?: boolean;
   onOpenUi?: PluginsSectionProps["onOpenUi"];
   target: ConfigWorkspaceTarget | null;
-  configScope: ZCodePluginScope;
+  configScope: MythicHarnessPluginScope;
   searchQuery: string;
   isDesktop: boolean;
   isMacDesktop: boolean;
@@ -150,7 +150,7 @@ function PluginList({
   unscopedServices?: IServiceAccessor;
   cacheAuthorityKey?: string;
 }) {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useMythicHarnessIntl();
   // 「用户」由 Scope 显式给出服务（本机 base / 远端 source-settings），不按路径推断 Host：
   // 本机项目路径可能与远程 tab 路径相同，推断会把本机「用户」路由到远端。
   const targetServiceResolution = useWorkspaceServicesResolution(
@@ -476,7 +476,7 @@ function PluginList({
                   plugins: failed
                     .map((pluginId) =>
                       resolvePluginDisplayName(
-                        storeItemById.get(pluginId) ?? { name: pluginId },
+                          storeItemById.get(pluginId) ?? { id: pluginId, name: pluginId },
                         locale,
                       ),
                     )
@@ -521,9 +521,9 @@ function PluginList({
     }));
   };
   const getPluginOptionValue = (
-    plugin: ZCodePluginInfo,
+    plugin: MythicHarnessPluginInfo,
     key: string,
-    option: ZCodePluginUserConfigOption,
+    option: MythicHarnessPluginUserConfigOption,
   ): string | number | boolean => {
     const draft = pluginOptionsDrafts[plugin.id]?.[key];
     if (draft === null) return "";
@@ -534,7 +534,7 @@ function PluginList({
       (option.type === "boolean" ? false : "")
     );
   };
-  const savePluginOptions = async (plugin: ZCodePluginInfo) => {
+  const savePluginOptions = async (plugin: MythicHarnessPluginInfo) => {
     const { options, clearOptionKeys } = buildPluginConfigPatch(
       plugin,
       pluginOptionsDrafts[plugin.id] ?? {},
@@ -626,7 +626,7 @@ function PluginList({
     targetServiceResolution.rpcReady,
   ]);
 
-  const renderPluginRows = (items: ZCodePluginInfo[]) => (
+  const renderPluginRows = (items: MythicHarnessPluginInfo[]) => (
     <div className="grid grid-cols-1 gap-y-1">
       {items.map((plugin) => (
         <div key={plugin.id} data-testid="plugin-settings-plugin-row" data-plugin-id={plugin.id}>
@@ -771,6 +771,7 @@ function PluginList({
             uninstall.pendingPlugin
               ? resolvePluginDisplayName(
                   storeItemById.get(uninstall.pendingPlugin.id) ?? {
+                    id: uninstall.pendingPlugin.id,
                     name: uninstall.pendingPlugin.name,
                   },
                   locale,
@@ -898,6 +899,7 @@ function PluginList({
           uninstall.pendingPlugin
             ? resolvePluginDisplayName(
                 storeItemById.get(uninstall.pendingPlugin.id) ?? {
+                  id: uninstall.pendingPlugin.id,
                   name: uninstall.pendingPlugin.name,
                 },
                 locale,
@@ -934,7 +936,7 @@ export function PluginsSection({
   onOpenPluginStore,
   showMarketplaceBreadcrumb = false,
 }: PluginsSectionProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const storeActiveWorkspacePath = useTabStore((state) => state.activeWorkspacePath);
   const activeWorkspacePath = workspacePath ?? storeActiveWorkspacePath;
   const handleScopeFallback = useCallback(() => {

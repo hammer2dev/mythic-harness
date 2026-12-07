@@ -22,7 +22,7 @@ describe("web Vite config", () => {
         webRoot,
         "silent",
       );
-      expect(result?.config.define?.__ZCODE_VERSION__).toBe(
+      expect(result?.config.define?.__MYTHIC_HARNESS_VERSION__).toBe(
         JSON.stringify(override?.trim() || version),
       );
     },
@@ -56,7 +56,7 @@ describe("web Vite config", () => {
       "silent",
     );
 
-    expect(result?.config.plugins?.some((plugin) => plugin.name === "zcode:pdfjs-cmaps")).toBe(
+    expect(result?.config.plugins?.some((plugin) => plugin.name === "mythic-harness:pdfjs-cmaps")).toBe(
       true,
     );
   });
@@ -75,9 +75,9 @@ describe("web Vite config", () => {
     });
   });
 
-  it("uses shared ZCode endpoint env override for renderer injection", async () => {
-    vi.stubEnv("ZCODE_ENV", "test");
-    vi.stubEnv("ZCODE_BASE_URL", "https://zcode.z.ai/custom/path");
+  it("uses shared Mythic-Harness endpoint env override for renderer injection", async () => {
+    vi.stubEnv("MYTHIC_HARNESS_ENV", "test");
+    vi.stubEnv("MYTHIC_HARNESS_BASE_URL", "https://zcode.z.ai/custom/path");
     const webRoot = resolve(import.meta.dirname, "..");
     const configFile = resolve(webRoot, "vite.config.ts");
     const result = await loadConfigFromFile(
@@ -93,8 +93,8 @@ describe("web Vite config", () => {
     );
 
     expect(result?.config.define).toMatchObject({
-      "import.meta.env.VITE_ZCODE_BASE_URL": JSON.stringify("https://zcode.z.ai"),
-      "import.meta.env.VITE_ZCODE_ENDPOINT_ORIGIN": JSON.stringify("https://zcode.z.ai"),
+      "import.meta.env.VITE_MYTHIC_HARNESS_BASE_URL": JSON.stringify("https://zcode.z.ai"),
+      "import.meta.env.VITE_MYTHIC_HARNESS_ENDPOINT_ORIGIN": JSON.stringify("https://zcode.z.ai"),
     });
   });
 });

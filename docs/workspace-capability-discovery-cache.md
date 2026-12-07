@@ -27,9 +27,9 @@ sequenceDiagram
 
 验收分别记录事件循环响应、插件依赖等待、现有 transport 的请求调度限制及连续调用的读／解析次数。受控 Promise 决定并发顺序，真实临时目录验证锁与文件操作；不以固定 sleep 推断任务完成。首次加载和外部持续改写不承诺零等待，开发文件元数据校验不等于任意内容修改检测。
 
-第二个提交的准备状态由协议进程入口创建，随原有 active-workspace Agent 启动后台预热，并借给 App 与查询入口。它只保留成功准备的来源描述和目标元数据；每次仍检查 source、Catalog、marker、manifest、必需入口与宿主命令身份。部分失败不记作成功；任一插件持续降级时，后续查询仍重试整个准备流程，保守保留自愈能力。安装或配置写入完成后令准备描述失效，关闭会撤销在途结果并释放状态。源变化或失效与准备交错时，仍在 storageRoot admission 内最多重建三次，随后返回 `ZCODE_PLUGIN_SOURCES_CHANGED`；不会用 sleep 等待稳定。
+第二个提交的准备状态由协议进程入口创建，随原有 active-workspace Agent 启动后台预热，并借给 App 与查询入口。它只保留成功准备的来源描述和目标元数据；每次仍检查 source、Catalog、marker、manifest、必需入口与宿主命令身份。部分失败不记作成功；任一插件持续降级时，后续查询仍重试整个准备流程，保守保留自愈能力。安装或配置写入完成后令准备描述失效，关闭会撤销在途结果并释放状态。源变化或失效与准备交错时，仍在 storageRoot admission 内最多重建三次，随后返回 `MYTHIC_HARNESS_PLUGIN_SOURCES_CHANGED`；不会用 sleep 等待稳定。
 
-准备命中时，使用首次目标元数据作为返回前复核的基准，省去中间重复读取。不能在判定命中后用新读到的目标状态替换基准，否则外部改写可能被记为成功；来源与目标的最终复核仍在 admission 内执行。`createSession` 和 `workspace/readPresentation` 在下述启动预算内等待完整插件结果；Windows 文件占用重试与等锁让出事件循环，普通协议请求的既有串行顺序不变，不以心跳可运行推断所有请求均可并发。
+准备命中时，使用首次目标元数据作为返回前复核的基准，省去中间重复读取。不能在判定命中后用新读到的目标状态替换基准，否则外部改写可能被记为成功；来源与目标的最终复核仍在 admission 内执行。`createSession` 的会话装配在启用插件时等待完整插件结果。`plugins.enabled=false` 时，会话装配跳过官方插件预置。Agent 后台预热与 `workspace/readPresentation` 仍使用原有插件查询。Windows 文件占用重试与等锁会让出事件循环，普通协议请求沿用原有串行顺序。
 
 第三个提交在既有 `NodePluginAdapter` 持有进程内的解析材料和目录条目，并通过 `PluginPort` 借给各调用方。每次查询检查规范路径、dev/ino、大小、mtime、ctime 与 mode；目录变化重枚举，正文变化重读和重解析。manifest、MCP/Hook JSON、组件 Markdown 和生成命令源复用原始材料；配置投影、插值及诊断每次重建，返回防御性副本。文件系统 seed 的版本更新规则见下节；SEA 来源保留内嵌资源清单和 SHA 校验。
 
@@ -49,11 +49,11 @@ sequenceDiagram
 
 文件系统来源的官方插件以 `OfficialPluginDefinition.version` 为资源版本。发布插件内容或运行时依赖变更时必须同步提升插件 package、manifest、官方 definition 及适用的打包清单版本；不再通过启动时的全量文件 SHA 检测同版本内容变化。开发目录采用相同规则：同版本源正文修改不会触发重新 seed，需要提升版本或移除对应缓存后重建；显式失效进程准备状态只会重新检查这套规则。
 
-源准备只定位插件根目录、检查 manifest 与必需入口，不枚举整棵目录，不读取正文计算摘要，不保留源摘要缓存。目标 marker 的 `pluginVersion` 相同且 manifest／必需入口可用时复用目标；兼容旧 marker 中的 hash 字段，文件系统来源不再比较它。版本不同、marker 缺失或目标不可用时，仍在原 seed 锁内复核，再枚举源文件并逐文件读取一次、复制、设置权限，再检查候选目录的 manifest 与必需入口，成功后写入不含 hash 的 marker。源文件读取和枚举仍可取消；目录替换／回滚不因调用方超时而中断。
+源准备只定位插件根目录、检查 manifest 与必需入口，不枚举整棵目录，不读取正文计算摘要，不保留源摘要缓存。目标目录通过 `.mythic-harness-plugin-seed.json` 记录 `pluginVersion`，版本相同且 manifest／必需入口可用时复用目标；兼容旧 marker 中的 hash 字段，文件系统来源不再比较它。版本不同、marker 缺失或目标不可用时，仍在原 seed 锁内复核，再枚举源文件并逐文件读取一次、复制、设置权限，再检查候选目录的 manifest 与必需入口，成功后写入不含 hash 的 marker。源文件读取和枚举仍可取消；目录替换／回滚不因调用方超时而中断。
 
 构建身份是版本规则的例外：插件产物在构建时注入了每次构建都不同的值，源码版本号却不变（node-repl-host 的 `dist/mcp/server.js` 内嵌 CUA Helper build id，CI 每条流水线不同）。这类插件在 definition 中声明 `buildIdentityPath`，由构建脚本写出一个小文件（node-repl-host 为 `dist/build-identity.json`）。源准备只读取这个文件，marker 记录其内容为 `buildIdentity`；内容不同或旧 marker 缺少该字段时按版本不同处理并重建。文件缺失时按“无构建身份”比较，不阻断 seed。没有声明的插件维持纯版本规则。CUA wrapper（computer-use）的源码变更由开发时提升 producer 版本负责。
 
-宿主命令变化仍按原规则刷新 runtime manifest；Catalog、逐插件失败降级、CUA 禁止旧版本回退和进程级三秒预算保持原有契约。本次不删除 seed 写锁，也不引入安装记录、持久化 discovery 缓存或新的资源清单。SEA 继续按内嵌清单比较 hash，并验证复制字节。
+宿主命令变化仍按原规则刷新 runtime manifest；Catalog、逐插件失败降级和 CUA 禁止旧版本回退沿用原有规则。协议进程从 2026-10-30 起停用三秒启动预算。本次不删除 seed 写锁，也不引入安装记录、持久化 discovery 缓存或新的资源清单。SEA 继续按内嵌清单比较 hash，并验证复制字节。
 
 ```mermaid
 flowchart LR
@@ -98,7 +98,7 @@ stateDiagram-v2
 
 超时只限制插件等待，不承诺整个应用三秒启动。调用方不等待在途文件操作收尾；中止信号禁止继续调度扫描、复制和重试，并拒绝迟到发现结果。已进入目录替换事务时必须先完成替换或回滚、再释放锁，不能因中止留下已移走的目标目录。操作系统已开始的 IO、同步摘要计算和事件循环调度不受硬实时保证。已有 Runtime 的能力快照不热切换。
 
-影响层为 option-source、validation 与 presentation。唯一状态 owner 是协议进程注入的插件准备对象，无新增持久化状态。必须检查的入口为 `resolveStartupPlugins`、`resolveZCodePlugins`、`workspace/readPresentation` 与进程预热；桌面和手机共用协议事实，按原工作区身份展示提示；独立 workspace 进程不共享 degraded。商店的显式管理写操作不属于启动降级授权，不改写用户配置。
+影响层为 option-source、validation 与 presentation。唯一状态 owner 是协议进程注入的插件准备对象，无新增持久化状态。必须检查的入口为 `resolveStartupPlugins`、`resolveMythicHarnessPlugins`、`workspace/readPresentation` 与进程预热；桌面和手机共用协议事实，按原工作区身份展示提示；独立 workspace 进程不共享 degraded。商店的显式管理写操作不属于启动降级授权，不改写用户配置。
 
 验收采用以下已接受场景；测试未执行前不标记已覆盖：
 
@@ -115,7 +115,7 @@ stateDiagram-v2
 
 目标是同一 workspace 的 Session A 已加载能力后，Session B 不再重复读取未变化的 Skill、插件 manifest、插件 Agent Markdown 和配置正文，也不重复解析这些内容。仍允许必要的文件元数据校验，不承诺命中时零文件系统操作。
 
-当前 `createZCodeApp()` 每次创建 App 都调用 `createConfig()`、`resolveStartupPlugins()`、`loadPluginAgentTemplates()`，并创建独立 `NodeSkillAdapter`。`ensureContextInitialized()` 把发现结果存入本 Runtime；这不能为另一个 Runtime 提供解析缓存。
+当前 `createMythicHarnessApp()` 每次创建 App 都调用 `createConfig()`、`resolveStartupPlugins()`、`loadPluginAgentTemplates()`，并创建独立 `NodeSkillAdapter`。`ensureContextInitialized()` 把发现结果存入本 Runtime；这不能为另一个 Runtime 提供解析缓存。
 
 已有能力应复用，不另建 owner：
 
@@ -144,7 +144,7 @@ bootstrap 在 `app-server` 启动时创建一个 `CapabilityDiscoveryService`，
 
 adapter 负责文件 I/O、解析缓存、watcher、generation 和并发调度；bootstrap 负责配置层合并、依赖装配及每次 activation 的最终投影；core 只消费严格类型的不可变结果，不导入 adapter 具体实现。名称是拟定契约，不表示已有 API。
 
-插件 seed、离线配置迁移、安装事务等有副作用的准备工作仍由原 owner 完成；它们发布成功后的资源 revision 才能进入缓存。不得直接给整个 `createConfig()` 或 `createZCodeApp()` 加 memoization，把迁移、存储打开和 session 装配一起跳过。
+插件 seed、离线配置迁移、安装事务等有副作用的准备工作仍由原 owner 完成；它们发布成功后的资源 revision 才能进入缓存。不得直接给整个 `createConfig()` 或 `createMythicHarnessApp()` 加 memoization，把迁移、存储打开和 session 装配一起跳过。
 
 ```mermaid
 flowchart TB
@@ -322,7 +322,7 @@ generation 7 开始读取
 
 | 用户场景／入口          | 共享实现                                 | 展示／草稿与默认来源                               | 校验与提交                            | 权威 owner／落点                      | 模式／隔离                                 |
 | ----------------------- | ---------------------------------------- | -------------------------------------------------- | ------------------------------------- | ------------------------------------- | ------------------------------------------ |
-| 打开历史 `SessionPane`  | activation → `createZCodeApp`            | 历史 projection；草稿仍在 renderer                 | 原 runtime readiness；原 send command | CLI Runtime、持久 transcript          | desktop continuous／mobile replayable 不变 |
+| 打开历史 `SessionPane`  | activation → `createMythicHarnessApp`            | 历史 projection；草稿仍在 renderer                 | 原 runtime readiness；原 send command | CLI Runtime、持久 transcript          | desktop continuous／mobile replayable 不变 |
 | `/`、`$` Skill Picker   | `useSkills` → `getSkillReferenceCatalog` | 有 session 取冻结目录，无 session 取当前 workspace | 原查询与 canonical mention            | Runtime 或文件系统；不保存新 UI cache | 旧 scope 请求不得回填新 scope              |
 | `@` 插件 Picker         | plugin reference catalog                 | 当前 session 冻结身份                              | 原引用校验与输入提交                  | session App catalog／transcript       | 不扩展插件启用状态                         |
 | Skill／插件设置页       | Skills／Plugins service                  | 磁盘当前状态与页面草稿                             | 原安装／启停／刷新入口                | 文件和安装记录                        | 设置页刷新不热更新正式 session             |
@@ -337,7 +337,7 @@ generation 7 开始读取
 
 | 等级           | 来源 → 语义边 → 目标                             | 原因／证据                                                                          |
 | -------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| must-inspect   | bootstrap → 装配 → discovery service             | `createZCodeApp`、`resolveStartupPlugins`、`NodeSkillAdapter`                       |
+| must-inspect   | bootstrap → 装配 → discovery service             | `createMythicHarnessApp`、`resolveStartupPlugins`、`NodeSkillAdapter`                       |
 | must-inspect   | cache snapshot → 冻结材料 → Runtime catalog      | `ensureContextInitialized`、`getSkillReferenceCatalog`、`getPluginReferenceCatalog` |
 | must-inspect   | Host Subagents → 提供定义 → 新父上下文           | `createSubagentRuntimeConfigCache`、`subagent-runtime-refresh.md`                   |
 | should-inspect | 设置／安装写入口 → 使来源变化 → cache validation | `createSkillsService`、workspace plugin 配置与安装记录                              |
@@ -354,8 +354,8 @@ L1/L2 的 owner 是新 adapter 服务；权威输入来自文件／配置 owner�
 
 | Seed                               | 直接调用方／关键链路                          | 既有测试证据                                                                    |
 | ---------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------- |
-| `resolveStartupPlugins`            | `createZCodeApp`、协议 MCP 列表               | bootstrap `plugins.test.ts`、`visualize-skill-gate.test.ts`                     |
-| `createZCodeApp`                   | protocol entrypoint、独立／嵌入式调用         | bootstrap `mcp-project-config.test.ts`、`provider-registry-app-runtime.test.ts` |
+| `resolveStartupPlugins`            | `createMythicHarnessApp`、协议 MCP 列表               | bootstrap `plugins.test.ts`、`visualize-skill-gate.test.ts`                     |
+| `createMythicHarnessApp`                   | protocol entrypoint、独立／嵌入式调用         | bootstrap `mcp-project-config.test.ts`、`provider-registry-app-runtime.test.ts` |
 | `getSkillReferenceCatalog`         | protocol server、UI `useSkills`               | bootstrap `skill-reference-catalog.test.ts`                                     |
 | `getPluginReferenceCatalog`        | protocol server、MCP App notification         | bootstrap `plugin-reference-protocol.test.ts`                                   |
 | `createSubagentRuntimeConfigCache` | `createSubagentsService` → service collection | services `subagentRuntimeConfig.test.ts`、watcher tests                         |

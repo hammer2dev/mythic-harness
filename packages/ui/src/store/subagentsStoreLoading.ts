@@ -1,5 +1,5 @@
-import type { ISubagentsService } from "@zcode/services";
-import type { ZCodeProvider } from "@zcode/shared";
+import type { ISubagentsService } from "@mythic-harness/services";
+import type { MythicHarnessProvider } from "@mythic-harness/shared";
 import { getServiceAuthorityId } from "@/store/serviceAuthorityKey.js";
 
 const inFlightAgentLoads = new Map<string, ReturnType<ISubagentsService["list"]>>();
@@ -7,7 +7,7 @@ let latestAgentLoadRequestId = 0;
 
 function getAgentLoadKey(
   workspacePath: string,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   subagentsService: ISubagentsService,
 ): string {
   return `${getServiceAuthorityId(subagentsService)}::${
@@ -17,7 +17,7 @@ function getAgentLoadKey(
 
 export function loadAgentsOnce(
   workspacePath: string,
-  provider: ZCodeProvider,
+  provider: MythicHarnessProvider,
   subagentsService: ISubagentsService,
   options: { bypassCache?: boolean } = {},
 ): ReturnType<ISubagentsService["list"]> {

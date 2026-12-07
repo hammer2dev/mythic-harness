@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import type { IServiceAccessor, ISettingsSyncService } from "@zcode/services";
-import { TID_TASK_SETTINGS_BUTTON, TID_SETTINGS_SECTION_NAV, testId } from "@zcode/shared/test-ids";
+import type { IServiceAccessor, ISettingsSyncService } from "@mythic-harness/services";
+import { TID_TASK_SETTINGS_BUTTON, TID_SETTINGS_SECTION_NAV, testId } from "@mythic-harness/shared/test-ids";
 import { clickTestIdByDom, waitForTestIdByDom } from "#e2e/helpers/desktop-app";
 import {
   isElectronRecordingEncoderAvailable,
@@ -195,7 +195,7 @@ describe("E2E_DSYNC_16_MIGRATION_RACE", () => {
     it(`DSYNC-16-03 手动打开后迟到的首启回包不能关闭向导（handled=${handled}）`, async function () {
       this.timeout(180_000);
       const artifactBase = join(
-        process.env.ZCODE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts",
+        process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR ?? ".e2e-artifacts",
         `migration-race-${handled}`,
       );
       const recording = (await isElectronRecordingEncoderAvailable())

@@ -2,7 +2,7 @@ import {
   isApiKeyAccess,
   type ProviderApiType,
   type ProviderSettingsCreateInput,
-} from "@zcode/provider";
+} from "@mythic-harness/provider";
 import {
   getProviderFormLabel,
   type ProviderSettingsFormProvider,

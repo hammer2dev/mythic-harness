@@ -4,7 +4,7 @@ import {
   TID_V4_STOP,
   TID_V4_TIMELINE,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 import { clearAppData } from "#e2e/helpers/desktop-app";
 import {
   getUpstreamRequestEvidence,

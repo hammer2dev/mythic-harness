@@ -24,10 +24,10 @@ Status: done
  ┌──────────────────────┐
  │ 本机                  │
  │  ○ 用户               │
- │  ○ z-code             │
+ │  ○ mythic-harness             │
  │ ──────────────────── │
  │ Ubuntu Server         │
- │  ● 用户   ← 远端 ~/.zcode，经 source-settings attachment
+ │  ● 用户   ← 远端 ~/.mythic-harness，经 source-settings attachment
  │  ○ api-service        │
  │ ──────────────────── │
  │ Ubuntu 24.04（WSL）   │

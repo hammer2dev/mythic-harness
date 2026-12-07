@@ -4,7 +4,7 @@
 // 消费者走这里）。与 SessionDataLayer 的 per-session acquire/release 同构。
 // 复用键加 endpoint 维度——remote shard（web/手机远控/SSH workspace）的 sessions-index
 // 走各自 endpoint 的 agentService proxy，同 workspaceKey 不同 endpoint 不能共用 store。
-import type { IZCodeAgentService } from "@zcode/services";
+import type { IMythicHarnessAgentService } from "@mythic-harness/services";
 import { logger } from "@/logger.js";
 import { agentServiceGeneration } from "@/v4/agentServiceGeneration.js";
 import { createAgentSessionsIndexTransport } from "@/v4/agentSessionsIndexTransport.js";
@@ -12,7 +12,7 @@ import { SessionsIndexStore } from "@/v4/sessionsIndexStore.js";
 
 /** 注册表需要的 agentService 窄面（= transport 的依赖面，便于测试注入）。 */
 export type SessionsIndexAgentService = Pick<
-  IZCodeAgentService,
+  IMythicHarnessAgentService,
   | "subscribeSessionsIndexV4"
   | "resyncSessionsIndexV4"
   | "helloConversationV4"

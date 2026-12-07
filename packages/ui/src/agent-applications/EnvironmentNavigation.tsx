@@ -1,8 +1,8 @@
 import { BarChart3, KeyRound, Package, PanelsTopLeft } from "lucide-react";
-import { TID_SETTINGS_SECTION_NAV, testId } from "@zcode/shared/test-ids";
+import { TID_SETTINGS_SECTION_NAV, testId } from "@mythic-harness/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import type { EnvironmentNavigationProps } from "./contract.js";
 
 const entries = [
@@ -37,7 +37,7 @@ export function EnvironmentNavigation({
   onSelect,
   className,
 }: EnvironmentNavigationProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   return (
     <nav
       className={cn("@container/environment-navigation mt-3 space-y-1 px-2", className)}

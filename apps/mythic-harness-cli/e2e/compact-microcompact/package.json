@@ -1,0 +1,11 @@
+{
+  "name": "mythic-harness-compact-microcompact-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dry-run": "node --import tsx run.mjs --dry-run",
+    "e2e": "node --import tsx run.mjs",
+    "docker:build": "docker build -f Dockerfile -t mythic-harness-compact-microcompact ../../../..",
+    "docker:e2e": "docker run --rm -e MYTHIC_HARNESS_API_KEY mythic-harness-compact-microcompact"
+  }
+}

@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PlatformChannels } from "@zcode/shared";
-import { TID_VIRTUAL_PROJECT_ADD } from "@zcode/shared/test-ids";
+import { PlatformChannels } from "@mythic-harness/shared";
+import { TID_VIRTUAL_PROJECT_ADD } from "@mythic-harness/shared/test-ids";
 import {
   clearAppData,
   DEFAULT_WORKSPACE,
@@ -47,7 +47,7 @@ async function terminalText(): Promise<string> {
 }
 
 async function runTerminalProbe(label: string): Promise<string> {
-  await browser.execute(() => {
+  await browser.execute((command) => {
     const input = [
       ...document.querySelectorAll<HTMLTextAreaElement>(".xterm-helper-textarea"),
     ].find(
@@ -56,8 +56,12 @@ async function runTerminalProbe(label: string): Promise<string> {
     );
     if (!input) throw new Error("Side pane terminal input missing");
     input.focus();
-  });
-  await browser.keys(buildTerminalProbeCommand(label, "local").split(""));
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", command);
+    input.dispatchEvent(
+      new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }),
+    );
+  }, buildTerminalProbeCommand(label, "local"));
   await browser.waitUntil(async () => (await terminalText()).includes(`MRO04_${label}`));
   await browser.keys("Enter");
   await browser.waitUntil(async () => (await terminalText()).includes(`E2E_MRO04_${label}`), {
@@ -168,9 +172,9 @@ describe("侧栏迟到关闭与工作区切换", () => {
     );
     const after = await runTerminalProbe("LATE_CLOSE_AFTER");
     expect([...after.matchAll(/PTY_OWNER=(\d+)/gu)].at(-1)?.[1]).toBe(pid);
-    if (process.env.ZCODE_E2E_ARTIFACT_DIR) {
+    if (process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR) {
       await browser.saveScreenshot(
-        join(process.env.ZCODE_E2E_ARTIFACT_DIR, "side-pane-late-close.png"),
+        join(process.env.MYTHIC_HARNESS_E2E_ARTIFACT_DIR, "side-pane-late-close.png"),
       );
     }
   });

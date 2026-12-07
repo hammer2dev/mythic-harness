@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ProjectSidebarNode } from "@/project-sidebar/ProjectSidebarNode.js";
 import { ProjectComposerMenu } from "@/project-sidebar/ProjectComposerMenu.js";
 import type { VirtualProject } from "@/project-sidebar/contract.js";
-import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
+import { MythicHarnessIntlProvider } from "@/i18n/IntlProvider.js";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import "@/styles.css";
 
@@ -77,9 +77,9 @@ function Fixture() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <ZCodeIntlProvider initialLocale={locale}>
+  <MythicHarnessIntlProvider initialLocale={locale}>
     <TooltipProvider>
       <Fixture />
     </TooltipProvider>
-  </ZCodeIntlProvider>,
+  </MythicHarnessIntlProvider>,
 );

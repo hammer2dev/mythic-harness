@@ -49,9 +49,9 @@ export async function createToolSearchCliFixture(
   const repoRoot = resolve(process.cwd(), "../..");
   // Windows 的 TEMP 可以是 8.3 短路径，CLI 监听该路径下的目录改动时 libuv 会崩溃。
   const tempRoot = await realpath(tmpdir());
-  const root = await mkdtemp(join(tempRoot, "zcode-toolsearch-process-"));
+  const root = await mkdtemp(join(tempRoot, "mythic-harness-toolsearch-process-"));
   const workspace = join(root, "workspace");
-  const configPath = join(root, ".zcode", "cli", "config.json");
+  const configPath = join(root, ".mythic-harness", "cli", "config.json");
   const personalPath = join(root, "provider.json");
   const requests: CliWireRequest[] = [];
   const active = new Set<ReturnType<typeof spawn>>();
@@ -83,7 +83,7 @@ export async function createToolSearchCliFixture(
   if (!address || typeof address === "string") throw new Error("CLI fixture failed to listen");
   const port = address.port;
   await mkdir(workspace, { recursive: true });
-  await mkdir(join(root, ".zcode", "cli"), { recursive: true });
+  await mkdir(join(root, ".mythic-harness", "cli"), { recursive: true });
   let config = {
     features: { memory: false, skill: false, mcp: false, subagent: false },
     permission: { mode: "yolo", allowedTools: [] as string[], disallowedTools: [] as string[] },
@@ -110,9 +110,9 @@ export async function createToolSearchCliFixture(
   // 修复原因：fixture 的 HOME/storage 是全新目录，CLI 首次启动要同步播种约 1100 个官方插件文件，Windows 上 30s+，
   // 而 wdio 的 Mocha 单 case 上限固定 120s（用例内 this.timeout 不生效），TUI/多轮 CLI 用例会被其截断。
   // 复用 wdio onPrepare 已预热的官方插件缓存模板（与桌面 E2E 的 HOME 预热同源），CLI 的 seed marker 命中后不再重写。
-  const templateHome = process.env.ZCODE_E2E_OFFICIAL_PLUGIN_CACHE_TEMPLATE_HOME;
+  const templateHome = process.env.MYTHIC_HARNESS_E2E_OFFICIAL_PLUGIN_CACHE_TEMPLATE_HOME;
   const pluginCacheTemplate = templateHome
-    ? join(templateHome, ".zcode", "cli", "plugins", "cache", "zcode-plugins-official")
+    ? join(templateHome, ".mythic-harness", "cli", "plugins", "cache", "zcode-plugins-official")
     : undefined;
   if (pluginCacheTemplate && existsSync(pluginCacheTemplate)) {
     await cp(
@@ -134,16 +134,16 @@ export async function createToolSearchCliFixture(
     USERPROFILE: root,
     TMPDIR: process.env.TMPDIR,
     NODE_ENV: "test",
-    ...(options.modelIo ? { ZCODE_RUNTIME_ENV: "development" } : {}),
-    ZCODE_DATA_BASE_DIR: root,
-    ZCODE_PERSONAL_PROVIDER_CONFIG_FILE: personalPath,
-    ZCODE_BUILTIN_PROVIDER_CONFIG_FILE: join(repoRoot, "config/provider/zcode-builtin.json"),
+    ...(options.modelIo ? { MYTHIC_HARNESS_RUNTIME_ENV: "development" } : {}),
+    MYTHIC_HARNESS_DATA_BASE_DIR: root,
+    MYTHIC_HARNESS_PERSONAL_PROVIDER_CONFIG_FILE: personalPath,
+    MYTHIC_HARNESS_BUILTIN_PROVIDER_CONFIG_FILE: join(repoRoot, "config/provider/mythic-harness-builtin.json"),
   };
   return {
     root,
     workspace,
     env,
-    cliPath: join(repoRoot, "apps/zcode-cli/packages/cli/dist/zcode.cjs"),
+    cliPath: join(repoRoot, "apps/mythic-harness-cli/packages/cli/dist/mythic-harness.cjs"),
     requests,
     select,
     reply,
@@ -160,7 +160,7 @@ export async function createToolSearchCliFixture(
       const child = spawn(
         process.execPath,
         [
-          join(repoRoot, "apps/zcode-cli/packages/cli/dist/zcode.cjs"),
+          join(repoRoot, "apps/mythic-harness-cli/packages/cli/dist/mythic-harness.cjs"),
           ...args,
           "--no-browser",
           "--output-format",

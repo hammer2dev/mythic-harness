@@ -1,5 +1,5 @@
-import { type ZCodePluginComponentKind } from "@zcode/shared";
-import { TID_V4_COMPOSER_INPUT } from "@zcode/shared/test-ids";
+import { type MythicHarnessPluginComponentKind } from "@mythic-harness/shared";
+import { TID_V4_COMPOSER_INPUT } from "@mythic-harness/shared/test-ids";
 import { clearAppData, waitForTestIdByDom } from "#e2e/helpers/desktop-app";
 import { waitForUpstreamRequestContaining } from "#e2e/helpers/conversation-session-network";
 import {
@@ -67,7 +67,7 @@ describe("PLM-LC-003 Personal Source 插件主生命周期 E2E", () => {
       "command",
       "agent",
       "hook",
-    ] satisfies ZCodePluginComponentKind[]) {
+    ] satisfies MythicHarnessPluginComponentKind[]) {
       await waitForPluginControl("plugin-store-component-section", { componentKind: kind }, 30000);
     }
     await capturePluginManualReview("PLM-LC-003", "uninstalled-five-components");
@@ -106,20 +106,20 @@ describe("PLM-LC-003 Personal Source 插件主生命周期 E2E", () => {
         }
         const store = (
           window as typeof window & {
-            __zcodeSessionStoreE2E?: {
+            __mythicHarnessSessionStoreE2E?: {
               getState: () => { workspaces: Record<string, ComposerEvidenceWorkspace> };
             };
           }
-        ).__zcodeSessionStoreE2E;
+        ).__mythicHarnessSessionStoreE2E;
         const state = store?.getState();
         return {
           composers: Array.from(
             document.querySelectorAll<
-              HTMLElement & { __zcodeLexicalInputE2E?: { getText: () => string } }
+              HTMLElement & { __mythicHarnessLexicalInputE2E?: { getText: () => string } }
             >('[data-testid="v4-composer-input"]'),
           ).map(
             (element) =>
-              element.__zcodeLexicalInputE2E?.getText() ??
+              element.__mythicHarnessLexicalInputE2E?.getText() ??
               element.innerText ??
               element.textContent ??
               "",
@@ -144,7 +144,7 @@ describe("PLM-LC-003 Personal Source 插件主生命周期 E2E", () => {
     await clickPluginControl("plugin-store-segment-personal");
     await openPluginCard(PLUGIN_LIFECYCLE_ID);
     await configureLifecyclePluginThroughUi(PLUGIN_LIFECYCLE_CONFIG_VALUE);
-    // 市场菜单会修改当前项目；用户级生命周期必须显式选全局管理范围。
+    // 在管理页选择用户范围，验证全局启用状态的切换。
     await clickPluginControl("plugin-store-detail-back");
     await openManageView();
     await selectPluginSettingsScope("user");

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, AlertDescription } from "./components/ui/alert.js";
 import { Button } from "./components/ui/button.js";
-import { useZCodeIntl } from "./i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "./i18n/IntlProvider.js";
 import { DesktopOverlayWindowControls } from "@/DesktopOverlayWindowControls.js";
 import type { useCredentialStoreRecovery } from "@/hooks/useCredentials.js";
 import {
@@ -19,7 +19,7 @@ export function CredentialStoreRecovery({
 }: {
   recovery: ReturnType<typeof useCredentialStoreRecovery>;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const [confirming, setConfirming] = useState(false);
   const text = (id: Parameters<typeof intl.formatMessage>[0]["id"]) => intl.formatMessage({ id });
   return (

@@ -1,11 +1,11 @@
-import type { ProjectTask as ZCodeTaskMeta } from "@/project-sidebar/contract.js";
+import type { ProjectTask as MythicHarnessTaskMeta } from "@/project-sidebar/contract.js";
 import { memo } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import type { UniqueIdentifier } from "@dnd-kit/core";
 
 import { MessageCirclePlus } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useMythicHarnessIntl } from "@/i18n/IntlProvider.js";
 import { GroupedTaskRow } from "@/project-sidebar/grouped/task-row.js";
 import type { TaskGroupMenuItem } from "@/project-sidebar/grouped/shared.js";
 
@@ -16,7 +16,7 @@ export function EmptyGroupDropZone({
   groupId: string;
   onCreateTask: () => void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useMythicHarnessIntl();
   const droppable = useDroppable({
     id: `group-empty-drop:${groupId}`,
     data: {
@@ -69,21 +69,21 @@ function GroupedTaskItemComponent({
   dragOverlay,
   tooltipsDisabled,
 }: {
-  task: ZCodeTaskMeta;
+  task: MythicHarnessTaskMeta;
   groupId?: string;
   groups: TaskGroupMenuItem[];
   attachmentSessionId?: string;
   isActive: boolean;
   workspaceLabel: string;
   onSelectTask: (workspacePath: string, taskId: string, _unused?: string) => void;
-  onCloseTask: (task: ZCodeTaskMeta) => void;
-  onOpenFileTree?: (task: ZCodeTaskMeta) => void;
-  onMoveTaskToGroup: (task: ZCodeTaskMeta, groupId: string | null) => void;
-  onMoveTaskToTop: (task: ZCodeTaskMeta) => void;
-  onTogglePinTask: (task: ZCodeTaskMeta) => void;
-  onStartRenameTask: (task: ZCodeTaskMeta) => void;
-  onArchiveTask: (task: ZCodeTaskMeta) => void;
-  onMarkTaskAsUnread: (task: ZCodeTaskMeta) => void;
+  onCloseTask: (task: MythicHarnessTaskMeta) => void;
+  onOpenFileTree?: (task: MythicHarnessTaskMeta) => void;
+  onMoveTaskToGroup: (task: MythicHarnessTaskMeta, groupId: string | null) => void;
+  onMoveTaskToTop: (task: MythicHarnessTaskMeta) => void;
+  onTogglePinTask: (task: MythicHarnessTaskMeta) => void;
+  onStartRenameTask: (task: MythicHarnessTaskMeta) => void;
+  onArchiveTask: (task: MythicHarnessTaskMeta) => void;
+  onMarkTaskAsUnread: (task: MythicHarnessTaskMeta) => void;
   dragId?: UniqueIdentifier;
   dragging?: boolean;
   dragOverlay?: boolean;

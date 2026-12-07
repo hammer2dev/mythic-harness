@@ -13,7 +13,7 @@ import {
   TID_WORKSPACE_FILE_TREE_PANEL,
   testId,
   virtualProjectActionTestId,
-} from "@zcode/shared/test-ids";
+} from "@mythic-harness/shared/test-ids";
 
 /** 开始真实项目拖拽；调用方继续验证并通过 Escape / releaseActions 取消。 */
 export async function startProjectPointerDrag(selector: string) {
@@ -61,7 +61,7 @@ export async function startProjectPointerDrag(selector: string) {
  * 老 workspace 首次迁移成「同名单 root 项目」：项目名 = 目录 basename
  * （与 packages/services/src/project-storage/migrate-projects.ts 同规则），
  * 项目 `<section>` 带 data-project-id / data-project-name。这里统一按项目名定位，
- * E2E 夹具的 workspace basename 彼此唯一（ZCodeProject、PassiveWorkspace-01…）。
+ * E2E 夹具的 workspace basename 彼此唯一（MythicHarnessProject、PassiveWorkspace-01…）。
  */
 export function projectNameForWorkspace(workspacePath: string): string {
   return (
@@ -264,29 +264,25 @@ export async function startDraftFromProject(workspacePath: string): Promise<void
     );
   }
   let projectName = projectNameForWorkspace(workspacePath);
+  // 新项目可能尚未渲染。依据侧栏按钮状态打开侧栏，再等待目标项目。
+  await browser.execute(() => {
+    document
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="desktop-top-sidebar-toggle"][aria-expanded="false"]',
+      )
+      ?.click();
+  });
   const project = $(projectSectionSelector(workspacePath));
-  // 窄屏用例会把工作区侧栏折起，恢复桌面宽度后不会自动展开；点产品自己的
-  // 侧栏开关后再等项目行，不能等一个被折起容器隐藏的节点。
-  if (!(await project.isDisplayed())) {
-    const sidebarToggle = $('[data-testid="desktop-top-sidebar-toggle"]');
-    if (await sidebarToggle.isExisting()) {
-      await sidebarToggle.click();
-      await browser.waitUntil(() => project.isDisplayed(), {
-        timeout: 10_000,
-        timeoutMsg: "侧栏展开后项目行仍不可见",
-      });
-    }
-  }
-  await project.waitForDisplayed({ timeout: 30_000 });
+  await project.waitForDisplayed({ timeout: 30_000, timeoutMsg: `项目没有显示: ${workspacePath}` });
   projectName = (await project.getAttribute("data-project-name")) || projectName;
   const previousDraftVersion = await browser.execute((key) => {
     const bridge = (
       window as unknown as {
-        __zcodeSessionStoreE2E?: {
+        __mythicHarnessSessionStoreE2E?: {
           getState(): { workspaces: Record<string, { draftFocusVersion?: number }> };
         };
       }
-    ).__zcodeSessionStoreE2E;
+    ).__mythicHarnessSessionStoreE2E;
     return bridge?.getState().workspaces[key]?.draftFocusVersion ?? 0;
   }, workspacePath);
   await clickProjectAction(workspacePath, TID_VIRTUAL_PROJECT_CREATE_TASK);
@@ -314,21 +310,21 @@ export async function startDraftFromProject(workspacePath: string): Promise<void
           );
           const activeWorkspacePath = (
             window as Window & {
-              __zcodeTabStoreE2E?: {
+              __mythicHarnessTabStoreE2E?: {
                 getState(): { activeWorkspacePath?: string | null };
               };
             }
-          ).__zcodeTabStoreE2E?.getState().activeWorkspacePath;
+          ).__mythicHarnessTabStoreE2E?.getState().activeWorkspacePath;
           return (
             // 目录准备是异步的；同项目已经显示草稿时，旧 DOM 不能证明本次新建已提交。
             ((
               window as unknown as {
-                __zcodeSessionStoreE2E?: {
+                __mythicHarnessSessionStoreE2E?: {
                   getState(): { workspaces: Record<string, { draftFocusVersion?: number }> };
                 };
               }
-            ).__zcodeSessionStoreE2E?.getState().workspaces[expectedPath]?.draftFocusVersion ?? 0) >
-              previousVersion &&
+            ).__mythicHarnessSessionStoreE2E?.getState().workspaces[expectedPath]
+              ?.draftFocusVersion ?? 0) > previousVersion &&
             activeWorkspacePath === expectedPath &&
             inputs.length === 1 &&
             pane?.dataset.sessionId === "draft" &&

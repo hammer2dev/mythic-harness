@@ -48,15 +48,15 @@ describe("desktop tsup chunk isolation", () => {
   it("预装清单覆盖只能由显式 E2E 构建开启，运行时变量和 test 后端不构成权限", () => {
     expect(
       resolvePreinstalledToolsTestBuild({
-        ZCODE_ENV: "test",
-        ZCODE_E2E_PREINSTALLED_TOOLS_CATALOG: "/tmp/fixture.json",
+        MYTHIC_HARNESS_ENV: "test",
+        MYTHIC_HARNESS_E2E_PREINSTALLED_TOOLS_CATALOG: "/tmp/fixture.json",
       }),
     ).toBe(false);
     expect(resolvePreinstalledToolsTestBuild({ NODE_ENV: "production" })).toBe(false);
     expect(
       resolvePreinstalledToolsTestBuild({
         NODE_ENV: "production",
-        VITE_ZCODE_E2E_STORE_BRIDGE: "1",
+        VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE: "1",
       }),
     ).toBe(true);
   });
@@ -82,16 +82,16 @@ describe("desktop tsup chunk isolation", () => {
     expect(getExternal("host")).toContain("yaml");
   });
 
-  it("main/host/scheduler 应内联 CUA producer，安装包不能依赖被排除的 @zcode node_modules", () => {
+  it("main/host/scheduler 应内联 CUA producer，安装包不能依赖被排除的 @mythic-harness node_modules", () => {
     for (const configName of ["main", "host", "scheduler"]) {
-      expect(getNoExternal(configName)).toContain("@zcode/zcode-cua");
+      expect(getNoExternal(configName)).toContain("@mythic-harness/cua");
     }
   });
 
   it("main/host/scheduler 应内联 Provider workspace 包，Electron 不能直接加载 TypeScript 源码", () => {
     for (const configName of ["main", "host", "scheduler"]) {
-      expect(getNoExternal(configName)).toContain("@zcode/provider");
-      expect(getNoExternal(configName)).toContain("@zcode/provider-node");
+      expect(getNoExternal(configName)).toContain("@mythic-harness/provider");
+      expect(getNoExternal(configName)).toContain("@mythic-harness/provider-node");
     }
   });
 
@@ -115,7 +115,7 @@ describe("desktop tsup chunk isolation", () => {
     expect(
       resolveDesktopTsupBundleSecurityOptions({
         NODE_ENV: "production",
-        ZCODE_E2E_COVERAGE: "1",
+        MYTHIC_HARNESS_E2E_COVERAGE: "1",
       }),
     ).toEqual({
       keepNames: false,
@@ -125,6 +125,9 @@ describe("desktop tsup chunk isolation", () => {
   });
 
   it("remote runtime CDN 根应可由 CI 的 CDN_DOMAIN/OSS_PATH_PREFIX 多值注入", () => {
+    expect(resolveBuildRemoteCdnReleaseRoots({ CDN_DOMAIN: "cdn.example.com" })).toEqual([
+      "https://cdn.example.com/mythic-harness/electron/releases",
+    ]);
     expect(
       resolveBuildRemoteCdnReleaseRoots({
         CDN_DOMAIN: "cdn-zcode.z.ai,cdn.zcode-ai.com",
@@ -148,31 +151,31 @@ describe("desktop tsup chunk isolation", () => {
   it("正式安装包 Agent OTLP 配置应映射为 Main 使用的标准环境字段", () => {
     expect(
       resolveBuildPackagedAgentTelemetryEnv({
-        ZCODE_ENV: "production",
-        ZCODE_PACKAGED_AGENT_OTEL_ENDPOINT: "https://arms.example.com/otlp",
-        ZCODE_PACKAGED_AGENT_OTEL_HEADERS: "x-arms-license-key=write-only",
-        ZCODE_PACKAGED_AGENT_OTEL_SERVICE_NAME: "zcode-cli-agent",
+        MYTHIC_HARNESS_ENV: "production",
+        MYTHIC_HARNESS_PACKAGED_AGENT_OTEL_ENDPOINT: "https://arms.example.com/otlp",
+        MYTHIC_HARNESS_PACKAGED_AGENT_OTEL_HEADERS: "x-arms-license-key=write-only",
+        MYTHIC_HARNESS_PACKAGED_AGENT_OTEL_SERVICE_NAME: "mythic-harness-cli-agent",
       }),
     ).toEqual({
       OTEL_EXPORTER_OTLP_ENDPOINT: "https://arms.example.com/otlp",
       OTEL_EXPORTER_OTLP_HEADERS: "x-arms-license-key=write-only",
-      OTEL_SERVICE_NAME: "zcode-cli-agent",
-      ZCODE_TELEMETRY_RUNTIME_DISTRIBUTION: "packaged",
+      OTEL_SERVICE_NAME: "mythic-harness-cli-agent",
+      MYTHIC_HARNESS_TELEMETRY_RUNTIME_DISTRIBUTION: "packaged",
     });
   });
 
   it("正式安装包 Agent OTLP 配置不完整或生产环境使用 HTTP 时应阻止构建", () => {
     expect(() =>
       resolveBuildPackagedAgentTelemetryEnv({
-        ZCODE_ENV: "production",
-        ZCODE_PACKAGED_AGENT_OTEL_ENDPOINT: "https://arms.example.com/otlp",
+        MYTHIC_HARNESS_ENV: "production",
+        MYTHIC_HARNESS_PACKAGED_AGENT_OTEL_ENDPOINT: "https://arms.example.com/otlp",
       }),
     ).toThrow("must be configured together");
     expect(() =>
       resolveBuildPackagedAgentTelemetryEnv({
-        ZCODE_ENV: "production",
-        ZCODE_PACKAGED_AGENT_OTEL_ENDPOINT: "http://arms.example.com/otlp",
-        ZCODE_PACKAGED_AGENT_OTEL_HEADERS: "x-arms-license-key=write-only",
+        MYTHIC_HARNESS_ENV: "production",
+        MYTHIC_HARNESS_PACKAGED_AGENT_OTEL_ENDPOINT: "http://arms.example.com/otlp",
+        MYTHIC_HARNESS_PACKAGED_AGENT_OTEL_HEADERS: "x-arms-license-key=write-only",
       }),
     ).toThrow("must use HTTPS in production");
   });
@@ -194,19 +197,19 @@ describe("desktop tsup chunk isolation", () => {
   });
 
   it("安装包身份与后端环境作为两个编译期常量注入每个 bundle", () => {
-    // 打包后的应用不能依赖机器环境变量：ZCODE_PREVIEW_IDENTITY 在构建时折叠成 __ZCODE_PRODUCT_FLAVOR__。
+    // 打包后的应用不能依赖机器环境变量：MYTHIC_HARNESS_PREVIEW_IDENTITY 在构建时折叠成 __MYTHIC_HARNESS_PRODUCT_FLAVOR__。
     for (const entry of ["main", "host", "preload"] as const) {
       const defines = getDefines(entry);
-      expect(defines).toHaveProperty("__ZCODE_ENV__");
-      expect(defines).toHaveProperty("__ZCODE_PRODUCT_FLAVOR__");
-      expect(['"production"', '"preview"']).toContain(defines.__ZCODE_PRODUCT_FLAVOR__);
+      expect(defines).toHaveProperty("__MYTHIC_HARNESS_ENV__");
+      expect(defines).toHaveProperty("__MYTHIC_HARNESS_PRODUCT_FLAVOR__");
+      expect(['"production"', '"preview"']).toContain(defines.__MYTHIC_HARNESS_PRODUCT_FLAVOR__);
     }
   });
 
   it("Agent OTLP 部署默认值只应编译进 Main bundle", () => {
-    expect(getDefines("main")).toHaveProperty("__ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__");
-    expect(getDefines("host")).not.toHaveProperty("__ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__");
-    expect(getDefines("preload")).not.toHaveProperty("__ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__");
+    expect(getDefines("main")).toHaveProperty("__MYTHIC_HARNESS_PACKAGED_AGENT_TELEMETRY_ENV__");
+    expect(getDefines("host")).not.toHaveProperty("__MYTHIC_HARNESS_PACKAGED_AGENT_TELEMETRY_ENV__");
+    expect(getDefines("preload")).not.toHaveProperty("__MYTHIC_HARNESS_PACKAGED_AGENT_TELEMETRY_ENV__");
   });
 
   it("所有 tsup 子构建都应关闭 esbuild legal comments 输出", () => {

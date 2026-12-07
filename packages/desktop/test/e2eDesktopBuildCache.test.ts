@@ -16,7 +16,7 @@ import {
   writeE2EDesktopBuildStampAtomic,
 } from "../scripts/ensure-e2e-desktop-build.mjs";
 
-const ROOT = resolve(tmpdir(), `zcode-e2e-build-cache-${process.pid}`);
+const ROOT = resolve(tmpdir(), `mythic-harness-e2e-build-cache-${process.pid}`);
 
 afterEach(() => {
   rmSync(ROOT, { force: true, recursive: true });
@@ -24,13 +24,13 @@ afterEach(() => {
 
 describe("desktop E2E build cache", () => {
   it("defaults telemetry capture to loopback and preserves explicit endpoint values", () => {
-    expect(normalizeE2EDesktopBuildEnv({}).ZCODE_TELEMETRY_REPORT_ENDPOINT).toBe(
+    expect(normalizeE2EDesktopBuildEnv({}).MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT).toBe(
       "http://127.0.0.1:1/api/v1/event/report",
     );
     for (const endpoint of ["", "http://127.0.0.1:4321/api/v1/event/report"]) {
       expect(
-        normalizeE2EDesktopBuildEnv({ ZCODE_TELEMETRY_REPORT_ENDPOINT: endpoint })
-          .ZCODE_TELEMETRY_REPORT_ENDPOINT,
+        normalizeE2EDesktopBuildEnv({ MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT: endpoint })
+          .MYTHIC_HARNESS_TELEMETRY_REPORT_ENDPOINT,
       ).toBe(endpoint);
     }
   });
@@ -39,7 +39,7 @@ describe("desktop E2E build cache", () => {
     mkdirSync(resolve(ROOT, "src"), { recursive: true });
     writeFileSync(resolve(ROOT, "src/main.ts"), "export const value = 1;\n");
     const base = createE2EDesktopBuildFingerprint({
-      env: { VITE_ZCODE_E2E_STORE_BRIDGE: "1", ZCODE_ENV: "test" },
+      env: { VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE: "1", MYTHIC_HARNESS_ENV: "test" },
       gitHead: "head-a",
       inputPaths: ["src"],
       repoRoot: ROOT,
@@ -48,7 +48,7 @@ describe("desktop E2E build cache", () => {
     writeFileSync(resolve(ROOT, "src/main.ts"), "export const value = 2;\n");
     expect(
       createE2EDesktopBuildFingerprint({
-        env: { VITE_ZCODE_E2E_STORE_BRIDGE: "1", ZCODE_ENV: "test" },
+        env: { VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE: "1", MYTHIC_HARNESS_ENV: "test" },
         gitHead: "head-a",
         inputPaths: ["src"],
         repoRoot: ROOT,
@@ -56,7 +56,7 @@ describe("desktop E2E build cache", () => {
     ).not.toBe(base);
     expect(
       createE2EDesktopBuildFingerprint({
-        env: { VITE_ZCODE_E2E_STORE_BRIDGE: "1", ZCODE_ENV: "test" },
+        env: { VITE_MYTHIC_HARNESS_E2E_STORE_BRIDGE: "1", MYTHIC_HARNESS_ENV: "test" },
         gitHead: "head-b",
         inputPaths: ["src"],
         repoRoot: ROOT,
@@ -77,7 +77,7 @@ describe("desktop E2E build cache", () => {
     for (const envName of E2E_DESKTOP_BUILD_ENV_NAMES) {
       expect(
         createE2EDesktopBuildFingerprint({
-          env: { [envName]: envName === "ZCODE_E2E_COVERAGE" ? "1" : "changed" },
+          env: { [envName]: envName === "MYTHIC_HARNESS_E2E_COVERAGE" ? "1" : "changed" },
           gitHead: "head-a",
           inputPaths: ["src"],
           repoRoot: ROOT,
@@ -87,7 +87,7 @@ describe("desktop E2E build cache", () => {
     }
     expect(
       createE2EDesktopBuildFingerprint({
-        env: { ZCODE_ENV: "" },
+        env: { MYTHIC_HARNESS_ENV: "" },
         gitHead: "head-a",
         inputPaths: ["src"],
         repoRoot: ROOT,
@@ -110,7 +110,7 @@ describe("desktop E2E build cache", () => {
       )) {
         // Vite 配置同时包含 serve/build；Scan 仅用于 serve，不应让生产构建缓存失效。
         // 只排除此文件的开发开关，build 分支不装配 Scan 由 viteRendererConfig.test.ts 验证。
-        if (configPath === "packages/desktop/vite.config.ts" && match[1] === "ZCODE_REACT_SCAN") {
+        if (configPath === "packages/desktop/vite.config.ts" && match[1] === "MYTHIC_HARNESS_REACT_SCAN") {
           continue;
         }
         referencedEnvNames.add(match[1]);
@@ -133,7 +133,7 @@ describe("desktop E2E build cache", () => {
     const base = fingerprint({});
 
     for (const value of ["", "0", "1"]) {
-      expect(fingerprint({ ZCODE_REACT_SCAN: value })).toBe(base);
+      expect(fingerprint({ MYTHIC_HARNESS_REACT_SCAN: value })).toBe(base);
     }
   });
 
@@ -146,17 +146,17 @@ describe("desktop E2E build cache", () => {
     writeFileSync(
       resolve(ROOT, "packages/desktop/package.json"),
       JSON.stringify({
-        dependencies: { "@zcode/server": "workspace:*" },
-        name: "@zcode/desktop",
+        dependencies: { "@mythic-harness/server": "workspace:*" },
+        name: "@mythic-harness/desktop",
       }),
     );
     writeFileSync(
       resolve(ROOT, "packages/server/package.json"),
-      JSON.stringify({ name: "@zcode/server" }),
+      JSON.stringify({ name: "@mythic-harness/server" }),
     );
     writeFileSync(resolve(ROOT, "packages/desktop/src/main.ts"), "export const desktop = 1;\n");
     writeFileSync(resolve(ROOT, "packages/server/src/index.ts"), "export const server = 1;\n");
-    writeFileSync(resolve(ROOT, ".env"), "ZCODE_BASE_URL=https://one.example\n");
+    writeFileSync(resolve(ROOT, ".env"), "MYTHIC_HARNESS_BASE_URL=https://one.example\n");
     writeFileSync(resolve(ROOT, ".env.production"), "CDN_DOMAIN=one.example\n");
 
     const inputPaths = resolveE2EDesktopBuildInputPaths({ repoRoot: ROOT });
@@ -170,10 +170,10 @@ describe("desktop E2E build cache", () => {
     expect(fingerprint()).not.toBe(base);
 
     writeFileSync(resolve(ROOT, "packages/server/src/index.ts"), "export const server = 1;\n");
-    writeFileSync(resolve(ROOT, ".env"), "ZCODE_BASE_URL=https://two.example\n");
+    writeFileSync(resolve(ROOT, ".env"), "MYTHIC_HARNESS_BASE_URL=https://two.example\n");
     expect(fingerprint()).not.toBe(base);
 
-    writeFileSync(resolve(ROOT, ".env"), "ZCODE_BASE_URL=https://one.example\n");
+    writeFileSync(resolve(ROOT, ".env"), "MYTHIC_HARNESS_BASE_URL=https://one.example\n");
     writeFileSync(resolve(ROOT, ".env.production"), "CDN_DOMAIN=two.example\n");
     expect(fingerprint()).not.toBe(base);
   });

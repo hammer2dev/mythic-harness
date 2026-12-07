@@ -1,5 +1,5 @@
 declare module "*.css";
-declare module "@zcode/ui/styles.css";
+declare module "@mythic-harness/ui/styles.css";
 // core-js 不带类型声明，polyfills.ts 只做副作用导入。
 declare module "core-js/stable/*";
 
@@ -12,8 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_CONVERSATION_SHARE_PREVIEW_MOCK?: string;
   // OSS 多版本发布时资源 base 带版本目录，页面路由由该变量显式给出。
   readonly VITE_WEB_REMOTE_CONTROL_ROUTE_PATH?: string;
-  readonly VITE_ZCODE_BASE_URL?: string;
-  readonly VITE_ZCODE_ENDPOINT_ORIGIN?: string;
+  readonly VITE_MYTHIC_HARNESS_BASE_URL?: string;
+  readonly VITE_MYTHIC_HARNESS_ENDPOINT_ORIGIN?: string;
 }
 
 interface ImportMeta {
