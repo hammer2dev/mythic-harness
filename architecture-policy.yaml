@@ -1827,6 +1827,39 @@ global:
   acceptedUpstreamSnapshot: scripts/architecture/upstream-snapshot.json
 
 exceptions:
+  - id: mythic-harness-rebrand-existing-source-paths
+    rule: unmanaged-new-file
+    paths:
+      - apps/mythic-harness-cli/packages/adapters/src/auth/credential-cipher.ts
+      - apps/mythic-harness-cli/packages/cli/src/command-center/slash-command-help.ts
+      - apps/mythic-harness-cli/packages/cli/src/help.ts
+      - apps/mythic-harness-cli/packages/cli/src/index.ts
+      - apps/mythic-harness-cli/packages/node-repl-host/src/runtime-bridge.ts
+      - apps/mythic-harness-cli/packages/tui/src/app-locale.ts
+      - packages/mythic-harness-cua/broker-helper-constants.js
+      - packages/mythic-harness-cua/host-display-contract.js
+      - packages/provider-node/src/mythic-harness-builtin-release.ts
+      - packages/server/src/bundledMythicHarnessBuiltinProviderConfig.ts
+      - packages/services/src/model-provider/mythicHarnessBuiltinRemoteConfig.ts
+      - packages/services/src/mythic-harness-agent/mythicHarnessAgent.ts
+      - packages/services/src/mythic-harness-agent/mythicHarnessAgentErrors.ts
+      - packages/services/src/mythic-harness-agent/mythicHarnessAgentPluginParams.ts
+      - packages/services/src/mythic-harness-agent/mythicHarnessProtocolTransport.ts
+      - packages/services/src/mythic-harness-agent/mythicHarnessStdioTapDevConfig.ts
+      - packages/services/src/mythic-harness-agent/pluginReferenceCatalogRequest.ts
+      - packages/services/src/mythic-harness-session/mythicHarnessSession.ts
+      - packages/services/src/mythic-harness-session/mythicHarnessSessionDraftRegistry.ts
+      - packages/services/src/session/mythicHarnessTaskListTypes.ts
+      - packages/shared/src/mythic-harness-agent-policy.ts
+      - packages/shared/src/mythic-harness-source-headers.ts
+      - packages/ui/src/lib/mythicHarnessProviderPreference.ts
+      - packages/ui/src/lib/mythicHarnessProviders.ts
+      - packages/ui/src/lib/rendererMythicHarnessEndpoint.ts
+    reason: 这些路径在远端提交 883b447b 有一一对应的 ZCode 源文件。品牌改名使 Git 将它们识别为新增文件。各文件沿用原有模块归属，本条仅登记经过核对的迁移路径。
+  - id: web-remote-control-telemetry-extraction
+    rule: unmanaged-new-file
+    paths: [packages/shared/src/web-remote-control-telemetry.ts]
+    reason: 从远端提交 883b447b 中的 packages/shared/src/remoteUsageTelemetry.ts 保留 Web 远控的既有埋点构造，归属 shared，供现有 Web 远控入口使用。
   - id: account-mobile-idle-retirement-existing-edits
     rule: unmanaged-new-file
     paths:
